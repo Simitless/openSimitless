@@ -184,6 +184,88 @@ test("a heatmap widget takes a second dimension, and the wide preset spans the r
 });
 
 /**
+ * M40 P3 — the 2-D histogram: two NUMERIC fields, binned.
+ *
+ * The values are chosen so every decision in `histogram.ts` shows up in one
+ * assertion. Amount runs 0/10/20 and Score 0/5/10, into 2 bins each, so:
+ *
+ * - the labels come from the data's own range (0–20 and 0–10), not from
+ *   anything the widget was told;
+ * - the maxima (20 and 10) land in the LAST bin rather than in a bin one
+ *   past the end, which is the off-by-one that would silently drop the
+ *   largest record from its own chart;
+ * - the empty cells are present and zero, because the axis order depends on
+ *   the grid being complete;
+ * - and the fourth record — an Amount of 1000 with no Score — is dropped
+ *   rather than stretching the x range to 1000, which would relabel every
+ *   bin and leave one cell holding everything.
+ */
+test("a histogram widget bins two numeric fields over their own range", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const amount = await createField(api, workspaceId, appId, tableId, "number", "Amount");
+  const score = await createField(api, workspaceId, appId, tableId, "number", "Score");
+  for (const [amountValue, scoreValue] of [
+    [0, 0],
+    [10, 5],
+    [20, 10],
+  ] as const) {
+    await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [amount.id]: amountValue, [score.id]: scoreValue } },
+    });
+  }
+  // Half a row: an Amount far outside the range, with no Score at all.
+  await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [amount.id]: 1000 } },
+  });
+
+  const { context, page } = await openDashboards(
+    browser,
+    api,
+    `/w/${workspaceId}/a/${appId}/dashboards`,
+  );
+  await page.getByPlaceholder("New dashboard").fill("Spread");
+  await page.getByRole("button", { name: "Create" }).click();
+
+  await page.getByTestId("widget-kind").selectOption("graph");
+  await page.getByTestId("widget-table").selectOption(tableId);
+  await page.getByTestId("widget-graphtype").selectOption("histogram");
+  // A histogram has no aggregate and nothing to group by — it counts records
+  // into bins of its own axes — so those controls leave with the sort.
+  await expect(page.getByTestId("widget-agg")).toHaveCount(0);
+  await expect(page.getByTestId("widget-groupby")).toHaveCount(0);
+  await expect(page.getByTestId("widget-sort")).toHaveCount(0);
+  await page.getByTestId("widget-binx").selectOption(amount.id);
+  await page.getByTestId("widget-biny").selectOption(score.id);
+  await page.getByTestId("widget-bins").selectOption("2");
+  await page.getByRole("button", { name: "Add widget" }).click();
+
+  await expect(page.locator("canvas")).toBeVisible();
+
+  const stored = (await (
+    await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`)
+  ).json()) as { widgets: { config: Record<string, unknown> }[] }[];
+  const widget = stored[0]!.widgets[0]!;
+  expect(widget.config.graphType).toBe("histogram");
+  expect(widget.config.binXFieldId).toBe(amount.id);
+  expect(widget.config.binYFieldId).toBe(score.id);
+  expect(widget.config.bins).toBe(2);
+
+  const cells = (await (
+    await api.get(
+      `/api/workspaces/${workspaceId}/applications/${appId}/stats?typeId=${tableId}&agg=count&binX=${amount.id}&binY=${score.id}&bins=2`,
+    )
+  ).json()) as { key: string; key2: string; value: number }[];
+  expect(cells).toEqual([
+    { key: "0 – 10", key2: "0 – 5", value: 1 },
+    { key: "0 – 10", key2: "5 – 10", value: 0 },
+    { key: "10 – 20", key2: "0 – 5", value: 0 },
+    { key: "10 – 20", key2: "5 – 10", value: 2 },
+  ]);
+
+  await context.close();
+});
+
+/**
  * The registry, not a fixed switch, is what makes a widget an extension
  * point — proven by a kind nothing here registers, saved directly through
  * the API (the way a maker's stored dashboard could hold one from a package

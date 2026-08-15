@@ -546,8 +546,19 @@ export const dashboardWidgetSchema = z.object({
       /** M40 P2: the second grouping dimension the 2-D types read. */
       groupBy2FieldId: idSchema("type").optional(),
       /**
+       * M40 P3: the histogram's two NUMERIC axes, and how many bins each is
+       * cut into (2..20, default 10). Separate from `groupByFieldId` on
+       * purpose — a histogram bins a measurement, it does not group by a
+       * value, and reusing the grouping keys would make a saved bar chart
+       * turn into a histogram the moment the type changed.
+       */
+      binXFieldId: idSchema("type").optional(),
+      binYFieldId: idSchema("type").optional(),
+      bins: z.number().int().min(2).max(20).optional(),
+      /**
        * M40 (ECharts): the 1-D types render from the same grouped stats;
-       * heatmap and sankey (M40 P2) read `{key, key2, value}` cells. This
+       * heatmap and sankey (M40 P2) read `{key, key2, value}` cells, and
+       * histogram (M40 P3) reads the same shape from binned numbers. This
        * enum mirrors the plugin's GRAPH_TYPES — the e2e proved the cost of
        * letting them drift: a type the plugin offered and this enum lacked
        * made the whole widget silently unstorable.
@@ -566,6 +577,7 @@ export const dashboardWidgetSchema = z.object({
           "gauge",
           "heatmap",
           "sankey",
+          "histogram",
         ])
         .optional(),
       /** M40 P2: size preset — height in the plugin, row span in the host. */

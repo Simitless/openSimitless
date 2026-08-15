@@ -15,6 +15,12 @@ import { appLockGuard } from "../modules/appLock";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters, zoneForField } from "../modules/entries/filters";
+import {
+  clampBins,
+  type HistogramAxis,
+  histogramAxis,
+  histogramGrid,
+} from "../modules/entries/histogram";
 import { resolveRequestZone } from "../modules/requestZone";
 import { storageKeyOf } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
@@ -104,6 +110,21 @@ function clampPointLimit(raw: string | undefined): number {
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed <= 0) return 1000;
   return Math.min(Math.trunc(parsed), 5000);
+}
+
+/**
+ * M40 P3 — which bin a value lands in, in SQL.
+ *
+ * The edges are *not* recomputed here. `min` and `width` come from
+ * `histogramAxis`, which also rendered the labels, and ride in as bound
+ * parameters — so the arithmetic that places a row and the arithmetic that
+ * names its bin are the same numbers, and cannot drift when one side's
+ * rounding changes. A collapsed axis (every value identical) has no width to
+ * divide by, so it is a constant 0 rather than a division-by-zero.
+ */
+function binExpr(value: SQL, axis: HistogramAxis): SQL {
+  if (axis.width <= 0) return sql`0`;
+  return sql`least(greatest(floor((${value} - ${axis.min}::float) / ${axis.width}::float)::int, 0), ${axis.count - 1}::int)`;
 }
 
 /** Parse ?y= — a JSON array of 1..10 field ids. */
@@ -240,11 +261,18 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       y?: string;
       groupUnit?: string;
       groupUnit2?: string;
+      binX?: string;
+      binY?: string;
+      bins?: string;
     };
     const agg = query.agg ?? "count";
     const xyMode = typeof query.x === "string" && query.x !== "";
+    // M40 P3 — either bin field puts the request in histogram mode, so a
+    // half-configured widget gets told what is missing rather than quietly
+    // being answered as an ordinary aggregate.
+    const binMode = !xyMode && Boolean(query.binX || query.binY);
     if (!query.typeId) return reply.code(400).send({ error: "typeId is required" });
-    if (!xyMode) {
+    if (!xyMode && !binMode) {
       if (!AGGREGATES.has(agg)) return reply.code(400).send({ error: `unknown aggregate ${agg}` });
       if (agg !== "count" && !query.fieldId)
         return reply.code(400).send({ error: `${agg} requires fieldId` });
@@ -331,6 +359,70 @@ export default async function dashboardRoutes(app: FastifyInstance) {
         });
       }
       return { xKind: xIsDate ? "time" : "number", series };
+    }
+
+    /**
+     * M40 P3 — the 2-D histogram: two NUMERIC fields, binned into a grid.
+     *
+     * The heatmap that shipped with M40 P2 charts two *categorical* fields,
+     * one cell per combination that exists. This asks the other question —
+     * how a pair of measurements is distributed — which needs bins, and bins
+     * need the data's own range, so it is two queries: the bounds, then the
+     * counts. A single CTE could do it in one round trip, but then the edges
+     * would be computed in SQL while the labels were computed in JavaScript,
+     * and the first change to a rounding rule would silently mislabel every
+     * bar. Instead `histogramAxis` decides the edges once and the query is
+     * handed its numbers.
+     *
+     * Cells are **counts**, not `agg`: the grid is dense (see
+     * `histogramGrid`), and an empty bin holds zero records honestly, while
+     * its average of some third field is undefined and has nowhere to be
+     * said.
+     */
+    if (binMode) {
+      const xField = dashFields.find((candidate) => candidate.id === query.binX);
+      const yField = dashFields.find((candidate) => candidate.id === query.binY);
+      if (!xField || !yField)
+        return reply.code(400).send({ error: "a histogram needs two numeric fields" });
+      for (const field of [xField, yField]) {
+        if (!Y_NUMERIC_KINDS.has(field.kind))
+          return reply.code(400).send({ error: `"${field.name}" is not a numeric field` });
+      }
+      const xValue = sql<number>`(${numericExpr(storageKeyOf(xField))})::float`;
+      const yValue = sql<number>`(${numericExpr(storageKeyOf(yField))})::float`;
+      // Both axes are bounded over the SAME rows the cells count, so a record
+      // carrying only x cannot stretch the x range into a column that nothing
+      // can ever fall in.
+      const complete = and(scope, sql`${xValue} IS NOT NULL`, sql`${yValue} IS NOT NULL`);
+      const [bounds] = await db
+        .select({
+          xMin: sql<number | null>`min(${xValue})`,
+          xMax: sql<number | null>`max(${xValue})`,
+          yMin: sql<number | null>`min(${yValue})`,
+          yMax: sql<number | null>`max(${yValue})`,
+        })
+        .from(table)
+        .where(complete);
+      // No row has both fields: an empty grid, not a grid of zeroes. There is
+      // no range to bin, so there are no bins to label.
+      if (bounds?.xMin == null || bounds.yMin == null) return [];
+      const bins = clampBins(query.bins);
+      const xAxis = histogramAxis(Number(bounds.xMin), Number(bounds.xMax), bins);
+      const yAxis = histogramAxis(Number(bounds.yMin), Number(bounds.yMax), bins);
+      const counts = await db
+        .select({
+          x: binExpr(xValue, xAxis),
+          y: binExpr(yValue, yAxis),
+          value: sql<number>`count(*)::int`,
+        })
+        .from(table)
+        .where(complete)
+        .groupBy(sql`1, 2`);
+      return histogramGrid(
+        xAxis,
+        yAxis,
+        counts.map((row) => ({ x: Number(row.x), y: Number(row.y), value: Number(row.value) })),
+      );
     }
 
     const aggExpr =

@@ -1843,6 +1843,9 @@ export const api = {
       sort?: "key" | "value";
       dir?: "asc" | "desc";
       limit?: number;
+      binX?: string;
+      binY?: string;
+      bins?: number;
     },
   ) => {
     const search = new URLSearchParams({ typeId: params.typeId, agg: params.agg });
@@ -1851,6 +1854,11 @@ export const api = {
     if (params.groupBy2) search.set("groupBy2", params.groupBy2);
     if (params.groupUnit) search.set("groupUnit", params.groupUnit);
     if (params.groupUnit2) search.set("groupUnit2", params.groupUnit2);
+    // M40 P3: the histogram's two numeric axes. Both or neither — the server
+    // answers a lone one with a 400 rather than an ordinary aggregate.
+    if (params.binX) search.set("binX", params.binX);
+    if (params.binY) search.set("binY", params.binY);
+    if (params.bins !== undefined) search.set("bins", String(params.bins));
     if (params.filters && params.filters.length > 0)
       search.set("filters", JSON.stringify(params.filters));
     if (params.sort) search.set("sort", params.sort);
