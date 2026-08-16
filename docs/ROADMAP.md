@@ -23,7 +23,7 @@ Rules of maintenance:
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
 | M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1+P2+P3 | section below — http-json + csv-url, scheduled sync, upsert-by-key, credentialed sources (Airtable + Notion, `{secret:NAME}` resolution) and a generic per-kind config UI all shipped |
-| M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 + P2 | section below — P2 (2026-08-14) closed the leftovers: two-field stats grouping, heatmap + sankey, the zoom/export toolbox, per-widget size presets |
+| M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 + P2 + P3 | section below — P2 (2026-08-14) closed the leftovers: two-field stats grouping, heatmap + sankey, the zoom/export toolbox, per-widget size presets; P3 (2026-08-15) added the 2-D histogram (binned numeric axes) |
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
@@ -485,6 +485,45 @@ weights a heatmap's cells or a sankey's flows by any numeric field, the
 same way it already weighted bars. Deliberately not built: heatmap or
 sankey on the x/y raw-points mode — B31's series shape has no second
 category axis, and the two modes answer different questions.
+
+### M40 P3 — the 2-D histogram (2026-08-15)
+
+P2's heatmap charts two *categorical* fields, one cell per combination
+that exists. The 2-D histogram asks the other question — how a pair of
+*measurements* is distributed — and it is a separate feature rather than
+"heatmap, but the fields are numbers", because binning is where the
+decisions live:
+
+- **The edges are computed once, in JavaScript, and bound into the SQL.**
+  One CTE could bin and count in a single round trip, but then the edges
+  would exist twice — arithmetic in SQL, labels in JS — and the first
+  change to a rounding rule would silently mislabel every bar.
+  `histogramAxis` decides `min`/`width`, the query is handed those two
+  numbers, and `binExpr` mirrors `binIndexOf`. Two queries (bounds, then
+  counts) is the price and it is worth paying.
+- **The maximum is clamped into the last bin.** `floor((max - min) /
+  width)` is exactly `count` — one past the end — so the single largest
+  record would otherwise vanish from its own chart. The e2e picks values
+  that put both maxima on that edge.
+- **The grid is emitted complete, zeros included.** The renderer builds
+  each axis in first-seen order, so sparse cells give a y axis reading
+  3, 5, 1. Density fixes the order *and* the gaps: an empty bin between
+  two full ones is information about the distribution.
+- **Cells are counts, not `agg`.** That is the cost of the dense grid: an
+  empty bin holds zero records honestly, but its *average* of some third
+  field is undefined and this shape has nowhere to say so. A binned
+  heatmap weighted by a third measurement is a real chart and a later
+  one; it needs a way to draw "no value" first.
+- **Bounds come from rows that have both fields.** A record carrying only
+  x would otherwise stretch the x range into a column nothing can fall
+  in. The e2e includes exactly such a record, two orders of magnitude out
+  of range, and asserts the labels ignore it.
+- Bins are 2..20 per axis (default 10), so the full grid stays under the
+  400 cells P2 already settled on as a card's readable ceiling.
+
+Degenerate cases collapse rather than crash: identical values give a zero
+range, which becomes a single bin holding everything — the honest picture
+of that data, and not a division by zero.
 
 Before: recharts 2.15, used in exactly one file (`DashboardsPage.tsx`),
 three chart types (bar/line/pie) at fixed size. The graphing system was

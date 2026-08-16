@@ -507,6 +507,18 @@ export interface WidgetStatsRequest {
   dir?: "asc" | "desc";
   /** B31: bucket cap (server default 50, ceiling 200). */
   limit?: number;
+  /**
+   * M40 P3: the 2-D histogram. Two NUMERIC fields, binned into equal-width
+   * cells over the data's own range; rows come back in the same `{key, key2,
+   * value}` shape as `groupBy2`, with the bin's range as its key and the
+   * **complete** grid emitted so the axes stay in bin order. Cells count
+   * records — `agg`/`fieldId` are not read in this mode, because a bin with
+   * no rows has an honest count and no honest average.
+   */
+  binX?: string;
+  binY?: string;
+  /** Bins per axis: 2..20, default 10 (20×20 is the same 400-cell ceiling). */
+  bins?: number;
 }
 
 /**

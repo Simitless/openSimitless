@@ -43,10 +43,27 @@ export const GRAPH_TYPES = [
   "gauge",
   "heatmap",
   "sankey",
+  "histogram",
 ] as const;
 
 /** M40 P2 — the types that need a second grouping dimension. */
 export const TWO_DEE_TYPES = new Set(["heatmap", "sankey"]);
+
+/**
+ * M40 P3 — the histogram is its own type rather than a mode of the heatmap.
+ *
+ * It consumes the same `{key, key2, value}` cells and draws with the same
+ * series, but it asks a different question (how are two *measurements*
+ * distributed, rather than which *categories* co-occur) and takes different
+ * configuration — two numeric fields and a bin count, no aggregate, no
+ * grouping. Hiding that behind "heatmap, but the fields are numbers" would
+ * make the chart silently change meaning when somebody swapped a field.
+ */
+export const HISTOGRAM = "histogram";
+
+/** Bin counts offered in the editor; the ends match the server's 2..20. */
+const BIN_CHOICES = [2, 5, 10, 20];
+const DEFAULT_BINS = 10;
 
 /**
  * M40 P2 — per-widget size presets. The chart's height is the plugin's half
@@ -143,7 +160,11 @@ function chartOption(
       };
     }
     // M40 P2 — the two-dimensional types, from `{key, key2, value}` cells.
-    case "heatmap": {
+    // M40 P3 — a histogram is the same picture of pre-binned numbers, so it
+    // draws through the same branch; only the axis keys differ (bin ranges
+    // rather than category values).
+    case "heatmap":
+    case HISTOGRAM: {
       const map = heatmapData(data as TwoDeeRow[]);
       return {
         ...base,
@@ -165,7 +186,10 @@ function chartOption(
           {
             type: "heatmap",
             data: map.cells,
-            label: { show: true, fontSize: 10 },
+            // A 20×20 histogram is 400 cells; printing a number in each one
+            // paints the chart grey. The threshold is where a label still
+            // has room to be read rather than where it stops fitting.
+            label: { show: map.cells.length <= 120, fontSize: 10 },
           },
         ],
       };
@@ -573,6 +597,64 @@ function XySeriesEditor({ config, onChange, fields }: WidgetConfigEditorProps) {
   );
 }
 
+/**
+ * M40 P3 — the histogram's own controls: two numeric axes and a bin count.
+ *
+ * No aggregate and no "group by": the cells are counts of records, and the
+ * axes are the fields themselves rather than something to group on. The bin
+ * count is a select rather than a number input so the stored value is always
+ * one the server accepts — an out-of-range number typed into a box would be
+ * clamped silently, which reads as the control not working.
+ */
+function HistogramEditor({ config, onChange, fields }: WidgetConfigEditorProps) {
+  const numeric = numericFields(fields);
+  return (
+    <>
+      <select
+        className="rounded border px-2 py-1"
+        data-testid="widget-binx"
+        value={typeof config.binXFieldId === "string" ? config.binXFieldId : ""}
+        onChange={(event) => onChange({ ...config, binXFieldId: event.target.value || undefined })}
+      >
+        <option value="">x axis…</option>
+        {numeric.map((field) => (
+          <option key={field.id} value={field.id}>
+            {field.name}
+          </option>
+        ))}
+      </select>
+      <select
+        className="rounded border px-2 py-1"
+        data-testid="widget-biny"
+        value={typeof config.binYFieldId === "string" ? config.binYFieldId : ""}
+        onChange={(event) => onChange({ ...config, binYFieldId: event.target.value || undefined })}
+      >
+        <option value="">y axis…</option>
+        {numeric
+          .filter((field) => field.id !== config.binXFieldId)
+          .map((field) => (
+            <option key={field.id} value={field.id}>
+              {field.name}
+            </option>
+          ))}
+      </select>
+      <select
+        className="rounded border px-2 py-1"
+        data-testid="widget-bins"
+        title="Bins per axis"
+        value={typeof config.bins === "number" ? config.bins : DEFAULT_BINS}
+        onChange={(event) => onChange({ ...config, bins: Number(event.target.value) })}
+      >
+        {BIN_CHOICES.map((count) => (
+          <option key={count} value={count}>
+            {count} bins
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
 const graph: WidgetPlugin = {
   kind: "graph",
   name: "Graph",
@@ -602,37 +684,46 @@ const graph: WidgetPlugin = {
           <XySeriesEditor {...props} />
         ) : (
           <>
-            <AggFieldEditor {...props} />
-            <select
-              className="rounded border px-2 py-1"
-              data-testid="widget-groupby"
-              value={typeof config.groupByFieldId === "string" ? config.groupByFieldId : ""}
-              onChange={(event) =>
-                onChange({ ...config, groupByFieldId: event.target.value || undefined })
-              }
-            >
-              <option value="">group by…</option>
-              {fields.map((field) => (
-                <option key={field.id} value={field.id}>
-                  {field.name}
-                </option>
-              ))}
-            </select>
-            {/* B35 P3 — only a datetime has a granularity to choose. Grouping
-                a text column "by month" is not a thing, and offering it would
-                be a control that does nothing on most fields. */}
-            {fields.find((field) => field.id === config.groupByFieldId)?.kind === "datetime" && (
-              <select
-                className="rounded border px-2 py-1"
-                data-testid="widget-groupunit"
-                title="Group dates by"
-                value={typeof config.groupUnit === "string" ? config.groupUnit : "day"}
-                onChange={(event) => onChange({ ...config, groupUnit: event.target.value })}
-              >
-                <option value="day">per day</option>
-                <option value="month">per month</option>
-                <option value="year">per year</option>
-              </select>
+            {/* M40 P3 — a histogram counts records into bins of its own two
+                numeric axes, so an aggregate and a group-by are not controls
+                it has. Leaving them visible would offer knobs the request
+                does not carry. */}
+            {config.graphType !== HISTOGRAM && (
+              <>
+                <AggFieldEditor {...props} />
+                <select
+                  className="rounded border px-2 py-1"
+                  data-testid="widget-groupby"
+                  value={typeof config.groupByFieldId === "string" ? config.groupByFieldId : ""}
+                  onChange={(event) =>
+                    onChange({ ...config, groupByFieldId: event.target.value || undefined })
+                  }
+                >
+                  <option value="">group by…</option>
+                  {fields.map((field) => (
+                    <option key={field.id} value={field.id}>
+                      {field.name}
+                    </option>
+                  ))}
+                </select>
+                {/* B35 P3 — only a datetime has a granularity to choose. Grouping
+                    a text column "by month" is not a thing, and offering it would
+                    be a control that does nothing on most fields. */}
+                {fields.find((field) => field.id === config.groupByFieldId)?.kind ===
+                  "datetime" && (
+                  <select
+                    className="rounded border px-2 py-1"
+                    data-testid="widget-groupunit"
+                    title="Group dates by"
+                    value={typeof config.groupUnit === "string" ? config.groupUnit : "day"}
+                    onChange={(event) => onChange({ ...config, groupUnit: event.target.value })}
+                  >
+                    <option value="day">per day</option>
+                    <option value="month">per month</option>
+                    <option value="year">per year</option>
+                  </select>
+                )}
+              </>
             )}
             <select
               className="rounded border px-2 py-1"
@@ -685,7 +776,8 @@ const graph: WidgetPlugin = {
                 )}
               </>
             )}
-            {!TWO_DEE_TYPES.has(String(config.graphType)) && (
+            {config.graphType === HISTOGRAM && <HistogramEditor {...props} />}
+            {!TWO_DEE_TYPES.has(String(config.graphType)) && config.graphType !== HISTOGRAM && (
               <select
                 className="rounded border px-2 py-1"
                 data-testid="widget-sort"
@@ -722,6 +814,16 @@ const graph: WidgetPlugin = {
     const twoDee = TWO_DEE_TYPES.has(String(config.graphType));
     const groupBy2 =
       twoDee && typeof config.groupBy2FieldId === "string" ? config.groupBy2FieldId : undefined;
+    // M40 P3 — the histogram's axes are read only when the histogram is the
+    // chosen type, so switching back to a bar chart stops sending them rather
+    // than leaving the server to decide which mode a widget carrying both
+    // sets of keys is in.
+    const histogram = config.graphType === HISTOGRAM;
+    const binX =
+      histogram && typeof config.binXFieldId === "string" ? config.binXFieldId : undefined;
+    const binY =
+      histogram && typeof config.binYFieldId === "string" ? config.binYFieldId : undefined;
+    const binsReady = Boolean(binX && binY);
     // Narrowed to the union the request declares: a widget saved with a unit
     // a later build renamed falls back to the default rather than sending a
     // value the server would have to guess at.
@@ -741,18 +843,21 @@ const graph: WidgetPlugin = {
     // which reads as data rather than as an unfinished configuration.
     const grouped = useStats(
       context,
-      mode === "grouped" && typeId && !(twoDee && !groupBy2)
+      mode === "grouped" && typeId && !(twoDee && !groupBy2) && !(histogram && !binsReady)
         ? {
             typeId,
             agg,
             fieldId,
-            groupBy,
+            groupBy: histogram ? undefined : groupBy,
             groupBy2,
-            groupUnit,
+            groupUnit: histogram ? undefined : groupUnit,
             groupUnit2: groupBy2 ? unitOf(config.groupUnit2) : undefined,
+            binX,
+            binY,
+            bins: histogram && typeof config.bins === "number" ? config.bins : undefined,
             filters: filters.length > 0 ? filters : undefined,
-            sort: config.sort === "key" && !twoDee ? "key" : undefined,
-            dir: config.dir === "asc" && !twoDee ? "asc" : undefined,
+            sort: config.sort === "key" && !twoDee && !histogram ? "key" : undefined,
+            dir: config.dir === "asc" && !twoDee && !histogram ? "asc" : undefined,
           }
         : undefined,
     );
@@ -770,6 +875,8 @@ const graph: WidgetPlugin = {
     }
     if (twoDee && !groupBy2)
       return <p className="text-gray-400">Pick a second field ("then by…") for this chart.</p>;
+    if (histogram && !binsReady)
+      return <p className="text-gray-400">Pick two numeric fields to bin.</p>;
     const rows = Array.isArray(grouped) ? grouped : undefined;
     if (!rows) return <p className="text-gray-400">…</p>;
     return (

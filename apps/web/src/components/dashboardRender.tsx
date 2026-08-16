@@ -32,6 +32,9 @@ function widgetContext(workspaceId: string, appId: string) {
       sort?: "key" | "value";
       dir?: "asc" | "desc";
       limit?: number;
+      binX?: string;
+      binY?: string;
+      bins?: number;
     }) => api.stats(workspaceId, appId, request),
     series: (request: {
       typeId: string;
