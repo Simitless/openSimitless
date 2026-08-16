@@ -1482,21 +1482,30 @@ against the new codebase. Results:
 - Field constraints: `required`, `minLength`/`maxLength`, per-kind `validate()`,
   save-time transforms (M18/M11b).
 
-**Gaps ⬜ (promote as needed; fit the M45-queue "types/apps + settings" pass)**
-- **Type-level permission override** — legacy had per-type rights (rightsPanel
-  when `type.override`); new side has only workspace-role + app-restrictedTo +
-  field-ACL, no per-**type** ACL. *(add: `config.acl` on object types too)*
-- **Owner-based row permissions** — `created_by` is stored but never gates
-  access (a maker can't be restricted to "edit only rows you created"). Legacy
-  had data-level ownership rights. **Folds into the M48 row-level-security
-  work** — build the RLS layer once, use it for makers and portal end-users.
-- **Data licences** — legacy `app/licence` (per-app / per-type content-licensing
-  texts) was **not** migrated. *(add: a licence text field on app + type, shown
-  on public/shared surfaces.)*
-- **Richer constraints** — `unique`, regex/pattern, conditional (required-if),
-  and **object/type-level** constraints (min children, relationship cardinality
-  — legacy `appTypeObjectConstraints`). Only basic field constraints exist.
-  *(overlaps the "data-quality rules" backlog item.)*
+**Gaps — all four closed (audited 2026-08-16; the list had gone stale)**
+
+Every item below was still marked ⬜ long after its code landed, and reading
+the list rather than the source is a good way to rebuild something that
+already exists. Corrected, with where to look:
+
+- **Type-level permission override** ✅ — `config.acl.read/write` on an object
+  type is a role floor for its records (`typeAccessDenied`, `acl.ts`), the
+  port of legacy's per-type rights.
+- **Owner-based row permissions** ✅ — `config.rowLevel.read/write` restricts
+  a member to the records they created (`ownRowsOnly`); admins and above are
+  never restricted. This is the shared RLS layer the note asked for: M48's
+  portal scoping is built on the same primitive.
+- **Data licences** ✅ — shipped with the M50 gap and B25's auto-generated
+  T&C page; see LEGACY-COVERAGE.md's "Legal" row.
+- **Richer constraints** ✅ — `unique` (and the code-lookup that reads it),
+  `config.pattern` through the SDK's ReDoS-guarded `safePatternTest`, and
+  conditional/cross-field rules plus object cardinality through valFilt
+  (`constraints.ts`).
+
+What was genuinely missing was **enforcement on one surface, not the rules**:
+the dashboard stats endpoint applied none of the three read controls, so a
+chart could read a column, a table, or somebody else's rows that a list would
+have refused. Closed 2026-08-16 with `stats-acl.spec.ts` as the proof.
 
 ## M45 — Workflows: visual editor + the n8n question
 

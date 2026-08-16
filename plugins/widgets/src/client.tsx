@@ -262,21 +262,32 @@ function chartOption(
 function useStats(
   context: WidgetContext,
   request: Parameters<WidgetContext["stats"]>[0] | undefined,
-): WidgetStatsResult | undefined {
+): { result?: WidgetStatsResult; failed: boolean } {
   const [result, setResult] = useState<WidgetStatsResult | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   const generation = useRef(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: deps compared by value (JSON.stringify), not reference — request is a fresh object every render
   useEffect(() => {
     setResult(undefined);
+    setFailed(false);
     if (!request) return;
     const mine = ++generation.current;
-    context.stats(request).then((value) => {
-      if (generation.current === mine) setResult(value);
-    });
+    context.stats(request).then(
+      (value) => {
+        if (generation.current === mine) setResult(value);
+      },
+      // A refusal is an ordinary outcome now that the endpoint enforces the
+      // read controls: a widget can name a field, or a whole table, this
+      // viewer may not read. Without this the rejection is unhandled and the
+      // card sits on its loading ellipsis forever, which reads as a hang.
+      () => {
+        if (generation.current === mine) setFailed(true);
+      },
+    );
   }, [JSON.stringify(request)]);
 
-  return result;
+  return { result, failed };
 }
 
 function numericFields(fields: FieldLike[]): FieldLike[] {
@@ -508,8 +519,9 @@ const stat: WidgetPlugin = {
   Widget({ typeId, config, context }: WidgetProps) {
     const agg = (config.agg as WidgetAggregate | undefined) ?? "count";
     const fieldId = typeof config.fieldId === "string" ? config.fieldId : undefined;
-    const result = useStats(context, typeId ? { typeId, agg, fieldId } : undefined);
+    const { result, failed } = useStats(context, typeId ? { typeId, agg, fieldId } : undefined);
     const value = result && "value" in result ? result.value : undefined;
+    if (failed) return <p className="text-gray-400">No access to this data.</p>;
     return (
       <p className="text-3xl font-bold tabular-nums">
         {value === undefined ? "…" : Math.round((value + Number.EPSILON) * 100) / 100}
@@ -841,7 +853,7 @@ const graph: WidgetPlugin = {
     // A 2-D type without its second field yet sends nothing: half a request
     // would come back as ordinary buckets and draw a heatmap one row tall,
     // which reads as data rather than as an unfinished configuration.
-    const grouped = useStats(
+    const { result: grouped, failed: groupedFailed } = useStats(
       context,
       mode === "grouped" && typeId && !(twoDee && !groupBy2) && !(histogram && !binsReady)
         ? {
@@ -877,6 +889,7 @@ const graph: WidgetPlugin = {
       return <p className="text-gray-400">Pick a second field ("then by…") for this chart.</p>;
     if (histogram && !binsReady)
       return <p className="text-gray-400">Pick two numeric fields to bin.</p>;
+    if (groupedFailed) return <p className="text-gray-400">No access to this data.</p>;
     const rows = Array.isArray(grouped) ? grouped : undefined;
     if (!rows) return <p className="text-gray-400">…</p>;
     return (

@@ -139,20 +139,36 @@ export function effectiveReadAcl(fields: FieldRow[]): Map<string, Role | undefin
   return effective;
 }
 
+/**
+ * The field ids this role may not read, calculation inheritance included.
+ *
+ * Two callers want the same answer for different reasons. A response *scrubs*
+ * these ids out of the data it returns. A query that **names** one has to be
+ * refused outright instead, because there is nothing to scrub: the minimum of
+ * a column is a stored value, a group key is the value itself, and a filter on
+ * a hidden column answers questions about it one bit at a time. Same set, two
+ * postures — which is why it lives here rather than inside the scrub.
+ */
+export function hiddenFieldIds(fields: FieldRow[], role: string | undefined): Set<string> {
+  const effective = effectiveReadAcl(fields);
+  const hidden = new Set<string>();
+  for (const field of fields) {
+    const minimum = effective.get(field.id);
+    if (minimum !== undefined && !roleAtLeast(role, minimum)) hidden.add(field.id);
+  }
+  return hidden;
+}
+
 /** Strip values the role may not read (list/detail/history responses). */
 export function scrubEntryData(
   fields: FieldRow[],
   data: Record<string, unknown>,
   role: string | undefined,
 ): Record<string, unknown> {
-  const effective = effectiveReadAcl(fields);
-  const hidden = fields.filter((field) => {
-    const minimum = effective.get(field.id);
-    return minimum !== undefined && !roleAtLeast(role, minimum);
-  });
-  if (hidden.length === 0) return data;
+  const hidden = hiddenFieldIds(fields, role);
+  if (hidden.size === 0) return data;
   const scrubbed = { ...data };
-  for (const field of hidden) delete scrubbed[field.id];
+  for (const id of hidden) delete scrubbed[id];
   return scrubbed;
 }
 
