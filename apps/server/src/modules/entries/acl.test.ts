@@ -4,6 +4,7 @@ import {
   canReadField,
   canWriteField,
   effectiveReadAcl,
+  hiddenFieldIds,
   lockedFieldErrors,
   ownRowsOnly,
   scrubEntryData,
@@ -174,5 +175,25 @@ describe("effectiveReadAcl", () => {
     const broken = { id: "broken", kind: "calculation", name: "broken", config: { formula: "((" } };
     const effective = effectiveReadAcl([salary, broken as FieldRow]);
     expect(effective.get("broken")).toBeUndefined();
+  });
+
+  /**
+   * The same set the scrub uses, exposed for the callers that cannot scrub.
+   * A query NAMING a hidden field has nothing to remove afterwards — the
+   * minimum of a column is a stored value and a group key is the value — so
+   * those callers refuse instead, and they have to refuse on exactly the set
+   * the scrub would have emptied, laundering calculations included.
+   */
+  it("hiddenFieldIds names what the scrub would remove, inheritance included", () => {
+    const salary = field("salary", { read: "owner" });
+    const price = field("price");
+    const echo = calc("echo", ["salary"]);
+    const fields = [salary, price, echo];
+
+    expect(hiddenFieldIds(fields, "admin")).toEqual(new Set(["salary", "echo"]));
+    expect(hiddenFieldIds(fields, "owner")).toEqual(new Set());
+    // And it agrees with the scrub, which is the point of having one of them.
+    const data = { salary: 1, price: 2, echo: 1 };
+    expect(scrubEntryData(fields, data, "admin")).toEqual({ price: 2 });
   });
 });

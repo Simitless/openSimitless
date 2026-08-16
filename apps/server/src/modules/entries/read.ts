@@ -1,5 +1,5 @@
 import { eq, type SQL } from "drizzle-orm";
-import { ownRowsOnly, scrubEntryData, typeAccessDenied } from "./acl";
+import { hiddenFieldIds, ownRowsOnly, scrubEntryData, typeAccessDenied } from "./acl";
 import { entryTableFor } from "./entryTable";
 import type { FieldRow } from "./validate";
 
@@ -21,6 +21,17 @@ export interface ReadAccess {
   rowConditions: SQL[];
   /** Remove field-ACL-hidden values from a row's data for this role. */
   scrub: (data: Record<string, unknown>) => Record<string, unknown>;
+  /**
+   * Whether a query may *name* this field — in an aggregate, a group key, a
+   * sort or a filter.
+   *
+   * Distinct from `scrub`, and the distinction is the whole point: a response
+   * can have a value removed from it, but a query that names a hidden column
+   * has nothing to remove. `max()` of it is a stored value, a group key IS the
+   * value, and a filter on it answers questions about the column one bit at a
+   * time. So naming is refused where returning is scrubbed.
+   */
+  canRead: (fieldId: string) => boolean;
 }
 
 /**
@@ -43,9 +54,11 @@ export function entryReadAccess(
   if (ownRowsOnly(typeConfig, role, "read")) {
     rowConditions.push(eq(entryTableFor(typeId).createdBy, userId));
   }
+  const hidden = hiddenFieldIds(fields, role);
   return {
     denied: typeAccessDenied(typeConfig, role, "read"),
     rowConditions,
     scrub: (data) => scrubEntryData(fields, data, role),
+    canRead: (fieldId) => !hidden.has(fieldId),
   };
 }

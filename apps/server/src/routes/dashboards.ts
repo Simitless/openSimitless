@@ -9,7 +9,7 @@ import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
-import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { recordConfigHistory } from "../modules/configHistory";
@@ -21,6 +21,7 @@ import {
   histogramAxis,
   histogramGrid,
 } from "../modules/entries/histogram";
+import { entryReadAccess } from "../modules/entries/read";
 import { resolveRequestZone } from "../modules/requestZone";
 import { storageKeyOf } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
@@ -280,6 +281,12 @@ export default async function dashboardRoutes(app: FastifyInstance) {
 
     const { db } = await dataDbForWorkspace(workspaceId);
     const table = entryTableFor(query.typeId);
+    const [typeRow] = await db
+      .select({ config: types.config })
+      .from(types)
+      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, query.typeId)))
+      .limit(1);
+    if (!typeRow) return reply.code(404).send({ error: "type not found" });
     // agg is whitelist-validated above; fieldId/groupBy are bound parameters.
     // They arrive as FIELD ids from the client and have to be resolved to the
     // stored keys before they can address anything in `data`.
@@ -300,16 +307,69 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       return field ? storageKeyOf(field) : (id ?? "");
     };
 
-    const conditions: SQL[] = [
-      eq(table.workspaceId, workspaceId) as SQL,
-      eq(table.appId, appId) as SQL,
-    ];
+    /**
+     * The three read controls, on the surface that had none of them.
+     *
+     * `entryReadAccess` exists because these checks were once inlined in the
+     * entries route alone, so anything reading records another way skipped
+     * them — and its own docstring lists dashboards among the surfaces that
+     * use it. This one never did, and a chart is a very direct way to ask
+     * about data: `max()` returns a stored value, a group key IS the value,
+     * the x/y mode returns the rows themselves, and a filter on a column
+     * answers questions about it one bit at a time.
+     */
+    const role = currentRole(request);
+    const access = entryReadAccess(
+      query.typeId,
+      typeRow.config,
+      dashFields,
+      role,
+      currentUserId(request),
+    );
+    if (access.denied)
+      return reply.code(403).send({ error: "you don't have access to this table" });
+
+    // Parsed here rather than in the x/y branch below so the field ACL sees
+    // every id the request names, wherever in the query it appears.
+    let yFieldIds: string[] = [];
+    if (xyMode) {
+      const parsedY = parseYFields(query.y ?? "");
+      if ("error" in parsedY) return reply.code(400).send({ error: parsedY.error });
+      yFieldIds = parsedY.yFieldIds;
+    }
+    let filters: EntryFilter[] = [];
     if (query.filters) {
       const parsed = parseFilters(query.filters);
       if ("error" in parsed) return reply.code(400).send({ error: parsed.error });
+      filters = parsed.filters;
+    }
+    for (const fieldId of [
+      query.fieldId,
+      query.groupBy,
+      query.groupBy2,
+      query.x,
+      query.binX,
+      query.binY,
+      ...yFieldIds,
+      ...filters.map((filter) => filter.fieldId),
+    ]) {
+      if (!fieldId || access.canRead(fieldId)) continue;
+      const field = dashFields.find((candidate) => candidate.id === fieldId);
+      // Named but unreadable. An unknown id falls through to the per-branch
+      // "unknown field" 400 — a 403 for a field that does not exist would
+      // itself answer a question about which fields exist.
+      if (field) return reply.code(403).send({ error: `you don't have access to "${field.name}"` });
+    }
+
+    const conditions: SQL[] = [
+      eq(table.workspaceId, workspaceId) as SQL,
+      eq(table.appId, appId) as SQL,
+      ...access.rowConditions,
+    ];
+    if (filters.length > 0) {
       const translated = translateFilters(
         dashFields,
-        parsed.filters,
+        filters,
         registry,
         await resolveRequestZone(request, workspaceId),
       );
@@ -321,15 +381,13 @@ export default async function dashboardRoutes(app: FastifyInstance) {
 
     // B31 x/y mode: raw multi-series points, one query per series (≤10).
     if (xyMode) {
-      const parsedY = parseYFields(query.y ?? "");
-      if ("error" in parsedY) return reply.code(400).send({ error: parsedY.error });
       const xField = dashFields.find((candidate) => candidate.id === query.x);
       if (!xField) return reply.code(400).send({ error: "unknown x field" });
       const xIsDate = X_DATE_KINDS.has(xField.kind);
       if (!xIsDate && !Y_NUMERIC_KINDS.has(xField.kind))
         return reply.code(400).send({ error: "x must be a numeric or date field" });
       const yFields = [];
-      for (const id of parsedY.yFieldIds) {
+      for (const id of yFieldIds) {
         const field = dashFields.find((candidate) => candidate.id === id);
         if (!field) return reply.code(400).send({ error: `unknown y field ${id}` });
         if (!Y_NUMERIC_KINDS.has(field.kind))

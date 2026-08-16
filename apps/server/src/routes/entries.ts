@@ -26,7 +26,7 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
 import {
-  canReadField,
+  hiddenFieldIds,
   lockedFieldErrors,
   ownRowsOnly,
   readOnlyFieldErrors,
@@ -386,7 +386,11 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (query.q) {
         const role = currentRole(request);
         const dataFields = fields.filter((f) => f.kind !== OBJECT_KIND);
-        const readable = dataFields.filter((f) => canReadField(f, role));
+        // Effective ACL: the tsvector indexes every field's text, so a
+        // calculation echoing a hidden column would make that column
+        // searchable — a match is an answer about a value.
+        const searchHidden = hiddenFieldIds(fields, role);
+        const readable = dataFields.filter((f) => !searchHidden.has(f.id));
         if (readable.length === dataFields.length) {
           // No hidden fields for this role: use the indexed generated tsvector.
           conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
@@ -721,6 +725,12 @@ export default async function entryRoutes(app: FastifyInstance) {
       // Every field this request reads — grouped, measured or filtered — must
       // be readable by this role. An aggregate leaks a hidden column as surely
       // as a list does (M62's lesson, applied before it is re-learnt).
+      //
+      // The *effective* ACL, not the field's own: a calculation is a view of
+      // the fields it reads, so `max()` of a formula echoing a hidden column
+      // returns that column's largest value. `scrubEntryData` has always
+      // followed the inheritance; this guard used not to.
+      const hidden = hiddenFieldIds(fields, role);
       const referenced = [
         ...groupBy.map((entry) => entry.fieldId),
         ...measures.map((entry) => entry.fieldId),
@@ -728,7 +738,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       for (const fieldId of referenced) {
         const field = fieldsById.get(fieldId);
         if (!field) return reply.code(400).send({ error: `unknown field ${fieldId}` });
-        if (!canReadField(field, role))
+        if (hidden.has(fieldId))
           return reply.code(403).send({ error: `you don't have access to "${field.name}"` });
       }
 
@@ -750,7 +760,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         }
         for (const fieldId of filterFieldIds(tree)) {
           const field = fieldsById.get(fieldId);
-          if (field && !canReadField(field, role))
+          if (field && hidden.has(fieldId))
             return reply.code(403).send({ error: `you don't have access to "${field.name}"` });
         }
         const { condition, errors } = translateFilterTree(fields, tree, registry, zone);
@@ -767,7 +777,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         }
         for (const fieldId of filterFieldIds(parsed)) {
           const field = fieldsById.get(fieldId);
-          if (field && !canReadField(field, role))
+          if (field && hidden.has(fieldId))
             return reply.code(403).send({ error: `you don't have access to "${field.name}"` });
         }
         const { conditions: filterConditions, errors } = translateFilters(
@@ -927,7 +937,9 @@ export default async function entryRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: "you don't have access to this data type" });
 
       const table = entryTableFor(typeId);
-      const readable = fields.filter((field) => canReadField(field, role));
+      // `access.canRead` rather than the field's own ACL: an issue reported
+      // against a calculation can quote the value it computed.
+      const readable = fields.filter((field) => access.canRead(field.id));
       return scanIssues(db, typeId, readable, registry, [
         eq(table.workspaceId, workspaceId),
         eq(table.appId, appId),
