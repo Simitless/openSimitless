@@ -32,10 +32,9 @@ import { definitionHash, normaliseName } from "../modules/ai/canonical";
 import { collectsSchemaTelemetry, recordSchemaEvent } from "../modules/ai/schemaTelemetry";
 import { logAction } from "../modules/audit";
 import { encryptSecret } from "../modules/credentials";
-import { scrubEntryData } from "../modules/entries/acl";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { fromStorage } from "../modules/entries/storageEncoding";
-import type { FieldRow } from "../modules/entries/validate";
+import { readAccessOfType } from "../modules/entries/read";
 import { unsupportedKind, workflowVocabulary } from "../modules/workflows/kinds";
 import { registry } from "../plugins";
 import { definitionSchema } from "./applications";
@@ -309,10 +308,6 @@ export async function aiAppRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { typeId, question } = askSchema.parse(request.body);
-      const config = await aiConfigOf(workspaceId);
-      if (!config)
-        return reply.code(400).send({ error: "AI is not configured for this workspace" });
-
       const { db } = await dataDbForWorkspace(workspaceId);
       const [table] = await db
         .select({ id: types.id, name: types.name })
@@ -322,20 +317,36 @@ export async function aiAppRoutes(app: FastifyInstance) {
         )
         .limit(1);
       if (!table) return reply.code(404).send({ error: "table not found" });
-      const fields = (await db
-        .select({
-          id: types.id,
-          kind: types.kind,
-          name: types.name,
-          config: types.config,
-          storageKey: types.storageKey,
-        })
-        .from(types)
-        .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
+
+      /**
+       * All three read controls, before the model sees anything.
+       *
+       * The field scrub was here from the start; the other two were not, so a
+       * member could ask questions about a table they may not open, and a
+       * member restricted to their own rows had everybody's hundred most
+       * recent records fed to a model that then summarised them back in
+       * prose — a more convenient exfiltration route than the API this is
+       * standing in front of.
+       *
+       * Resolved BEFORE the AI-configuration check on purpose. "You may not
+       * read this table" is true whether or not a provider is configured, and
+       * answering "AI is not configured" to someone who is not allowed to ask
+       * is the wrong answer — and one that no test could tell from a refusal.
+       */
+      const access = await readAccessOfType(db, workspaceId, typeId, {
+        role: currentRole(request),
+        userId: currentUserId(request),
+      });
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have access to this data type" });
+      const fields = access.fields;
+
+      const config = await aiConfigOf(workspaceId);
+      if (!config)
+        return reply.code(400).send({ error: "AI is not configured for this workspace" });
 
       // Latest 100 records, field-ACL-scrubbed for the asking role, keyed by
       // field NAME so the model never has to reason about UUIDs.
-      const role = currentRole(request);
       const entryTable = entryTableFor(typeId);
       const rows = await db
         .select({
@@ -344,11 +355,11 @@ export async function aiAppRoutes(app: FastifyInstance) {
           createdAt: entryTable.createdAt,
         })
         .from(entryTable)
-        .where(eq(entryTable.workspaceId, workspaceId))
+        .where(and(eq(entryTable.workspaceId, workspaceId), ...access.rowConditions))
         .orderBy(desc(entryTable.createdAt))
         .limit(100);
       const named = rows.map((row) => {
-        const data = scrubEntryData(fields, fromStorage(fields, row.data), role);
+        const data = access.scrub(fromStorage(fields, row.data));
         const record: Record<string, unknown> = {};
         for (const field of fields) {
           if (field.id in data) record[field.name] = data[field.id];

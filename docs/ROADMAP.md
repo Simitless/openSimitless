@@ -1502,10 +1502,24 @@ already exists. Corrected, with where to look:
   conditional/cross-field rules plus object cardinality through valFilt
   (`constraints.ts`).
 
-What was genuinely missing was **enforcement on one surface, not the rules**:
-the dashboard stats endpoint applied none of the three read controls, so a
-chart could read a column, a table, or somebody else's rows that a list would
-have refused. Closed 2026-08-16 with `stats-acl.spec.ts` as the proof.
+What was genuinely missing was **enforcement on some surfaces, not the
+rules**. Three of them, all closed 2026-08-16:
+
+- the dashboard **stats endpoint** applied none of the three controls, so a
+  chart could read a column, a table, or somebody else's rows that a list
+  would have refused (`stats-acl.spec.ts`);
+- **document templates** rendered every field of a record into printable
+  HTML with none of them, singly and 200 at a time — the most direct read on
+  the platform, and the last one anybody thinks to check (`document-acl.spec.ts`);
+- **ask-your-data** scrubbed fields but not the type ACL or row-level
+  security, so a member could put a model in front of records the API would
+  not have handed them.
+
+The pattern in all three: the rule was written once and correctly, and the
+surface that skipped it was the one nobody thought of as a *read*. A chart, a
+print, a question. `entryReadAccess` is the answer to that — including
+`readAccessOfType` for a walk that discovers its tables as it goes, which a
+document template's recursion does at every level.
 
 ## M45 — Workflows: visual editor + the n8n question
 

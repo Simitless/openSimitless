@@ -7,6 +7,7 @@ import sanitizeHtml from "sanitize-html";
 import type { DataDb } from "../db/routing";
 import { RELATION_KINDS, targetTypeIdOf } from "./entries/display";
 import { entryTableFor } from "./entries/entryTable";
+import { type Reader, readAccessOfType } from "./entries/read";
 import { fromStorage } from "./entries/storageEncoding";
 import type { FieldRow } from "./entries/validate";
 
@@ -157,30 +158,41 @@ export async function renderDocTemplate(
   template: DocTemplateRow,
   typeId: string,
   entryId: string,
+  reader: Reader,
   depth = 0,
 ): Promise<string> {
   if (depth > MAX_DEPTH) return "<!-- max template depth -->";
   const renderer = registry.documentRenderer();
   if (!renderer) return "<!-- no document renderer installed -->";
 
+  /**
+   * The reader's access to *this* level's table.
+   *
+   * A rendered document is the most direct read there is — every field of a
+   * record, laid out for printing — and it had none of the three controls,
+   * so a field ACL, a per-type ACL and row-level security all stopped at the
+   * print button. Resolved per level because the recursion reaches a new
+   * table at each one: permission to print an invoice is not permission to
+   * read its line items.
+   */
+  const access = await readAccessOfType(db, workspaceId, typeId, reader);
+  if (access.denied) return "<!-- not permitted -->";
+  const fields = access.fields;
+
   const entryTable = entryTableFor(typeId);
   const [entry] = await db
     .select()
     .from(entryTable)
-    .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
+    .where(
+      and(
+        eq(entryTable.workspaceId, workspaceId),
+        eq(entryTable.id, entryId),
+        ...access.rowConditions,
+      ),
+    )
     .limit(1);
   if (!entry) return "<!-- record not found -->";
-  const fields = (await db
-    .select({
-      id: types.id,
-      kind: types.kind,
-      name: types.name,
-      config: types.config,
-      storageKey: types.storageKey,
-    })
-    .from(types)
-    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
-  const data = fromStorage(fields, entry.data);
+  const data = access.scrub(fromStorage(fields, entry.data));
 
   const context: DocumentRenderContext = {
     fieldHtml: (fieldId) => {
@@ -217,6 +229,10 @@ export async function renderDocTemplate(
       } else {
         relatedTypeId = containerId;
         const childTable = entryTableFor(containerId);
+        // No row filter here: the recursive call resolves the child table's
+        // own access and drops what this reader may not see, so a listing of
+        // ids that render to nothing is the honest result rather than a
+        // second, drifting copy of the rule.
         const children = await db
           .select({ id: childTable.id })
           .from(childTable)
@@ -236,6 +252,7 @@ export async function renderDocTemplate(
             subTemplate,
             relatedTypeId,
             relatedId,
+            reader,
             depth + 1,
           ),
         );
