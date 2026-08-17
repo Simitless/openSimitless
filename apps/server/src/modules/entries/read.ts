@@ -1,7 +1,11 @@
-import { eq, type SQL } from "drizzle-orm";
+import { dataSchema } from "@simitless/core";
+import { and, eq, type SQL } from "drizzle-orm";
+import type { DataDb } from "../../db/routing";
 import { hiddenFieldIds, ownRowsOnly, scrubEntryData, typeAccessDenied } from "./acl";
 import { entryTableFor } from "./entryTable";
 import type { FieldRow } from "./validate";
+
+const { types } = dataSchema;
 
 /**
  * The three read-side access controls a type carries, resolved once for a role
@@ -60,5 +64,54 @@ export function entryReadAccess(
     rowConditions,
     scrub: (data) => scrubEntryData(fields, data, role),
     canRead: (fieldId) => !hidden.has(fieldId),
+  };
+}
+
+/** Who is reading, for the surfaces that resolve a type they were not handed. */
+export interface Reader {
+  role: string | undefined;
+  userId: string;
+}
+
+/**
+ * The same three controls, for a type the caller has **discovered** rather
+ * than been given — a document template recursing into a child table, a
+ * renderer following a relation.
+ *
+ * Those walks reach a new type at every level, and each level is a fresh
+ * access question: the reader may print an invoice and still not be allowed
+ * to see the line items, or to see anybody's but their own. Resolving once at
+ * the top and reusing it down the tree would answer the wrong question at
+ * every level but the first.
+ *
+ * The type's fields come back with the access because the caller invariably
+ * needs both and the load is the same round trip.
+ */
+export async function readAccessOfType(
+  db: DataDb,
+  workspaceId: string,
+  typeId: string,
+  reader: Reader,
+): Promise<ReadAccess & { fields: FieldRow[] }> {
+  const [row] = await db
+    .select({ config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+    .limit(1);
+  const fields = (await db
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
+  // A type that does not exist carries no ACL, which reads as "not denied" —
+  // safe here because the row query that follows has no table to find rows in.
+  return {
+    ...entryReadAccess(typeId, row?.config, fields, reader.role, reader.userId),
+    fields,
   };
 }

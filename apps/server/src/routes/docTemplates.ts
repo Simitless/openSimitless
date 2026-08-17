@@ -2,10 +2,11 @@ import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { idSchema, dataSchema } from "@simitless/core";
-import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
+import { readAccessOfType } from "../modules/entries/read";
 import {
   docTemplatesOf,
   renderDocTemplate,
@@ -146,6 +147,13 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
       if (!template) return reply.code(404).send({ error: "template not found" });
       // The template names its table, so the record is read from that one —
       // a record of another table is simply not found there.
+      const reader = { role: currentRole(request), userId: currentUserId(request) };
+      // The renderer resolves this again (and again at every nested level);
+      // the route resolves it once more because it is the half that owns the
+      // status code — a denied table is a 403, not a page of HTML comments.
+      const access = await readAccessOfType(db, workspaceId, template.typeId, reader);
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have access to this data type" });
       const html = await renderDocTemplate(
         db,
         registry,
@@ -153,6 +161,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
         template,
         template.typeId,
         entryId,
+        reader,
       );
       const page = `<!doctype html><html><head><meta charset="utf-8"><title>${template.name}</title><style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;line-height:1.5}@media print{body{margin:0;max-width:none}}</style></head><body>${html}</body></html>`;
       reply.header("Content-Type", "text/html; charset=utf-8");
@@ -191,13 +200,25 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
         .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
         .limit(1);
       if (!template) return reply.code(404).send({ error: "template not found" });
+      const reader = { role: currentRole(request), userId: currentUserId(request) };
+      const access = await readAccessOfType(db, workspaceId, template.typeId, reader);
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have access to this data type" });
       const documents: string[] = [];
       for (const entryId of ids) {
         // An id from another table renders as "record not found" (same as the
         // single-record route) — the template's own table is the only one
         // looked in, and the UI only offers matching templates anyway.
         documents.push(
-          await renderDocTemplate(db, registry, workspaceId, template, template.typeId, entryId),
+          await renderDocTemplate(
+            db,
+            registry,
+            workspaceId,
+            template,
+            template.typeId,
+            entryId,
+            reader,
+          ),
         );
       }
       const body = documents
