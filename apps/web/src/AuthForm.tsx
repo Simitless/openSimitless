@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "./api";
 import { authClient, requestPasswordReset, signIn, signUp } from "./auth-client";
@@ -29,6 +29,7 @@ export default function AuthForm({
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  const queryClient = useQueryClient();
   // B33 consent: the current terms version + where the documents live —
   // public metadata, fetched before any session exists.
   const terms = useQuery({
@@ -66,6 +67,21 @@ export default function AuthForm({
       // The consent record: who accepted which terms version, when. The
       // checkbox gated getting here; the row is the durable evidence.
       await api.acceptTerms(terms.data?.version ?? "1").catch(() => {});
+      /**
+       * And tell the shell, because it may already have asked.
+       *
+       * `signUp.email` above establishes the session, so `useSession()`
+       * re-renders and `TermsBanner` can mount and fetch `/api/me/terms`
+       * BEFORE the line above records anything. Its answer is then a truthful
+       * "not accepted", react-query caches it, and the person is asked to
+       * accept terms they ticked a moment earlier — until they reload, since
+       * nothing else invalidates that key.
+       *
+       * Usually the acceptance wins the race, which is why this surfaced as a
+       * once-in-a-while e2e failure rather than a bug report. Invalidating is
+       * what makes the order of the two requests stop mattering.
+       */
+      void queryClient.invalidateQueries({ queryKey: ["me", "terms"] });
       // The research answer, recorded either way — an unticked box somebody
       // was shown is a decline, which is a different fact from never having
       // been asked, and only the second should be asked again later. Saved
