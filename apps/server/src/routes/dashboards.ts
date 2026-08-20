@@ -9,7 +9,13 @@ import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
-import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentRole,
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { recordConfigHistory } from "../modules/configHistory";
@@ -39,6 +45,16 @@ const { dashboards, types } = dataSchema;
 const AGGREGATES = new Set(["count", "sum", "avg", "min", "max"]);
 
 const filterListSchema = z.array(filterSchema).max(20);
+
+/**
+ * Editing a dashboard is an admin capability, and always was meant to be:
+ * `ROLE_CAPABILITIES` grants `dashboard.edit` at admin, the custom-roles UI
+ * offers it as a control, and nothing enforced it — so the declared floor
+ * was decorative and any member could add, rewrite or delete a dashboard.
+ *
+ * Reading one is deliberately NOT gated: a dashboard is what a member opens.
+ */
+const requireDashboardEdit = { preHandler: requireCapability("dashboard.edit") };
 
 /** Parse the ?filters= JSON — a flat AND list, the entries route's shape. */
 function parseFilters(raw: string): { filters: EntryFilter[] } | { error: string } {
@@ -157,7 +173,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
 
   app.post(
     "/workspaces/:workspaceId/applications/:appId/dashboards",
-    { schema: { zodBody: createDashboardSchema } },
+    { ...requireDashboardEdit, schema: { zodBody: createDashboardSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = createDashboardSchema.parse(request.body);
@@ -180,7 +196,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/dashboards/:dashboardId",
-    { schema: { zodBody: updateDashboardSchema } },
+    { ...requireDashboardEdit, schema: { zodBody: updateDashboardSchema } },
     async (request, reply) => {
       const { workspaceId, appId, dashboardId } = request.params as {
         workspaceId: string;
@@ -208,6 +224,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
 
   app.delete(
     "/workspaces/:workspaceId/applications/:appId/dashboards/:dashboardId",
+    requireDashboardEdit,
     async (request, reply) => {
       const { workspaceId, appId, dashboardId } = request.params as {
         workspaceId: string;

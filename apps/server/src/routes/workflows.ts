@@ -3,11 +3,18 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
-import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentRole,
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { readAccessOfType } from "../modules/entries/read";
 import { fromStorage } from "../modules/entries/storageEncoding";
 import { fieldsOfType, runWorkflow } from "../modules/workflows/engine";
 import { unsupportedKind } from "../modules/workflows/kinds";
@@ -20,6 +27,20 @@ const runBodySchema = z.object({
   /** The record's table — required with `entryId`, per DESIGN-STORAGE.md §10 Q3. */
   typeId: z.string().optional(),
 });
+
+/**
+ * Authoring an automation is an admin capability — `ROLE_CAPABILITIES` says
+ * so, the custom-roles UI offers it, and no route enforced it, so the floor
+ * was in the catalogue only. It matters more here than for most config: a
+ * workflow runs with the automation's authority, not the author's, so
+ * "who may write one" is really "who may act as the system".
+ *
+ * `/run` is deliberately not gated with it. Running an automation somebody
+ * else authored is a use of the app, not a change to it — the button on a
+ * record. What that route needed instead was a READ check on the record it
+ * loads, which it now has.
+ */
+const requireWorkflowEdit = { preHandler: requireCapability("workflow.edit") };
 
 export default async function workflowRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -69,7 +90,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
 
   app.post(
     "/workspaces/:workspaceId/applications/:appId/workflows",
-    { schema: { zodBody: createWorkflowSchema } },
+    { ...requireWorkflowEdit, schema: { zodBody: createWorkflowSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = createWorkflowSchema.parse(request.body);
@@ -94,7 +115,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/workflows/:workflowId",
-    { schema: { zodBody: updateWorkflowSchema } },
+    { ...requireWorkflowEdit, schema: { zodBody: updateWorkflowSchema } },
     async (request, reply) => {
       const { workspaceId, appId, workflowId } = request.params as {
         workspaceId: string;
@@ -124,6 +145,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
 
   app.delete(
     "/workspaces/:workspaceId/applications/:appId/workflows/:workflowId",
+    requireWorkflowEdit,
     async (request, reply) => {
       const { workspaceId, appId, workflowId } = request.params as {
         workspaceId: string;
@@ -185,11 +207,35 @@ export default async function workflowRoutes(app: FastifyInstance) {
         // A manual run against a record needs the record's table, which the
         // client — looking at that table — sends alongside the id.
         if (!typeId) return reply.code(400).send({ error: "typeId is required with entryId" });
+
+        /**
+         * The record has to be one this caller may read.
+         *
+         * A run loads the record's full data into the workflow context, and a
+         * step can email it, POST it to a webhook, or write it into another
+         * table — so "run this against that row" is a read of that row with
+         * extra steps. The field scrub is deliberately NOT applied: the
+         * automation acts with the system's authority and its templates have
+         * always seen whole records. What must hold is that the person asking
+         * may see this record at all.
+         */
+        const access = await readAccessOfType(connection.db, workspaceId, typeId, {
+          role: currentRole(request),
+          userId: currentUserId(request),
+        });
+        if (access.denied)
+          return reply.code(403).send({ error: "you don't have access to this data type" });
         const entryTable = entryTableFor(typeId);
         const [entry] = await connection.db
           .select()
           .from(entryTable)
-          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
+          .where(
+            and(
+              eq(entryTable.workspaceId, workspaceId),
+              eq(entryTable.id, entryId),
+              ...access.rowConditions,
+            ),
+          )
           .limit(1);
         if (!entry) return reply.code(404).send({ error: "entry not found" });
         const entryFields = await fieldsOfType(connection.db, workspaceId, typeId);
