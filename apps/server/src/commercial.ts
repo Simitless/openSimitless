@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { requireAppAccess } from "./auth/appAccess";
 import { requireCapability, requireUser, requireWorkspaceMember } from "./auth/session";
 import { controlDb, controlSql } from "./db/control";
+import { type EntitlementsProvider, setEntitlementsProvider } from "./modules/entitlements";
 import {
   setMarketplaceCommerceLookup,
   setMarketplaceInstallGate,
@@ -31,6 +32,18 @@ export interface CommercialServerContext {
   marketplace: {
     setInstallGate: typeof setMarketplaceInstallGate;
     setCommerceLookup: typeof setMarketplaceCommerceLookup;
+  };
+  /**
+   * How a paid build answers "what does this workspace's plan allow".
+   *
+   * The open platform enforces the limits — the routes that must refuse are
+   * here, and a layer that cannot see them cannot gate them — while what a
+   * subscription grants is a fact only the commercial build has. Registering
+   * a provider is how the two meet. Without one, the open build reads
+   * `PLAN_LIMITS` and behaves exactly as it always has.
+   */
+  entitlements: {
+    setProvider: (provider: EntitlementsProvider | null) => void;
   };
 }
 
@@ -96,6 +109,7 @@ export async function loadCommercialRoutes(app: FastifyInstance): Promise<void> 
       setInstallGate: setMarketplaceInstallGate,
       setCommerceLookup: setMarketplaceCommerceLookup,
     },
+    entitlements: { setProvider: setEntitlementsProvider },
   });
   console.log(`[commercial] registered commercial routes from ${modulePath}`);
 }

@@ -1,6 +1,7 @@
 import { controlSchema } from "@simitless/core";
 import { eq, sql } from "drizzle-orm";
 import { env } from "../config";
+import { limitFor } from "./entitlements";
 import { controlDb } from "../db/control";
 
 const { workspaces, workspaceStorage } = controlSchema;
@@ -136,7 +137,10 @@ export async function clearUsage(workspaceId: string): Promise<void> {
     .catch((error) => console.error("[storage] usage clear failed:", error));
 }
 
-/** The quota in force: the per-workspace override, else the deployment's. */
+/**
+ * The quota in force: the per-workspace override, else the plan's, else the
+ * deployment's. See `entitlements.ts` for the order and why.
+ */
 export async function storageQuotaMbFor(workspaceId: string): Promise<number> {
   const [row] = await controlDb
     .select({ settings: workspaces.settings })
@@ -144,7 +148,8 @@ export async function storageQuotaMbFor(workspaceId: string): Promise<number> {
     .where(eq(workspaces.id, workspaceId))
     .limit(1);
   const raw = (row?.settings as { quotaStorageMb?: unknown } | null)?.quotaStorageMb;
-  return typeof raw === "number" && raw >= 0 ? raw : env.MAX_STORAGE_MB_PER_WORKSPACE;
+  const override = typeof raw === "number" && raw >= 0 ? raw : undefined;
+  return limitFor(workspaceId, "storageMb", override, env.MAX_STORAGE_MB_PER_WORKSPACE);
 }
 
 /**

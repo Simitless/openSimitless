@@ -2666,6 +2666,58 @@ is dated and superseded; `DESIGN-*.md` quote measurements from the analysis
 that produced them; the milestone sections here record what was true when each
 shipped. Updating those numbers would falsify a record rather than fix a fact.
 
+## Plan entitlements — the enforcement half, in the open repo (2026-08-16)
+
+COMMERCIAL.md §4 listed "plan entitlements (which features, which limits,
+which model)" as owed by the pro repo. That turned out to be the wrong half to
+move: **the routes that must refuse are here**, and a layer that cannot see
+them cannot gate them. A commercial build that re-implemented the entry quota
+in order to price it would be a second copy of the rule, which is how two
+copies of a rule always end.
+
+So the split moved. The open repo enforces; the commercial repo says who is
+entitled to what.
+
+**The mechanism is the one that already worked, generalised.** The platform
+had exactly one plan-aware decision — the AI tier asks whether
+`settings.plan` is on the `AI_PAID_PLANS` list — so a plan could make AI
+cheaper and could not make a workspace bigger, which is not the shape any
+subscription has. `PLAN_LIMITS` is that same lookup applied to entries, apps
+and storage. `settings.plan` stays what it was: a string this repo does not
+interpret beyond looking it up.
+
+**Resolution order, most specific first**, and the middle one is new:
+
+1. the per-workspace override (`settings.quotaEntries` and friends);
+2. the plan's entitlement — `PLAN_LIMITS`, or a provider the commercial build
+   registers for anything dynamic (credits, overage, an expiring trial);
+3. the deployment default.
+
+The override outranking the plan is deliberate: support raised somebody's
+ceiling for a reason, and a plan change must not undo it silently at three in
+the morning. A deployment configuring none of this behaves exactly as before —
+step 2 is simply empty.
+
+Two decisions worth keeping:
+
+- **A malformed `PLAN_LIMITS` grants nothing**, rather than partially parsing.
+  The failure has to go this way round; a parse error that accidentally
+  granted something is the one that must be impossible.
+- **A provider that throws does not fail open.** A billing lookup falling over
+  must not take the platform down with it, and must not hand out a plan
+  either — the answer is the one an un-billed deployment gets.
+
+Settings cache for 30 s, so an upgrade takes up to half a minute to bite. That
+is the right trade for a limit being *raised*; a build needing it instant has
+its provider consulted first, from its own fresher state.
+
+While writing this up, §4's "not built" list turned out to contradict §3.1 in
+the same document: it still owed the soft-landing fallback model, which §3.1
+records as **built**. Removed.
+
+Still not here, and still deliberate: credit balances and a ledger, checkout,
+invoices, tax, dunning. A self-hoster needs the meter, not the till.
+
 ## Pre-launch fresh-eyes sweep ✅ first pass (2026-08-13)
 
 Walking the product as somebody meeting it, rather than as somebody who

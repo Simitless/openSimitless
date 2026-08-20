@@ -291,15 +291,25 @@ after launch, and only if measurement shows a heavy tail worth serving.
 - Per-workspace spend reporting for the operator (`/api/admin/ai-usage`).
 - The commercial extension point (`SIMITLESS_COMMERCIAL_SERVER`) for server
   plugins, routes, and the marketplace install/commerce hooks.
+- **Plan entitlements, and their enforcement** (2026-08-16). `PLAN_LIMITS`
+  maps a plan to the limits it raises, and every quota the platform already
+  enforced — entries, apps, storage — now resolves *override → plan →
+  deployment default*. A hosted build supplies the dynamic half by registering
+  an entitlements provider through the commercial hook. The reasoning for the
+  split is below.
 
 **Not built, and deliberately not in the open repo** — a self-hoster needs the
 meter, not the till:
 
 - Credit balances and a ledger.
 - Checkout, invoices, tax, dunning.
-- Plan entitlements (which features, which limits, which model).
-- The soft-landing fallback model (§3.1) — this one is arguably open-build
-  behaviour and could go either way; it is small.
+- The *content* of a plan for a hosted deployment — who is on which plan, what
+  was paid, when it lapses. The **enforcement** moved into the open repo
+  (above) and stays there, for a reason worth stating: the routes that must
+  refuse are here, and a layer that cannot see them cannot gate them. A
+  commercial build that had to re-implement the entry quota to price it would
+  be a second copy of the rule, which is how the two drift.
+
 
 **Open questions that need real data before they can be answered:**
 

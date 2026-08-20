@@ -125,6 +125,11 @@ export default defineConfig({
         RATE_LIMIT_SIGNUP_PER_HOUR: "100000",
         RATE_LIMIT_WORKSPACES_PER_HOUR: "100000",
         RATE_LIMIT_PUBLIC_PER_MINUTE: "100000",
+        // A plan that raises nothing and lowers one thing, so
+        // `entitlements.spec.ts` can prove a plan is actually enforced. Only
+        // a workspace whose `settings.plan` names it is affected, so this
+        // cannot leak into another spec.
+        PLAN_LIMITS: '{"e2e-tiny":{"limits":{"entries":1},"features":["e2e-feature"]}}',
         // Small on purpose: `ai-budgets.spec.ts` proves the refusal. The
         // bucket is keyed by user id and every test signs up a fresh one, so
         // this cannot leak into another spec.

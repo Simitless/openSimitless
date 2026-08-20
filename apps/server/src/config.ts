@@ -313,6 +313,22 @@ const envSchema = z.object({
    */
   AI_PAID_PLANS: z.string().default(""),
   /**
+   * What each plan raises, as JSON: `{"team":{"limits":{"entries":50000},
+   * "features":["sso"]}}`. Plan names are matched against
+   * `workspaces.settings.plan` case-insensitively.
+   *
+   * This is the OPEN build's way to have plans mean something without any
+   * billing code: an operator writes the table, and whoever sets the plan
+   * string (a commercial build, or an admin by hand) decides who is on it.
+   * A hosted build with real subscriptions registers an entitlements
+   * provider instead, which is consulted first — see
+   * `modules/entitlements.ts`.
+   *
+   * Unset (the default) means no plan raises anything, which is exactly how
+   * the platform behaved before plans could raise anything.
+   */
+  PLAN_LIMITS: z.string().default(""),
+  /**
    * M37 phase 0 — collect schema-level signals for the learning corpus.
    *
    * **Off by default, and one of two gates.** A workspace must also have

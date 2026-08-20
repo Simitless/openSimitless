@@ -4,6 +4,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import type { DataDb } from "../db/routing";
 import { emailProfileOf, sendTemplated } from "./emailTemplates";
+import { limitFor } from "./entitlements";
 import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "./entries/typeScope";
 import { rateLimit } from "./rateLimit";
 
@@ -60,7 +61,9 @@ async function quotaFor(workspaceId: string): Promise<number> {
     cached = { value: typeof raw === "number" && raw >= 0 ? raw : null, at: Date.now() };
     overrideCache.set(workspaceId, cached);
   }
-  return cached.value ?? env.MAX_ENTRIES_PER_WORKSPACE;
+  // Override, then the plan, then the deployment default — see
+  // `entitlements.ts` for why the operator's grant outranks the plan.
+  return limitFor(workspaceId, "entries", cached.value ?? undefined, env.MAX_ENTRIES_PER_WORKSPACE);
 }
 
 /** Per-workspace app-count override (workspaces.settings.quotaApps). */
@@ -71,7 +74,8 @@ async function appQuotaFor(workspaceId: string): Promise<number> {
     .where(eq(controlSchema.workspaces.id, workspaceId))
     .limit(1);
   const raw = (workspace?.settings as { quotaApps?: unknown } | null)?.quotaApps;
-  return typeof raw === "number" && raw >= 0 ? raw : env.MAX_APPS_PER_WORKSPACE;
+  const override = typeof raw === "number" && raw >= 0 ? raw : undefined;
+  return limitFor(workspaceId, "apps", override, env.MAX_APPS_PER_WORKSPACE);
 }
 
 /** Current app count and the quota in force (0 = unlimited) for a workspace. */
