@@ -10,7 +10,13 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { strToU8, zipSync } from "fflate";
 import PDFDocument from "pdfkit";
 import { requireAppAccess } from "../auth/appAccess";
-import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentRole,
+  currentUserId,
+  requireDataCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly } from "../modules/entries/acl";
 import { rowsToEntryData } from "../modules/entries/csv";
@@ -353,7 +359,7 @@ export default async function ioRoutes(app: FastifyInstance) {
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/import",
-    { schema: { zodBody: importRowsSchema } },
+    { ...requireDataCapability("data.import"), schema: { zodBody: importRowsSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = importRowsSchema.parse(request.body);

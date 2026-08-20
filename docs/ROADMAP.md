@@ -911,6 +911,49 @@ extension points, phased by value:
 Loading stays build-time (self-hosters add packages to the workspace);
 runtime/marketplace loading of untrusted plugins remains backlog #11.
 
+## M56 P3 — the grants that did nothing (2026-08-17)
+
+A custom role is sold as a base role plus **additive** capabilities, and the
+screen offers "Edit records" as a tick an admin can give a viewer-based role.
+Ticking it did nothing. Two separate reasons, and the second is the
+interesting one:
+
+1. **No route consulted the `data.*` capabilities.** They were declared,
+   catalogued and rendered, and no `requireCapability` named them — the same
+   omission the audit found for `dashboard.edit` and `workflow.edit`.
+2. **Even guarded, they could not have worked.** `requireWorkspaceMember`
+   refuses every non-GET from a below-member role before any route guard
+   runs. So the grant was dead twice over, and fixing only the first half
+   would have looked like a fix while changing nothing.
+
+The write capabilities (`data.create`, `data.edit`, `data.delete`,
+`data.import`) now guard the seven routes that perform them — including the
+three that are edits in disguise: restoring a snapshot, recalculating
+computed fields, and renumbering a manual-order field all rewrite records.
+
+**The read-only rule stands down narrowly.** Only for a route that *declares*
+the capability it needs, and only when the member holds it. A mutating route
+that declares nothing is still refused outright, so a grant of `data.edit`
+buys record edits and cannot be spent on workspace settings or anything else
+that never opted in. That containment is why the declaration is per-route
+rather than "does this role hold any write capability at all" — the loose
+version would turn one data grant into a skeleton key.
+
+`requireDataCapability` returns the guard and the declaration together,
+because they are one fact and two places to state it is two places to get it
+wrong.
+
+**`data.view` and `data.export` stay unguarded, and that is now the honest
+answer rather than an omission.** Every role floor from `viewer` upwards
+already holds both, and grants are additive only — so a guard on a read route
+could never refuse anybody. It would be a check that always passes, wearing
+the costume of a control. What actually gates reading is `entryReadAccess`:
+the type ACL, row-level security and the field scrub. Removal is the type
+ACL's job, which `capabilities.ts` already says in as many words.
+
+That leaves five of twenty-eight capabilities unguarded, each with a stated
+reason, and `capabilities.test.ts` fails the build if that set moves.
+
 ## M56 — Custom roles + granular rights engine — ✅ shipped P1 (Option A)
 
 **Shipped:** the additive capability-grants model (Option A below).

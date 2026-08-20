@@ -21,7 +21,13 @@ import { and, desc, eq, getTableColumns, inArray, or, type SQL, sql } from "driz
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
-import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentRole,
+  currentUserId,
+  requireDataCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
@@ -1041,6 +1047,8 @@ export default async function entryRoutes(app: FastifyInstance) {
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/restore/:historyId",
     {
+      // Rolling a record back to a snapshot rewrites its values: an edit.
+      ...requireDataCapability("data.edit"),
       schema: {
         summary: "Restore a record to a prior snapshot",
         zodResponse: { 200: entrySchema },
@@ -1273,6 +1281,8 @@ export default async function entryRoutes(app: FastifyInstance) {
   app.post(
     "/workspaces/:workspaceId/applications/:appId/types/:typeId/recalculate",
     {
+      // Rewrites computed values across every record of the table.
+      ...requireDataCapability("data.edit"),
       schema: {
         summary: "Re-evaluate computed fields on every record of a type",
         zodResponse: { 200: recalculateResultSchema },
@@ -1363,7 +1373,11 @@ export default async function entryRoutes(app: FastifyInstance) {
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/types/:typeId/reorder",
-    { schema: { summary: "Renumber a manual-order field across records" } },
+    {
+      // Renumbers a field on every record: an edit, in bulk.
+      ...requireDataCapability("data.edit"),
+      schema: { summary: "Renumber a manual-order field across records" },
+    },
     async (request, reply) => {
       const { workspaceId, appId, typeId } = request.params as {
         workspaceId: string;
@@ -1426,6 +1440,7 @@ export default async function entryRoutes(app: FastifyInstance) {
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries",
     {
+      ...requireDataCapability("data.create"),
       schema: {
         summary: "Create a record",
         description:
@@ -1645,6 +1660,7 @@ export default async function entryRoutes(app: FastifyInstance) {
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId",
     {
+      ...requireDataCapability("data.edit"),
       schema: {
         summary: "Update a record",
         description: "Partial update: only the field ids present in `data` are changed.",
@@ -1824,6 +1840,7 @@ export default async function entryRoutes(app: FastifyInstance) {
 
   app.delete(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId",
+    requireDataCapability("data.delete"),
     async (request, reply) => {
       const { workspaceId, appId, entryId } = request.params as {
         workspaceId: string;
