@@ -15,7 +15,7 @@ a B15 file citation named a file that never existed) and the source right every
 time. `docs/LEGACY-COVERAGE.md` is the feature-by-feature map.
 
 Monorepo: `apps/server` (Fastify + Drizzle), `apps/web` (React + TanStack),
-`packages/{core,plugin-sdk,templates,mcp-server}`, and 53 plugins under
+`packages/{core,plugin-sdk,templates,mcp-server}`, and 54 plugins under
 `plugins/`. Almost everything user-facing is a plugin — field kinds, views,
 exporters, importers, connectors, workflow steps, widgets, email transports.
 Adding a capability usually means adding a plugin, not editing the core.
@@ -93,6 +93,18 @@ commit message, PR body, code comment, or anything else pushed to the repo.
 | What the legacy platform did | `docs/LEGACY-COVERAGE.md` + `legacy/simitless-pro/` |
 | Ids, and why they are typed | `docs/IDS.md` |
 | Shipping an artefact: npm, skills, deploys | `docs/PUBLISHING.md` |
+| What the AI does, its tiers, and its honest risks | `docs/AI.md` |
+| Which legacy module became what, module by module | `docs/ARCHITECTURE.md` + `docs/SCHEMA-MAP.md` |
+| How co-editing, locks and presence fit together | `docs/COLLAB-EDITING.md` |
+| The 286 formula functions, by category | `docs/FORMULA-FUNCTIONS.md` |
+| Wiring it to n8n and friends | `docs/INTEGRATIONS.md` |
+| Enrichment providers and their credentials | `docs/ENRICHMENT-SERVICES.md` |
+
+`docs/PARITY-AUDIT.md` is deliberately **not** in that list: it is a dated
+2026-07-18 audit, superseded by `LEGACY-COVERAGE.md`, kept for its milestone
+history. Read it as a record of what was true then, never as a description of
+now — and the same goes for the `## M…`/`## B…` sections of `ROADMAP.md`,
+which say what each piece of work decided at the time it shipped.
 
 Two storage facts worth knowing before touching records: each workspace gets its
 own Postgres schema with **a table per type**, and record `data` is keyed by a

@@ -115,7 +115,7 @@ importing from `@simitless/plugin-sdk/external`.
 
 **`pnpm publish`, not `npm publish` — this is not a preference.** `plugin-sdk`
 ships two module graphs: the repo resolves `@simitless/plugin-sdk` straight to
-`src/*.ts` so an edit is visible to all 53 plugins with no build step, and the
+`src/*.ts` so an edit is visible to all 54 plugins with no build step, and the
 tarball has to point at `dist/*.js` instead. A `publishConfig.exports` block
 performs that swap at pack time — and `publishConfig` field overrides are a
 **pnpm** feature. `npm publish` ignores them and would upload a package whose

@@ -7,7 +7,7 @@ must respect, and what is deliberately still missing.
 Source: `plugins/field-calculation/src/evaluator.ts` (core set, evaluation) and
 `plugins/field-calculation/src/functions/*` (the grouped modules).
 
-**279 functions**, plus 7 special forms — up from 137. The gap analysis that
+**286 functions**, plus 7 special forms — up from 137. The gap analysis that
 produced this list is in §7.
 
 ## 1. The library
