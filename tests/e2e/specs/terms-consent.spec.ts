@@ -104,3 +104,50 @@ test("built-in /terms and /privacy pages render without a session", async ({ bro
   expect(body.version.length).toBeGreaterThan(0);
   await context.close();
 });
+
+/**
+ * The banner's question and the signup's answer race, and the answer used to
+ * lose silently.
+ *
+ * `signUp.email` establishes the session, so the signed-in shell mounts
+ * `TermsBanner` and it fetches `/api/me/terms` — possibly BEFORE `AuthForm`
+ * has posted the acceptance. That answer is a truthful "not accepted",
+ * react-query caches it under `["me","terms"]`, and nothing invalidated the
+ * key, so the person was asked to accept terms they had ticked a moment
+ * earlier and the banner stayed until a reload.
+ *
+ * The real order is decided by two round trips finishing within a few
+ * milliseconds of each other, which is why this surfaced as an occasional e2e
+ * failure rather than a bug report. Here the losing order is FORCED — the
+ * acceptance is held back until well after the banner has asked — so the test
+ * fails deterministically without the invalidation and passes with it.
+ */
+test("the banner clears even when the acceptance lands after it asked", async ({ page }) => {
+  const email = `terms-race-${Date.now()}@example.com`;
+
+  await page.route("**/api/me/terms/accept", async (route) => {
+    // Long enough that the banner's own GET has certainly resolved first.
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue();
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /create one/i }).click();
+  await page.getByPlaceholder(/name/i).first().fill("Terms Race User");
+  await page.getByPlaceholder(/email/i).fill(email);
+  await page.getByPlaceholder(/password/i).fill("a-strong-password-1");
+  await page.getByTestId("terms-checkbox").check();
+  await page.getByRole("button", { name: /create account/i }).click();
+  await expect(page.getByText(/welcome to simitless/i)).toBeVisible();
+
+  // The acceptance is real…
+  await expect
+    .poll(
+      async () =>
+        ((await (await page.request.get("/api/me/terms")).json()) as { accepted: boolean })
+          .accepted,
+    )
+    .toBe(true);
+  // …and the shell agrees, without a reload.
+  await expect(page.getByTestId("terms-banner")).toHaveCount(0);
+});
