@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   allGrantedCapabilities,
+  CAPABILITIES,
   effectiveCapabilities,
   normaliseScopedGrants,
   parseScopeKey,
@@ -201,5 +204,76 @@ describe("scoped grants (M56 P2)", () => {
     expect(scopedCapabilities({ "app:app_crm": ["data.edit"] }, { appId: "app_other" }).size).toBe(
       0,
     );
+  });
+});
+
+/**
+ * A capability that no route enforces is a control that lies.
+ *
+ * The custom-roles UI (M56) renders the catalogue: an admin ticks "Edit
+ * automations" for a role and reasonably believes they have granted — or, more
+ * importantly, WITHHELD — something. Eleven of the twenty-eight keys turned out
+ * to be referenced nowhere outside the catalogue itself, so `workflow.edit` and
+ * `dashboard.edit` declared an admin floor that no route applied and any member
+ * could edit either.
+ *
+ * The forgetting is the failure mode, not the design: the M56 P2 sweep moved
+ * most routes onto `requireCapability` and simply did not reach these. So the
+ * rule is checked by the build rather than by memory, and a new capability has
+ * to be either enforced or listed below with the reason it is not.
+ */
+describe("every declared capability is enforced somewhere", () => {
+  /**
+   * Declared, deliberately not enforced by a route guard. Each line is a claim
+   * that has to stay true, not a place to park an oversight.
+   */
+  const NOT_ROUTE_GUARDED = new Map<string, string>([
+    // The role model itself decides these: a viewer cannot write records
+    // because the write routes refuse a viewer, not because a capability is
+    // consulted. Turning them into route guards would let a custom role grant
+    // write to a viewer-based role — the thing M56 promised and the one change
+    // here big enough to want its own decision. Tracked in ROADMAP M56.
+    ["data.view", "role model: reads are gated by membership + type ACL"],
+    ["data.create", "role model: writes are refused for viewers"],
+    ["data.edit", "role model: writes are refused for viewers"],
+    ["data.delete", "role model: writes are refused for viewers"],
+    ["data.import", "role model: import is a write path"],
+    ["data.export", "role model: export is a read path"],
+    // Membership IS this capability; a guard would be a tautology.
+    ["workspace.view", "implied by requireWorkspaceMember"],
+    // The commercial layer owns the routes these gate, and it is not in this
+    // repo (COMMERCIAL.md §4). They are declared here so a role can carry them
+    // across the boundary.
+    ["workspace.billing", "commercial layer (separate repo)"],
+    ["workspace.selling", "commercial layer (separate repo)"],
+  ]);
+
+  it("names every capability that no route guards", () => {
+    const routes = join(import.meta.dirname, "..", "routes");
+    const sources = readdirSync(routes)
+      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+      .map((name) => readFileSync(join(routes, name), "utf8"))
+      .join("\n");
+    const guarded = new Set(
+      [...sources.matchAll(/requireCapability\("([a-zA-Z.]+)"\)/g)].map((match) => match[1]),
+    );
+
+    const unguarded = CAPABILITIES.map((capability) => capability.key).filter(
+      (key) => !guarded.has(key),
+    );
+    expect(new Set(unguarded)).toEqual(new Set(NOT_ROUTE_GUARDED.keys()));
+  });
+
+  it("does not excuse a capability that IS guarded", () => {
+    // The other direction: an entry left in the allow-list after the guard
+    // landed would quietly stop anybody noticing the next omission.
+    const routes = join(import.meta.dirname, "..", "routes");
+    const sources = readdirSync(routes)
+      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+      .map((name) => readFileSync(join(routes, name), "utf8"))
+      .join("\n");
+    for (const key of NOT_ROUTE_GUARDED.keys()) {
+      expect(sources).not.toContain(`requireCapability("${key}")`);
+    }
   });
 });
