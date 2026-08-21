@@ -785,4 +785,22 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "account.twoFactorOff": "Tha dearbhadh dà-cheum dheth a-nis.",
   "account.twoFactorFailed": "Cha deach am facal-faire sin a ghabhail.",
   "account.twoFactorBadCode": "Cha deach an còd sin a ghabhail.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Iuchraichean-inntrigidh",
+  "account.passkeysBody":
+    "Clàraich a-steach le do mheur-lorg, d' aghaidh no iuchair tèarainteachd. Cha ghabh iuchair-inntrigidh a ghoid le foill-iasgach: bidh am brabhsair a' dearbhadh na làraich mus cleachd e i.",
+  "account.passkeyName": "Thoir ainm dhan iuchair seo",
+  "account.passkeyAdd": "Cuir iuchair-inntrigidh ris",
+  "account.passkeyAdded": "Chaidh an iuchair-inntrigidh a chur ris.",
+  "account.passkeyFailed": "Cha b' urrainn dhuinn an iuchair sin a chur ris.",
+  "account.passkeyRemove": "Thoir air falbh",
+  "account.passkeyNone": "Chan eil iuchair-inntrigidh ann fhathast.",
+  "account.passkeySynced": "sioncronaichte",
+  "account.passkeyThisDevice": "an t-uidheam seo a-mhàin",
+  "account.passkeyUnnamed": "Iuchair gun ainm",
+  "account.passkeyOnlyOne":
+    "Seo an aon iuchair-inntrigidh a th' agad. Cuir tè eile ris air uidheam eile — thèid iuchair a tha air aon uidheam a-mhàin air chall còmhla ris.",
+  "auth.passkeySignIn": "Clàraich a-steach le iuchair-inntrigidh",
+  "auth.passkeyFailed": "Cha do chlàraich an iuchair sin a-steach thu.",
 };

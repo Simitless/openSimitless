@@ -766,4 +766,22 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "account.twoFactorOff": "Mae dilysu dau ffactor wedi'i ddiffodd bellach.",
   "account.twoFactorFailed": "Ni dderbyniwyd y cyfrinair hwnnw.",
   "account.twoFactorBadCode": "Ni dderbyniwyd y cod hwnnw.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Allweddi mynediad",
+  "account.passkeysBody":
+    "Mewngofnodwch gyda'ch olion bysedd, eich wyneb neu allwedd ddiogelwch. Ni ellir dwyn allwedd fynediad drwy we-rwydo: mae'r porwr yn gwirio'r wefan cyn ei defnyddio.",
+  "account.passkeyName": "Rhowch enw i'r allwedd hon",
+  "account.passkeyAdd": "Ychwanegu allwedd fynediad",
+  "account.passkeyAdded": "Allwedd fynediad wedi'i hychwanegu.",
+  "account.passkeyFailed": "Nid oedd modd ychwanegu'r allwedd honno.",
+  "account.passkeyRemove": "Tynnu",
+  "account.passkeyNone": "Dim allweddi mynediad eto.",
+  "account.passkeySynced": "wedi'i chydweddu",
+  "account.passkeyThisDevice": "y ddyfais hon yn unig",
+  "account.passkeyUnnamed": "Allwedd heb enw",
+  "account.passkeyOnlyOne":
+    "Dyma eich unig allwedd fynediad. Ychwanegwch un arall ar ddyfais wahanol — mae allwedd sy'n byw ar un ddyfais yn diflannu gyda hi.",
+  "auth.passkeySignIn": "Mewngofnodi gydag allwedd fynediad",
+  "auth.passkeyFailed": "Ni wnaeth yr allwedd honno eich mewngofnodi.",
 };

@@ -118,6 +118,44 @@ export const twoFactors = pgTable("two_factors", {
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
 });
 
+/**
+ * B56 — one row per enrolled passkey, several per account being the point:
+ * a laptop, a phone and a hardware key are three credentials, and losing one
+ * must not lose the account.
+ *
+ * `publicKey` is exactly that — public. Nothing here is a secret the way a
+ * TOTP seed is, because the private half never leaves the authenticator; what
+ * the rows are worth protecting for is that changing one would let somebody
+ * else's key sign in.
+ */
+export const passkeys = pgTable("passkeys", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("passkey")),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  // What the person called it, or what the browser suggested. Nullable
+  // because a credential is usable without a label, and a nameless key is
+  // better than a refused enrolment.
+  name: text("name"),
+  publicKey: text("public_key").notNull(),
+  credentialID: text("credential_id").notNull(),
+  // The authenticator's own signature counter. A counter that goes backwards
+  // is the documented signal of a cloned authenticator, which is why it is
+  // stored rather than merely received.
+  counter: integer("counter").notNull(),
+  deviceType: text("device_type").notNull(),
+  // Whether the credential is synced to the owner's cloud keychain. It
+  // decides whether losing the device loses the key, so it is worth showing.
+  backedUp: boolean("backed_up").notNull(),
+  transports: text("transports"),
+  // The authenticator *model*, not the device or the person. Privacy-first
+  // platforms send all zeroes, so this is a label hint and never an identity.
+  aaguid: text("aaguid"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const sessions = pgTable("sessions", {
   id: text("id")
     .primaryKey()
@@ -142,6 +180,12 @@ export const accounts = pgTable("accounts", {
     .references(() => users.id, { onDelete: "cascade" }),
   accountId: text("account_id").notNull(),
   providerId: text("provider_id").notNull(),
+  // Better Auth 1.7 keys an identity by (issuer, accountId) rather than by
+  // (providerId, accountId). The issuer is the OIDC one where a provider has
+  // a real one — Google's is `https://accounts.google.com` — and a synthetic
+  // `local:…` namespace otherwise, so a provider id can never collide with an
+  // internal method. Migration 0049 backfills it.
+  issuer: text("issuer").notNull(),
   accessToken: text("access_token"),
   refreshToken: text("refresh_token"),
   idToken: text("id_token"),

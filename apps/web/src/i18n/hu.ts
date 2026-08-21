@@ -767,4 +767,22 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "account.twoFactorOff": "A kétlépcsős azonosítás mostantól ki van kapcsolva.",
   "account.twoFactorFailed": "A jelszót nem fogadtuk el.",
   "account.twoFactorBadCode": "A kódot nem fogadtuk el.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Belépési kulcsok",
+  "account.passkeysBody":
+    "Jelentkezzen be ujjlenyomattal, arccal vagy biztonsági kulccsal. A belépési kulcsot nem lehet adathalászattal megszerezni: a böngésző ellenőrzi az oldalt, mielőtt használná.",
+  "account.passkeyName": "Adjon nevet ennek a kulcsnak",
+  "account.passkeyAdd": "Belépési kulcs hozzáadása",
+  "account.passkeyAdded": "Belépési kulcs hozzáadva.",
+  "account.passkeyFailed": "Ezt a belépési kulcsot nem sikerült hozzáadni.",
+  "account.passkeyRemove": "Eltávolítás",
+  "account.passkeyNone": "Még nincs belépési kulcs.",
+  "account.passkeySynced": "szinkronizált",
+  "account.passkeyThisDevice": "csak ezen az eszközön",
+  "account.passkeyUnnamed": "Névtelen belépési kulcs",
+  "account.passkeyOnlyOne":
+    "Ez az egyetlen belépési kulcsa. Vegyen fel egy másikat egy másik eszközön — az egyetlen eszközön élő kulcs elvész vele együtt.",
+  "auth.passkeySignIn": "Bejelentkezés belépési kulccsal",
+  "auth.passkeyFailed": "Ez a belépési kulcs nem jelentkeztette be.",
 };

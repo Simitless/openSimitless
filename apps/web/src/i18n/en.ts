@@ -767,6 +767,24 @@ export const en = {
   "account.twoFactorOff": "Two-factor authentication is now off.",
   "account.twoFactorFailed": "That password was not accepted.",
   "account.twoFactorBadCode": "That code was not accepted.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Passkeys",
+  "account.passkeysBody":
+    "Sign in with your fingerprint, your face or a security key. A passkey cannot be phished: the browser checks the site before it will use one.",
+  "account.passkeyName": "Name this passkey",
+  "account.passkeyAdd": "Add a passkey",
+  "account.passkeyAdded": "Passkey added.",
+  "account.passkeyFailed": "That passkey could not be added.",
+  "account.passkeyRemove": "Remove",
+  "account.passkeyNone": "No passkeys yet.",
+  "account.passkeySynced": "synced",
+  "account.passkeyThisDevice": "this device only",
+  "account.passkeyUnnamed": "Unnamed passkey",
+  "account.passkeyOnlyOne":
+    "This is your only passkey. Add a second on another device — a passkey that lives on one device is lost with it.",
+  "auth.passkeySignIn": "Sign in with a passkey",
+  "auth.passkeyFailed": "That passkey did not sign you in.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

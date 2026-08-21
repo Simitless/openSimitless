@@ -1022,7 +1022,12 @@ export const api = {
   /** B33 consent: what the signup form needs, before any session exists. */
   /** B6 — how this deployment signs makers in beyond email/password. */
   authMeta: () =>
-    request<{ sso: { name: string } | null; samlSso: { name: string } | null }>("/api/meta/auth"),
+    request<{
+      sso: { name: string } | null;
+      samlSso: { name: string } | null;
+      /** B56 — whether this deployment mounted the passkey routes at all. */
+      passkeys: boolean;
+    }>("/api/meta/auth"),
 
   termsMeta: () =>
     request<{

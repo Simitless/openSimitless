@@ -767,4 +767,22 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "account.twoFactorOff": "La autenticación en dos pasos ya está desactivada.",
   "account.twoFactorFailed": "Esa contraseña no se ha aceptado.",
   "account.twoFactorBadCode": "Ese código no se ha aceptado.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Claves de acceso",
+  "account.passkeysBody":
+    "Inicia sesión con tu huella, tu cara o una llave de seguridad. Una clave de acceso no se puede robar por phishing: el navegador comprueba el sitio antes de usarla.",
+  "account.passkeyName": "Ponle un nombre a esta clave",
+  "account.passkeyAdd": "Añadir una clave de acceso",
+  "account.passkeyAdded": "Clave de acceso añadida.",
+  "account.passkeyFailed": "No se ha podido añadir esa clave de acceso.",
+  "account.passkeyRemove": "Quitar",
+  "account.passkeyNone": "Aún no hay claves de acceso.",
+  "account.passkeySynced": "sincronizada",
+  "account.passkeyThisDevice": "solo en este dispositivo",
+  "account.passkeyUnnamed": "Clave sin nombre",
+  "account.passkeyOnlyOne":
+    "Es tu única clave de acceso. Añade otra en un segundo dispositivo: una clave que vive en un solo dispositivo se pierde con él.",
+  "auth.passkeySignIn": "Iniciar sesión con una clave de acceso",
+  "auth.passkeyFailed": "Esa clave de acceso no ha iniciado tu sesión.",
 };

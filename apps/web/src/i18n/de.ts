@@ -779,4 +779,22 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "account.twoFactorOff": "Die Zwei-Faktor-Authentifizierung ist jetzt deaktiviert.",
   "account.twoFactorFailed": "Dieses Passwort wurde nicht akzeptiert.",
   "account.twoFactorBadCode": "Dieser Code wurde nicht akzeptiert.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Passkeys",
+  "account.passkeysBody":
+    "Melden Sie sich mit Fingerabdruck, Gesicht oder einem Sicherheitsschlüssel an. Ein Passkey lässt sich nicht per Phishing stehlen: Der Browser prüft die Website, bevor er ihn verwendet.",
+  "account.passkeyName": "Diesem Passkey einen Namen geben",
+  "account.passkeyAdd": "Passkey hinzufügen",
+  "account.passkeyAdded": "Passkey hinzugefügt.",
+  "account.passkeyFailed": "Dieser Passkey konnte nicht hinzugefügt werden.",
+  "account.passkeyRemove": "Entfernen",
+  "account.passkeyNone": "Noch keine Passkeys.",
+  "account.passkeySynced": "synchronisiert",
+  "account.passkeyThisDevice": "nur auf diesem Gerät",
+  "account.passkeyUnnamed": "Passkey ohne Namen",
+  "account.passkeyOnlyOne":
+    "Das ist Ihr einziger Passkey. Legen Sie einen zweiten auf einem anderen Gerät an — ein Passkey, der nur auf einem Gerät liegt, geht mit ihm verloren.",
+  "auth.passkeySignIn": "Mit einem Passkey anmelden",
+  "auth.passkeyFailed": "Mit diesem Passkey konnten Sie nicht angemeldet werden.",
 };

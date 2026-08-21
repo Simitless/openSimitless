@@ -15,7 +15,7 @@ backups and scaling. Development setup lives in the root README.
 | `BETTER_AUTH_URL` | `http://localhost:3001` | Auth base URL — set to the public API origin in prod. |
 | `BETTER_AUTH_SECRET` | dev placeholder | Session/token signing secret. **Required in production** — the server refuses to boot with the dev default. It also encrypts stored TOTP secrets and recovery codes (B55), so rotating it locks every enrolled account out of its second factor: plan a rotation as "everyone re-enrols", not as a silent config change. |
 | `CREDENTIALS_SECRET` | falls back to `BETTER_AUTH_SECRET` | Encrypts stored workspace credentials (AES-256-GCM). **Set it explicitly**: if it is unset and you rotate `BETTER_AUTH_SECRET`, every stored credential becomes undecryptable. |
-| `WEB_URL` | `http://localhost:5173` | Public web app URL used in email links. |
+| `WEB_URL` | `http://localhost:5173` | Public web app URL used in email links. **B56:** passkeys are bound to this URL's domain, and are not offered at all unless it is https (or localhost) — WebAuthn is a secure-context API, so enrolling anywhere else mints credentials the browser later refuses. |
 | `SMTP_URL` | unset | `smtp://user:pass@host:587`; unset = emails logged only. Every send is recorded in `email_log`. |
 | `EMAIL_FROM` | `Simitless <no-reply@localhost>` | From header. |
 | `UPLOADS_DIR` | `./uploads` | Local file-storage root (when S3 is off). |

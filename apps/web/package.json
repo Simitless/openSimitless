@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@better-auth/passkey": "^1.7.1",
     "@simitless/app-views": "workspace:*",
     "@simitless/field-barcode": "workspace:*",
     "@simitless/field-boolean": "workspace:*",
@@ -61,7 +62,7 @@
     "@tanstack/react-query": "^5.75.0",
     "@tanstack/react-router": "^1.120.0",
     "@xyflow/react": "^12.11.2",
-    "better-auth": "^1.2.0",
+    "better-auth": "^1.7.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -70,10 +71,10 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",
+    "happy-dom": "^17.4.0",
     "tailwindcss": "^4.1.5",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
-    "vitest": "^3.1.0",
-    "happy-dom": "^17.4.0"
+    "vitest": "^3.1.0"
   }
 }

@@ -761,4 +761,22 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "account.twoFactorOff": "Tvåfaktorsautentisering är nu av.",
   "account.twoFactorFailed": "Lösenordet godtogs inte.",
   "account.twoFactorBadCode": "Koden godtogs inte.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Passnycklar",
+  "account.passkeysBody":
+    "Logga in med fingeravtryck, ansikte eller en säkerhetsnyckel. En passnyckel går inte att nätfiska: webbläsaren kontrollerar webbplatsen innan den används.",
+  "account.passkeyName": "Ge den här passnyckeln ett namn",
+  "account.passkeyAdd": "Lägg till en passnyckel",
+  "account.passkeyAdded": "Passnyckel tillagd.",
+  "account.passkeyFailed": "Den passnyckeln kunde inte läggas till.",
+  "account.passkeyRemove": "Ta bort",
+  "account.passkeyNone": "Inga passnycklar än.",
+  "account.passkeySynced": "synkroniserad",
+  "account.passkeyThisDevice": "bara den här enheten",
+  "account.passkeyUnnamed": "Passnyckel utan namn",
+  "account.passkeyOnlyOne":
+    "Det här är din enda passnyckel. Lägg till en till på en annan enhet — en passnyckel som bara finns på en enhet försvinner med den.",
+  "auth.passkeySignIn": "Logga in med en passnyckel",
+  "auth.passkeyFailed": "Den passnyckeln loggade inte in dig.",
 };

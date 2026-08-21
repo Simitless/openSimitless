@@ -10,6 +10,7 @@ import {
   revokeSession,
   sendVerificationEmail,
   signUp,
+  passkeyApi,
   twoFactorApi,
   updateUser,
   useSession,
@@ -625,8 +626,13 @@ function TwoFactorSection({ enabled }: { enabled: boolean }) {
       setError(result.error.message ?? t("account.twoFactorFailed"));
       return;
     }
-    setUri(result.data?.totpURI ?? null);
-    setCodes(result.data?.backupCodes ?? null);
+    // 1.7 answers with a tagged union, because a deployment can enrol a
+    // second factor by emailed code instead. This one is configured for TOTP
+    // and nothing else, so anything but `totp` means the server was
+    // reconfigured underneath this screen — show nothing rather than guess.
+    const enrolment = result.data?.method === "totp" ? result.data : null;
+    setUri(enrolment?.totpURI ?? null);
+    setCodes(enrolment?.backupCodes ?? null);
   }
 
   async function arm(event: React.FormEvent) {
@@ -756,6 +762,142 @@ function TwoFactorSection({ enabled }: { enabled: boolean }) {
       )}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       {notice && <p className="mt-2 text-sm text-green-700">{notice}</p>}
+    </section>
+  );
+}
+
+/**
+ * B56 — passkeys: the credentials this account can sign in with.
+ *
+ * Several rows, not a switch. A passkey lives in one authenticator — a
+ * laptop's secure enclave, a phone, a USB key — so "do you have a passkey" is
+ * the wrong question and "which devices can open this account" is the right
+ * one. Somebody with exactly one, on a phone they then drop in a canal, has
+ * an account they can only reach by password reset; the list makes that
+ * visible instead of leaving it to be discovered.
+ *
+ * Nothing here asks for the password, unlike the two-factor section above.
+ * Enrolling already demands the authenticator's own user verification, and
+ * deleting one leaves every other way in untouched.
+ */
+function PasskeysSection() {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["me", "passkeys"] });
+  const passkeys = useQuery({
+    queryKey: ["me", "passkeys"],
+    queryFn: async () => {
+      const result = await passkeyApi.listUserPasskeys();
+      if (result.error) throw new Error(result.error.message ?? "could not load passkeys");
+      return result.data ?? [];
+    },
+  });
+
+  const add = useMutation({
+    mutationFn: async () => {
+      setError("");
+      setNotice("");
+      // The browser runs the ceremony; a cancelled prompt comes back as an
+      // error rather than a throw, and is not worth shouting about — the
+      // person just changed their mind.
+      const result = await passkeyApi.addPasskey({ name: name.trim() || undefined });
+      if (result.error) throw new Error(result.error.message ?? t("account.passkeyFailed"));
+    },
+    onSuccess: () => {
+      setName("");
+      setNotice(t("account.passkeyAdded"));
+      invalidate();
+    },
+    onError: (cause: Error) => setError(cause.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => passkeyApi.deletePasskey({ id }),
+    onSuccess: invalidate,
+  });
+
+  const rows = passkeys.data ?? [];
+  return (
+    <section className="mt-6 rounded-lg border p-4" data-testid="passkeys-section">
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        {t("account.passkeys")}
+      </h3>
+      <p className="mb-3 max-w-lg text-sm text-gray-600">{t("account.passkeysBody")}</p>
+
+      <ul className="mb-3 divide-y text-sm" data-testid="passkey-list">
+        {rows.map((row) => (
+          <li key={row.id} className="flex items-center justify-between gap-2 py-2">
+            <span>
+              {row.name || t("account.passkeyUnnamed")}
+              {/* Synced or not is the fact that decides whether losing the
+                  device loses the key, so it is the one badge worth the room. */}
+              <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                {row.backedUp ? t("account.passkeySynced") : t("account.passkeyThisDevice")}
+              </span>
+              <span className="ml-2 text-xs text-gray-400">
+                {new Date(row.createdAt).toLocaleDateString()}
+              </span>
+            </span>
+            <button
+              className="text-red-500 hover:underline disabled:opacity-50"
+              type="button"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate(row.id)}
+              data-testid={`passkey-remove-${row.id}`}
+            >
+              {t("account.passkeyRemove")}
+            </button>
+          </li>
+        ))}
+        {rows.length === 0 && (
+          <li className="py-2 text-gray-400" data-testid="passkey-none">
+            {t("account.passkeyNone")}
+          </li>
+        )}
+      </ul>
+
+      {/* One passkey is a single point of failure, and the moment to say so is
+          while somebody is looking at their list of one — not in a help page
+          they will read after losing the device. */}
+      {rows.length === 1 && (
+        <p className="mb-3 max-w-lg text-xs text-amber-700" data-testid="passkey-only-one">
+          {t("account.passkeyOnlyOne")}
+        </p>
+      )}
+
+      <form
+        className="flex max-w-sm flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          add.mutate();
+        }}
+      >
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          placeholder={t("account.passkeyName")}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          data-testid="passkey-name"
+        />
+        <button
+          className="self-start rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+          disabled={add.isPending}
+          type="submit"
+          data-testid="passkey-add"
+        >
+          {t("account.passkeyAdd")}
+        </button>
+      </form>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {notice && (
+        <p className="mt-2 text-sm text-green-700" data-testid="passkey-notice">
+          {notice}
+        </p>
+      )}
     </section>
   );
 }
@@ -1042,6 +1184,8 @@ export default function AccountPage() {
           }
         />
       )}
+
+      {!isAnonymous && <PasskeysSection />}
 
       <SessionsSection currentToken={session.data?.session.token} />
 
