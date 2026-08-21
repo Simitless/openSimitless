@@ -761,4 +761,22 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "account.twoFactorOff": "Twa-factor authentication is aff nou.",
   "account.twoFactorFailed": "That passwird wisnae accepit.",
   "account.twoFactorBadCode": "That code wisnae accepit.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Passkeys",
+  "account.passkeysBody":
+    "Sign in wi yer fingerprent, yer face or a security key. A passkey canna be phished: the brouser checks the site afore it'll uise ane.",
+  "account.passkeyName": "Gie this passkey a name",
+  "account.passkeyAdd": "Add a passkey",
+  "account.passkeyAdded": "Passkey addit.",
+  "account.passkeyFailed": "That passkey couldna be addit.",
+  "account.passkeyRemove": "Tak awa",
+  "account.passkeyNone": "Nae passkeys yet.",
+  "account.passkeySynced": "synced",
+  "account.passkeyThisDevice": "this device anerly",
+  "account.passkeyUnnamed": "Unnamed passkey",
+  "account.passkeyOnlyOne":
+    "This is yer ae passkey. Add anither on a different device — a passkey that bides on the ae device is tint wi it.",
+  "auth.passkeySignIn": "Sign in wi a passkey",
+  "auth.passkeyFailed": "That passkey didna sign ye in.",
 };

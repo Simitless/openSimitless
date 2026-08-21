@@ -34,11 +34,15 @@ test("the deployment advertises its IdP, unauthenticated", async ({ request }) =
   // appearing unannounced is a button appearing unannounced. B6 P3 added
   // `samlSso` beside it — two fields rather than one, because the buttons
   // they draw are not the same gesture (OIDC goes through the client's
-  // `signIn.oauth2`; SAML is a plain link, since the browser must leave with
-  // a GET). `saml-signin.spec.ts` asserts the SAML half.
+  // `signIn.social`; SAML is a plain link, since the browser must leave with
+  // a GET). `saml-signin.spec.ts` asserts the SAML half. B56 added `passkeys`,
+  // which is a capability rather than a provider: whether this deployment
+  // mounted the WebAuthn routes at all, which the browser cannot infer from
+  // its own support. Updating this list is the announcement.
   expect(await response.json()).toEqual({
     sso: { name: "Acme SSO" },
     samlSso: { name: "Acme SAML" },
+    passkeys: true,
   });
 });
 

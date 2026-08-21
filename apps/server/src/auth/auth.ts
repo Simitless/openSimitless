@@ -1,3 +1,4 @@
+import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { anonymous, genericOAuth, magicLink, twoFactor } from "better-auth/plugins";
@@ -8,6 +9,7 @@ import { controlDb } from "../db/control";
 import { configuredOidcProvider } from "./oidcProvider";
 import { samlPlugin } from "./samlPlugin";
 import { configuredSamlProvider } from "./samlProvider";
+import { relyingPartyOf } from "./passkeyRelyingParty";
 import { configuredSocialProviders, type OAuthCredentials } from "./socialProviders";
 
 /**
@@ -26,7 +28,7 @@ export function portalSocialProviders(): string[] {
 
 /**
  * B6 — the deployment's own IdP for MAKER sign-in, or null. The provider id
- * is what the client passes to `signIn.oauth2`; the name is what the button
+ * is what the client passes to `signIn.social`; the name is what the button
  * says. Resolved once at boot, like the social providers: an auth config is
  * not a thing to rebuild per request.
  */
@@ -46,7 +48,7 @@ const samlProvider = configuredSamlProvider(env as unknown as Record<string, str
  * What the sign-in form should advertise — read by `/api/meta/auth`.
  *
  * Two shapes rather than one, because the button they draw differs: OIDC's
- * goes through the client's `signIn.oauth2`, while SAML's is a plain link to
+ * goes through the client's `signIn.social`, while SAML's is a plain link to
  * a redirect endpoint (the browser must leave with a GET, and there is no
  * client method for that).
  */
@@ -56,6 +58,18 @@ export function configuredSso(): { name: string } | null {
 
 export function configuredSamlSso(): { name: string } | null {
   return samlProvider ? { name: samlProvider.name } : null;
+}
+
+/**
+ * B56 — the domain passkeys are bound to, or null where WebAuthn cannot work.
+ * Resolved once at boot, like the federation providers above, so a deployment
+ * that cannot host passkeys simply does not mount their routes.
+ */
+const passkeyRelyingParty = relyingPartyOf(env.WEB_URL);
+
+/** Whether this deployment can offer passkeys — read by `/api/meta/auth`. */
+export function passkeysAvailable(): boolean {
+  return passkeyRelyingParty !== null;
 }
 
 export const auth = betterAuth({
@@ -148,6 +162,33 @@ export const auth = betterAuth({
       // rather than a second password people keep in a note.
       backupCodeOptions: { amount: 10, length: 10 },
     }),
+    /**
+     * B56 — passkeys, and the only credential here that cannot be phished.
+     *
+     * A TOTP can be read aloud to somebody on the phone claiming to be
+     * support; a passkey cannot, because the browser checks the domain before
+     * it will use the key at all. That check is `rpID`, which is why it is
+     * derived from where the web app actually lives rather than from the API's
+     * own origin — in development those are different ports, and in a split
+     * deployment different hosts.
+     *
+     * Absent rather than misconfigured when `WEB_URL` is not an https origin
+     * (or localhost): WebAuthn is a secure-context API, so enrolling there
+     * would mint credentials the browser later refuses to use — a failure that
+     * surfaces at sign-in, long after somebody believed they were protected.
+     */
+    ...(passkeyRelyingParty
+      ? [
+          passkey({
+            ...passkeyRelyingParty,
+            rpName: "Simitless",
+            // No `authenticatorSelection`: demanding a platform authenticator
+            // would refuse hardware keys, and demanding user verification
+            // would refuse the older ones. The point is to accept whatever
+            // the person already carries.
+          }),
+        ]
+      : []),
   ],
   /**
    * B28 (M48 P3) — OAuth sign-in, offered to **portal end-users**.
@@ -240,6 +281,7 @@ export const auth = betterAuth({
       accounts: controlSchema.accounts,
       verifications: controlSchema.verifications,
       twoFactors: controlSchema.twoFactors,
+      passkeys: controlSchema.passkeys,
     },
   }),
   advanced: {
@@ -257,7 +299,9 @@ export const auth = betterAuth({
                   ? "verification"
                   : model === "twoFactor"
                     ? "twoFactor"
-                    : "opaque";
+                    : model === "passkey"
+                      ? "passkey"
+                      : "opaque";
         return newId(entity);
       },
     },

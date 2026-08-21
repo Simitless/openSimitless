@@ -62,11 +62,17 @@ export default async function metaRoutes(app: FastifyInstance) {
    * nothing per-account.
    */
   app.get("/meta/auth", async () => {
-    const { configuredSso, configuredSamlSso } = await import("../auth/auth");
+    const { configuredSso, configuredSamlSso, passkeysAvailable } = await import("../auth/auth");
     // Two independent fields rather than one "sso": the buttons they draw are
-    // not the same gesture. OIDC goes through the client's `signIn.oauth2`;
+    // not the same gesture. OIDC goes through the client's `signIn.social`;
     // SAML is a plain link, because the browser has to leave with a GET.
-    return { sso: configuredSso(), samlSso: configuredSamlSso() };
+    // B56's `passkeys` is a third: whether this deployment mounted the routes
+    // at all, which the browser cannot infer from its own WebAuthn support.
+    return {
+      sso: configuredSso(),
+      samlSso: configuredSamlSso(),
+      passkeys: passkeysAvailable(),
+    };
   });
 
   /**

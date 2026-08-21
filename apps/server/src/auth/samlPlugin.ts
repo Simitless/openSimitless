@@ -216,14 +216,26 @@ export function samlPlugin(provider: SamlProvider, baseUrl: string): BetterAuthP
           const adapter = ctx.context.internalAdapter;
           let user = await adapter.findUserByEmail(email).then((found) => found?.user);
           if (!user) {
-            const created = await adapter.createUser({
-              email,
-              // The directory is the authority on the name too, when it says
-              // one; the address is a serviceable fallback and better than
-              // an empty string in every colleague picker.
-              name: String((provider.emailAttribute && extract.attributes?.displayName) || email),
-              emailVerified: true,
-            });
+            const created = await adapter.createUser(
+              {
+                email,
+                // The directory is the authority on the name too, when it says
+                // one; the address is a serviceable fallback and better than
+                // an empty string in every colleague picker.
+                name: String((provider.emailAttribute && extract.attributes?.displayName) || email),
+                emailVerified: true,
+              },
+              // Better Auth 1.7 asks every caller where a user came from, so a
+              // deployment's `validateUserInfo` gate can refuse one route and
+              // allow another. Naming the provider and handing over the raw
+              // assertion attributes is what makes "only this IdP, and only
+              // these claims" expressible; withholding them would silently
+              // narrow what a self-host can decide.
+              {
+                method: "sso-saml",
+                sso: { providerId: provider.issuer, profile: extract.attributes ?? {} },
+              },
+            );
             user = created;
           } else if (!user.emailVerified) {
             // Same claim OIDC's `trustedProviders` makes: an IdP that has just

@@ -762,4 +762,22 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "account.twoFactorOff": "Tofaktorautentisering er nå av.",
   "account.twoFactorFailed": "Passordet ble ikke godtatt.",
   "account.twoFactorBadCode": "Koden ble ikke godtatt.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Passnøkler",
+  "account.passkeysBody":
+    "Logg inn med fingeravtrykk, ansikt eller en sikkerhetsnøkkel. En passnøkkel kan ikke phishes: nettleseren sjekker nettstedet før den brukes.",
+  "account.passkeyName": "Gi denne passnøkkelen et navn",
+  "account.passkeyAdd": "Legg til en passnøkkel",
+  "account.passkeyAdded": "Passnøkkel lagt til.",
+  "account.passkeyFailed": "Denne passnøkkelen kunne ikke legges til.",
+  "account.passkeyRemove": "Fjern",
+  "account.passkeyNone": "Ingen passnøkler ennå.",
+  "account.passkeySynced": "synkronisert",
+  "account.passkeyThisDevice": "bare denne enheten",
+  "account.passkeyUnnamed": "Passnøkkel uten navn",
+  "account.passkeyOnlyOne":
+    "Dette er din eneste passnøkkel. Legg til en til på en annen enhet — en passnøkkel som bare finnes på én enhet, forsvinner med den.",
+  "auth.passkeySignIn": "Logg inn med en passnøkkel",
+  "auth.passkeyFailed": "Den passnøkkelen logget deg ikke inn.",
 };

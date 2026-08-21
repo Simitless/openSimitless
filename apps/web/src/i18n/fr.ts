@@ -790,4 +790,22 @@ export const fr: Record<TranslationKey, string> = {
   "account.twoFactorOff": "L'authentification à deux facteurs est maintenant désactivée.",
   "account.twoFactorFailed": "Ce mot de passe n'a pas été accepté.",
   "account.twoFactorBadCode": "Ce code n'a pas été accepté.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Clés d'accès",
+  "account.passkeysBody":
+    "Connectez-vous avec votre empreinte, votre visage ou une clé de sécurité. Une clé d'accès ne peut pas être hameçonnée : le navigateur vérifie le site avant de l'utiliser.",
+  "account.passkeyName": "Nommer cette clé d'accès",
+  "account.passkeyAdd": "Ajouter une clé d'accès",
+  "account.passkeyAdded": "Clé d'accès ajoutée.",
+  "account.passkeyFailed": "Cette clé d'accès n'a pas pu être ajoutée.",
+  "account.passkeyRemove": "Retirer",
+  "account.passkeyNone": "Aucune clé d'accès pour le moment.",
+  "account.passkeySynced": "synchronisée",
+  "account.passkeyThisDevice": "cet appareil uniquement",
+  "account.passkeyUnnamed": "Clé d'accès sans nom",
+  "account.passkeyOnlyOne":
+    "C'est votre seule clé d'accès. Ajoutez-en une seconde sur un autre appareil : une clé qui ne vit que sur un appareil disparaît avec lui.",
+  "auth.passkeySignIn": "Se connecter avec une clé d'accès",
+  "auth.passkeyFailed": "Cette clé d'accès ne vous a pas connecté.",
 };

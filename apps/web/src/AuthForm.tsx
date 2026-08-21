@@ -1,7 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { api } from "./api";
-import { authClient, requestPasswordReset, signIn, signUp, twoFactorApi } from "./auth-client";
+import {
+  authClient,
+  requestPasswordReset,
+  signIn,
+  signInPasskey,
+  signUp,
+  twoFactorApi,
+} from "./auth-client";
 import { useT } from "./i18n";
 
 /**
@@ -80,6 +87,17 @@ export default function AuthForm({
   const authMeta = useQuery({ queryKey: ["auth-meta"], queryFn: api.authMeta });
   const sso = authMeta.data?.sso ?? null;
   const samlSso = authMeta.data?.samlSso ?? null;
+  /**
+   * B56 — the passkey button needs two yeses, and they answer different
+   * questions. The deployment says whether it mounted the routes at all
+   * (`WEB_URL` has to be a secure origin for WebAuthn to work); the browser
+   * says whether it can run the ceremony. Offering the button on either one
+   * alone produces a button that fails, which is worse than no button.
+   */
+  const passkeysOffered =
+    (authMeta.data?.passkeys ?? false) &&
+    typeof window !== "undefined" &&
+    typeof window.PublicKeyCredential !== "undefined";
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -332,7 +350,10 @@ export default function AuthForm({
             // The IdP redirects back here; Better Auth finishes the exchange
             // and useSession() picks the session up on return.
             void authClient.signIn
-              .oauth2({ providerId: "oidc", callbackURL: `${window.location.origin}/` })
+              // `social`, not `oauth2`: 1.7 registers generic providers with
+              // the core social flow instead of giving them an endpoint of
+              // their own. Same provider id, same round trip.
+              .social({ provider: "oidc", callbackURL: `${window.location.origin}/` })
               .then((result) => {
                 if (result.error) {
                   setPending(false);
@@ -342,6 +363,37 @@ export default function AuthForm({
           }}
         >
           {t("auth.continueWithSso", { name: sso.name })}
+        </button>
+      )}
+
+      {/* B56 — a passkey needs no address typed first: the authenticator
+          knows which accounts it holds for this site, so the browser can offer
+          them and the sign-in resolves to one. That is why this sits outside
+          the form rather than beside the password field. */}
+      {passkeysOffered && mode === "signin" && (
+        <button
+          className="mt-3 w-full rounded-lg border px-4 py-2 disabled:opacity-50"
+          type="button"
+          disabled={pending}
+          data-testid="passkey-signin"
+          onClick={() => {
+            setError(null);
+            setPending(true);
+            void signInPasskey().then((result) => {
+              setPending(false);
+              // A cancelled prompt is an error here too, and saying "that
+              // passkey did not sign you in" to somebody who pressed Escape
+              // would be a lie about what happened. Better Auth marks the
+              // cancellation with its own code, so it can be left silent.
+              const cancelled =
+                result.error && "code" in result.error && result.error.code === "AUTH_CANCELLED";
+              if (result.error && !cancelled) {
+                setError(result.error.message ?? t("auth.passkeyFailed"));
+              }
+            });
+          }}
+        >
+          {t("auth.passkeySignIn")}
         </button>
       )}
 

@@ -761,4 +761,22 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "account.twoFactorOff": "Kaksivaiheinen tunnistautuminen on nyt poissa käytöstä.",
   "account.twoFactorFailed": "Salasanaa ei hyväksytty.",
   "account.twoFactorBadCode": "Koodia ei hyväksytty.",
+
+  // B56 passkeys: the account section that manages enrolled credentials, and the sign-in button.
+  "account.passkeys": "Avainkoodit",
+  "account.passkeysBody":
+    "Kirjaudu sormenjäljellä, kasvoilla tai suojausavaimella. Avainkoodia ei voi kalastella: selain tarkistaa sivuston ennen kuin käyttää sitä.",
+  "account.passkeyName": "Anna tälle avainkoodille nimi",
+  "account.passkeyAdd": "Lisää avainkoodi",
+  "account.passkeyAdded": "Avainkoodi lisätty.",
+  "account.passkeyFailed": "Avainkoodia ei voitu lisätä.",
+  "account.passkeyRemove": "Poista",
+  "account.passkeyNone": "Ei vielä avainkoodeja.",
+  "account.passkeySynced": "synkronoitu",
+  "account.passkeyThisDevice": "vain tällä laitteella",
+  "account.passkeyUnnamed": "Nimetön avainkoodi",
+  "account.passkeyOnlyOne":
+    "Tämä on ainoa avainkoodisi. Lisää toinen toiselle laitteelle — yhdellä laitteella oleva avainkoodi katoaa sen mukana.",
+  "auth.passkeySignIn": "Kirjaudu avainkoodilla",
+  "auth.passkeyFailed": "Avainkoodi ei kirjannut sinua sisään.",
 };

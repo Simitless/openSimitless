@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B56 | **Passkeys** (WebAuthn), and the Better Auth 1.7 upgrade they required | ✅ | section below — the second half of B55's answer to a stolen password, and the only credential the platform has that cannot be phished at all. `@better-auth/passkey` never shipped a 1.6-compatible release, so this carries the 1.6 → 1.7 upgrade with it: one required schema addition (`accounts.issuer`, backfilled), `genericOAuthClient` folded into `signIn.social`, and a provisioning source now named at every `createUser` |
 | B55 | **A second factor for maker accounts** (TOTP + recovery codes) | ✅ | section below — the platform had SSO, SCIM and SAML for the deployments that have a directory, and for everybody else a password was the whole of the account. TOTP enrolment with ten single-use recovery codes, an arming step that is separate from enrolment, a per-account failure budget, and a sign-in challenge that survives its own arrival — the session refetch the sign-in triggers used to unmount the form holding it. First of the sign-in-security run: passkeys, step-up on bulk export, and unusual-connection detection follow |
 | B54 | **Presence that says where** (#12's last line, and the caret that would not) | ✅ | section below — the stack knew *who* was on a record and B44's 🔒 chips knew *which fields were held*, at opposite ends of a long form. The locks now read back as the stack's own labels — "Ana (in Notes)", "Bob (reading)", with a dot on the avatars of the people actually typing. The literal backlog line, cursor-level presence outside rich text, is **refused rather than deferred**: outside a concurrent document B44 has already made the field read-only for whoever would see the caret, so it would mark a spot nobody can type in |
 | B53 | **The screens fit on a phone** | ✅ | section below — a 390-wide walk over both halves of the product found the records screen scrolling **463px sideways**, which put "New entry" off-screen and opened the schema panel into dead space; three flex rows that could not shrink (the records toolbar, the breadcrumb trail, the app header's title) plus the marketing header on every public page. `mobile-fit.spec.ts` is the guard, and it asserts the data table still scrolls inside its own box |
@@ -2396,6 +2397,73 @@ Deliberately not yet: cursor-level presence outside rich text. (Presence on
 the record screen was the other one — see B50, below.) **Both are now
 settled: B50 built the record screen, and B54 refused the caret and built
 what the line was reaching for instead.**
+
+## B56 — Passkeys, and the upgrade they came with ✅ shipped (2026-08-21)
+
+B55 made a stolen password insufficient. It did not make one **unstealable**,
+and that is the gap passkeys close: a TOTP can be read aloud to somebody on
+the phone claiming to be support, and a passkey cannot, because the browser
+checks the domain before it will use the key at all. A convincing lookalike
+site gets nothing, without the person having to notice anything.
+
+**The relying-party id is derived, not configured.** WebAuthn binds a
+credential to a domain and refuses to release it to any other; that domain has
+to be where people actually browse, which is the web app and not the API's own
+origin (a different port in development, sometimes a different host in
+production). `relyingPartyOf(WEB_URL)` is the whole of it, and it returns
+`null` — mounting no routes at all — where `WEB_URL` is not https or localhost.
+That refusal is the interesting half: WebAuthn is a secure-context API, so
+enrolling over plain http mints credentials the browser later declines to use,
+and the failure surfaces at sign-in, long after somebody believed they were
+protected. `/api/meta/auth` reports availability so the button never renders
+where it could only fail.
+
+**Several passkeys per account is the design, not an edge case.** One key
+lives in one authenticator. An account with a single passkey on a single phone
+is one dropped phone from a password reset, so the account page says so while
+you are looking at your list of one, rather than in a help page you read
+afterwards.
+
+### The upgrade this dragged in
+
+`@better-auth/passkey` went 1.5 → 1.7 with no 1.6 release, so passkeys were
+not reachable from Better Auth 1.6.23 at all. Three things broke, all fixed
+here:
+
+- **`accounts.issuer` is new and required.** 1.7 keys an identity by
+  `(issuer, accountId)` where 1.6 used `(providerId, accountId)`. Migration
+  0049 backfills Better Auth's own values — `local:credential` for passwords,
+  the real `https://accounts.google.com` for Google, the synthetic
+  `local:oauth:<id>` for the rest. **One case it cannot get right**: a
+  deployment using the generic OIDC provider stored no issuer before now, and
+  1.7 keys those by the IdP's *discovered* issuer URL, which no existing row
+  records. Those accounts relink on their owner's next sign-in (trusted
+  provider, verified email) and leave one superseded row behind. Nobody is
+  locked out; a deployment with no OIDC configured is untouched.
+- **`genericOAuthClient` is gone**, and with it `signIn.oauth2`. 1.7 registers
+  generic providers with the core social flow, so B6's own-IdP button is now
+  `signIn.social({ provider: "oidc" })`. Same provider id, same round trip, one
+  fewer client plugin.
+- **`internalAdapter.createUser` now names a provisioning source**, so a
+  deployment's `validateUserInfo` gate can refuse one route and allow another.
+  The SAML plugin hands over `sso-saml` plus the raw assertion attributes —
+  withholding them would silently narrow what a self-host can decide.
+
+### What the test actually proves
+
+`passkeys.spec.ts` drives Chromium's virtual authenticator, which is a real
+implementation of the authenticator side rather than a stub of ours: the
+origin check runs, a real assertion is signed, and `@simplewebauthn/server`
+verifies it. A mocked `navigator.credentials` would prove the buttons call
+something and prove nothing about whether the stored key can ever sign in.
+The credential is created as *discoverable*, because the sign-in button asks
+for no email — the authenticator has to volunteer which accounts it holds for
+this site.
+
+**Still to come in the sign-in-security run**: step-up verification in front
+of bulk export and backups; device recognition with a notification to the
+account owner; and unusual-connection detection over a GeoIP lookup that is
+off by default and can be self-hosted or external.
 
 ## B55 — A second factor for maker accounts ✅ shipped (2026-08-21)
 

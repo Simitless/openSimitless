@@ -30,6 +30,7 @@ export const ID_PREFIXES = {
   verification: "ver",
   userEmail: "uem",
   twoFactor: "tfa",
+  passkey: "pky",
   workspace: "ws",
   customRole: "rol",
   orphanObject: "orp",
