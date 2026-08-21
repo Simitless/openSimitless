@@ -2628,6 +2628,44 @@ Redis), and inline cells release on commit rather than on PATCH
 acknowledgement — a ~100ms advisory window the per-field server merge
 makes harmless.
 
+## Docs sweep — the numbers, not the prose (2026-08-16)
+
+A pass over every doc against the source, prompted by finding a stale gap
+list in this file that nearly had two shipped features rebuilt.
+
+**What was wrong: only counts.** Six of them, across six files —
+
+| Claim | Said | Actually |
+| --- | --- | --- |
+| plugins | 53 | 54 |
+| view kinds | 23 | 24 |
+| graph types | 10 | 13 |
+| capabilities | 18 | 28 |
+| formula functions | 279 | 286 |
+
+The last is the telling one: `FORMULA-FUNCTIONS.md` opened by saying 279 and
+closed by saying 286, in the file whose entire subject is that list. Nobody
+recounts 286 names while reading, which is exactly why the number rots — and
+why it now has a test rather than a proofreader. `apps/web/src/docs.test.ts`
+reads the registries and fails on any current-state doc whose numbers
+disagree, the same shape as `config.test.ts` for `.env.example`.
+
+**What was right, and is worth knowing:**
+
+- **352 file citations, none broken.** Every `path/to/file.ts` the docs name
+  exists — the failure mode CLAUDE.md warns about (a B15 citation naming a
+  file that never existed) is not a live problem.
+- **25 internal doc links, none broken.**
+- **This file's index is complete**: every `## M…`/`## B…` section has a row
+  in "At a glance". The file is long, but it is not unnavigable, and the
+  instinct to reorganise it was wrong — the sections are the reasoning, and
+  moving them would cost history to buy tidiness.
+
+Scanning is limited to docs that describe the platform *now*. `PARITY-AUDIT.md`
+is dated and superseded; `DESIGN-*.md` quote measurements from the analysis
+that produced them; the milestone sections here record what was true when each
+shipped. Updating those numbers would falsify a record rather than fix a fact.
+
 ## Pre-launch fresh-eyes sweep ✅ first pass (2026-08-13)
 
 Walking the product as somebody meeting it, rather than as somebody who

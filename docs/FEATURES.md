@@ -34,7 +34,7 @@ whole suite runs on every push (GitHub Actions).
 | Invitations | email invite w/ token + TTL, accept/revoke, roles. The link names the workspace and role **before** there is an account — a public read of the token (the same capability posture as a share) with the sign-up card under it, since a new colleague's first click is always signed out; used / declined / expired each give their own advice, and a token that does not resolve gives none | Unit `email.test.ts`, `invitations.test.ts` · e2e `invite-link.spec.ts` (signed-out invitee signs up and accepts on the one page) · Live #8 |
 | Per-field ACL (fieldLocker) | `config.acl.read/write`; scrubbed reads, rejected writes on every path | Unit `acl.test.ts` · Live #22 |
 | Data-plane routing | per-workspace Postgres via `workspace_databases` ("bring your own DB") | Live (all) |
-| Named custom roles (M56) | a base role + **additive** capability grants; 18 capabilities across workspace/app/data scopes, privilege-escalation guarded | Unit `capabilities.test.ts` · e2e `authorization.spec.ts` |
+| Named custom roles (M56) | a base role + **additive** capability grants; 28 capabilities across workspace/app/data scopes, privilege-escalation guarded | Unit `capabilities.test.ts` · e2e `authorization.spec.ts` |
 | Type-level ACL & row-level security | per-type read/write floors; "members see/edit only their own records" (M53c/M55). All three read controls are resolved once by `entryReadAccess` and honoured by every surface that reads records — **aggregations included**: a chart may not name a field its viewer may not read (an ACL cannot be *scrubbed* out of a `max()` or a group key, so naming one is refused), and the effective ACL is used, so a calculation cannot launder a restricted column into a summary | Unit `acl.test.ts` · e2e `authorization.spec.ts`, `stats-acl.spec.ts`, `formula-acl.spec.ts` |
 | Join requests | ask to join a workspace, approve/reject | Live #26 |
 | Scheduled backups & one-click restore | nightly per-workspace snapshots (definitions + entries + files manifest) to S3 or disk, daily/weekly rotation, "back up now", download, **restore as a new app** with full id remap | Unit `backups.test.ts` · e2e `backups.spec.ts` |
@@ -123,7 +123,7 @@ components in the OpenAPI document —
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
-| Formula evaluator | safe Pratt parser (no eval), **279 functions + 7 special forms**, grouped catalogue (math/text/dates/finance/encoding/rollups) | Unit `evaluator.test.ts`, `catalog.test.ts`, `registry.test.ts` |
+| Formula evaluator | safe Pratt parser (no eval), **286 functions + 7 special forms**, grouped catalogue (math/text/dates/finance/encoding/rollups) | Unit `evaluator.test.ts`, `catalog.test.ts`, `registry.test.ts` |
 | Formula storage & trace | canonicalised AST stored, not raw text; per-value trace explains a result | e2e `formula-storage.spec.ts`, `formula-trace.spec.ts` |
 | Calculation modes | on-write / on-read / manual recompute per field | e2e `calc-modes.spec.ts` |
 | Plugin-contributed functions | a field plugin can register formula functions (`registerFormulaFunctions`) | Unit `registry.test.ts` |
@@ -132,7 +132,7 @@ components in the OpenAPI document —
 | Sentiment | `sentiment()`/`sentimentlabel()`, EN+FR lexicon, negators | Unit `evaluator.test.ts` |
 | Dependency recompute | transitive, 3 hops, cycle-safe, row-capped | Live #25 |
 
-## 7. Views & perspectives (M4, M12, M13) — 23 view kinds
+## 7. Views & perspectives (M4, M12, M13) — 24 view kinds
 
 table (built-in), cards, kanban, kanbanlist, calendar (recurrence-aware),
 agenda (recurrence-aware), list families, gallery families, tableh, media

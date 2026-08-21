@@ -23,9 +23,9 @@ as core) · ⬜ not ported yet · 🔒 stays closed-source (pro repo) ·
 | `data/input/client/objects/*` (24 display renderers, `canBeMain` gated) | Table/cards/kanban/map/tree/… views | 23 ViewPlugins + built-in table | ✅ |
 | `titledData` → `overrideTypeSettings` dropdown | Per-type display switcher (transient override, eligibility-gated) | View dropdown in `EntriesArea` (M43b) + `ViewPlugin.requires`/`isViewEligible` gating + per-type `config.defaultView` (M43 item 8); `noViewSwitch` shipped with B15's chrome toggles | ✅ |
 | `app/client/views/*` + `viewsSettings.js` (10 app main views: lists, sun, mobile, data, type, dash, puzzle, tab, accordion, buttons) | The app's landing arrangement | `@simitless/app-views` — all 10 kinds on the `AppViewPlugin` SDK; `applications.main_view` stores the choice (M44 P3, #48) | ✅ |
-| `data/graph/` (6 d3 chart kinds, wizard editor) + `data/dash/` (grid of graphs) | Graphs & dashboards | Dashboards + stat/graph widgets on ECharts, 10 graph types (M40) ➕ types, ➖ wizard | 🧩 M44 P2 `WidgetPlugin` |
+| `data/graph/` (6 d3 chart kinds, wizard editor) + `data/dash/` (grid of graphs) | Graphs & dashboards | Dashboards + stat/graph widgets on ECharts, 13 graph types (M40) ➕ types, ➖ wizard | 🧩 M44 P2 `WidgetPlugin` |
 | `data/perspective/` | Saved searches ("perspectives") + drawer | Perspectives + sharing (M4/M15) | ⚙️ (views inside are plugins) |
-| `data/calculation/` (editor, inventory, calcHistory, server process) | Computed fields | `field-calculation` plugin, 279 functions + 7 special forms, transitive recompute ➕ | ✅ |
+| `data/calculation/` (editor, inventory, calcHistory, server process) | Computed fields | `field-calculation` plugin, 286 functions + 7 special forms, transitive recompute ➕ | ✅ |
 | `data/import/` (CSV wizard) | Data import | `ImportPanel` + `importRows` + AI mapping (M36) | 🧩 M44 P3 `ImporterPlugin` |
 | `data/export/` (CSV only) + `exportAppDataToFile` | Data export | `@simitless/exporters` (CSV + JSON) on the `ExporterPlugin` SDK; `?format=` routes + `/meta/exporters` (M44 P1a, #49) ➕ | ✅ |
 | `data/transform/` (transform models: `pdfable/printable/basicable`, tag engine, barcodes) | Document templates | `doc_templates` + `renderDocTemplate` + CODE128 (M25) | 🧩 M44 P2 `DocumentRendererPlugin` |
