@@ -228,17 +228,14 @@ describe("every declared capability is enforced somewhere", () => {
    * that has to stay true, not a place to park an oversight.
    */
   const NOT_ROUTE_GUARDED = new Map<string, string>([
-    // The role model itself decides these: a viewer cannot write records
-    // because the write routes refuse a viewer, not because a capability is
-    // consulted. Turning them into route guards would let a custom role grant
-    // write to a viewer-based role — the thing M56 promised and the one change
-    // here big enough to want its own decision. Tracked in ROADMAP M56.
-    ["data.view", "role model: reads are gated by membership + type ACL"],
-    ["data.create", "role model: writes are refused for viewers"],
-    ["data.edit", "role model: writes are refused for viewers"],
-    ["data.delete", "role model: writes are refused for viewers"],
-    ["data.import", "role model: import is a write path"],
-    ["data.export", "role model: export is a read path"],
+    // Every role floor from `viewer` upwards already includes these two, and
+    // grants are additive only — so a guard on a read route could never
+    // refuse anybody, and would be a check that always passes pretending to
+    // be a control. What actually gates reading is `entryReadAccess`: the
+    // type ACL, row-level security and the field scrub. Removal is the type
+    // ACL's job, which `capabilities.ts` says in as many words.
+    ["data.view", "every role floor holds it; reads are gated by entryReadAccess"],
+    ["data.export", "every role floor holds it; the export path applies the same read controls"],
     // Membership IS this capability; a guard would be a tautology.
     ["workspace.view", "implied by requireWorkspaceMember"],
     // The commercial layer owns the routes these gate, and it is not in this
@@ -254,8 +251,12 @@ describe("every declared capability is enforced somewhere", () => {
       .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
       .map((name) => readFileSync(join(routes, name), "utf8"))
       .join("\n");
+    // Both spellings count: `requireDataCapability` is the same guard plus
+    // the route-config declaration the read-only rule reads.
     const guarded = new Set(
-      [...sources.matchAll(/requireCapability\("([a-zA-Z.]+)"\)/g)].map((match) => match[1]),
+      [...sources.matchAll(/require(?:Data)?Capability\("([a-zA-Z.]+)"\)/g)].map(
+        (match) => match[1],
+      ),
     );
 
     const unguarded = CAPABILITIES.map((capability) => capability.key).filter(
@@ -274,6 +275,7 @@ describe("every declared capability is enforced somewhere", () => {
       .join("\n");
     for (const key of NOT_ROUTE_GUARDED.keys()) {
       expect(sources).not.toContain(`requireCapability("${key}")`);
+      expect(sources).not.toContain(`requireDataCapability("${key}")`);
     }
   });
 });

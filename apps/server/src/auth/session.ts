@@ -53,6 +53,16 @@ declare module "fastify" {
      * `requireUser`) all still apply.
      */
     viewersMayWrite?: boolean;
+    /**
+     * M56 P3: the capability this route requires, declared so the blanket
+     * viewer refusal can defer to it.
+     *
+     * Set by `requireDataCapability`, never by hand — the point is that the
+     * declaration and the guard are the same statement. A route that said it
+     * needed `data.edit` while guarding something else would be worse than
+     * one that said nothing.
+     */
+    capability?: CapabilityKey;
   }
 }
 
@@ -183,15 +193,50 @@ export async function requireWorkspaceMember(request: FastifyRequest, reply: Fas
     request.method === "DELETE" &&
     request.url.includes("/members/") &&
     params.userId === request.userId;
+  /**
+   * M56 P3 — the one way a below-member role may write.
+   *
+   * A custom role is a base role plus **additive** grants, and the whole
+   * promise of that is "a viewer who may also edit invoices". This blanket
+   * rule broke the promise: it refused every non-GET from a below-member role
+   * before any capability was consulted, so granting `data.edit` to a
+   * viewer-based role did precisely nothing. The capability was declared, the
+   * UI offered it, and the request died here.
+   *
+   * The deferral is deliberately narrow: only for a route that DECLARES the
+   * capability it requires, and only when the member actually holds it. A
+   * mutating route with no declaration is still refused outright, so a grant
+   * of `data.edit` cannot be spent on workspace settings or anything else
+   * that never opted in. That containment is the reason this is a per-route
+   * declaration rather than "does this role hold any write capability".
+   */
+  const declared = request.routeOptions?.config?.capability;
+  const permittedByGrant = declared !== undefined && (request.capabilities?.has(declared) ?? false);
   if (
     !roleAtLeast(request.memberRole, "member") &&
     !isSelfLeave &&
+    !permittedByGrant &&
     request.routeOptions?.config?.viewersMayWrite !== true &&
     request.method !== "GET" &&
     request.method !== "HEAD"
   ) {
     return reply.code(403).send({ error: "your role is read-only in this workspace" });
   }
+}
+
+/**
+ * A route gated by a capability that a viewer-based custom role may hold.
+ *
+ * Returns both halves at once — the guard and the declaration the read-only
+ * rule above reads — because they are one fact and keeping them in two places
+ * is how they would come apart. Spread it into the route options:
+ *
+ * ```ts
+ * app.post(path, { ...requireDataCapability("data.create"), schema }, handler)
+ * ```
+ */
+export function requireDataCapability(capability: CapabilityKey) {
+  return { config: { capability }, preHandler: requireCapability(capability) };
 }
 
 /**
