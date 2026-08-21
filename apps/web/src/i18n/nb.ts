@@ -738,4 +738,28 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "Personer i {org}",
   "portal.orgAdmin": "administrator",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle": "Skriv inn den sekssifrede koden fra autentiseringsappen din.",
+  "auth.twoFactorCode": "Sekssifret kode",
+  "auth.twoFactorVerify": "Bekreft",
+  "auth.twoFactorHint": "Mistet telefonen? Skriv inn en av gjenopprettingskodene dine i stedet.",
+  "auth.twoFactorBad": "Koden ble ikke godtatt.",
+  "account.twoFactor": "Tofaktorautentisering",
+  "account.twoFactorBody":
+    "Be om en kode fra autentiseringsappen i tillegg til passordet når du logger inn.",
+  "account.twoFactorEnabled": "Tofaktorautentisering er på.",
+  "account.twoFactorTurnOn": "Slå på tofaktor",
+  "account.twoFactorTurnOff": "Slå av tofaktor",
+  "account.twoFactorScan":
+    "Skann dette i autentiseringsappen, eller lim inn adressen der, og bekreft med koden den viser.",
+  "account.twoFactorCode": "Sekssifret kode",
+  "account.twoFactorConfirm": "Bekreft kode",
+  "account.twoFactorCodesTitle": "Gjenopprettingskoder",
+  "account.twoFactorCodesBody":
+    "Oppbevar disse trygt. Hver av dem logger deg inn én gang hvis du mister telefonen, og de vises bare nå.",
+  "account.twoFactorOn": "Tofaktorautentisering er nå på.",
+  "account.twoFactorOff": "Tofaktorautentisering er nå av.",
+  "account.twoFactorFailed": "Passordet ble ikke godtatt.",
+  "account.twoFactorBadCode": "Koden ble ikke godtatt.",
 };

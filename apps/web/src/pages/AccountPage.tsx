@@ -10,6 +10,7 @@ import {
   revokeSession,
   sendVerificationEmail,
   signUp,
+  twoFactorApi,
   updateUser,
   useSession,
 } from "../auth-client";
@@ -587,6 +588,178 @@ function ActivitySection() {
   );
 }
 
+/**
+ * B55 — the second factor: enrol, arm, and the recovery codes.
+ *
+ * Three states, and the middle one is the point. Enrolling produces a secret
+ * and a QR code but does **not** start challenging anyone: the account is only
+ * armed once the person has typed a code the secret produced, which is the
+ * proof that they can do it again tomorrow. Skipping that step is how somebody
+ * scans a code into an app they then delete, and locks themselves out of their
+ * own account.
+ *
+ * Both enabling and disabling ask for the password. Enabling is the odd one —
+ * an intruder turning protection *on* would be a strange attack — but Better
+ * Auth requires it for both, and it is the right shape anyway: the recovery
+ * codes it hands back are a credential, and a credential should not fall out
+ * of a session somebody left open in a café.
+ */
+function TwoFactorSection({ enabled }: { enabled: boolean }) {
+  const t = useT();
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [uri, setUri] = useState<string | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function start(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    setPending(true);
+    const result = await twoFactorApi.enable({ password });
+    setPending(false);
+    setPassword("");
+    if (result.error) {
+      setError(result.error.message ?? t("account.twoFactorFailed"));
+      return;
+    }
+    setUri(result.data?.totpURI ?? null);
+    setCodes(result.data?.backupCodes ?? null);
+  }
+
+  async function arm(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    setPending(true);
+    // `verifyTotp` is what flips `twoFactorEnabled`: until it succeeds the
+    // enrolment is a row nobody is being challenged against.
+    const result = await twoFactorApi.verifyTotp({ code });
+    setPending(false);
+    setCode("");
+    if (result.error) {
+      setError(result.error.message ?? t("account.twoFactorBadCode"));
+      return;
+    }
+    setUri(null);
+    setNotice(t("account.twoFactorOn"));
+  }
+
+  async function disable(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    setPending(true);
+    const result = await twoFactorApi.disable({ password });
+    setPending(false);
+    setPassword("");
+    if (result.error) {
+      setError(result.error.message ?? t("account.twoFactorFailed"));
+      return;
+    }
+    setCodes(null);
+    setNotice(t("account.twoFactorOff"));
+  }
+
+  return (
+    <section className="mt-6 rounded-lg border p-4" data-testid="two-factor-section">
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        {t("account.twoFactor")}
+      </h3>
+      <p className="mb-3 max-w-lg text-sm text-gray-600">{t("account.twoFactorBody")}</p>
+
+      {enabled ? (
+        <form className="flex max-w-sm flex-col gap-2" onSubmit={disable}>
+          <p className="text-sm font-medium text-green-700" data-testid="two-factor-status">
+            {t("account.twoFactorEnabled")}
+          </p>
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            type="password"
+            required
+            placeholder={t("account.currentPassword")}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <button
+            className="self-start rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-700 disabled:opacity-50"
+            disabled={pending}
+            type="submit"
+            data-testid="two-factor-disable"
+          >
+            {t("account.twoFactorTurnOff")}
+          </button>
+        </form>
+      ) : uri ? (
+        <form className="flex max-w-sm flex-col gap-2" onSubmit={arm}>
+          {/* The raw URI as well as the QR: a desktop password manager takes
+              the text, and a phone camera takes the picture. */}
+          <p className="text-sm text-gray-600">{t("account.twoFactorScan")}</p>
+          <code
+            className="block break-all rounded bg-gray-50 p-2 text-xs"
+            data-testid="two-factor-uri"
+          >
+            {uri}
+          </code>
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            required
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder={t("account.twoFactorCode")}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            data-testid="two-factor-code"
+          />
+          <button
+            className="self-start rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+            disabled={pending}
+            type="submit"
+            data-testid="two-factor-arm"
+          >
+            {t("account.twoFactorConfirm")}
+          </button>
+        </form>
+      ) : (
+        <form className="flex max-w-sm flex-col gap-2" onSubmit={start}>
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            type="password"
+            required
+            placeholder={t("account.currentPassword")}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <button
+            className="self-start rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+            disabled={pending}
+            type="submit"
+            data-testid="two-factor-enable"
+          >
+            {t("account.twoFactorTurnOn")}
+          </button>
+        </form>
+      )}
+
+      {/* Shown once, at enrolment, and never again — they are hashed the
+          moment they are issued, so this is the only chance to keep them. */}
+      {codes && (
+        <div className="mt-3 max-w-sm rounded border border-amber-300 bg-amber-50 p-3">
+          <p className="mb-2 text-sm font-medium text-amber-900">
+            {t("account.twoFactorCodesTitle")}
+          </p>
+          <p className="mb-2 text-xs text-amber-800">{t("account.twoFactorCodesBody")}</p>
+          <code className="block whitespace-pre-wrap text-xs" data-testid="two-factor-codes">
+            {codes.join("\n")}
+          </code>
+        </div>
+      )}
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {notice && <p className="mt-2 text-sm text-green-700">{notice}</p>}
+    </section>
+  );
+}
+
 export default function AccountPage() {
   const session = useSession();
   const queryClient = useQueryClient();
@@ -860,6 +1033,15 @@ export default function AccountPage() {
           {passwordNotice && <p className="text-sm text-green-700">{passwordNotice}</p>}
         </form>
       </section>
+
+      {!isAnonymous && (
+        <TwoFactorSection
+          enabled={
+            (session.data?.user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled ===
+            true
+          }
+        />
+      )}
 
       <SessionsSection currentToken={session.data?.session.token} />
 

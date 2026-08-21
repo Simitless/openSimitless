@@ -743,4 +743,28 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "{org} tagjai",
   "portal.orgAdmin": "rendszergazda",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle": "Adja meg a hitelesítő alkalmazás hat számjegyű kódját.",
+  "auth.twoFactorCode": "Hat számjegyű kód",
+  "auth.twoFactorVerify": "Ellenőrzés",
+  "auth.twoFactorHint": "Elveszett a telefonja? Adja meg helyette az egyik helyreállítási kódját.",
+  "auth.twoFactorBad": "A kódot nem fogadtuk el.",
+  "account.twoFactor": "Kétlépcsős azonosítás",
+  "account.twoFactorBody":
+    "Bejelentkezéskor a jelszó mellett kérjen kódot a hitelesítő alkalmazásból.",
+  "account.twoFactorEnabled": "A kétlépcsős azonosítás be van kapcsolva.",
+  "account.twoFactorTurnOn": "Kétlépcsős azonosítás bekapcsolása",
+  "account.twoFactorTurnOff": "Kétlépcsős azonosítás kikapcsolása",
+  "account.twoFactorScan":
+    "Olvassa be ezt a hitelesítő alkalmazásban, vagy illessze be oda a címet, majd erősítse meg a megjelenő kóddal.",
+  "account.twoFactorCode": "Hat számjegyű kód",
+  "account.twoFactorConfirm": "Kód megerősítése",
+  "account.twoFactorCodesTitle": "Helyreállítási kódok",
+  "account.twoFactorCodesBody":
+    "Tartsa ezeket biztonságos helyen. Mindegyik egyszer jelentkezteti be, ha elveszíti a telefonját, és csak most jelennek meg.",
+  "account.twoFactorOn": "A kétlépcsős azonosítás mostantól be van kapcsolva.",
+  "account.twoFactorOff": "A kétlépcsős azonosítás mostantól ki van kapcsolva.",
+  "account.twoFactorFailed": "A jelszót nem fogadtuk el.",
+  "account.twoFactorBadCode": "A kódot nem fogadtuk el.",
 };

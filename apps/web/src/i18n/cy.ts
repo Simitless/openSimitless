@@ -742,4 +742,28 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "Pobl yn {org}",
   "portal.orgAdmin": "gweinyddwr",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle": "Rhowch y cod chwe digid o'ch ap dilysu.",
+  "auth.twoFactorCode": "Cod chwe digid",
+  "auth.twoFactorVerify": "Gwirio",
+  "auth.twoFactorHint": "Wedi colli'ch ffôn? Rhowch un o'ch codau adfer yn lle hynny.",
+  "auth.twoFactorBad": "Ni dderbyniwyd y cod hwnnw.",
+  "account.twoFactor": "Dilysu dau ffactor",
+  "account.twoFactorBody":
+    "Gofyn am god o'ch ap dilysu yn ogystal â'ch cyfrinair wrth fewngofnodi.",
+  "account.twoFactorEnabled": "Mae dilysu dau ffactor ymlaen.",
+  "account.twoFactorTurnOn": "Troi dilysu dau ffactor ymlaen",
+  "account.twoFactorTurnOff": "Diffodd dilysu dau ffactor",
+  "account.twoFactorScan":
+    "Sganiwch hwn yn eich ap dilysu, neu gludwch y cyfeiriad iddo, ac yna cadarnhewch gyda'r cod mae'n ei ddangos.",
+  "account.twoFactorCode": "Cod chwe digid",
+  "account.twoFactorConfirm": "Cadarnhau'r cod",
+  "account.twoFactorCodesTitle": "Codau adfer",
+  "account.twoFactorCodesBody":
+    "Cadwch y rhain yn rhywle diogel. Mae pob un yn eich mewngofnodi unwaith os collwch eich ffôn, a dim ond nawr y cânt eu dangos.",
+  "account.twoFactorOn": "Mae dilysu dau ffactor ymlaen bellach.",
+  "account.twoFactorOff": "Mae dilysu dau ffactor wedi'i ddiffodd bellach.",
+  "account.twoFactorFailed": "Ni dderbyniwyd y cyfrinair hwnnw.",
+  "account.twoFactorBadCode": "Ni dderbyniwyd y cod hwnnw.",
 };

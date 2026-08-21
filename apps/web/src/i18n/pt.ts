@@ -739,4 +739,28 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "Pessoas em {org}",
   "portal.orgAdmin": "administrador",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle": "Introduza o código de seis dígitos da sua aplicação de autenticação.",
+  "auth.twoFactorCode": "Código de seis dígitos",
+  "auth.twoFactorVerify": "Verificar",
+  "auth.twoFactorHint": "Perdeu o telemóvel? Introduza antes um dos seus códigos de recuperação.",
+  "auth.twoFactorBad": "Esse código não foi aceite.",
+  "account.twoFactor": "Autenticação em dois passos",
+  "account.twoFactorBody":
+    "Pedir um código da sua aplicação de autenticação além da palavra-passe ao iniciar sessão.",
+  "account.twoFactorEnabled": "A autenticação em dois passos está ativada.",
+  "account.twoFactorTurnOn": "Ativar dois passos",
+  "account.twoFactorTurnOff": "Desativar dois passos",
+  "account.twoFactorScan":
+    "Leia isto na sua aplicação de autenticação, ou cole lá o endereço, e confirme com o código que aparecer.",
+  "account.twoFactorCode": "Código de seis dígitos",
+  "account.twoFactorConfirm": "Confirmar código",
+  "account.twoFactorCodesTitle": "Códigos de recuperação",
+  "account.twoFactorCodesBody":
+    "Guarde-os num local seguro. Cada um permite iniciar sessão uma vez se perder o telemóvel, e só são mostrados agora.",
+  "account.twoFactorOn": "A autenticação em dois passos está agora ativada.",
+  "account.twoFactorOff": "A autenticação em dois passos está agora desativada.",
+  "account.twoFactorFailed": "Essa palavra-passe não foi aceite.",
+  "account.twoFactorBadCode": "Esse código não foi aceite.",
 };

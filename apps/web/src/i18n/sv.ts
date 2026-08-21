@@ -737,4 +737,28 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "Personer i {org}",
   "portal.orgAdmin": "administratör",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle": "Ange den sexsiffriga koden från din autentiseringsapp.",
+  "auth.twoFactorCode": "Sexsiffrig kod",
+  "auth.twoFactorVerify": "Verifiera",
+  "auth.twoFactorHint": "Tappat telefonen? Ange en av dina återställningskoder i stället.",
+  "auth.twoFactorBad": "Koden godtogs inte.",
+  "account.twoFactor": "Tvåfaktorsautentisering",
+  "account.twoFactorBody":
+    "Be om en kod från din autentiseringsapp utöver lösenordet när du loggar in.",
+  "account.twoFactorEnabled": "Tvåfaktorsautentisering är på.",
+  "account.twoFactorTurnOn": "Slå på tvåfaktor",
+  "account.twoFactorTurnOff": "Slå av tvåfaktor",
+  "account.twoFactorScan":
+    "Skanna detta i din autentiseringsapp, eller klistra in adressen där, och bekräfta med koden den visar.",
+  "account.twoFactorCode": "Sexsiffrig kod",
+  "account.twoFactorConfirm": "Bekräfta kod",
+  "account.twoFactorCodesTitle": "Återställningskoder",
+  "account.twoFactorCodesBody":
+    "Förvara dem säkert. Var och en loggar in dig en gång om du tappar telefonen, och de visas bara nu.",
+  "account.twoFactorOn": "Tvåfaktorsautentisering är nu på.",
+  "account.twoFactorOff": "Tvåfaktorsautentisering är nu av.",
+  "account.twoFactorFailed": "Lösenordet godtogs inte.",
+  "account.twoFactorBadCode": "Koden godtogs inte.",
 };
