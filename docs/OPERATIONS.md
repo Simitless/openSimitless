@@ -454,6 +454,18 @@ costs real money by surprise.
   customer can be raised without changing the deployment default. Creating apps
   additionally requires the `workspace.createApp` capability (admin by default;
   grantable to members through a custom role).
+- **Plans:** `PLAN_LIMITS` is a JSON table of plan → limits, matched against
+  `workspaces.settings.plan` (case-insensitively). It sits **between** the
+  per-workspace override and the deployment default: an override still wins,
+  because support raised that ceiling deliberately and a plan change must not
+  undo it. Entries, apps and storage can all be raised this way; `0` means
+  unlimited, as everywhere else. A workspace on no plan, or on a plan the
+  table does not list, sees the deployment defaults — so leaving `PLAN_LIMITS`
+  unset is exactly the behaviour that existed before it. Settings are cached
+  for 30 s, so an upgrade takes up to half a minute to bite. A hosted build
+  with real subscriptions registers an entitlements provider through the
+  commercial hook instead, which is consulted first and can answer from its
+  own state; billing itself is not in this repo.
 - **App-creation abuse:** three layers guard it — a per-user hourly *rate* limit
   (`MAX_APPS_PER_USER_PER_HOUR`, on by default) that bounds a stolen session or
   runaway script, a per-user total in the workspace (`MAX_APPS_PER_USER`), and
