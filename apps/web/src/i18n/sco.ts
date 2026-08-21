@@ -737,4 +737,28 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "Fowk in {org}",
   "portal.orgAdmin": "admin",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle": "Pit in the sax-figure code frae yer authenticator app.",
+  "auth.twoFactorCode": "Sax-figure code",
+  "auth.twoFactorVerify": "Verify",
+  "auth.twoFactorHint": "Tint yer phone? Pit in ane o yer recovery codes insteid.",
+  "auth.twoFactorBad": "That code wisnae accepit.",
+  "account.twoFactor": "Twa-factor authentication",
+  "account.twoFactorBody":
+    "Speir a code frae yer authenticator app forby yer passwird whan ye sign in.",
+  "account.twoFactorEnabled": "Twa-factor authentication is on.",
+  "account.twoFactorTurnOn": "Turn on twa-factor",
+  "account.twoFactorTurnOff": "Turn aff twa-factor",
+  "account.twoFactorScan":
+    "Scan this in yer authenticator app, or paste the address intae it, syne confirm wi the code it shaws.",
+  "account.twoFactorCode": "Sax-figure code",
+  "account.twoFactorConfirm": "Confirm code",
+  "account.twoFactorCodesTitle": "Recovery codes",
+  "account.twoFactorCodesBody":
+    "Haud thir somewhaur sauf. Ilk ane signs ye in the ance gin ye tine yer phone, an they're shawn juist the nou.",
+  "account.twoFactorOn": "Twa-factor authentication is on nou.",
+  "account.twoFactorOff": "Twa-factor authentication is aff nou.",
+  "account.twoFactorFailed": "That passwird wisnae accepit.",
+  "account.twoFactorBadCode": "That code wisnae accepit.",
 };

@@ -36,6 +36,16 @@ export const users = pgTable("users", {
   image: text("image"),
   /** Guest account awaiting claim (Better Auth anonymous plugin). */
   isAnonymous: boolean("is_anonymous"),
+  /**
+   * B55 — whether a second factor is required at sign-in.
+   *
+   * A flag on the account rather than a count of `two_factors` rows: enrolling
+   * and *arming* are different moments. Somebody scanning a QR code has a row
+   * before they have proved they can produce a code from it, and a row alone
+   * must never start challenging them — that is how a person locks themselves
+   * out of their own account with a half-finished setup.
+   */
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   /** Preferred language for emails (mirrors the web i18n choice). */
   locale: text("locale").notNull().default("en"),
   /** Per-category delivery opt-outs: { notifications?: false, product?: false }. */
@@ -68,6 +78,44 @@ export const users = pgTable("users", {
   undeletable: boolean("undeletable").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * B55 — a person's TOTP enrolment and their one-time recovery codes.
+ *
+ * One row per account (Better Auth's `two_factor` model). Two things about it
+ * are worth stating because both are secrets in a table that is otherwise
+ * ordinary account data:
+ *
+ * - `secret` is the TOTP seed. Anyone holding it can mint valid codes for
+ *   ever, so it is as sensitive as the password hash and is never returned by
+ *   any read — Better Auth marks the field `returned: false`, and nothing in
+ *   this repo selects it.
+ * - `backup_codes` are the way back in when the phone is lost, which makes
+ *   them a **second password** rather than a convenience. Stored hashed by
+ *   the plugin, shown once at enrolment, and each one dies on use.
+ *
+ * ON DELETE CASCADE with the account: an erased user must not leave a working
+ * second factor behind, and there is nothing to keep it for.
+ */
+export const twoFactors = pgTable("two_factors", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("twoFactor")),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  secret: text("secret").notNull(),
+  backupCodes: text("backup_codes").notNull(),
+  // Enrolled is not armed: a row exists from the moment somebody is shown a
+  // QR code, and only confirming a code from it flips this. Defaulting to
+  // false means a row that arrived without an answer challenges nobody.
+  verified: boolean("verified").notNull().default(false),
+  // Consecutive failures across every factor, and the lock they earn — the
+  // budget is per account rather than per challenge, so trying ten codes
+  // from ten fresh sign-ins costs the same as trying ten from one.
+  failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
 });
 
 export const sessions = pgTable("sessions", {

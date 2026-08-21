@@ -760,4 +760,29 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "Daoine ann an {org}",
   "portal.orgAdmin": "rianaire",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle": "Cuir a-steach an còd sia àireamhan bhon aplacaid dearbhaidh agad.",
+  "auth.twoFactorCode": "Còd sia àireamhan",
+  "auth.twoFactorVerify": "Dearbh",
+  "auth.twoFactorHint":
+    "An do chaill thu am fòn agad? Cuir a-steach fear de na còdan aisig agad na àite.",
+  "auth.twoFactorBad": "Cha deach an còd sin a ghabhail.",
+  "account.twoFactor": "Dearbhadh dà-cheum",
+  "account.twoFactorBody":
+    "Iarr còd bhon aplacaid dearbhaidh agad a bharrachd air an fhacal-faire nuair a chlàraicheas tu a-steach.",
+  "account.twoFactorEnabled": "Tha dearbhadh dà-cheum air.",
+  "account.twoFactorTurnOn": "Cuir dearbhadh dà-cheum air",
+  "account.twoFactorTurnOff": "Cuir dearbhadh dà-cheum dheth",
+  "account.twoFactorScan":
+    "Sganaich seo san aplacaid dearbhaidh agad, no cuir an seòladh a-steach innte, agus dearbh leis a' chòd a sheallas i.",
+  "account.twoFactorCode": "Còd sia àireamhan",
+  "account.twoFactorConfirm": "Dearbh an còd",
+  "account.twoFactorCodesTitle": "Còdan aisig",
+  "account.twoFactorCodesBody":
+    "Cùm iad seo ann an àite sàbhailte. Clàraidh gach fear a-steach thu aon turas ma chailleas tu am fòn agad, agus chan fhaicear iad ach an-dràsta.",
+  "account.twoFactorOn": "Tha dearbhadh dà-cheum air a-nis.",
+  "account.twoFactorOff": "Tha dearbhadh dà-cheum dheth a-nis.",
+  "account.twoFactorFailed": "Cha deach am facal-faire sin a ghabhail.",
+  "account.twoFactorBadCode": "Cha deach an còd sin a ghabhail.",
 };

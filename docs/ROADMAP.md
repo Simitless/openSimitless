@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B55 | **A second factor for maker accounts** (TOTP + recovery codes) | ✅ | section below — the platform had SSO, SCIM and SAML for the deployments that have a directory, and for everybody else a password was the whole of the account. TOTP enrolment with ten single-use recovery codes, an arming step that is separate from enrolment, a per-account failure budget, and a sign-in challenge that survives its own arrival — the session refetch the sign-in triggers used to unmount the form holding it. First of the sign-in-security run: passkeys, step-up on bulk export, and unusual-connection detection follow |
 | B54 | **Presence that says where** (#12's last line, and the caret that would not) | ✅ | section below — the stack knew *who* was on a record and B44's 🔒 chips knew *which fields were held*, at opposite ends of a long form. The locks now read back as the stack's own labels — "Ana (in Notes)", "Bob (reading)", with a dot on the avatars of the people actually typing. The literal backlog line, cursor-level presence outside rich text, is **refused rather than deferred**: outside a concurrent document B44 has already made the field read-only for whoever would see the caret, so it would mark a spot nobody can type in |
 | B53 | **The screens fit on a phone** | ✅ | section below — a 390-wide walk over both halves of the product found the records screen scrolling **463px sideways**, which put "New entry" off-screen and opened the schema panel into dead space; three flex rows that could not shrink (the records toolbar, the breadcrumb trail, the app header's title) plus the marketing header on every public page. `mobile-fit.spec.ts` is the guard, and it asserts the data table still scrolls inside its own box |
 | B52 | **The visitor surfaces, in the visitor's language** | ✅ | section below — B48 translated the maker's screens and stopped at the app's doors; the portal, the shared view, the published page, the public create form, an open app and its terms, and the invitation link were all still English. 94 keys × 12 locales, every English value byte-identical, proved by a browser context in `fr-FR` and one in `cy` with no session |
@@ -2352,6 +2353,52 @@ Deliberately not yet: cursor-level presence outside rich text. (Presence on
 the record screen was the other one — see B50, below.) **Both are now
 settled: B50 built the record screen, and B54 refused the caret and built
 what the line was reaching for instead.**
+
+## B55 — A second factor for maker accounts ✅ shipped (2026-08-21)
+
+The platform's answer to "somebody has my password" was, until now, "then
+they have your account". SSO (B6), SAML (B6 P3) and SCIM (B6 P2) hand that
+problem to a directory, which is the right answer for a deployment that has
+one — and no answer at all for the SaaS accounts, which are most of them.
+`LEGACY-COVERAGE.md` recorded the legacy platform as having no 2FA either;
+this is the first time the product has any.
+
+**TOTP with recovery codes**, on Better Auth's `two-factor` plugin. Three
+decisions are worth keeping:
+
+- **Enrolling and arming are different moments.** A row in `two_factors`
+  appears as soon as somebody is shown a QR code; `verified` flips only when
+  they type a code that works. A row alone challenges nobody, because the
+  alternative is locking people out with a half-finished setup — they scan,
+  get distracted, close the tab, and the next sign-in demands a code from an
+  authenticator that never finished enrolling.
+- **The failure budget is per account, not per challenge.** Ten consecutive
+  failures earn a fifteen-minute lock (NIST SP 800-63B section 5.2.2). Per
+  challenge, an attacker buys ten more guesses for the price of one more
+  sign-in, which is free.
+- **The challenge has to survive its own arrival.** `signIn.email` on a 2FA
+  account answers with `twoFactorRedirect` instead of a session, and the same
+  call tells Better Auth's session store to refetch. The router blanks the
+  tree while that refetch is pending — so the form holding "waiting for a
+  code" was unmounted by the very request that put it there, and came back an
+  empty password form with the challenge still open server-side. The flag
+  lives in module scope now: it survives the remount, and deliberately not a
+  reload. `two-factor.spec.ts` reloads mid-challenge to hold that line.
+
+A recovery code and a TOTP go in the same box: asking somebody who has just
+lost their phone to find a second, differently-labelled field is the worst
+possible moment for a UI puzzle. Six digits is tried as a TOTP, anything else
+as a recovery code. The codes are shown once, at enrolment, because they are
+hashed on issue — and each one spends itself, so one left in a password
+manager is not a permanent second key.
+
+**Still to come in this run** (the user's brief, 2026-08-21): passkeys and
+WebAuthn; step-up verification in front of bulk export and backups; device
+recognition with a notification to the account owner; and unusual-connection
+detection — country change and impossible travel — over a GeoIP lookup that
+is off by default and can be either self-hosted (MaxMind) or an external
+service, since an IP address is personal data and a self-host must not be
+forced into a processor relationship it did not ask for.
 
 ## B54 — Presence that says where, and the caret that would not ✅ shipped (2026-08-14)
 

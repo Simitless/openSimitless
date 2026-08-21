@@ -743,6 +743,30 @@ export const en = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "People in {org}",
   "portal.orgAdmin": "admin",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle": "Enter the six-digit code from your authenticator app.",
+  "auth.twoFactorCode": "Six-digit code",
+  "auth.twoFactorVerify": "Verify",
+  "auth.twoFactorHint": "Lost your phone? Enter one of your recovery codes instead.",
+  "auth.twoFactorBad": "That code was not accepted.",
+  "account.twoFactor": "Two-factor authentication",
+  "account.twoFactorBody":
+    "Ask for a code from your authenticator app as well as your password when you sign in.",
+  "account.twoFactorEnabled": "Two-factor authentication is on.",
+  "account.twoFactorTurnOn": "Turn on two-factor",
+  "account.twoFactorTurnOff": "Turn off two-factor",
+  "account.twoFactorScan":
+    "Scan this in your authenticator app, or paste the address into it, then confirm with the code it shows.",
+  "account.twoFactorCode": "Six-digit code",
+  "account.twoFactorConfirm": "Confirm code",
+  "account.twoFactorCodesTitle": "Recovery codes",
+  "account.twoFactorCodesBody":
+    "Keep these somewhere safe. Each one signs you in once if you lose your phone, and they are shown only now.",
+  "account.twoFactorOn": "Two-factor authentication is now on.",
+  "account.twoFactorOff": "Two-factor authentication is now off.",
+  "account.twoFactorFailed": "That password was not accepted.",
+  "account.twoFactorBadCode": "That code was not accepted.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

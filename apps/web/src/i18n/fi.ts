@@ -738,4 +738,27 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "Henkilöt kohteessa {org}",
   "portal.orgAdmin": "ylläpitäjä",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle": "Anna kuusinumeroinen koodi todennussovelluksestasi.",
+  "auth.twoFactorCode": "Kuusinumeroinen koodi",
+  "auth.twoFactorVerify": "Vahvista",
+  "auth.twoFactorHint": "Katosiko puhelin? Anna sen sijaan jokin palautuskoodeistasi.",
+  "auth.twoFactorBad": "Koodia ei hyväksytty.",
+  "account.twoFactor": "Kaksivaiheinen tunnistautuminen",
+  "account.twoFactorBody": "Pyydä kirjautuessa salasanan lisäksi koodi todennussovelluksestasi.",
+  "account.twoFactorEnabled": "Kaksivaiheinen tunnistautuminen on käytössä.",
+  "account.twoFactorTurnOn": "Ota kaksivaiheinen käyttöön",
+  "account.twoFactorTurnOff": "Poista kaksivaiheinen käytöstä",
+  "account.twoFactorScan":
+    "Skannaa tämä todennussovellukseesi tai liitä osoite siihen, ja vahvista sen näyttämällä koodilla.",
+  "account.twoFactorCode": "Kuusinumeroinen koodi",
+  "account.twoFactorConfirm": "Vahvista koodi",
+  "account.twoFactorCodesTitle": "Palautuskoodit",
+  "account.twoFactorCodesBody":
+    "Säilytä nämä turvallisessa paikassa. Kukin koodi kirjaa sinut sisään kerran, jos puhelin katoaa, ja ne näytetään vain nyt.",
+  "account.twoFactorOn": "Kaksivaiheinen tunnistautuminen on nyt käytössä.",
+  "account.twoFactorOff": "Kaksivaiheinen tunnistautuminen on nyt poissa käytöstä.",
+  "account.twoFactorFailed": "Salasanaa ei hyväksytty.",
+  "account.twoFactorBadCode": "Koodia ei hyväksytty.",
 };

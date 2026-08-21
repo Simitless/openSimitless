@@ -765,4 +765,29 @@ export const fr: Record<TranslationKey, string> = {
   // M48 - the portal org roster an org admin sees
   "portal.orgPeople": "Personnes dans {org}",
   "portal.orgAdmin": "administrateur",
+
+  // Two-factor authentication: the sign-in challenge and the account section that enrols, arms and disables it.
+  "auth.twoFactorTitle":
+    "Saisissez le code à six chiffres de votre application d'authentification.",
+  "auth.twoFactorCode": "Code à six chiffres",
+  "auth.twoFactorVerify": "Vérifier",
+  "auth.twoFactorHint": "Téléphone perdu ? Saisissez plutôt l'un de vos codes de secours.",
+  "auth.twoFactorBad": "Ce code n'a pas été accepté.",
+  "account.twoFactor": "Authentification à deux facteurs",
+  "account.twoFactorBody":
+    "Demander un code de votre application d'authentification en plus du mot de passe à la connexion.",
+  "account.twoFactorEnabled": "L'authentification à deux facteurs est activée.",
+  "account.twoFactorTurnOn": "Activer les deux facteurs",
+  "account.twoFactorTurnOff": "Désactiver les deux facteurs",
+  "account.twoFactorScan":
+    "Scannez ceci dans votre application d'authentification, ou collez-y l'adresse, puis confirmez avec le code affiché.",
+  "account.twoFactorCode": "Code à six chiffres",
+  "account.twoFactorConfirm": "Confirmer le code",
+  "account.twoFactorCodesTitle": "Codes de secours",
+  "account.twoFactorCodesBody":
+    "Conservez-les en lieu sûr. Chacun vous connecte une fois si vous perdez votre téléphone, et ils ne sont affichés que maintenant.",
+  "account.twoFactorOn": "L'authentification à deux facteurs est maintenant activée.",
+  "account.twoFactorOff": "L'authentification à deux facteurs est maintenant désactivée.",
+  "account.twoFactorFailed": "Ce mot de passe n'a pas été accepté.",
+  "account.twoFactorBadCode": "Ce code n'a pas été accepté.",
 };

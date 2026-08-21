@@ -13,7 +13,7 @@ backups and scaling. Development setup lives in the root README.
 | `CONTROL_DATABASE_URL` | dev localhost | Control-plane Postgres (users, workspaces, routing). |
 | `DATA_DATABASE_URL` | dev localhost | Default shared data-plane Postgres. |
 | `BETTER_AUTH_URL` | `http://localhost:3001` | Auth base URL — set to the public API origin in prod. |
-| `BETTER_AUTH_SECRET` | dev placeholder | Session/token signing secret. **Required in production** — the server refuses to boot with the dev default. |
+| `BETTER_AUTH_SECRET` | dev placeholder | Session/token signing secret. **Required in production** — the server refuses to boot with the dev default. It also encrypts stored TOTP secrets and recovery codes (B55), so rotating it locks every enrolled account out of its second factor: plan a rotation as "everyone re-enrols", not as a silent config change. |
 | `CREDENTIALS_SECRET` | falls back to `BETTER_AUTH_SECRET` | Encrypts stored workspace credentials (AES-256-GCM). **Set it explicitly**: if it is unset and you rotate `BETTER_AUTH_SECRET`, every stored credential becomes undecryptable. |
 | `WEB_URL` | `http://localhost:5173` | Public web app URL used in email links. |
 | `SMTP_URL` | unset | `smtp://user:pass@host:587`; unset = emails logged only. Every send is recorded in `email_log`. |

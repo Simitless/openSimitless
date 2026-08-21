@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { anonymous, genericOAuth, magicLink } from "better-auth/plugins";
+import { anonymous, genericOAuth, magicLink, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { controlSchema, newId } from "@simitless/core";
 import { env } from "../config";
@@ -122,6 +122,32 @@ export const auth = betterAuth({
     // no endpoint that could only fail — and, more to the point, no ACS
     // accepting posts it has no certificate to check them against.
     ...(samlProvider ? [samlPlugin(samlProvider, env.BETTER_AUTH_URL)] : []),
+    /**
+     * B55 — a second factor for maker accounts: TOTP, plus recovery codes.
+     *
+     * Always mounted, unlike the SSO plugins above, because this is not a
+     * deployment's choice to offer — it is an account holder's choice to
+     * make, and an instance where nobody *can* turn it on is an instance
+     * where nobody can protect themselves.
+     *
+     * `issuer` is what an authenticator app shows beside the code, and it is
+     * the product name for the same reason the email subjects are: this repo
+     * has no deployment-name setting, and inventing one for a single label
+     * would be half a feature. A self-hoster wanting their own name on the
+     * phone needs it on the emails too — one key, one PR, when somebody asks.
+     */
+    twoFactor({
+      issuer: "Simitless",
+      // The window either side of the current 30-second step that still
+      // verifies. One step covers the ordinary case — a code typed as it
+      // rolls over, or a phone clock a little out — without materially
+      // widening the guess space.
+      totpOptions: { period: 30, digits: 6 },
+      // Ten codes, each usable once. Enough to survive a lost phone and a
+      // few panicked attempts; few enough that they stay a last resort
+      // rather than a second password people keep in a note.
+      backupCodeOptions: { amount: 10, length: 10 },
+    }),
   ],
   /**
    * B28 (M48 P3) — OAuth sign-in, offered to **portal end-users**.
@@ -213,6 +239,7 @@ export const auth = betterAuth({
       sessions: controlSchema.sessions,
       accounts: controlSchema.accounts,
       verifications: controlSchema.verifications,
+      twoFactors: controlSchema.twoFactors,
     },
   }),
   advanced: {
@@ -228,7 +255,9 @@ export const auth = betterAuth({
                 ? "account"
                 : model === "verification"
                   ? "verification"
-                  : "opaque";
+                  : model === "twoFactor"
+                    ? "twoFactor"
+                    : "opaque";
         return newId(entity);
       },
     },
