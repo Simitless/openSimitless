@@ -779,4 +779,12 @@ export const sv: Partial<Record<TranslationKey, string>> = {
     "Det här är din enda passnyckel. Lägg till en till på en annan enhet — en passnyckel som bara finns på en enhet försvinner med den.",
   "auth.passkeySignIn": "Logga in med en passnyckel",
   "auth.passkeyFailed": "Den passnyckeln loggade inte in dig.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Bekräfta att det är du",
+  "stepUp.body":
+    "Det här lämnar ifrån sig mycket data på en gång, så vi frågar igen. Ditt svar gäller i {minutes} minuter.",
+  "stepUp.confirm": "Bekräfta",
+  "stepUp.cancel": "Avbryt",
+  "stepUp.failed": "Det godtogs inte.",
 };

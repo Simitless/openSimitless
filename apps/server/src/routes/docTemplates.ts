@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { idSchema, dataSchema } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { requireStepUp } from "../auth/stepUp";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
@@ -173,9 +174,14 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
    * B18 (legacy bulk print/PDF): render MANY records through one template as
    * a single printable page, one document per record separated by page
    * breaks — invoices for a filtered month, labels for a selection.
+   *
+   * B57 — behind a step-up, with the export routes. This renders up to 200
+   * records in full, every field, into printable HTML; that it arrives as a
+   * page rather than a CSV changes nothing about how much data leaves.
    */
   app.get(
     "/workspaces/:workspaceId/applications/:appId/doc-templates/:templateId/bulk",
+    { preHandler: requireStepUp },
     async (request, reply) => {
       const { workspaceId, templateId } = request.params as {
         workspaceId: string;

@@ -803,4 +803,12 @@ export const gd: Partial<Record<TranslationKey, string>> = {
     "Seo an aon iuchair-inntrigidh a th' agad. Cuir tè eile ris air uidheam eile — thèid iuchair a tha air aon uidheam a-mhàin air chall còmhla ris.",
   "auth.passkeySignIn": "Clàraich a-steach le iuchair-inntrigidh",
   "auth.passkeyFailed": "Cha do chlàraich an iuchair sin a-steach thu.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Dearbh gur tusa a th' ann",
+  "stepUp.body":
+    "Bheir seo seachad tòrr dàta aig an aon àm, agus mar sin faighnichidh sinn a-rithist. Seasaidh do fhreagairt {minutes} mionaid.",
+  "stepUp.confirm": "Dearbh",
+  "stepUp.cancel": "Sguir dheth",
+  "stepUp.failed": "Cha deach sin a ghabhail.",
 };

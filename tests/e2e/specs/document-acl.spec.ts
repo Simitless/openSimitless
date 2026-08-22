@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addMember, createField, entryPath, freshApp } from "./helpers";
+import { addMember, createField, entryPath, freshApp, proveStepUp } from "./helpers";
 
 /**
  * The rest of the sweep the stats endpoint started.
@@ -76,6 +76,9 @@ test("a rendered document does not print a field the reader may not read", async
   if (asAdmin.ok()) expect(html).toContain("Ada");
 
   // And the bulk route, which is the same leak 200 records at a time.
+  // B57: prove first, or the step-up 403 would make `bulk.ok()` false and
+  // this assertion would pass on an empty string — green, and testing nothing.
+  await proveStepUp(admin.api, admin.password);
   const bulk = await admin.api.get(
     `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${templateId}/bulk?entryIds=${entryId}`,
   );

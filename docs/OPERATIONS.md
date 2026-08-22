@@ -43,6 +43,7 @@ backups and scaling. Development setup lives in the root README.
 | `DORMANT_DELETE_GRACE_DAYS` | `60` | Days between the dormancy warning email and deletion. |
 | `DEMO_REAP_IDLE_DAYS` | `30` | Reclaim guest-only workspaces (one-click template demos) idle this long. `0` = never. Never touches a workspace with a signed-up member or more than one member. |
 | `DOMAIN_RECHECK_GRACE_DAYS` | `7` | Days a custom domain may keep failing its challenge before losing verified status. `0` = record failures, never expire. |
+| `STEP_UP_TTL_MINUTES` | `15` | **B57:** how long a step-up proof stands before bulk export, the app zip, a backup download or a bulk print asks again. `0` turns the gate off. API tokens are never asked (a script cannot answer), and neither is an account with no password and no second factor — a guest, or an SSO-only account — because there would be no way to answer. Closing that last gap needs an IdP round trip with `prompt=login`, which is not built. |
 | `MAX_ENTRIES_PER_WORKSPACE` | `0` | Per-workspace entry quota; `0` = unlimited. |
 | `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
 | `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |

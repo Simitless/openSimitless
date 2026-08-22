@@ -785,4 +785,12 @@ export const hu: Partial<Record<TranslationKey, string>> = {
     "Ez az egyetlen belépési kulcsa. Vegyen fel egy másikat egy másik eszközön — az egyetlen eszközön élő kulcs elvész vele együtt.",
   "auth.passkeySignIn": "Bejelentkezés belépési kulccsal",
   "auth.passkeyFailed": "Ez a belépési kulcs nem jelentkeztette be.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Erősítse meg, hogy Ön az",
+  "stepUp.body":
+    "Ez egyszerre sok adatot ad ki, ezért újra megkérdezzük. A válasza {minutes} percig érvényes.",
+  "stepUp.confirm": "Megerősítés",
+  "stepUp.cancel": "Mégse",
+  "stepUp.failed": "Ezt nem fogadtuk el.",
 };

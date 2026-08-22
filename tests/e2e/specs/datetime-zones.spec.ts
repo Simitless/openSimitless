@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, dataOf, entryPath, freshApp, oneEntryPath } from "./helpers";
+import { createField, dataOf, entryPath, freshApp, oneEntryPath, proveStepUp } from "./helpers";
 
 /**
  * B35 — a `datetime` is an instant, and the zone is a display concern.
@@ -33,7 +33,7 @@ test("a naive datetime written through the API is stored as an instant", async (
 });
 
 test("a pinned field interprets and renders in its own zone, not the reader's", async () => {
-  const { api, workspaceId, appId, tableId } = await freshApp();
+  const { api, password, workspaceId, appId, tableId } = await freshApp();
   const parisField = await createField(api, workspaceId, appId, tableId, "datetime", "Paris", {
     zone: PARIS,
   });
@@ -56,6 +56,7 @@ test("a pinned field interprets and renders in its own zone, not the reader's", 
 
   // And on the way back out the one instant reads as two different wall
   // clocks, each labelled with the offset that makes it unambiguous.
+  await proveStepUp(api, password); // B57: exports are behind the step-up gate
   const csv = await api.get(
     `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${tableId}&format=csv`,
   );

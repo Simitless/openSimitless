@@ -6,8 +6,10 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { currentUserId, hashApiToken, requireUser } from "../auth/session";
+import { recordStepUp, stepUpStateFor, verifyStepUp } from "../auth/stepUp";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { unsubscribeSignature } from "../modules/emailTemplates";
 
@@ -133,6 +135,58 @@ async function sendEmailVerification(address: string, token: string): Promise<vo
 export default async function meRoutes(app: FastifyInstance) {
   await app.register(async (scoped) => {
     scoped.addHook("preHandler", requireUser);
+
+    /**
+     * B57 — whether this session has proved itself recently enough to export
+     * in bulk, and what it could prove with.
+     *
+     * A GET so the screen can ask before it offers the button, rather than
+     * discovering the refusal after a download link has already opened a tab
+     * on a JSON error. The server still enforces on the export route itself —
+     * this is for the prompt, never for the decision.
+     */
+    scoped.get("/me/step-up", async (request) => {
+      const userId = currentUserId(request);
+      const token = request.sessionToken;
+      if (!token) {
+        // An API token: exempt, and saying so is more useful than pretending
+        // a prompt is available to something that cannot answer one.
+        return { required: false, fresh: true, methods: [], ttlMinutes: 0 };
+      }
+      const state = await stepUpStateFor(userId, token);
+      return {
+        required: state.methods.length > 0 && state.ttlMinutes > 0,
+        fresh: state.fresh,
+        methods: state.methods,
+        ttlMinutes: state.ttlMinutes,
+      };
+    });
+
+    /**
+     * B57 — offer the proof. A TOTP code where the account has one, the
+     * password otherwise; a recovery code is refused on purpose (see
+     * `verifyStepUp`).
+     */
+    scoped.post("/me/step-up", async (request, reply) => {
+      const userId = currentUserId(request);
+      const token = request.sessionToken;
+      if (!token) return reply.code(400).send({ error: "step-up needs a session" });
+      const { password, code } = (request.body ?? {}) as { password?: string; code?: string };
+      const result = await verifyStepUp(request, userId, { password, code });
+      if (!result.ok) return reply.code(400).send({ error: result.reason });
+      await recordStepUp(userId, token);
+      // Audited: a step-up is somebody asserting it is still them in front of
+      // an action that hands over data, so it belongs in the account activity
+      // log whether or not the export that follows ever happens. `method`,
+      // never the proof itself.
+      logAction({
+        userId,
+        workspaceId: null,
+        kind: "auth.stepUp",
+        detail: { method: code ? "totp" : "password" },
+      });
+      return { ok: true };
+    });
 
     /**
      * B33 — where this user stands against the current platform terms.

@@ -4,6 +4,7 @@ import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, type Entry, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 import { webmailLinks } from "../webmail";
+import { useStepUpGate } from "./StepUpGate";
 
 /** Bulk actions over selected rows (legacy bulk edit + editEmailSend). */
 export default function BulkBar({
@@ -132,6 +133,9 @@ export default function BulkBar({
   const SetInput = setField ? clientRegistry.getFieldType(setField.kind)?.Input : undefined;
   const emailFields = fields.filter((field) => field.kind === "email");
 
+  // B57 — the prompt in front of the bulk-print link below.
+  const stepUp = useStepUpGate();
+
   return (
     <div className="mb-3 rounded-lg border bg-indigo-50/50 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-3">
@@ -191,6 +195,13 @@ export default function BulkBar({
               className="text-blue-600 hover:underline"
               title="Render every selected record through this template — one printable page, page break per record (legacy bulk print/PDF)"
               href={`/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${template.id}/bulk?entryIds=${selected.join(",")}`}
+              // B57: a bulk print is every field of up to 200 records.
+              onClick={(event) =>
+                stepUp.guard(
+                  event,
+                  `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${template.id}/bulk?entryIds=${selected.join(",")}`,
+                )
+              }
               target="_blank"
               rel="noreferrer"
             >
@@ -329,6 +340,7 @@ export default function BulkBar({
           {(bulkDelete.error ?? bulkSet.error ?? bulkEmail.error)?.message}
         </p>
       )}
+      {stepUp.dialog}
     </div>
   );
 }

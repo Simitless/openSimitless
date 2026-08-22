@@ -120,6 +120,13 @@ const envSchema = z.object({
   SENTRY_DSN: z.string().optional(),
   /** OTLP traces endpoint (e.g. http://localhost:4318/v1/traces); unset = no OTel. */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
+  /**
+   * B57 — how long a step-up proof stands before bulk export and backups ask
+   * again. `0` turns the gate off entirely, which a single-user self-host may
+   * reasonably want; there is no separate on/off key, because two settings
+   * that can contradict each other are two settings to get wrong.
+   */
+  STEP_UP_TTL_MINUTES: z.coerce.number().default(15),
   /** Per-workspace entry cap; 0 = unlimited. */
   MAX_ENTRIES_PER_WORKSPACE: z.coerce.number().default(0),
   /** Cap on applications per workspace (0 = unlimited); overridable per workspace. */

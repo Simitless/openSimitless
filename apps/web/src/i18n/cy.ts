@@ -784,4 +784,12 @@ export const cy: Partial<Record<TranslationKey, string>> = {
     "Dyma eich unig allwedd fynediad. Ychwanegwch un arall ar ddyfais wahanol — mae allwedd sy'n byw ar un ddyfais yn diflannu gyda hi.",
   "auth.passkeySignIn": "Mewngofnodi gydag allwedd fynediad",
   "auth.passkeyFailed": "Ni wnaeth yr allwedd honno eich mewngofnodi.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Cadarnhewch mai chi sydd yma",
+  "stepUp.body":
+    "Mae hyn yn trosglwyddo llawer o ddata ar unwaith, felly rydym yn gofyn eto. Mae eich ateb yn para {minutes} munud.",
+  "stepUp.confirm": "Cadarnhau",
+  "stepUp.cancel": "Canslo",
+  "stepUp.failed": "Ni dderbyniwyd hynny.",
 };
