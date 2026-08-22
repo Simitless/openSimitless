@@ -35,7 +35,7 @@ const KID = "e2e-test-key";
 const b64url = (data) =>
   Buffer.from(data).toString("base64").replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 
-function signIdToken({ audience, nonce }) {
+function signIdToken({ audience, nonce, authTime }) {
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT", kid: KID }));
   const payload = b64url(
@@ -45,6 +45,10 @@ function signIdToken({ audience, nonce }) {
       iat: now,
       exp: now + 300,
       ...(nonce ? { nonce } : {}),
+      // B61 — REQUIRED once `max_age` is requested (OIDC Core §3.1.2.1), and
+      // the claim the platform checks to tell a real re-authentication from a
+      // silent round trip through an IdP session that already existed.
+      ...(authTime ? { auth_time: authTime } : {}),
       ...USER,
     }),
   );
@@ -56,6 +60,11 @@ function signIdToken({ audience, nonce }) {
     .replace(/=+$/, "");
   return `${header}.${payload}.${signature}`;
 }
+
+/** B61 — the last authorization request's parameters, for assertions. */
+let lastAuthorize = { prompt: null, max_age: null };
+/** B61 — how stale to claim the IdP-side authentication is. */
+let staleAuthBySeconds = 0;
 
 /** code → what the token endpoint needs to mint the id_token. */
 const codes = new Map();
@@ -88,9 +97,23 @@ const server = http.createServer((request, response) => {
     const redirectUri = url.searchParams.get("redirect_uri");
     if (!redirectUri) return json(response, { error: "missing redirect_uri" }, 400);
     const code = crypto.randomUUID();
+    // B61 — what the last authorization request asked for, so a spec can
+    // assert that `prompt=login` and `max_age=0` were really sent rather than
+    // taking the platform's word for it.
+    lastAuthorize = {
+      prompt: url.searchParams.get("prompt"),
+      max_age: url.searchParams.get("max_age"),
+    };
     codes.set(code, {
       audience: url.searchParams.get("client_id") ?? "",
       nonce: url.searchParams.get("nonce") ?? undefined,
+      // A `max_age` request means "tell me when they last authenticated". This
+      // double always re-authenticates, so that moment is now — unless a spec
+      // has asked it to pretend otherwise, to prove the staleness check bites.
+      authTime:
+        url.searchParams.get("max_age") === null
+          ? undefined
+          : Math.floor(Date.now() / 1000) - staleAuthBySeconds,
     });
     const target = new URL(redirectUri);
     target.searchParams.set("code", code);
@@ -117,6 +140,22 @@ const server = http.createServer((request, response) => {
         scope: "openid profile email",
         id_token: signIdToken(grant),
       });
+    });
+    return;
+  }
+
+  // B61 control surface. Not part of any OIDC profile: it exists so a spec
+  // can assert what the platform ASKED for, and can make the IdP claim a
+  // stale authentication to prove the freshness check bites.
+  if (url.pathname === "/__last") return json(response, lastAuthorize);
+  if (url.pathname === "/__stale" && request.method === "POST") {
+    let body = "";
+    request.on("data", (chunk) => {
+      body += chunk;
+    });
+    request.on("end", () => {
+      staleAuthBySeconds = Number(JSON.parse(body || "{}").seconds ?? 0) || 0;
+      json(response, { ok: true, staleAuthBySeconds });
     });
     return;
   }

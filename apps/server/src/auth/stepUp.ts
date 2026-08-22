@@ -4,7 +4,8 @@ import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { stepUpFresh, type StepUpMethod, stepUpMethods } from "../modules/stepUp";
-import { auth } from "./auth";
+import { auth, OIDC_PROVIDER_ID } from "./auth";
+import { configuredOidcProvider } from "./oidcProvider";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 /**
@@ -42,6 +43,29 @@ async function hasCredentialPassword(userId: string): Promise<boolean> {
   return Boolean(row?.password);
 }
 
+/**
+ * B61 — can this account be sent back to the deployment's IdP?
+ *
+ * Two conditions, and both matter. The deployment has to have an IdP at all,
+ * and this account has to actually sign in through it: offering the button to
+ * somebody with no linked identity would send them to a login page that
+ * cannot possibly end in their account.
+ */
+async function hasSsoIdentity(userId: string): Promise<boolean> {
+  if (!configuredOidcProvider(env as unknown as Record<string, string | undefined>)) return false;
+  const [row] = await controlDb
+    .select({ id: controlSchema.accounts.id })
+    .from(controlSchema.accounts)
+    .where(
+      and(
+        eq(controlSchema.accounts.userId, userId),
+        eq(controlSchema.accounts.providerId, OIDC_PROVIDER_ID),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 export async function stepUpStateFor(userId: string, sessionToken: string): Promise<StepUpState> {
   const ttlMinutes = env.STEP_UP_TTL_MINUTES;
   const [user] = await controlDb
@@ -52,6 +76,7 @@ export async function stepUpStateFor(userId: string, sessionToken: string): Prom
   const methods = stepUpMethods({
     twoFactorEnabled: user?.twoFactorEnabled,
     hasPassword: await hasCredentialPassword(userId),
+    ssoLinked: await hasSsoIdentity(userId),
   });
   if (ttlMinutes <= 0 || methods.length === 0) {
     return { methods, fresh: true, ttlMinutes };

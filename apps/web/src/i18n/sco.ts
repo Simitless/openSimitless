@@ -795,4 +795,7 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "account.deviceForget": "Forget",
   "account.deviceNone": "Nae devices recordit yet.",
   "account.deviceUnknownNetwork": "unkent network",
+
+  // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
+  "stepUp.continueWithSso": "Verify wi yer identity provider",
 };

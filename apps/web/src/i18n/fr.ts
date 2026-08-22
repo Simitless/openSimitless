@@ -824,4 +824,7 @@ export const fr: Record<TranslationKey, string> = {
   "account.deviceForget": "Oublier",
   "account.deviceNone": "Aucun appareil enregistré pour le moment.",
   "account.deviceUnknownNetwork": "réseau inconnu",
+
+  // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
+  "stepUp.continueWithSso": "Vérifier avec votre fournisseur d'identité",
 };

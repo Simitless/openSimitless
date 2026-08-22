@@ -801,6 +801,9 @@ export const en = {
   "account.deviceForget": "Forget",
   "account.deviceNone": "No devices recorded yet.",
   "account.deviceUnknownNetwork": "unknown network",
+
+  // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
+  "stepUp.continueWithSso": "Verify with your identity provider",
 } as const;
 
 export type TranslationKey = keyof typeof en;

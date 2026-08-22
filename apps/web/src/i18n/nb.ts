@@ -796,4 +796,7 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "account.deviceForget": "Glem",
   "account.deviceNone": "Ingen enheter registrert ennå.",
   "account.deviceUnknownNetwork": "ukjent nettverk",
+
+  // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
+  "stepUp.continueWithSso": "Bekreft hos identitetsleverandøren din",
 };

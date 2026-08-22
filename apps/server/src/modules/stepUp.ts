@@ -42,29 +42,36 @@ export function stepUpFresh(
 }
 
 /** What an account could prove itself with, in the order worth offering. */
-export type StepUpMethod = "totp" | "password";
+export type StepUpMethod = "totp" | "password" | "sso";
 
 /**
  * The methods this account can actually use.
  *
- * Empty is the case that matters. An anonymous guest has no password and no
- * second factor; so does an account that only ever arrives through an
- * identity provider. Demanding a step-up from either would not make them
- * safer — it would lock them out of their own data with no way forward, which
- * is a worse outcome than the one step-up defends against.
+ * Empty still means the gate stands down, and that is still deliberate: an
+ * anonymous guest has no password, no second factor and no directory behind
+ * them, so demanding a proof would not make them safer — it would lock them
+ * out of their own data with no way forward.
  *
- * So an empty list means the gate stands down, and that is a deliberate limit
- * rather than an oversight: closing it for SSO accounts needs a round trip to
- * the identity provider with `prompt=login`, which is its own piece of work.
+ * B61 removed the case that used to make that list empty most often. An
+ * account that only ever arrives through an identity provider can now be sent
+ * back to it to re-authenticate, so `sso` is a proof like the others — as long
+ * as the deployment has an IdP configured AND this account is actually linked
+ * to it. Offering it otherwise would draw a button that leads nowhere.
  */
 export function stepUpMethods(account: {
   twoFactorEnabled?: boolean | null;
   hasPassword: boolean;
+  /** B61: this deployment has an IdP and this account signs in through it. */
+  ssoLinked?: boolean;
 }): StepUpMethod[] {
   const methods: StepUpMethod[] = [];
   // TOTP first where it exists: it is the factor a stolen password does not
   // come with, so offering it first is offering the stronger proof first.
   if (account.twoFactorEnabled === true) methods.push("totp");
   if (account.hasPassword) methods.push("password");
+  // Last of the three, because it is a round trip through another site: worth
+  // offering where it is the only thing available, not worth preferring over
+  // a code the person can type where they stand.
+  if (account.ssoLinked === true) methods.push("sso");
   return methods;
 }

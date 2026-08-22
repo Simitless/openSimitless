@@ -6,7 +6,18 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { currentUserId, hashApiToken, requireUser } from "../auth/session";
+import { OIDC_PROVIDER_ID } from "../auth/auth";
+import { configuredOidcProvider } from "../auth/oidcProvider";
 import { recordStepUp, stepUpStateFor, verifyStepUp } from "../auth/stepUp";
+import {
+  authorizeUrl,
+  decodeState,
+  discover,
+  encodeState,
+  newNonce,
+  safeReturnTo,
+  verifyReauth,
+} from "../auth/ssoStepUp";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { logAction } from "../modules/audit";
@@ -212,6 +223,137 @@ export default async function meRoutes(app: FastifyInstance) {
     });
 
     /**
+     * B61 — send the browser to the IdP to re-authenticate.
+     *
+     * A redirect rather than a JSON payload with a URL, because the browser
+     * has to LEAVE for the IdP to be able to show a login page, and `fetch`
+     * cannot do that — the same reason B6 P3's SAML button is a link.
+     */
+    scoped.get("/me/step-up/sso/start", async (request, reply) => {
+      const token = request.sessionToken;
+      if (!token) return reply.code(400).send({ error: "step-up needs a session" });
+      const provider = configuredOidcProvider(env as unknown as Record<string, string | undefined>);
+      if (!provider) return reply.code(400).send({ error: "no identity provider is configured" });
+      const discovery = await discover(provider.issuer);
+      const authorizationEndpoint = discovery?.authorization_endpoint;
+      if (typeof authorizationEndpoint !== "string") {
+        return reply.code(502).send({ error: "the identity provider could not be reached" });
+      }
+      const { returnTo } = request.query as { returnTo?: string };
+      const nonce = newNonce();
+      const state = encodeState({
+        sessionToken: token,
+        returnTo: safeReturnTo(returnTo),
+        nonce,
+        issuedAt: Date.now(),
+      });
+      return reply.redirect(
+        authorizeUrl({
+          authorizationEndpoint,
+          provider,
+          redirectUri: `${env.BETTER_AUTH_URL}/api/me/step-up/sso/callback`,
+          state,
+          nonce,
+        }),
+      );
+    });
+
+    /**
+     * B61 — the IdP sent them back. Did it actually re-authenticate them?
+     *
+     * Four things have to hold, and the third is the one that makes this a
+     * step-up rather than a decorative round trip:
+     *
+     * 1. the state is ours, unexpired, and belongs to THIS session — a state
+     *    minted for somebody else's session must not spend into mine;
+     * 2. the id_token verifies against the IdP's keys, issuer, audience and
+     *    our nonce;
+     * 3. its `auth_time` is fresh, which is the IdP stating that the person
+     *    authenticated just now rather than reusing a months-old session;
+     * 4. the identity is this account's, not merely *an* account at that IdP.
+     */
+    scoped.get("/me/step-up/sso/callback", async (request, reply) => {
+      const userId = currentUserId(request);
+      const token = request.sessionToken;
+      const { code, state: raw } = request.query as { code?: string; state?: string };
+      if (!token || !code || !raw) return reply.code(400).send({ error: "incomplete callback" });
+
+      const state = decodeState(raw);
+      if (!state) return reply.code(400).send({ error: "this sign-in request has expired" });
+      if (state.sessionToken !== token) {
+        return reply.code(403).send({ error: "this verification belongs to another session" });
+      }
+
+      const provider = configuredOidcProvider(env as unknown as Record<string, string | undefined>);
+      const discovery = provider ? await discover(provider.issuer) : null;
+      const tokenEndpoint = discovery?.token_endpoint;
+      const jwksUri = discovery?.jwks_uri;
+      if (!provider || typeof tokenEndpoint !== "string" || typeof jwksUri !== "string") {
+        return reply.code(502).send({ error: "the identity provider could not be reached" });
+      }
+
+      const exchanged = await fetch(tokenEndpoint, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: `${env.BETTER_AUTH_URL}/api/me/step-up/sso/callback`,
+          client_id: provider.clientId,
+          client_secret: provider.clientSecret,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      }).catch(() => null);
+      const tokens = exchanged?.ok ? ((await exchanged.json()) as { id_token?: string }) : null;
+      if (!tokens?.id_token) {
+        return reply.code(502).send({ error: "the identity provider refused the exchange" });
+      }
+
+      const claims = await verifyReauth({
+        idToken: tokens.id_token,
+        issuer: provider.issuer,
+        jwksUri,
+        clientId: provider.clientId,
+        nonce: state.nonce,
+      });
+      if (!claims) {
+        return reply
+          .code(403)
+          .send({ error: "the identity provider did not confirm a fresh sign-in" });
+      }
+
+      // The identity has to be THIS account's. Without this, anybody with any
+      // account at the same IdP could step up as anybody else.
+      const [linked] = await controlDb
+        .select({ id: controlSchema.accounts.id })
+        .from(controlSchema.accounts)
+        .where(
+          and(
+            eq(controlSchema.accounts.userId, userId),
+            eq(controlSchema.accounts.providerId, OIDC_PROVIDER_ID),
+            eq(controlSchema.accounts.accountId, claims.subject),
+          ),
+        )
+        .limit(1);
+      if (!linked) {
+        return reply.code(403).send({ error: "that identity belongs to a different account" });
+      }
+
+      await recordStepUp(userId, token);
+      logAction({
+        userId,
+        workspaceId: null,
+        kind: "auth.stepUp",
+        detail: { method: "sso" },
+      });
+      return reply.redirect(`${env.WEB_URL}${state.returnTo}`);
+    });
+
+    /**
+     * B57 — offer the proof. A TOTP code where the account has one, the
+     * password otherwise; a recovery code is refused on purpose (see
+     * `verifyStepUp`).
+     */ /**
      * B57 — offer the proof. A TOTP code where the account has one, the
      * password otherwise; a recovery code is refused on purpose (see
      * `verifyStepUp`).

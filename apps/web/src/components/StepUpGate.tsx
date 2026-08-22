@@ -31,6 +31,9 @@ export function useStepUpGate(): {
   // A code where the account has one, the password otherwise — the server
   // decides which, and the dialog only has to render what it was told.
   const method = status.data?.methods?.[0] ?? "password";
+  // B61 — an account that only ever arrives through an identity provider has
+  // nothing to type, so the whole dialog becomes one button that leaves.
+  const ssoOnly = method === "sso";
 
   function go(url: string) {
     // `location.href` rather than a synthetic click: the responses carry
@@ -81,27 +84,42 @@ export function useStepUpGate(): {
         <p className="mb-4 text-sm text-gray-600">
           {t("stepUp.body", { minutes: String(status.data?.ttlMinutes ?? 15) })}
         </p>
-        <input
-          className="mb-3 w-full rounded-lg border px-3 py-2 text-sm"
-          type={method === "totp" ? "text" : "password"}
-          required
-          autoComplete={method === "totp" ? "one-time-code" : "current-password"}
-          inputMode={method === "totp" ? "numeric" : undefined}
-          placeholder={method === "totp" ? t("auth.twoFactorCode") : t("account.currentPassword")}
-          value={secret}
-          onChange={(event) => setSecret(event.target.value)}
-          data-testid="step-up-secret"
-        />
+        {/* B61 — the round trip. A link, not a fetch: the browser has to
+            LEAVE for the IdP to be able to show a login page, and the
+            callback brings it back to where this started. */}
+        {ssoOnly ? (
+          <a
+            className="mb-3 block w-full rounded-lg bg-blue-600 px-3 py-2 text-center text-sm text-white"
+            href={`/api/me/step-up/sso/start?returnTo=${encodeURIComponent(pendingUrl)}`}
+            data-testid="step-up-sso"
+          >
+            {t("stepUp.continueWithSso")}
+          </a>
+        ) : (
+          <input
+            className="mb-3 w-full rounded-lg border px-3 py-2 text-sm"
+            type={method === "totp" ? "text" : "password"}
+            required
+            autoComplete={method === "totp" ? "one-time-code" : "current-password"}
+            inputMode={method === "totp" ? "numeric" : undefined}
+            placeholder={method === "totp" ? t("auth.twoFactorCode") : t("account.currentPassword")}
+            value={secret}
+            onChange={(event) => setSecret(event.target.value)}
+            data-testid="step-up-secret"
+          />
+        )}
         {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
         <div className="flex gap-2">
-          <button
-            className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-            disabled={busy}
-            type="submit"
-            data-testid="step-up-confirm"
-          >
-            {t("stepUp.confirm")}
-          </button>
+          {!ssoOnly && (
+            <button
+              className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+              disabled={busy}
+              type="submit"
+              data-testid="step-up-confirm"
+            >
+              {t("stepUp.confirm")}
+            </button>
+          )}
           <button
             className="rounded-lg border px-3 py-1.5 text-sm"
             type="button"

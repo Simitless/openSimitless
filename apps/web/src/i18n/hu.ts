@@ -801,4 +801,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "account.deviceForget": "Elfelejtés",
   "account.deviceNone": "Még nincs rögzített eszköz.",
   "account.deviceUnknownNetwork": "ismeretlen hálózat",
+
+  // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
+  "stepUp.continueWithSso": "Ellenőrzés az identitásszolgáltatóval",
 };
