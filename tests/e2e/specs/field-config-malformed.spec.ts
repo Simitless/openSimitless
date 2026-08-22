@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { createField, entryPath, freshApp, proveStepUp } from "./helpers";
 
 /**
  * A field config is `z.record(z.string(), z.unknown())` on the wire
@@ -18,7 +18,7 @@ import { createField, entryPath, freshApp } from "./helpers";
  * gaps that implies.
  */
 test("a malformed field config answers, rather than crashing the write path", async () => {
-  const { api, workspaceId, appId, tableId } = await freshApp();
+  const { api, password, workspaceId, appId, tableId } = await freshApp();
 
   // `options` is declared as a list of strings by every select kind. The API
   // takes this config today — there is no per-kind config schema on the wire.
@@ -35,6 +35,7 @@ test("a malformed field config answers, rather than crashing the write path", as
   expect(JSON.stringify(body)).toContain("field configuration is invalid");
 
   // The export path calls `toText`, which crashed on the same config.
+  await proveStepUp(api, password); // B57: exports are behind the step-up gate
   const csv = await api.get(
     `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${tableId}&format=csv`,
   );

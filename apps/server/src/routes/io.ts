@@ -17,6 +17,7 @@ import {
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
+import { requireStepUp } from "../auth/stepUp";
 import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly } from "../modules/entries/acl";
 import { rowsToEntryData } from "../modules/entries/csv";
@@ -80,88 +81,101 @@ export default async function ioRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
 
-  /** Export a type's entries in a pluggable format (legacy data/export). */
-  app.get("/workspaces/:workspaceId/applications/:appId/export", async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const { typeId, format = "csv" } = request.query as { typeId?: string; format?: string };
-    if (!typeId) return reply.code(400).send({ error: "typeId is required" });
-    const exporter = registry.getExporter(format);
-    if (!exporter) return reply.code(400).send({ error: `unknown export format "${format}"` });
+  /**
+   * Export a type's entries in a pluggable format (legacy data/export).
+   *
+   * B57 — behind a step-up. This is the route that hands over a whole table
+   * in one request, so it is the one where a stolen session is worth the most
+   * and where asking again costs the least: once every fifteen minutes, and
+   * never for an account that has no way to answer.
+   */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/export",
+    { preHandler: requireStepUp },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { typeId, format = "csv" } = request.query as { typeId?: string; format?: string };
+      if (!typeId) return reply.code(400).send({ error: "typeId is required" });
+      const exporter = registry.getExporter(format);
+      if (!exporter) return reply.code(400).send({ error: `unknown export format "${format}"` });
 
-    const { db } = await dataDbForWorkspace(workspaceId);
-    // Bind the type to the URL's app (a member of app A must not export app B's
-    // table by passing its typeId under app A's access-checked URL).
-    const [table] = await db
-      .select({ name: types.name, config: types.config, storageKey: types.storageKey })
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)))
-      .limit(1);
-    if (!table) return reply.code(404).send({ error: "type not found in this app" });
-    const fields = (await db
-      .select({
-        id: types.id,
-        kind: types.kind,
-        name: types.name,
-        config: types.config,
-        storageKey: types.storageKey,
-      })
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
+      const { db } = await dataDbForWorkspace(workspaceId);
+      // Bind the type to the URL's app (a member of app A must not export app B's
+      // table by passing its typeId under app A's access-checked URL).
+      const [table] = await db
+        .select({ name: types.name, config: types.config, storageKey: types.storageKey })
+        .from(types)
+        .where(
+          and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)),
+        )
+        .limit(1);
+      if (!table) return reply.code(404).send({ error: "type not found in this app" });
+      const fields = (await db
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
 
-    // Same read controls as the entries list: type ACL (403), row-level
-    // security (created_by filter) and field-ACL scrubbing.
-    const access = entryReadAccess(
-      typeId,
-      table.config,
-      fields,
-      currentRole(request),
-      currentUserId(request),
-    );
-    if (access.denied)
-      return reply.code(403).send({ error: "you don't have access to this data type" });
+      // Same read controls as the entries list: type ACL (403), row-level
+      // security (created_by filter) and field-ACL scrubbing.
+      const access = entryReadAccess(
+        typeId,
+        table.config,
+        fields,
+        currentRole(request),
+        currentUserId(request),
+      );
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have access to this data type" });
 
-    const entryTable = entryTableFor(typeId);
-    const rows = await db
-      .select({ data: entryTable.data, i18n: entryTable.i18n })
-      .from(entryTable)
-      .where(
-        and(
-          eq(entryTable.workspaceId, workspaceId),
-          eq(entryTable.appId, appId),
-          ...access.rowConditions,
-        ),
-      )
-      .orderBy(desc(entryTable.updatedAt))
-      .limit(10_000);
+      const entryTable = entryTableFor(typeId);
+      const rows = await db
+        .select({ data: entryTable.data, i18n: entryTable.i18n })
+        .from(entryTable)
+        .where(
+          and(
+            eq(entryTable.workspaceId, workspaceId),
+            eq(entryTable.appId, appId),
+            ...access.rowConditions,
+          ),
+        )
+        .orderBy(desc(entryTable.updatedAt))
+        .limit(10_000);
 
-    // M58 P2: exports carry translations as extra per-language columns.
-    const [appRow] = await db
-      .select({ config: dataSchema.applications.config })
-      .from(dataSchema.applications)
-      .where(
-        and(
-          eq(dataSchema.applications.workspaceId, workspaceId),
-          eq(dataSchema.applications.id, appId),
-        ),
-      )
-      .limit(1);
-    const merged = withTranslationColumns(
-      fields,
-      rows.map((row) => ({
-        data: access.scrub(fromStorage(fields, row.data)),
-        i18n: scrubI18n(i18nFromStorage(fields, row.i18n), fields, currentRole(request)),
-      })),
-      contentLangsOf(appRow?.config),
-    );
+      // M58 P2: exports carry translations as extra per-language columns.
+      const [appRow] = await db
+        .select({ config: dataSchema.applications.config })
+        .from(dataSchema.applications)
+        .where(
+          and(
+            eq(dataSchema.applications.workspaceId, workspaceId),
+            eq(dataSchema.applications.id, appId),
+          ),
+        )
+        .limit(1);
+      const merged = withTranslationColumns(
+        fields,
+        rows.map((row) => ({
+          data: access.scrub(fromStorage(fields, row.data)),
+          i18n: scrubI18n(i18nFromStorage(fields, row.i18n), fields, currentRole(request)),
+        })),
+        contentLangsOf(appRow?.config),
+      );
 
-    const result = await exporter.exportTable({
-      tableName: table.name,
-      fields: asExportFields(merged.fields),
-      rows: merged.rows,
-      toText,
-    });
-    return sendExport(reply, result, `export-${table.name}`);
-  });
+      const result = await exporter.exportTable({
+        tableName: table.name,
+        fields: asExportFields(merged.fields),
+        rows: merged.rows,
+        toText,
+      });
+      return sendExport(reply, result, `export-${table.name}`);
+    },
+  );
 
   /**
    * Whole-app export in a pluggable format. If the exporter has no
@@ -255,17 +269,25 @@ export default async function ioRoutes(app: FastifyInstance) {
     return r.send(Buffer.from(zipped));
   };
 
-  app.get("/workspaces/:workspaceId/applications/:appId/export-app", async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const { format = "csv" } = request.query as { format?: string };
-    return exportApp(workspaceId, appId, format, reply);
-  });
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/export-app",
+    { preHandler: requireStepUp },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { format = "csv" } = request.query as { format?: string };
+      return exportApp(workspaceId, appId, format, reply);
+    },
+  );
 
   /** Back-compat: the app "export zip" link (CSV per table). */
-  app.get("/workspaces/:workspaceId/applications/:appId/export.zip", async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    return exportApp(workspaceId, appId, "csv", reply);
-  });
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/export.zip",
+    { preHandler: requireStepUp },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      return exportApp(workspaceId, appId, "csv", reply);
+    },
+  );
 
   /** PDF sheet of one entry (legacy record print/PDF export). */
   app.get(

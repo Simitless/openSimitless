@@ -779,4 +779,12 @@ export const sco: Partial<Record<TranslationKey, string>> = {
     "This is yer ae passkey. Add anither on a different device — a passkey that bides on the ae device is tint wi it.",
   "auth.passkeySignIn": "Sign in wi a passkey",
   "auth.passkeyFailed": "That passkey didna sign ye in.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Confirm it's you",
+  "stepUp.body":
+    "This hands ower a hantle o data at the ae time, sae we speir again. Yer answer stauns for {minutes} meenits.",
+  "stepUp.confirm": "Confirm",
+  "stepUp.cancel": "Cancel",
+  "stepUp.failed": "That wisnae accepit.",
 };

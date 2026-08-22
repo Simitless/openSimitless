@@ -13,6 +13,7 @@ import EntriesArea from "../components/EntriesArea";
 import PagesTree from "../components/PagesTree";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
+import { useStepUpGate } from "../components/StepUpGate";
 import { useT } from "../i18n";
 import { EntityIcon } from "../icons";
 import { getLicence } from "../licences";
@@ -43,6 +44,8 @@ export default function AppPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const t = useT();
+  // B57 — the prompt in front of the bulk-export link below.
+  const stepUp = useStepUpGate();
 
   const applications = useQuery({
     queryKey: ["applications", workspaceId],
@@ -286,9 +289,17 @@ export default function AppPage() {
             </button>
           </li>
           <li>
+            {/* B57: a whole app in one zip goes through the step-up gate. */}
             <a
               className={navItem}
               href={`/api/workspaces/${workspaceId}/applications/${appId}/export.zip`}
+              onClick={(event) =>
+                stepUp.guard(
+                  event,
+                  `/api/workspaces/${workspaceId}/applications/${appId}/export.zip`,
+                )
+              }
+              data-testid="export-zip"
             >
               🗜 {t("app.exportZip")}
             </a>
@@ -442,6 +453,7 @@ export default function AppPage() {
           <AppSettingsPanel workspaceId={workspaceId} application={application} defaultOpen />
         </EditDrawer>
       )}
+      {stepUp.dialog}
     </div>
   );
 }

@@ -31,6 +31,12 @@ declare module "fastify" {
      * that absence is what keeps `requireCapability` free of extra reads.
      */
     scopedGrants?: ScopedGrants;
+    /**
+     * B57: the session's own token, kept so the step-up gate can key a proof
+     * to THIS session. Absent for API-token requests, which have no session
+     * and are exempt from step-up for the reasons in `auth/stepUp.ts`.
+     */
+    sessionToken?: string;
     /** True when authenticated with an API token instead of a session. */
     viaApiToken?: boolean;
     /** M38 token scope: set only when viaApiToken. */
@@ -130,6 +136,7 @@ export async function requireUser(request: FastifyRequest, reply: FastifyReply) 
     return reply.code(401).send({ error: "authentication required" });
   }
   request.userId = session.user.id;
+  request.sessionToken = session.session.token;
 }
 
 /**

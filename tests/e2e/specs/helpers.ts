@@ -279,13 +279,34 @@ export async function addMember(
   return invitee;
 }
 
+/**
+ * B57 — satisfy the step-up gate, so a bulk-export call gets to the code
+ * under test.
+ *
+ * Load-bearing in a way worth spelling out: several specs that export assert
+ * a *refusal* — a member excluded from an app, a field the ACL hides. Without
+ * this the step-up 403 arrives first, those assertions pass on the wrong
+ * refusal, and the tests stop testing what their names say. Call it for every
+ * context that is about to export, including added members.
+ */
+export async function proveStepUp(api: APIRequestContext, password: string): Promise<void> {
+  const proved = await api.post("/api/me/step-up", {
+    data: { password },
+    headers: { Origin: "http://localhost:5173" },
+  });
+  expect(proved.ok(), `step-up failed: ${proved.status()} ${await proved.text()}`).toBeTruthy();
+}
+
 /** Convenience: sign up and build a workspace → app → table in one call. */
 export async function freshApp(baseURL: string = API_BASE) {
-  const { api, email } = await signUp(baseURL);
+  const { api, email, password } = await signUp(baseURL);
   const ws = await createWorkspace(api);
   const app = await createApp(api, ws.id);
   const table = await createTable(api, ws.id, app.id);
-  return { api, email, workspaceId: ws.id, appId: app.id, tableId: table.id };
+  // `password` is carried through because B57's step-up asks for it: a spec
+  // that exports in bulk has to be able to prove itself, and re-deriving the
+  // constant in each one is how two of them end up disagreeing.
+  return { api, email, password, workspaceId: ws.id, appId: app.id, tableId: table.id };
 }
 
 /**

@@ -785,6 +785,14 @@ export const en = {
     "This is your only passkey. Add a second on another device — a passkey that lives on one device is lost with it.",
   "auth.passkeySignIn": "Sign in with a passkey",
   "auth.passkeyFailed": "That passkey did not sign you in.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Confirm it is you",
+  "stepUp.body":
+    "This hands over a lot of data at once, so we ask again first. Your answer stands for {minutes} minutes.",
+  "stepUp.confirm": "Confirm",
+  "stepUp.cancel": "Cancel",
+  "stepUp.failed": "That was not accepted.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

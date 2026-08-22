@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { createField, entryPath, freshApp, proveStepUp } from "./helpers";
 
 /** B18 — bulk document render: many records through one template, one page. */
 
 test("renders each selected record, separated by page breaks", async () => {
-  const { api, workspaceId, appId, tableId } = await freshApp();
+  const { api, password, workspaceId, appId, tableId } = await freshApp();
+  // B57: a bulk print is behind the step-up gate, and the empty-selection 400
+  // this asserts at the end has to be the route's answer, not the gate's.
+  await proveStepUp(api, password);
   const name = await createField(api, workspaceId, appId, tableId, "text", "Name");
 
   const template = await api.post(

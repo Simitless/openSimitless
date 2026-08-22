@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { addMember, createApp, createField, createTable, entryPath, freshApp } from "./helpers";
+import {
+  addMember,
+  createApp,
+  createField,
+  createTable,
+  entryPath,
+  freshApp,
+  proveStepUp,
+} from "./helpers";
 
 /**
  * The authorization matrix the unit suite cannot cover: every rule below is a
@@ -62,6 +70,9 @@ test("field-ACL hidden values are scrubbed from reads AND exports", async () => 
   });
 
   const member = await addMember(owner, workspaceId, "member");
+  // B57: get past the step-up gate, or the 403 under test below would be the
+  // gate's rather than the ACL's — and the assertion would pass for it.
+  await proveStepUp(member.api, member.password);
 
   // 1. The list read must not carry the hidden value.
   const list = await member.api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`);
@@ -95,6 +106,7 @@ test("row-level security applies to exports as well as reads", async () => {
   });
 
   const member = await addMember(owner, workspaceId, "member");
+  await proveStepUp(member.api, member.password);
 
   const list = await member.api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`);
   expect(JSON.stringify(await list.json())).not.toContain("OWNER-ROW");
@@ -124,6 +136,9 @@ test("a member cannot delete another member's perspective", async () => {
 test("a member cannot export a table of an app they are excluded from", async () => {
   const { api: owner, workspaceId } = await freshApp();
   const member = await addMember(owner, workspaceId, "member");
+  // Proved first on purpose: this test is about app access, so the refusal it
+  // asserts has to be the app's and not the step-up gate's.
+  await proveStepUp(member.api, member.password);
 
   // An app restricted to the owner only.
   const restricted = await createApp(owner, workspaceId);

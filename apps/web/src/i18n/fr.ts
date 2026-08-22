@@ -808,4 +808,12 @@ export const fr: Record<TranslationKey, string> = {
     "C'est votre seule clé d'accès. Ajoutez-en une seconde sur un autre appareil : une clé qui ne vit que sur un appareil disparaît avec lui.",
   "auth.passkeySignIn": "Se connecter avec une clé d'accès",
   "auth.passkeyFailed": "Cette clé d'accès ne vous a pas connecté.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Confirmez que c'est bien vous",
+  "stepUp.body":
+    "Cette action livre beaucoup de données d'un coup, nous vous le redemandons donc. Votre réponse vaut {minutes} minutes.",
+  "stepUp.confirm": "Confirmer",
+  "stepUp.cancel": "Annuler",
+  "stepUp.failed": "Cela n'a pas été accepté.",
 };

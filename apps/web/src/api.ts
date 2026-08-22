@@ -1909,6 +1909,18 @@ export const api = {
     options?: UploadOptions,
   ) => uploadOne(workspaceId, file, scope ?? {}, options),
 
+  /**
+   * B57 — whether this session still counts as recently verified, and what it
+   * could verify with. Asked before a bulk-export link is followed, so the
+   * refusal becomes a prompt instead of a tab full of JSON.
+   */
+  stepUpStatus: () =>
+    request<{ required: boolean; fresh: boolean; methods: string[]; ttlMinutes: number }>(
+      "/api/me/step-up",
+    ),
+  stepUpVerify: (proof: { password?: string; code?: string }) =>
+    request<{ ok: true }>("/api/me/step-up", json(proof)),
+
   exportUrl: (workspaceId: string, appId: string, typeId: string, format = "csv") =>
     `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${typeId}&format=${format}`,
   exportAppUrl: (workspaceId: string, appId: string, format = "csv") =>

@@ -797,4 +797,12 @@ export const de: Partial<Record<TranslationKey, string>> = {
     "Das ist Ihr einziger Passkey. Legen Sie einen zweiten auf einem anderen Gerät an — ein Passkey, der nur auf einem Gerät liegt, geht mit ihm verloren.",
   "auth.passkeySignIn": "Mit einem Passkey anmelden",
   "auth.passkeyFailed": "Mit diesem Passkey konnten Sie nicht angemeldet werden.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Bestätigen Sie, dass Sie es sind",
+  "stepUp.body":
+    "Hier werden auf einmal viele Daten übergeben, deshalb fragen wir noch einmal nach. Ihre Antwort gilt {minutes} Minuten.",
+  "stepUp.confirm": "Bestätigen",
+  "stepUp.cancel": "Abbrechen",
+  "stepUp.failed": "Das wurde nicht akzeptiert.",
 };

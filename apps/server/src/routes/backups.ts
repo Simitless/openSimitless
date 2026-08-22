@@ -8,6 +8,7 @@ import {
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
+import { requireStepUp } from "../auth/stepUp";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import {
@@ -97,23 +98,34 @@ export default async function backupRoutes(app: FastifyInstance) {
     return manifest;
   });
 
-  /** Download the archive (admin escape hatch: keep a copy off-platform). */
-  app.get("/workspaces/:workspaceId/backups/:backupId/download", async (request, reply) => {
-    const { workspaceId, backupId } = request.params as {
-      workspaceId: string;
-      backupId: string;
-    };
-    const backup = await backupOf(workspaceId, backupId);
-    if (backup?.status !== "ok" || !backup.location)
-      return reply.code(404).send({ error: "backup not found" });
-    const zip = await backupStore.get(backup.location);
-    reply.header("Content-Type", "application/zip");
-    reply.header(
-      "Content-Disposition",
-      `attachment; filename="backup-${backup.takenAt.toISOString().slice(0, 10)}-${backupId}.zip"`,
-    );
-    return reply.send(zip);
-  });
+  /**
+   * Download the archive (admin escape hatch: keep a copy off-platform).
+   *
+   * B57 — behind a step-up. A backup is the whole workspace in one file, so
+   * this is the single most valuable thing a stolen session could ask for.
+   * Listing and creating are not gated: knowing a backup exists gives nothing
+   * away, and making one hands nothing over.
+   */
+  app.get(
+    "/workspaces/:workspaceId/backups/:backupId/download",
+    { preHandler: requireStepUp },
+    async (request, reply) => {
+      const { workspaceId, backupId } = request.params as {
+        workspaceId: string;
+        backupId: string;
+      };
+      const backup = await backupOf(workspaceId, backupId);
+      if (backup?.status !== "ok" || !backup.location)
+        return reply.code(404).send({ error: "backup not found" });
+      const zip = await backupStore.get(backup.location);
+      reply.header("Content-Type", "application/zip");
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="backup-${backup.takenAt.toISOString().slice(0, 10)}-${backupId}.zip"`,
+      );
+      return reply.send(zip);
+    },
+  );
 
   /**
    * Restore one app out of a snapshot, as a new app in this workspace.

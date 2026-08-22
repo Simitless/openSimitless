@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B57 | **Step-up verification in front of bulk data** | ✅ | section below — a session answers *who signed in* once and then stands for weeks, which is fine everywhere except the routes that hand over a whole table, a whole app or a whole workspace in one request. A fresh proof, keyed by session rather than account, standing fifteen minutes. Two exemptions decided on purpose (API tokens, and accounts with nothing to prove with) and one refusal (recovery codes) |
 | B56 | **Passkeys** (WebAuthn), and the Better Auth 1.7 upgrade they required | ✅ | section below — the second half of B55's answer to a stolen password, and the only credential the platform has that cannot be phished at all. `@better-auth/passkey` never shipped a 1.6-compatible release, so this carries the 1.6 → 1.7 upgrade with it: one required schema addition (`accounts.issuer`, backfilled), `genericOAuthClient` folded into `signIn.social`, and a provisioning source now named at every `createUser` |
 | B55 | **A second factor for maker accounts** (TOTP + recovery codes) | ✅ | section below — the platform had SSO, SCIM and SAML for the deployments that have a directory, and for everybody else a password was the whole of the account. TOTP enrolment with ten single-use recovery codes, an arming step that is separate from enrolment, a per-account failure budget, and a sign-in challenge that survives its own arrival — the session refetch the sign-in triggers used to unmount the form holding it. First of the sign-in-security run: passkeys, step-up on bulk export, and unusual-connection detection follow |
 | B54 | **Presence that says where** (#12's last line, and the caret that would not) | ✅ | section below — the stack knew *who* was on a record and B44's 🔒 chips knew *which fields were held*, at opposite ends of a long form. The locks now read back as the stack's own labels — "Ana (in Notes)", "Bob (reading)", with a dot on the avatars of the people actually typing. The literal backlog line, cursor-level presence outside rich text, is **refused rather than deferred**: outside a concurrent document B44 has already made the field read-only for whoever would see the caret, so it would mark a spot nobody can type in |
@@ -2397,6 +2398,50 @@ Deliberately not yet: cursor-level presence outside rich text. (Presence on
 the record screen was the other one — see B50, below.) **Both are now
 settled: B50 built the record screen, and B54 refused the caret and built
 what the line was reaching for instead.**
+
+## B57 — Step-up verification in front of bulk data ✅ shipped (2026-08-22)
+
+B55 and B56 made a password insufficient and then unstealable. Neither helps
+once a session already exists: a stolen cookie is a signed-in browser, and the
+single most valuable thing it can do is ask for everything at once. Exporting
+a table, an app or a backup needs no privilege escalation, triggers no alarm,
+and looks exactly like somebody doing their job.
+
+So the five routes that hand over data in bulk ask for a **fresh** proof — a
+TOTP code where the account has one, the password otherwise — and let it stand
+fifteen minutes, so exporting four tables is one prompt rather than four.
+
+**Keyed by the session, not the account.** Proving it is you on your laptop
+says nothing about the session somebody opened with your stolen cookie; a
+per-account stamp would hand that session the freshness you just earned. One
+row per session in `step_up_verifications`, overwritten on each proof.
+
+**Three decisions that are refusals:**
+
+- **An API token is never asked.** A script cannot answer a prompt, so gating
+  it would end automated exports rather than raise the bar. A token is already
+  a credential created deliberately, scopeable read-only and revocable in one
+  click (M38) — that is its defence, and it is a different defence.
+- **An account with nothing to prove with is never asked.** A guest has no
+  password and no second factor; nor does an account that only ever arrives
+  through an identity provider. Refusing them would not make them safer, it
+  would lock them out of their own data. **This is a real gap and not a
+  finished story**: closing it for SSO needs a round trip to the IdP with
+  `prompt=login`, which is its own piece of work.
+- **A recovery code is refused.** Those exist to get back *into* an account
+  that has lost its factor. Spending one to re-confirm a session you already
+  hold trades a scarce last resort for a routine convenience, and the password
+  is right there and is not consumed.
+
+### The interaction that mattered more than the feature
+
+Five existing specs export in bulk, and three of them assert a **refusal** — a
+member excluded from an app, a field the ACL hides, an empty selection. Left
+alone, the step-up 403 would have arrived first and every one of those would
+have passed on the wrong refusal: green ticks that no longer test what their
+names say. `proveStepUp` in the helpers exists for exactly that, and says so,
+because the next person adding a gate in front of an existing route will meet
+the same trap.
 
 ## B56 — Passkeys, and the upgrade they came with ✅ shipped (2026-08-21)
 

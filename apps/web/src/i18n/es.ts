@@ -785,4 +785,12 @@ export const es: Partial<Record<TranslationKey, string>> = {
     "Es tu única clave de acceso. Añade otra en un segundo dispositivo: una clave que vive en un solo dispositivo se pierde con él.",
   "auth.passkeySignIn": "Iniciar sesión con una clave de acceso",
   "auth.passkeyFailed": "Esa clave de acceso no ha iniciado tu sesión.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Confirma que eres tú",
+  "stepUp.body":
+    "Esto entrega muchos datos de una vez, así que te lo preguntamos otra vez. Tu respuesta vale durante {minutes} minutos.",
+  "stepUp.confirm": "Confirmar",
+  "stepUp.cancel": "Cancelar",
+  "stepUp.failed": "No se ha aceptado.",
 };

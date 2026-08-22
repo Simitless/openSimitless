@@ -780,4 +780,12 @@ export const nb: Partial<Record<TranslationKey, string>> = {
     "Dette er din eneste passnøkkel. Legg til en til på en annen enhet — en passnøkkel som bare finnes på én enhet, forsvinner med den.",
   "auth.passkeySignIn": "Logg inn med en passnøkkel",
   "auth.passkeyFailed": "Den passnøkkelen logget deg ikke inn.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Bekreft at det er deg",
+  "stepUp.body":
+    "Dette gir fra seg mye data på én gang, så vi spør igjen. Svaret ditt gjelder i {minutes} minutter.",
+  "stepUp.confirm": "Bekreft",
+  "stepUp.cancel": "Avbryt",
+  "stepUp.failed": "Det ble ikke godtatt.",
 };

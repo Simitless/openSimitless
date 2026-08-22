@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type WorkspaceBackup } from "../api";
 import { formatBytes } from "../formatBytes";
 import SettingsSection from "./SettingsSection";
+import { useStepUpGate } from "./StepUpGate";
 
 /** The apps inside one snapshot, each restorable as a new app. */
 function SnapshotApps({ workspaceId, backup }: { workspaceId: string; backup: WorkspaceBackup }) {
@@ -77,6 +78,8 @@ export default function BackupsPanel({ workspaceId }: { workspaceId: string }) {
       }),
   });
   const [openId, setOpenId] = useState<string | null>(null);
+  // B57 — the prompt in front of the download links below.
+  const stepUp = useStepUpGate();
 
   return (
     <SettingsSection title="Backups">
@@ -125,6 +128,14 @@ export default function BackupsPanel({ workspaceId }: { workspaceId: string }) {
                   <a
                     className="text-blue-600 hover:underline"
                     href={`/api/workspaces/${workspaceId}/backups/${backup.id}/download`}
+                    // B57: a backup is the whole workspace in one file.
+                    onClick={(event) =>
+                      stepUp.guard(
+                        event,
+                        `/api/workspaces/${workspaceId}/backups/${backup.id}/download`,
+                      )
+                    }
+                    data-testid={`backup-download-${backup.id}`}
                   >
                     Download
                   </a>
@@ -142,6 +153,7 @@ export default function BackupsPanel({ workspaceId }: { workspaceId: string }) {
           </li>
         ))}
       </ul>
+      {stepUp.dialog}
     </SettingsSection>
   );
 }

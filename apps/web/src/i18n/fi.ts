@@ -779,4 +779,12 @@ export const fi: Partial<Record<TranslationKey, string>> = {
     "Tämä on ainoa avainkoodisi. Lisää toinen toiselle laitteelle — yhdellä laitteella oleva avainkoodi katoaa sen mukana.",
   "auth.passkeySignIn": "Kirjaudu avainkoodilla",
   "auth.passkeyFailed": "Avainkoodi ei kirjannut sinua sisään.",
+
+  // B57 step-up: the prompt in front of bulk export, backup download and bulk print.
+  "stepUp.title": "Vahvista, että se olet sinä",
+  "stepUp.body":
+    "Tämä luovuttaa paljon tietoa kerralla, joten kysymme uudelleen. Vastauksesi on voimassa {minutes} minuuttia.",
+  "stepUp.confirm": "Vahvista",
+  "stepUp.cancel": "Peruuta",
+  "stepUp.failed": "Sitä ei hyväksytty.",
 };

@@ -156,6 +156,25 @@ export const passkeys = pgTable("passkeys", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * B57 — the most recent step-up proof, per session.
+ *
+ * Keyed by the session rather than by the account on purpose: proving it is
+ * you on your laptop says nothing about the session somebody else opened with
+ * your stolen cookie, and a per-account stamp would hand that session the
+ * freshness you just earned.
+ *
+ * One row per session, overwritten on each proof. Nothing here is a
+ * credential — it records only that a proof happened and when.
+ */
+export const stepUpVerifications = pgTable("step_up_verifications", {
+  sessionToken: text("session_token").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const sessions = pgTable("sessions", {
   id: text("id")
     .primaryKey()

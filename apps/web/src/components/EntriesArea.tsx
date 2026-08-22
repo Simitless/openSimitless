@@ -18,6 +18,7 @@ import {
   type TypeNode,
 } from "../api";
 import { useT } from "../i18n";
+import { useStepUpGate } from "./StepUpGate";
 import { usePlacePresence } from "../usePlacePresence";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
@@ -120,6 +121,8 @@ export default function EntriesArea({
 }) {
   const queryClient = useQueryClient();
   const t = useT();
+  // B57 — the prompt in front of the export links in the ⇅ menu.
+  const stepUp = useStepUpGate();
   // #12 P2 — presence for this table (the record-level stack lives on the
   // record screen; this one is "who is looking at this data").
   const presence = usePlacePresence(workspaceId, appId, table.id);
@@ -958,6 +961,14 @@ export default function EntriesArea({
                     key={exporter.kind}
                     className={dropdownItem}
                     href={api.exportUrl(workspaceId, appId, table.id, exporter.kind)}
+                    // B57: a whole table in one file goes through the gate.
+                    onClick={(event) =>
+                      stepUp.guard(
+                        event,
+                        api.exportUrl(workspaceId, appId, table.id, exporter.kind),
+                      )
+                    }
+                    data-testid={`export-${exporter.kind}`}
                     download
                   >
                     ⬇ {t("data.exportAs", { label: exporter.label })}
@@ -1254,6 +1265,7 @@ export default function EntriesArea({
           </>
         )}
       </div>
+      {stepUp.dialog}
     </DisplayZoneProvider>
   );
 }
