@@ -58,6 +58,8 @@
     "@simitless/field-user": "workspace:*",
     "@simitless/field-votes": "workspace:*",
     "@simitless/field-web": "workspace:*",
+    "@simitless/geoip-http": "workspace:*",
+    "@simitless/geoip-maxmind": "workspace:*",
     "@simitless/plugin-sdk": "workspace:*",
     "@simitless/templates": "workspace:*",
     "@simitless/workflow-actions": "workspace:*",

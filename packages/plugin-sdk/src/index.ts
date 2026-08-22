@@ -546,6 +546,49 @@ export interface EmailTransportPlugin {
   send(message: EmailMessage): Promise<EmailSendOutcome>;
 }
 
+/**
+ * Where an IP address is, as far as anyone can tell.
+ *
+ * Coordinates are a city centroid at best — GeoIP is an estimate, and an
+ * estimate is all a risk signal needs. `accuracyKm` is the provider's own
+ * admission of how rough it is, so a caller can decline to draw conclusions
+ * from a lookup that could be a whole country wide.
+ */
+export interface GeoPoint {
+  /** ISO 3166-1 alpha-2, uppercase. The only field a country check needs. */
+  country: string;
+  latitude?: number;
+  longitude?: number;
+  /** The provider's stated radius of uncertainty, in kilometres. */
+  accuracyKm?: number;
+}
+
+/**
+ * B59 — where an IP address is, from whichever source the deployment trusts.
+ *
+ * Two implementations ship: a self-hosted MaxMind database (no network, no
+ * third party) and an HTTP service. The interface exists because those are
+ * not the same trade: an IP address is personal data, so sending every
+ * visitor's to a third party is a processor relationship a self-host may not
+ * want, and requiring a 60 MB database file is a burden a SaaS deployment may
+ * not want either. Neither should be forced on the other.
+ *
+ * A provider must not throw and must not hang forever. A geo lookup is
+ * advisory input to a risk score, never an authorisation step — a rate-limited
+ * or unreachable service has to degrade to "unknown", not to a locked-out
+ * customer.
+ */
+export interface GeoIpProviderPlugin {
+  /** Unique provider kind, e.g. "maxmind", "http". */
+  kind: string;
+  /** Human-readable label. */
+  label: string;
+  /** Can this provider answer right now (a file is present, a URL is set)? */
+  isConfigured(): boolean;
+  /** `null` for a private address, an unknown one, or any failure at all. */
+  lookup(ip: string): Promise<GeoPoint | null>;
+}
+
 export interface PluginManifest {
   /** npm-style unique name, e.g. "@simitless/field-text". */
   name: string;
@@ -558,6 +601,7 @@ export interface PluginManifest {
   documentRenderers?: DocumentRendererPlugin[];
   functions?: FormulaFunctionPlugin[];
   emailTransports?: EmailTransportPlugin[];
+  geoIpProviders?: GeoIpProviderPlugin[];
   // Future extension points, added here as the platform grows:
   // views?: ViewPlugin[];
   // importers?: ImporterPlugin[];
@@ -578,6 +622,7 @@ export class PluginRegistry {
   private workflowTriggers = new Map<string, WorkflowTriggerPlugin>();
   private documentRenderers = new Map<string, DocumentRendererPlugin>();
   private emailTransports = new Map<string, EmailTransportPlugin>();
+  private geoIpProviders = new Map<string, GeoIpProviderPlugin>();
 
   register(manifest: PluginManifest): void {
     this.manifests.push(manifest);
@@ -646,6 +691,14 @@ export class PluginRegistry {
       }
       this.emailTransports.set(transport.kind, transport);
     }
+    for (const provider of manifest.geoIpProviders ?? []) {
+      if (this.geoIpProviders.has(provider.kind)) {
+        throw new Error(
+          `GeoIP provider kind "${provider.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.geoIpProviders.set(provider.kind, provider);
+    }
   }
 
   getFieldType(kind: string): FieldTypePlugin | undefined {
@@ -713,6 +766,14 @@ export class PluginRegistry {
 
   listFunctions(): FormulaFunctionPlugin[] {
     return [...this.functions.values()];
+  }
+
+  getGeoIpProvider(kind: string): GeoIpProviderPlugin | undefined {
+    return this.geoIpProviders.get(kind);
+  }
+
+  listGeoIpProviders(): GeoIpProviderPlugin[] {
+    return [...this.geoIpProviders.values()];
   }
 
   getEmailTransport(kind: string): EmailTransportPlugin | undefined {

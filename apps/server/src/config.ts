@@ -121,6 +121,27 @@ const envSchema = z.object({
   /** OTLP traces endpoint (e.g. http://localhost:4318/v1/traces); unset = no OTel. */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
   /**
+   * B59 — where an IP address is, and who is allowed to know.
+   *
+   * Empty (the default) means no lookup happens at all: the risk score falls
+   * back to what it can see without geography — a new device, a new network —
+   * which still catches most of what matters. Deliberately off by default,
+   * because an IP address is personal data and neither answer should be
+   * imposed on an operator who has not chosen it.
+   *
+   * `maxmind` reads a local GeoLite2/GeoIP2 City file and is the recommended
+   * setting: no network call, no third party. `http` calls the service at
+   * `GEOIP_URL` instead, which is easier to run and makes that service a
+   * processor of your users' addresses.
+   */
+  GEOIP_PROVIDER: z.enum(["", "maxmind", "http"]).default(""),
+  /** Path to a GeoLite2/GeoIP2 City .mmdb, for GEOIP_PROVIDER=maxmind. */
+  GEOIP_MAXMIND_DB: z.string().default(""),
+  /** Endpoint for GEOIP_PROVIDER=http; `{ip}` marks where the address goes. */
+  GEOIP_URL: z.string().default(""),
+  /** Bearer token for GEOIP_URL, when the service wants one. */
+  GEOIP_TOKEN: z.string().default(""),
+  /**
    * B57 — how long a step-up proof stands before bulk export and backups ask
    * again. `0` turns the gate off entirely, which a single-user self-host may
    * reasonably want; there is no separate on/off key, because two settings

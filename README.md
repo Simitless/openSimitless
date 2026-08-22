@@ -342,7 +342,7 @@ in `apps/web/src/plugins.ts` (build-time loading; runtime marketplace loading
 is a later phase). Built-in field types use exactly the same API.
 
 Inside this repo `@simitless/plugin-sdk` resolves to its TypeScript sources, so
-a change to a contract reaches all 54 plugins with no build step. It also
+a change to a contract reaches all 56 plugins with no build step. It also
 builds to `dist/` for npm, which is how somebody outside the repo writes an
 addon — [docs/PUBLISHING.md](docs/PUBLISHING.md) covers that, including why it
 must be published with `pnpm` rather than `npm`.

@@ -10,7 +10,20 @@
       "dependsOn": ["^typecheck"]
     },
     "test": {
-      "env": ["CONTROL_DATABASE_URL"]
+      "env": ["CONTROL_DATABASE_URL"],
+      // `docs.test.ts` reads README, CLAUDE.md, docs/ and the plugins
+      // directory — none of which live inside the package that runs it. Turbo
+      // hashes a package's own files by default, so adding a plugin and
+      // leaving "54 plugins" in the README produced a CACHED pass: the guard
+      // was there, and the cache answered for it. Declaring the inputs it
+      // actually reads is what makes the count test able to fail again.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../README.md",
+        "../../CLAUDE.md",
+        "../../docs/**",
+        "../../plugins/*/package.json"
+      ]
     },
     "dev": {
       "cache": false,

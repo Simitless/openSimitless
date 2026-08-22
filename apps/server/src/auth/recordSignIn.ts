@@ -4,7 +4,10 @@ import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { emailProfileOf, sendTemplated } from "../modules/emailTemplates";
+import { lookupIp } from "../modules/geoip";
 import { describeDevice, networkOf, signInDecision } from "../modules/knownDevice";
+import { impossibleTravel, riskOf } from "../modules/signInRisk";
+import { logAction } from "../modules/audit";
 
 /**
  * B58 — record which browser signed in, and say so when it is a stranger.
@@ -83,6 +86,19 @@ async function notifyOwner(
   }
 }
 
+async function notifyUnusual(
+  userId: string,
+  facts: { device: string; country: string; why: string; when: string },
+): Promise<void> {
+  const profile = await emailProfileOf(userId);
+  if (!profile) return;
+  await sendTemplated("unusualSignIn", profile, {
+    ...facts,
+    name: profile.name || profile.email,
+    url: `${env.WEB_URL}/account`,
+  });
+}
+
 export async function recordSignIn(
   session: { userId: string; ipAddress?: string | null; userAgent?: string | null },
   ctx: SignInContext | null,
@@ -101,7 +117,11 @@ export async function recordSignIn(
     .catch(() => null);
 
   const known = await controlDb
-    .select({ id: knownDevices.id, deviceId: knownDevices.deviceId })
+    .select({
+      id: knownDevices.id,
+      deviceId: knownDevices.deviceId,
+      network: knownDevices.network,
+    })
     .from(knownDevices)
     .where(eq(knownDevices.userId, session.userId));
 
@@ -114,6 +134,65 @@ export async function recordSignIn(
   const network = networkOf(session.ipAddress) ?? "unknown";
   const now = new Date();
 
+  // B59/B60 — where this is, and where the last one was. Both are null on a
+  // deployment that configured no provider, and the risk score then rests on
+  // the device and network history alone, which is most of its value anyway.
+  const here = await lookupIp(session.ipAddress);
+  const [previous] = await controlDb
+    .select()
+    .from(controlSchema.signInLocations)
+    .where(eq(controlSchema.signInLocations.userId, session.userId))
+    .limit(1);
+
+  const travelled =
+    here?.latitude !== undefined &&
+    here?.longitude !== undefined &&
+    previous?.latitude != null &&
+    previous?.longitude != null &&
+    impossibleTravel(
+      { latitude: previous.latitude, longitude: previous.longitude, at: previous.at },
+      { latitude: here.latitude, longitude: here.longitude, at: now },
+    );
+
+  const verdict = riskOf({
+    newDevice: !decision.recognised,
+    newNetwork: network !== "unknown" && !known.some((row) => row.network === network),
+    countryChanged: Boolean(
+      here?.country && previous?.country && here.country !== previous.country,
+    ),
+    impossibleTravel: Boolean(travelled),
+  });
+
+  // One row per account, overwritten: two points is all impossible travel
+  // needs, and a longer trail would be a movement history nobody asked for.
+  await controlDb
+    .insert(controlSchema.signInLocations)
+    .values({
+      userId: session.userId,
+      country: here?.country ?? null,
+      latitude: here?.latitude ?? null,
+      longitude: here?.longitude ?? null,
+      at: now,
+    })
+    .onConflictDoUpdate({
+      target: controlSchema.signInLocations.userId,
+      set: {
+        country: here?.country ?? null,
+        latitude: here?.latitude ?? null,
+        longitude: here?.longitude ?? null,
+        at: now,
+      },
+    });
+
+  if (verdict.reasons.length > 0) {
+    logAction({
+      userId: session.userId,
+      workspaceId: null,
+      kind: "auth.signInRisk",
+      detail: { score: verdict.score, reasons: verdict.reasons, country: here?.country ?? null },
+    });
+  }
+
   if (decision.recognised && cookieDeviceId) {
     await controlDb
       .update(knownDevices)
@@ -121,6 +200,18 @@ export async function recordSignIn(
       .where(
         and(eq(knownDevices.userId, session.userId), eq(knownDevices.deviceId, cookieDeviceId)),
       );
+    // B60 — a familiar browser in an unfamiliar place. This is the one case
+    // B58 cannot reach: nothing about the device is new, so no "new device"
+    // email would ever be sent, and a session stolen onto a machine that has
+    // signed in here before would pass in silence.
+    if (verdict.notable) {
+      await notifyUnusual(session.userId, {
+        device: label,
+        country: here?.country ?? "unknown",
+        why: verdict.reasons.join(", "),
+        when: now.toISOString(),
+      });
+    }
     return;
   }
 

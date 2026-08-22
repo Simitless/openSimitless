@@ -306,6 +306,17 @@ export const auth = betterAuth({
     },
   },
   advanced: {
+    /**
+     * B59 — where the client address comes from.
+     *
+     * Behind a reverse proxy the socket address is the proxy's, so every
+     * sign-in looks like 127.0.0.1 and B58's network history and B60's
+     * country signals are all dead. Reading `X-Forwarded-For` fixes that and
+     * costs the ability to trust the value at all if anything can reach the
+     * server directly — which is why it is a deployment's explicit choice
+     * rather than a default.
+     */
+    ...(env.TRUST_PROXY.trim() ? { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } } : {}),
     database: {
       // Typed ids per model (TypeID); unknown models get the opaque prefix.
       generateId: ({ model }) => {

@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B59 / B60 | **Unusual-connection detection** (GeoIP provider + risk scoring) | ✅ | section below — a provider contract with two implementations, because self-hosting a database and sending addresses to a service are not the same trade and neither should be imposed. Off by default. Impossible travel, country change, new network and new device weighted into one score that raises a notification and blocks nothing |
 | B58 | **Known devices, and an email when a stranger signs in** | ✅ | section below — the threat B55–B57 leave open is a stolen password, used from the intruder's own machine, where nothing about the request is invalid. One hook on session creation, a browser identified by a signed cookie and nothing else, the first device recorded silently and every later one announced |
 | B57 | **Step-up verification in front of bulk data** | ✅ | section below — a session answers *who signed in* once and then stands for weeks, which is fine everywhere except the routes that hand over a whole table, a whole app or a whole workspace in one request. A fresh proof, keyed by session rather than account, standing fifteen minutes. Two exemptions decided on purpose (API tokens, and accounts with nothing to prove with) and one refusal (recovery codes) |
 | B56 | **Passkeys** (WebAuthn), and the Better Auth 1.7 upgrade they required | ✅ | section below — the second half of B55's answer to a stolen password, and the only credential the platform has that cannot be phished at all. `@better-auth/passkey` never shipped a 1.6-compatible release, so this carries the 1.6 → 1.7 upgrade with it: one required schema addition (`accounts.issuer`, backfilled), `genericOAuthClient` folded into `signIn.social`, and a provisioning source now named at every `createUser` |
@@ -2399,6 +2400,76 @@ Deliberately not yet: cursor-level presence outside rich text. (Presence on
 the record screen was the other one — see B50, below.) **Both are now
 settled: B50 built the record screen, and B54 refused the caret and built
 what the line was reaching for instead.**
+
+## B59 / B60 — Unusual connections: a GeoIP contract, and what to do with it ✅ shipped (2026-08-22)
+
+The last piece of the sign-in-security run, and the one with the most ways to
+get it wrong. B58 can tell you a browser is new. It cannot tell you that a
+browser you have used for a year just signed in from another continent forty
+minutes after you were at your desk.
+
+### Two providers, because it is two different trades
+
+An IP address is personal data. Sending every visitor's to a third party is a
+processor relationship an operator has to *choose*, and requiring a 60 MB
+database file that goes stale is a burden a different operator would rather
+not carry. Forcing either on everybody would be picking somebody else's
+answer, so `GeoIpProviderPlugin` has two implementations:
+
+- **`geoip-maxmind`** reads a local GeoLite2/GeoIP2 City file. No network
+  call, no third party. This is the recommended setting and the one the docs
+  lead with.
+- **`geoip-http`** calls a configured service. Easier to run, and `docs/
+  OPERATIONS.md` states plainly what it costs.
+
+**Off by default.** With no provider the risk score falls back to what it can
+see without geography — a new device, a new network — which still catches most
+of what matters.
+
+**A provider may not throw and may not hang.** A geo lookup is advisory input
+to a score, never an authorisation step: a rate-limited or unreachable service
+has to degrade to "unknown", not to a locked-out customer. Both implementations
+answer `null` for every failure, the HTTP one on a two-second timeout, and
+private addresses are never sent anywhere at all.
+
+### The weights are arguments, not a model
+
+`riskOf` is a pure function over four booleans, and each weight is a plain
+claim meant to be disagreed with:
+
+- a **new device** is the ordinary case (a new laptop, cleared cookies), so it
+  is worth something and not much — B58 already emails about it;
+- a **new network** alone is close to meaningless, because phones change
+  network several times a day; if this were notable the email would arrive
+  daily and be filtered inside a week;
+- a **country change** is worth more than either, but travel is normal;
+- **impossible travel** is the only one with no innocent explanation short of
+  a VPN, so it alone crosses the threshold.
+
+The arithmetic underneath is not arguable and is tested as physics: Paris to
+New York in forty minutes is flagged, in eight hours is not, and a 500 km
+floor stops two neighbouring cities plus a five-minute gap from producing Mach
+4 out of GeoIP jitter — the commonest false positive in this whole idea.
+
+**Nothing blocks a sign-in.** A geo signal used as a gate would lock out more
+travellers than attackers. What a notable score buys is the email B58 could
+never send: a *familiar* browser in an unfamiliar place.
+
+### Two things this turned up
+
+**`TRUST_PROXY` was already load-bearing and now carries more.** Behind a
+reverse proxy the socket address is the proxy's, so every sign-in looks like
+127.0.0.1 — and B58's network history and all of B60's geography quietly
+become nothing. The variable already existed for rate limiting; it now also
+decides whether Better Auth reads `X-Forwarded-For`. Still off by default,
+because with it on anything that can reach the server directly can claim any
+address.
+
+**Turbo's cache was answering for the docs test.** Adding two plugins left
+"54 plugins" in four documents, and `pnpm test` passed — `docs.test.ts` reads
+README, CLAUDE.md and `docs/` from *outside* its own package, and Turbo hashes
+a package's own files. The guard #304 added was there and the cache spoke for
+it. `turbo.json` now declares those inputs, so the count test can fail again.
 
 ## B58 — Known devices, and an email when a stranger signs in ✅ shipped (2026-08-22)
 
