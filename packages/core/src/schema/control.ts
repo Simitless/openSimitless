@@ -175,6 +175,42 @@ export const stepUpVerifications = pgTable("step_up_verifications", {
   verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * B58 — the browsers an account has signed in from before.
+ *
+ * `deviceId` is the value carried by a long-lived signed cookie, and it is the
+ * only thing that decides recognition. `label`, `userAgent` and `network` are
+ * for the person reading the notification and the account page; none of them
+ * identifies anything, because a user-agent string is copyable and an IP moves.
+ *
+ * `network` is a /24 (or IPv6 /48) rather than the address: an IP is personal
+ * data, the question a risk signal asks is "a different network?", and the
+ * coarse answer is enough for that without keeping a movement history.
+ */
+export const knownDevices = pgTable(
+  "known_devices",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => newId("knownDevice")),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    deviceId: text("device_id").notNull(),
+    label: text("label").notNull(),
+    userAgent: text("user_agent"),
+    network: text("network"),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // One row per (account, device): the same browser signing in again is an
+    // update, and a device id is only ever meaningful within one account.
+    unique("known_devices_user_device").on(table.userId, table.deviceId),
+    index("known_devices_user").on(table.userId),
+  ],
+);
+
 export const sessions = pgTable("sessions", {
   id: text("id")
     .primaryKey()

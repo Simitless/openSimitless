@@ -137,6 +137,55 @@ export default async function meRoutes(app: FastifyInstance) {
     scoped.addHook("preHandler", requireUser);
 
     /**
+     * B58 — the browsers this account has signed in from.
+     *
+     * Ordered by last seen, because the question somebody opens this for is
+     * "what is currently able to get in", not "what did I once use".
+     */
+    scoped.get("/me/devices", async (request) => {
+      const userId = currentUserId(request);
+      const rows = await controlDb
+        .select({
+          id: controlSchema.knownDevices.id,
+          label: controlSchema.knownDevices.label,
+          network: controlSchema.knownDevices.network,
+          firstSeenAt: controlSchema.knownDevices.firstSeenAt,
+          lastSeenAt: controlSchema.knownDevices.lastSeenAt,
+        })
+        .from(controlSchema.knownDevices)
+        .where(eq(controlSchema.knownDevices.userId, userId))
+        .orderBy(desc(controlSchema.knownDevices.lastSeenAt));
+      return rows;
+    });
+
+    /**
+     * B58 — forget a device.
+     *
+     * Not a revocation: sessions are B22's screen, and a device row grants
+     * nothing. Forgetting means the next sign-in from that browser is a
+     * stranger again and earns an email — which is what somebody wants after
+     * lending a laptop, and what "that was not me" amounts to for a browser
+     * they cannot reach.
+     */
+    scoped.delete("/me/devices/:deviceId", async (request, reply) => {
+      const userId = currentUserId(request);
+      const { deviceId } = request.params as { deviceId: string };
+      const [gone] = await controlDb
+        .delete(controlSchema.knownDevices)
+        .where(
+          and(
+            eq(controlSchema.knownDevices.id, deviceId),
+            eq(controlSchema.knownDevices.userId, userId),
+          ),
+        )
+        .returning({ id: controlSchema.knownDevices.id });
+      if (!gone) return reply.code(404).send({ error: "device not found" });
+      logAction({ userId, workspaceId: null, kind: "auth.deviceForgotten", detail: {} });
+      return { ok: true };
+    });
+
+    /**
+     * B57 — whether this session has proved itself recently enough to export    /**
      * B57 — whether this session has proved itself recently enough to export
      * in bulk, and what it could prove with.
      *

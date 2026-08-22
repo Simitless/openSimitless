@@ -1909,6 +1909,20 @@ export const api = {
     options?: UploadOptions,
   ) => uploadOne(workspaceId, file, scope ?? {}, options),
 
+  /** B58 — the browsers this account has signed in from, newest first. */
+  devices: () =>
+    request<
+      {
+        id: string;
+        label: string;
+        network: string | null;
+        firstSeenAt: string;
+        lastSeenAt: string;
+      }[]
+    >("/api/me/devices"),
+  forgetDevice: (deviceId: string) =>
+    request<{ ok: true }>(`/api/me/devices/${deviceId}`, { method: "DELETE" }),
+
   /**
    * B57 — whether this session still counts as recently verified, and what it
    * could verify with. Asked before a bulk-export link is followed, so the

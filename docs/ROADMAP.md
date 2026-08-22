@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B58 | **Known devices, and an email when a stranger signs in** | ✅ | section below — the threat B55–B57 leave open is a stolen password, used from the intruder's own machine, where nothing about the request is invalid. One hook on session creation, a browser identified by a signed cookie and nothing else, the first device recorded silently and every later one announced |
 | B57 | **Step-up verification in front of bulk data** | ✅ | section below — a session answers *who signed in* once and then stands for weeks, which is fine everywhere except the routes that hand over a whole table, a whole app or a whole workspace in one request. A fresh proof, keyed by session rather than account, standing fifteen minutes. Two exemptions decided on purpose (API tokens, and accounts with nothing to prove with) and one refusal (recovery codes) |
 | B56 | **Passkeys** (WebAuthn), and the Better Auth 1.7 upgrade they required | ✅ | section below — the second half of B55's answer to a stolen password, and the only credential the platform has that cannot be phished at all. `@better-auth/passkey` never shipped a 1.6-compatible release, so this carries the 1.6 → 1.7 upgrade with it: one required schema addition (`accounts.issuer`, backfilled), `genericOAuthClient` folded into `signIn.social`, and a provisioning source now named at every `createUser` |
 | B55 | **A second factor for maker accounts** (TOTP + recovery codes) | ✅ | section below — the platform had SSO, SCIM and SAML for the deployments that have a directory, and for everybody else a password was the whole of the account. TOTP enrolment with ten single-use recovery codes, an arming step that is separate from enrolment, a per-account failure budget, and a sign-in challenge that survives its own arrival — the session refetch the sign-in triggers used to unmount the form holding it. First of the sign-in-security run: passkeys, step-up on bulk export, and unusual-connection detection follow |
@@ -2398,6 +2399,56 @@ Deliberately not yet: cursor-level presence outside rich text. (Presence on
 the record screen was the other one — see B50, below.) **Both are now
 settled: B50 built the record screen, and B54 refused the caret and built
 what the line was reaching for instead.**
+
+## B58 — Known devices, and an email when a stranger signs in ✅ shipped (2026-08-22)
+
+B55 made a password insufficient, B56 made one unstealable, B57 put a fresh
+proof in front of bulk data. None of them touches the case where somebody
+simply **has** the password: they sign in normally, from their own machine,
+and every part of the request is valid. No rule can refuse that sign-in. The
+only person who can tell it was not them is the account owner, and they can
+only tell if somebody says so.
+
+**One hook, not one per route.** `databaseHooks.session.create.after` is where
+password, magic link, SSO, a passkey and the second factor's final step all
+converge. Hanging this off each sign-in route would mean finding them all
+again the next time one is added.
+
+**A browser is a signed cookie and nothing else.** A user-agent string is not
+identity: it is copyable, and it changes on every browser update. It is used
+for the label in the email and never for the decision. The honest consequence
+is that clearing cookies looks like a new device — and the email says exactly
+that rather than pretending to know better.
+
+**The first device is silent.** An account's first browser is unrecognised by
+definition; there was nothing to recognise it against. Emailing "a new device
+signed in" seconds after somebody creates an account is how a warning gets
+trained into noise. So the first is recorded quietly and every later stranger
+is not. `signInDecision` is the whole rule, in one pure function.
+
+**The network, not the address.** Rows keep a /24 (or an IPv6 /48). An IP is
+personal data, the question a risk signal actually asks is "a different
+network?", and the coarse form answers it without keeping a history of where
+somebody has been. B60 builds on this.
+
+**Admins tell each other.** A platform-admin account signing in from a new
+device also mails the other addresses in `ADMIN_EMAILS`: that account is the
+deployment's keys, and its sign-ins are everybody's business in a way an
+ordinary account's are not. Deliberately scoped to addresses that are already
+in that variable — it does not become a general "tell my colleagues".
+
+### The bug the spec caught
+
+Better Auth prefixes every cookie it mints (`better-auth.`, plus `__Secure-`
+off localhost). The first version read the bare name and wrote the prefixed
+one, so the read never found what the write had set: **every sign-in would
+have looked like a stranger**, and every single one would have sent the email
+this feature exists to make rare. The e2e that signs in twice in one context
+is what turned that from a plausible-looking feature into a caught bug.
+
+**Still to come**: a GeoIP provider (self-hosted MaxMind or an external
+service, off by default) and the risk score that uses it — country change and
+impossible travel, on top of the device and network history this records.
 
 ## B57 — Step-up verification in front of bulk data ✅ shipped (2026-08-22)
 

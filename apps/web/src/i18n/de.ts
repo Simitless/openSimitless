@@ -805,4 +805,12 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "stepUp.confirm": "Bestätigen",
   "stepUp.cancel": "Abbrechen",
   "stepUp.failed": "Das wurde nicht akzeptiert.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Geräte",
+  "account.devicesBody":
+    "Browser, aus denen sich dieses Konto angemeldet hat. Für einen neuen gibt es eine E-Mail, damit Sie erfahren, wenn jemand anderes Ihr Passwort benutzt. Wird einer vergessen, gilt die nächste Anmeldung von dort als neu.",
+  "account.deviceForget": "Vergessen",
+  "account.deviceNone": "Noch keine Geräte erfasst.",
+  "account.deviceUnknownNetwork": "unbekanntes Netzwerk",
 };

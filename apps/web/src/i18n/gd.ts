@@ -811,4 +811,12 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "stepUp.confirm": "Dearbh",
   "stepUp.cancel": "Sguir dheth",
   "stepUp.failed": "Cha deach sin a ghabhail.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Uidheaman",
+  "account.devicesBody":
+    "Brabhsairean às an do chlàraich an cunntas seo a-steach. Thig post-d airson tè ùr, gus am faigh thu fios ma tha cuideigin eile a' cleachdadh an fhacail-fhaire agad. Ma dhìochuimhnicheas tu tè, thèid an ath chlàradh a-steach bhuaipe a làimhseachadh mar thè ùr.",
+  "account.deviceForget": "Dìochuimhnich",
+  "account.deviceNone": "Cha deach uidheam sam bith a chlàradh fhathast.",
+  "account.deviceUnknownNetwork": "lìonra neo-aithnichte",
 };

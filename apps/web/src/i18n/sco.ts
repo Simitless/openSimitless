@@ -787,4 +787,12 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "stepUp.confirm": "Confirm",
   "stepUp.cancel": "Cancel",
   "stepUp.failed": "That wisnae accepit.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Devices",
+  "account.devicesBody":
+    "Brousers this accoont has signed in frae. A new ane gets an email, sae ye find oot gin somebody else uises yer passwird. Forgettin ane means the neist sign-in frae it is treatit as new.",
+  "account.deviceForget": "Forget",
+  "account.deviceNone": "Nae devices recordit yet.",
+  "account.deviceUnknownNetwork": "unkent network",
 };

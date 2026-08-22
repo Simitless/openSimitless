@@ -10,6 +10,7 @@ import { configuredOidcProvider } from "./oidcProvider";
 import { samlPlugin } from "./samlPlugin";
 import { configuredSamlProvider } from "./samlProvider";
 import { relyingPartyOf } from "./passkeyRelyingParty";
+import { recordSignIn } from "./recordSignIn";
 import { configuredSocialProviders, type OAuthCredentials } from "./socialProviders";
 
 /**
@@ -284,6 +285,26 @@ export const auth = betterAuth({
       passkeys: controlSchema.passkeys,
     },
   }),
+  /**
+   * B58 — every way into an account converges here: password, magic link,
+   * SSO, a passkey, the second factor's final step. Hooking each sign-in
+   * route instead would mean finding them all again every time one is added.
+   *
+   * Deliberately not awaited into the sign-in's own success: `recordSignIn`
+   * swallows its own failures, because a person who has just authenticated
+   * must not be refused because an email bounced.
+   */
+  databaseHooks: {
+    session: {
+      create: {
+        after: async (session, context) => {
+          await recordSignIn(session, context).catch((error) =>
+            console.error("[auth] sign-in device record failed:", error),
+          );
+        },
+      },
+    },
+  },
   advanced: {
     database: {
       // Typed ids per model (TypeID); unknown models get the opaque prefix.

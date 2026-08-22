@@ -787,4 +787,12 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "stepUp.confirm": "Vahvista",
   "stepUp.cancel": "Peruuta",
   "stepUp.failed": "Sitä ei hyväksytty.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Laitteet",
+  "account.devicesBody":
+    "Selaimet, joista tälle tilille on kirjauduttu. Uudesta lähtee sähköposti, joten saat tietää, jos joku muu käyttää salasanaasi. Selaimen unohtaminen tarkoittaa, että seuraava kirjautuminen siitä käsitellään uutena.",
+  "account.deviceForget": "Unohda",
+  "account.deviceNone": "Ei vielä kirjattuja laitteita.",
+  "account.deviceUnknownNetwork": "tuntematon verkko",
 };
