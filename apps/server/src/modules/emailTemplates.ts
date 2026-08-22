@@ -87,6 +87,47 @@ export const EMAIL_TEMPLATES: Record<
       }),
     },
   },
+  /**
+   * B58 — somebody signed in from a browser this account has not used before.
+   *
+   * "system" and not "notifications": a security notice is not a newsletter,
+   * and an account whose owner has muted product mail must still be told that
+   * a stranger got in. It is the one message the platform owes them.
+   */
+  newSignIn: {
+    category: "system",
+    render: {
+      en: ({ name = "", device = "", network = "", when = "", url = "" }) => ({
+        subject: "New sign-in to your Simitless account",
+        body: `<p>Hello ${esc(name)},</p><p>Your account was signed in to from a browser we have not seen before.</p><ul><li><strong>${esc(device)}</strong></li><li>Network: ${esc(network)}</li><li>When: ${esc(when)}</li></ul><p>If this was you, there is nothing to do — the browser is now remembered and you will not be told again.</p><p><strong>If it was not you</strong>, change your password and sign the other sessions out: <a href="${esc(url)}">your account settings</a>.</p>`,
+      }),
+      fr: ({ name = "", device = "", network = "", when = "", url = "" }) => ({
+        subject: "Nouvelle connexion à votre compte Simitless",
+        body: `<p>Bonjour ${esc(name)},</p><p>Une connexion à votre compte a eu lieu depuis un navigateur que nous n'avions jamais vu.</p><ul><li><strong>${esc(device)}</strong></li><li>Réseau : ${esc(network)}</li><li>Quand : ${esc(when)}</li></ul><p>Si c'était vous, il n'y a rien à faire — ce navigateur est désormais reconnu et vous ne serez plus prévenu.</p><p><strong>Si ce n'était pas vous</strong>, changez votre mot de passe et déconnectez les autres sessions : <a href="${esc(url)}">vos paramètres de compte</a>.</p>`,
+      }),
+    },
+  },
+  /**
+   * B58 — the same event, told to the OTHER platform administrators.
+   *
+   * A platform admin account is the deployment's keys, so its sign-ins are
+   * everybody's business in a way an ordinary account's are not. Sent only
+   * between the addresses already listed in `ADMIN_EMAILS`, and only for a
+   * device that account has not used before.
+   */
+  adminSignIn: {
+    category: "system",
+    render: {
+      en: ({ name = "", device = "", network = "", when = "", email = "" }) => ({
+        subject: `New device signed in to the admin account ${email}`,
+        body: `<p>The platform administrator <strong>${esc(email)}</strong> (${esc(name)}) signed in from a browser that account has not used before.</p><ul><li><strong>${esc(device)}</strong></li><li>Network: ${esc(network)}</li><li>When: ${esc(when)}</li></ul><p>You are receiving this because your address is in ADMIN_EMAILS. If this was not expected, treat it as an incident.</p>`,
+      }),
+      fr: ({ name = "", device = "", network = "", when = "", email = "" }) => ({
+        subject: `Nouvelle connexion au compte administrateur ${email}`,
+        body: `<p>L'administrateur de la plateforme <strong>${esc(email)}</strong> (${esc(name)}) s'est connecté depuis un navigateur que ce compte n'avait jamais utilisé.</p><ul><li><strong>${esc(device)}</strong></li><li>Réseau : ${esc(network)}</li><li>Quand : ${esc(when)}</li></ul><p>Vous recevez ceci parce que votre adresse figure dans ADMIN_EMAILS. Si ce n'était pas prévu, traitez-le comme un incident.</p>`,
+      }),
+    },
+  },
   quotaExceeded: {
     category: "system",
     render: {

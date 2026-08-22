@@ -902,6 +902,63 @@ function PasskeysSection() {
   );
 }
 
+/**
+ * B58 — the browsers this account has signed in from.
+ *
+ * Beside the sessions list rather than inside it, because they answer
+ * different questions: a session is a way in that is open right now, and a
+ * device is a browser that has been trusted enough not to warn about. Ending
+ * a session does not make its browser a stranger again, and forgetting a
+ * device does not sign anybody out — conflating the two would make both
+ * buttons lie.
+ */
+function DevicesSection() {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const devices = useQuery({ queryKey: ["me", "devices"], queryFn: api.devices });
+  const forget = useMutation({
+    mutationFn: (id: string) => api.forgetDevice(id),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "devices"] }),
+  });
+  const rows = devices.data ?? [];
+
+  return (
+    <section className="mt-6 rounded-lg border p-4" data-testid="devices-section">
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        {t("account.devices")}
+      </h3>
+      <p className="mb-3 max-w-lg text-sm text-gray-600">{t("account.devicesBody")}</p>
+      <ul className="divide-y text-sm" data-testid="device-list">
+        {rows.map((row) => (
+          <li key={row.id} className="flex items-center justify-between gap-2 py-2">
+            <span>
+              {row.label}
+              <span className="ml-2 text-xs text-gray-400">
+                {row.network ?? t("account.deviceUnknownNetwork")} ·{" "}
+                {new Date(row.lastSeenAt).toLocaleString()}
+              </span>
+            </span>
+            <button
+              className="text-red-500 hover:underline disabled:opacity-50"
+              type="button"
+              disabled={forget.isPending}
+              onClick={() => forget.mutate(row.id)}
+              data-testid={`device-forget-${row.id}`}
+            >
+              {t("account.deviceForget")}
+            </button>
+          </li>
+        ))}
+        {rows.length === 0 && (
+          <li className="py-2 text-gray-400" data-testid="device-none">
+            {t("account.deviceNone")}
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
+
 export default function AccountPage() {
   const session = useSession();
   const queryClient = useQueryClient();
@@ -1186,6 +1243,8 @@ export default function AccountPage() {
       )}
 
       {!isAnonymous && <PasskeysSection />}
+
+      {!isAnonymous && <DevicesSection />}
 
       <SessionsSection currentToken={session.data?.session.token} />
 

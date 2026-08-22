@@ -793,6 +793,14 @@ export const en = {
   "stepUp.confirm": "Confirm",
   "stepUp.cancel": "Cancel",
   "stepUp.failed": "That was not accepted.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Devices",
+  "account.devicesBody":
+    "Browsers this account has signed in from. A new one gets an email, so you find out if somebody else uses your password. Forgetting one means the next sign-in from it is treated as new.",
+  "account.deviceForget": "Forget",
+  "account.deviceNone": "No devices recorded yet.",
+  "account.deviceUnknownNetwork": "unknown network",
 } as const;
 
 export type TranslationKey = keyof typeof en;

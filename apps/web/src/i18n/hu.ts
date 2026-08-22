@@ -793,4 +793,12 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "stepUp.confirm": "Megerősítés",
   "stepUp.cancel": "Mégse",
   "stepUp.failed": "Ezt nem fogadtuk el.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Eszközök",
+  "account.devicesBody":
+    "Böngészők, amelyekből ez a fiók bejelentkezett. Új esetén e-mail megy ki, így megtudja, ha valaki más használja a jelszavát. Egy böngésző elfelejtése azt jelenti, hogy a következő bejelentkezés onnan újnak számít.",
+  "account.deviceForget": "Elfelejtés",
+  "account.deviceNone": "Még nincs rögzített eszköz.",
+  "account.deviceUnknownNetwork": "ismeretlen hálózat",
 };

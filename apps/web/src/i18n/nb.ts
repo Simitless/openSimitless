@@ -788,4 +788,12 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "stepUp.confirm": "Bekreft",
   "stepUp.cancel": "Avbryt",
   "stepUp.failed": "Det ble ikke godtatt.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Enheter",
+  "account.devicesBody":
+    "Nettlesere denne kontoen har logget inn fra. En ny utløser en e-post, så du får vite det hvis noen andre bruker passordet ditt. Å glemme en betyr at neste innlogging derfra behandles som ny.",
+  "account.deviceForget": "Glem",
+  "account.deviceNone": "Ingen enheter registrert ennå.",
+  "account.deviceUnknownNetwork": "ukjent nettverk",
 };

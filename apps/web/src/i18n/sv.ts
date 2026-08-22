@@ -787,4 +787,12 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "stepUp.confirm": "Bekräfta",
   "stepUp.cancel": "Avbryt",
   "stepUp.failed": "Det godtogs inte.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Enheter",
+  "account.devicesBody":
+    "Webbläsare som det här kontot har loggat in från. En ny ger ett mejl, så att du får veta om någon annan använder ditt lösenord. Att glömma en betyder att nästa inloggning därifrån behandlas som ny.",
+  "account.deviceForget": "Glöm",
+  "account.deviceNone": "Inga enheter registrerade än.",
+  "account.deviceUnknownNetwork": "okänt nätverk",
 };

@@ -789,4 +789,12 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "stepUp.confirm": "Confirmar",
   "stepUp.cancel": "Cancelar",
   "stepUp.failed": "Não foi aceite.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Dispositivos",
+  "account.devicesBody":
+    "Navegadores a partir dos quais esta conta iniciou sessão. Um novo gera um e-mail, para saber se outra pessoa usa a sua palavra-passe. Esquecer um faz com que o próximo início de sessão a partir dele seja tratado como novo.",
+  "account.deviceForget": "Esquecer",
+  "account.deviceNone": "Ainda não há dispositivos registados.",
+  "account.deviceUnknownNetwork": "rede desconhecida",
 };

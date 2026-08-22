@@ -816,4 +816,12 @@ export const fr: Record<TranslationKey, string> = {
   "stepUp.confirm": "Confirmer",
   "stepUp.cancel": "Annuler",
   "stepUp.failed": "Cela n'a pas été accepté.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Appareils",
+  "account.devicesBody":
+    "Navigateurs depuis lesquels ce compte s'est connecté. Un nouveau déclenche un e-mail, pour que vous sachiez si quelqu'un d'autre utilise votre mot de passe. En oublier un signifie que la prochaine connexion depuis celui-ci sera traitée comme nouvelle.",
+  "account.deviceForget": "Oublier",
+  "account.deviceNone": "Aucun appareil enregistré pour le moment.",
+  "account.deviceUnknownNetwork": "réseau inconnu",
 };

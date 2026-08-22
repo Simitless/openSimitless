@@ -792,4 +792,12 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "stepUp.confirm": "Cadarnhau",
   "stepUp.cancel": "Canslo",
   "stepUp.failed": "Ni dderbyniwyd hynny.",
+
+  // B58 known devices: the account-page list of browsers this account has signed in from.
+  "account.devices": "Dyfeisiau",
+  "account.devicesBody":
+    "Porwyr y mae'r cyfrif hwn wedi mewngofnodi ohonynt. Mae un newydd yn cael e-bost, felly cewch wybod os yw rhywun arall yn defnyddio eich cyfrinair. Mae anghofio un yn golygu bod y mewngofnod nesaf ohono yn cael ei drin fel un newydd.",
+  "account.deviceForget": "Anghofio",
+  "account.deviceNone": "Dim dyfeisiau wedi'u cofnodi eto.",
+  "account.deviceUnknownNetwork": "rhwydwaith anhysbys",
 };
