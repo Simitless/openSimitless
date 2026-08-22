@@ -108,6 +108,27 @@ export const EMAIL_TEMPLATES: Record<
     },
   },
   /**
+   * B60 — a sign-in that looks wrong even though the browser is familiar.
+   *
+   * Separate from `newSignIn` because it says something different: not "a
+   * browser we have not seen" but "this does not look like where you were an
+   * hour ago". Sent for a KNOWN device too, which is the only case
+   * `newSignIn` cannot cover.
+   */
+  unusualSignIn: {
+    category: "system",
+    render: {
+      en: ({ name = "", device = "", country = "", why = "", when = "", url = "" }) => ({
+        subject: "Unusual sign-in to your Simitless account",
+        body: `<p>Hello ${esc(name)},</p><p>A sign-in to your account looked unusual:</p><ul><li><strong>${esc(why)}</strong></li><li>${esc(device)}</li><li>Country: ${esc(country)}</li><li>When: ${esc(when)}</li></ul><p>Location is estimated from the network address and can be wrong — a VPN or a phone roaming will do it. If this was you, nothing needs doing.</p><p><strong>If it was not</strong>, change your password and sign the other sessions out: <a href="${esc(url)}">your account settings</a>.</p>`,
+      }),
+      fr: ({ name = "", device = "", country = "", why = "", when = "", url = "" }) => ({
+        subject: "Connexion inhabituelle à votre compte Simitless",
+        body: `<p>Bonjour ${esc(name)},</p><p>Une connexion à votre compte a semblé inhabituelle :</p><ul><li><strong>${esc(why)}</strong></li><li>${esc(device)}</li><li>Pays : ${esc(country)}</li><li>Quand : ${esc(when)}</li></ul><p>La localisation est estimée à partir de l'adresse réseau et peut se tromper — un VPN ou un téléphone en itinérance suffit. Si c'était vous, il n'y a rien à faire.</p><p><strong>Sinon</strong>, changez votre mot de passe et déconnectez les autres sessions : <a href="${esc(url)}">vos paramètres de compte</a>.</p>`,
+      }),
+    },
+  },
+  /**
    * B58 — the same event, told to the OTHER platform administrators.
    *
    * A platform admin account is the deployment's keys, so its sign-ins are

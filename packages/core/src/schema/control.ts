@@ -211,6 +211,26 @@ export const knownDevices = pgTable(
   ],
 );
 
+/**
+ * B60 — where this account signed in from LAST, and nothing before that.
+ *
+ * One row per account, overwritten every time. Impossible travel needs
+ * exactly two points — the previous one and this one — and keeping a longer
+ * trail would be building a movement history of somebody's life to answer a
+ * question that only ever compares two rows. The coordinates are a city
+ * centroid from a GeoIP estimate, never a device location.
+ */
+export const signInLocations = pgTable("sign_in_locations", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** ISO 3166-1 alpha-2. Null where no provider is configured. */
+  country: text("country"),
+  latitude: doublePrecision("latitude"),
+  longitude: doublePrecision("longitude"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const sessions = pgTable("sessions", {
   id: text("id")
     .primaryKey()

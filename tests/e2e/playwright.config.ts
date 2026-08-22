@@ -50,6 +50,16 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
+      // B59 — a GeoIP service that really answers over HTTP, so the provider
+      // plugin, its registration and the sign-in path that consumes it are
+      // exercised together. See geoip-double.mjs for what it does and does
+      // not prove.
+      command: "node geoip-double.mjs",
+      url: "http://localhost:5559/health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
       // A tiny in-memory S3, so the S3 driver and the direct-upload path are
       // actually exercised. Both were previously shipped on inspection alone —
       // every other file spec runs on the local-disk driver. See s3-double.mjs
@@ -100,6 +110,9 @@ export default defineConfig({
         // a bucket to audit is this one. Same address as :3001 so one account
         // is an admin on both — they share the database.
         ADMIN_EMAILS: "platform-admin@example.test",
+        GEOIP_PROVIDER: "http",
+        TRUST_PROXY: "1",
+        GEOIP_URL: "http://localhost:5559/lookup/{ip}",
       },
     },
     {
@@ -165,6 +178,9 @@ export default defineConfig({
         // signs up a random address and therefore stays a non-admin, which is
         // what keeps the "refuses non-admins" assertions meaningful.
         ADMIN_EMAILS: "platform-admin@example.test",
+        GEOIP_PROVIDER: "http",
+        TRUST_PROXY: "1",
+        GEOIP_URL: "http://localhost:5559/lookup/{ip}",
         // B45 — locks and events shared with the :3002 instance through the
         // Redis above; the whole suite now runs the multi-node code paths.
         REDIS_URL: "redis://localhost:6390",

@@ -15,7 +15,7 @@ a B15 file citation named a file that never existed) and the source right every
 time. `docs/LEGACY-COVERAGE.md` is the feature-by-feature map.
 
 Monorepo: `apps/server` (Fastify + Drizzle), `apps/web` (React + TanStack),
-`packages/{core,plugin-sdk,templates,mcp-server}`, and 54 plugins under
+`packages/{core,plugin-sdk,templates,mcp-server}`, and 56 plugins under
 `plugins/`. Almost everything user-facing is a plugin — field kinds, views,
 exporters, importers, connectors, workflow steps, widgets, email transports.
 Adding a capability usually means adding a plugin, not editing the core.

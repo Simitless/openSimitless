@@ -10,6 +10,8 @@ import connectorHttp from "@simitless/connector-http";
 import connectorNotion from "@simitless/connector-notion";
 import docTemplates from "@simitless/doc-templates";
 import emailSmtp from "@simitless/email-smtp";
+import { geoIpHttpManifest } from "@simitless/geoip-http";
+import { geoIpMaxmindManifest } from "@simitless/geoip-maxmind";
 import exporters from "@simitless/exporters";
 import fieldBarcode from "@simitless/field-barcode";
 import fieldBoolean from "@simitless/field-boolean";
@@ -40,6 +42,7 @@ import fieldUser from "@simitless/field-user";
 import fieldVotes from "@simitless/field-votes";
 import fieldWeb from "@simitless/field-web";
 import { PluginRegistry } from "@simitless/plugin-sdk";
+import { env } from "./config";
 import workflowActions from "@simitless/workflow-actions";
 import workflowTriggers from "@simitless/workflow-triggers";
 
@@ -53,6 +56,21 @@ registry.register(connectorAirtable);
 registry.register(connectorNotion);
 registry.register(docTemplates);
 registry.register(emailSmtp);
+
+/**
+ * B59 — only the GeoIP provider the deployment asked for.
+ *
+ * Both are registered by *configuration* rather than unconditionally, unlike
+ * every other plugin here, because they are not alternatives in the way two
+ * field kinds are: turning one on decides whether users' IP addresses leave
+ * the building. Registering neither — the default — means no lookup happens,
+ * and `lookupIp` says so.
+ */
+if (env.GEOIP_PROVIDER === "maxmind") {
+  registry.register(geoIpMaxmindManifest({ databasePath: env.GEOIP_MAXMIND_DB }));
+} else if (env.GEOIP_PROVIDER === "http") {
+  registry.register(geoIpHttpManifest({ url: env.GEOIP_URL, token: env.GEOIP_TOKEN || undefined }));
+}
 
 for (const plugin of [
   fieldText,
