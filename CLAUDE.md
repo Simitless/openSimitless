@@ -89,6 +89,7 @@ commit message, PR body, code comment, or anything else pushed to the repo.
 | What each shipped piece of work decided, and why | `docs/DECISIONS.md` |
 | Pricing, tiers, and what the platform owes the commercial build | `docs/COMMERCIAL.md` |
 | Where the product stands, what is missing, what would put it ahead | `docs/POSITION.md` |
+| The plan for the next month, and what would stop it | `docs/LAUNCH.md` |
 | How records are stored (schema per workspace, table per type, storage keys) | `docs/DESIGN-STORAGE.md` |
 | How field kinds are declared and validated | `docs/DESIGN-FIELD-TYPES.md` |
 | Running it: env vars, storage, backups, telemetry, AI tiers | `docs/OPERATIONS.md` |
