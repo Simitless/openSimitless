@@ -23,6 +23,7 @@ import { writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors } from "../modules/entries/childAggregates";
 import { periodLockErrors } from "../modules/entries/periodLock";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { entryQuotaError } from "../modules/quota";
 import { applySequences } from "../modules/entries/sequence";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -949,6 +950,13 @@ export default async function portalRoutes(app: FastifyInstance) {
         if (!table) return reply.code(403).send({ error: "not a portal table" });
         if (!portalAccessOf(table.config).submit)
           return reply.code(403).send({ error: "this table does not accept submissions" });
+        // The entry quota binds here too, and this is the path where it
+        // matters most: an app with `portalSignup` open mints accounts from
+        // unauthenticated requests, so "how many records may this workspace
+        // hold" was being asked of every door except the one strangers use.
+        // Same omission the workflow engine had, found by the same audit.
+        const quotaError = await entryQuotaError(db, workspaceId, 1);
+        if (quotaError) return reply.code(422).send({ errors: [{ message: quotaError }] });
         const fields = await fieldsOfType(db, workspaceId, body.typeId);
         const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
         await applySequences(workspaceId, fields, data);
