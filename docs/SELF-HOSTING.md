@@ -1,0 +1,158 @@
+# Self-hosting Simitless
+
+Everything here works on a plain Linux box with Docker. There is no hosted
+service to sign up for, no licence key, no feature held back for a paid tier:
+SSO, SAML, SCIM, passkeys, two-factor, step-up verification and the audit trail
+are all in this repository, under AGPL.
+
+[OPERATIONS.md](OPERATIONS.md) is the reference — every environment variable,
+every scheduled job, storage, quotas, monitoring, scaling. This page is the
+path: the first five minutes, then upgrading, then the drills you should have
+rehearsed before you need them.
+
+---
+
+## 1. The first five minutes
+
+```sh
+git clone https://github.com/Simitless/Platform.git simitless
+cd simitless
+./scripts/self-host.sh --domain apps.example.com --admin you@example.com
+```
+
+That is the whole of it. The script needs Docker and nothing else — no Node, no
+pnpm — and it:
+
+- writes `.env`, **generating** `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET`
+  (48 characters each, from `openssl` or `/dev/urandom`), and `chmod 600`s it;
+- starts `docker-compose.prod.yml` — Caddy in front, the API and the static web
+  build behind it, Postgres underneath;
+- waits until `/api/health` answers, then prints the URL.
+
+Leave `--domain` off for a local trial and it uses `localhost` with a
+Caddy-issued local certificate. Point a real domain's A record at the box
+before using it, because Caddy will try to get a public certificate for it on
+first request.
+
+**Re-running is safe and boring.** An existing value is never overwritten, and
+that is a correctness property rather than politeness: `POSTGRES_PASSWORD` is
+baked into the database volume at first boot, so regenerating it gives a stack
+that cannot authenticate against its own data, and rotating
+`BETTER_AUTH_SECRET` signs everybody out and invalidates every pending
+verification link. The one thing an explicit flag *does* change is `--domain`,
+because moving a deployment from `localhost` to a real name is a thing people
+do and a flag that quietly did nothing would be diagnosed as a TLS fault.
+
+**Becoming an admin.** The first account you create is an ordinary account.
+Platform admin is deployment-level rather than a role somebody can grant
+themselves — put your address in `ADMIN_EMAILS` (the `--admin` flag does it)
+and restart the server container. Then `/admin` opens.
+
+### What you should set before real use
+
+| Setting | Why |
+| --- | --- |
+| `SMTP_URL`, `EMAIL_FROM` | Without them the platform cannot send an invitation, a password reset, or the "somebody signed in from a new device" warning. Everything else works; those silently do not. |
+| `ADMIN_EMAILS` | `/admin`, and where security notices go. |
+| `MAX_ENTRIES_PER_WORKSPACE`, `MAX_STORAGE_MB_PER_WORKSPACE` | Unset means unbounded. Fine for a team, not for anything with sign-up open. |
+| `S3_*` | Only if you would rather not keep uploads on the box's disk. Local disk is a supported answer, not a fallback. |
+
+Everything else has a working default, and `.env.example` documents every key —
+there is a test that fails the build when a config key is added without being
+described there.
+
+---
+
+## 2. Upgrading
+
+```sh
+git pull
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+That is the procedure. There is no separate migration step: the server runs
+pending migrations on boot **before it listens**, so a healthy `/api/health` is
+also "the schema is up to date". Migrations are tracked per database in
+`schema_migrations` and are idempotent, so a restart that finds nothing to do
+does nothing.
+
+**Before a major upgrade, take the dump in §3.** Migrations here have so far
+been additive, and the project has no policy of promising that forever; a
+five-second `pg_dump` is what turns "the upgrade went wrong" from an incident
+into an afternoon.
+
+**Downgrading is not supported.** If a migration has run, the old build may not
+understand the schema it finds. Restore the dump instead.
+
+---
+
+## 3. The backup drill — rehearse it
+
+Two Postgres databases (plus any dedicated data-plane databases) and the
+uploads directory. Read the variables out of your own `.env`:
+
+```sh
+set -a; . ./.env; set +a
+docker compose -f docker-compose.prod.yml exec -T postgres \
+  pg_dump -U simitless simitless_control | gzip > control-$(date +%F).sql.gz
+docker compose -f docker-compose.prod.yml exec -T postgres \
+  pg_dump -U simitless simitless_data | gzip > data-$(date +%F).sql.gz
+docker run --rm -v simitless_uploads:/u -v "$PWD":/out alpine \
+  tar czf /out/uploads-$(date +%F).tar.gz -C /u .
+```
+
+**Restore order: control → data → uploads.** The control plane holds the
+workspace registry and the routing table, so a data plane restored first has
+nothing pointing at it.
+
+A backup nobody has restored is a hypothesis. Rehearse it on a second machine,
+or on the same one with a different compose project name (`-p simitless-drill`)
+so the volumes do not collide, and confirm you can sign in and open a record.
+Do it once now rather than for the first time during an incident.
+
+The platform also takes **application-level snapshots** — per-workspace zips of
+app definitions and records, restorable as a new app from the workspace
+settings screen. Those are a different tool for a different problem (a person
+who deleted something), not a substitute for the dumps above. See
+[OPERATIONS.md §Backups](OPERATIONS.md).
+
+---
+
+## 4. When it does not come up
+
+The script waits three minutes for `/api/health` and then tells you where to
+look. In order of how often it is the answer:
+
+| Symptom | Usually |
+| --- | --- |
+| `/api/health` never answers, `server` restarting | Read `docker compose -f docker-compose.prod.yml logs --tail 50 server`. A bad `CONTROL_DATABASE_URL` or a missing required env var says so on the first line. |
+| Browser shows a certificate warning | `DOMAIN=localhost` — expected, Caddy issues a local certificate. On a real domain it means the A record does not point here yet. |
+| Sign-up works, no email arrives | `SMTP_URL` unset. The account exists; the verification mail was never sent. |
+| Everything works, `/admin` is 403 | Your address is not in `ADMIN_EMAILS`, or the server was not restarted after adding it. |
+| Uploads fail above a size | `MAX_STORAGE_MB_PER_WORKSPACE`, or the reverse proxy's own body limit if you replaced Caddy. |
+
+---
+
+## 5. What you are responsible for
+
+Self-hosting means these are yours, and the platform will not do them for you:
+
+- **Backups**, per §3. Nothing offsite happens by default.
+- **TLS renewal** is Caddy's, automatically, as long as port 80 stays reachable.
+- **Postgres upgrades** — the compose file pins a major version on purpose; a
+  major-version jump needs `pg_upgrade` or a dump/restore.
+- **Watching the disk.** Uploads and Postgres share the box's disk unless you
+  configured S3. `/admin` shows per-workspace storage; the machine's own free
+  space is yours to watch.
+- **Deciding who may sign up.** An open deployment mints accounts from
+  unauthenticated requests (that is what template demos and portals are for);
+  if that is not what you want, put it behind your IdP — see
+  [OPERATIONS.md](OPERATIONS.md) for the four OIDC variables, and SAML and SCIM
+  beside them.
+
+## 6. Not a container
+
+Nothing above requires Docker in principle: it is a Node server, a static
+bundle and a Postgres. `README.md` has the from-source path, and
+`OPERATIONS.md §Scaling` covers running several API instances behind a load
+balancer with `REDIS_URL` set so realtime events reach every one of them.
