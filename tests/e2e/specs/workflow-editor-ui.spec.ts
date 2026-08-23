@@ -58,6 +58,7 @@ test("the trigger and action pickers list what this deployment registers, not a 
     "Call a webhook",
     "Ask the AI about this record",
     "Generate a series of records",
+    "Stop the automation",
   ]);
 
   await context.close();
@@ -180,6 +181,68 @@ test("editing an existing workflow loads its stored trigger and action config ba
   await expect(actionEditor.getByTestId("config-field-url")).toHaveValue(
     "https://example.com/nightly",
   );
+
+  await context.close();
+});
+
+/**
+ * The conditional step, in the editor.
+ *
+ * The engine half is proved in `workflow-conditions.spec.ts`; this is the
+ * other failure this repo keeps meeting — a feature that works on the wire
+ * and cannot be reached from a screen. It also asserts the badge, because a
+ * guard a maker cannot see from the collapsed chain is a workflow that looks
+ * like it runs on everything and quietly does not.
+ */
+test("a step condition can be built in the editor, is visible on the chain, and is saved", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const amount = await createField(api, workspaceId, appId, tableId, "number", "Amount");
+
+  const { context, page } = await openWorkflows(
+    browser,
+    api,
+    `/w/${workspaceId}/a/${appId}/workflows`,
+  );
+
+  await page.getByRole("button", { name: /new workflow/i }).click();
+  await page.getByPlaceholder("Workflow name").fill("Only the big ones");
+
+  const triggerControls = page.getByTestId("workflow-trigger-controls");
+  await triggerControls.getByTestId("workflow-trigger-kind").selectOption("entryCreated");
+  await triggerControls.getByTestId("config-field-typeId").selectOption(tableId);
+
+  await page.getByTitle("Insert a step here").click();
+  const actionEditor = page.getByTestId("workflow-action-editor");
+  await actionEditor.getByTestId("workflow-action-kind").selectOption("webhook");
+  await actionEditor.getByTestId("config-field-url").fill("https://example.com/big");
+
+  // The condition section only appears once the trigger names a table — there
+  // is no record to ask about otherwise.
+  const condition = page.getByTestId("workflow-step-condition");
+  await expect(condition).toBeVisible();
+  await condition.getByRole("button", { name: /^\+ condition$/ }).click();
+  // The group's own all/any picker is the first select; the condition row's
+  // field picker is the second.
+  await condition.locator("select").nth(1).selectOption(amount.id);
+
+  await expect(
+    page.getByTestId("workflow-step-condition-badge"),
+    "a step with a condition says so on the chain",
+  ).toContainText(/only when 1 condition/i);
+
+  await page.getByRole("button", { name: /create workflow/i }).click();
+  await expect(page.getByText("Only the big ones")).toBeVisible();
+
+  const stored = (await (
+    await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/workflows`)
+  ).json()) as { name: string; actions: { when?: { conditions: { fieldId: string }[] } }[] }[];
+  const workflow = stored.find((w) => w.name === "Only the big ones")!;
+  expect(
+    workflow.actions[0]!.when?.conditions[0]!.fieldId,
+    "the condition reaches the server on the step, beside its config",
+  ).toBe(amount.id);
 
   await context.close();
 });

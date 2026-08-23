@@ -584,6 +584,9 @@ export function workflowSystem(
     'action.kind: "createEntry" (config {typeId, data}) | "updateEntry" (config {data}) | "webhook" (config {url, data}).',
     ...extra,
     "data values are templates; {{fieldId}} tokens of the triggering entry are substituted.",
+    // Without this line the drafter can only ever produce a straight chain,
+    // which is the shape the engine was stuck in before the conditional step.
+    'An action may carry an optional "when" filter beside its config — {"match":"all","conditions":[{"fieldId":"...","op":"gt","value":100}]} — and then runs only for triggering records that match it. Two actions with opposite conditions are an if/else. Omit "when" for a step that always runs.',
     "Use only the real ids below. Tables and fields of this app:",
     tableBlock,
   ].join("\n");

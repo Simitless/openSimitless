@@ -109,11 +109,14 @@ Grouped by what the absence actually costs.
 
 ### 2.3 Costs deals, quietly
 
-- **Workflows are a linear chain.** Trigger → action → action, no branching, no
-  conditions, no loops. This is the commonest wall a real automation hits, and
-  hitting it looks like "your product can't do it" rather than "not yet". The
-  n8n bridge is a good answer for the complicated half and a bad answer for
-  "send a different email if the amount is over £1,000".
+- **Workflows branch but do not loop.** ~~Trigger → action → action, no
+  conditions~~ — closed 2026-08-23: a step carries a `when` filter and runs only
+  for records that match, so two steps with opposite conditions are the if and
+  the else, and `stop` plus a condition is the early exit. What is still absent
+  is iteration (a step that runs once per row of a related table) and any
+  branch that rejoins. The n8n bridge remains the answer for the genuinely
+  complicated half, and is no longer the answer to "send a different email if
+  the amount is over £1,000".
 - **Integration breadth is a bridge, not a catalogue.** Webhooks in, webhooks
   out, personal tokens and an n8n recipe — architecturally the right call, and
   it loses the comparison table against a competitor listing four hundred named
@@ -156,9 +159,11 @@ well-understood work — the SSO half already has OIDC discovery, SAML
 verification and SCIM built and only needs its configuration moved from
 deployment scope to workspace scope.
 
-**3. Workflow branching.** The largest single "we tried and hit a wall" risk in
-the product, and modest work: the canvas, the step contracts and the run
-journal all exist; what is missing is a condition node and a second edge out.
+**3. ~~Workflow branching.~~** Shipped 2026-08-23 — a per-step condition rather
+than a branch node, which keeps the stored shape a flat array and gets the
+if/else, the filter and the guard out of one control a maker already knows from
+views. What remains of this item is iteration, which is a smaller wall and can
+wait for somebody to hit it.
 
 **4. Close the billing loop in the pro repo.** Half of it is already in the
 open repo and enforced — `PLAN_LIMITS`, the entitlements provider hook, spend
@@ -266,7 +271,7 @@ to have and it is not solved by building more.
    available. (§3.5, §4.2)
 3. Per-workspace SSO **(SaaS)** and the packaged one-command deployment
    **(self-host)**, in parallel. (§3.2)
-4. Workflow branching. (§3.3)
+4. ~~Workflow branching~~ — done; iteration if anyone asks. (§3.3)
 5. The integrity framing: locked-app evidence pack plus the ledger template
    set. (§4.1)
 6. Close the billing loop in the pro repo, priced from what steps 1–5

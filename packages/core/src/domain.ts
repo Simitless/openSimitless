@@ -627,6 +627,28 @@ export const workflowTriggerSchema = z
 
 export const workflowActionSchema = z.object({
   kind: workflowKindSchema,
+  /**
+   * Run this step only for records matching this filter — the conditional
+   * step, and the reason a workflow is no longer a straight line.
+   *
+   * An ordinary filter tree, the same object a view's filter and a table's
+   * `valFilt` constraint are, so "amount is over 1000" means one thing in this
+   * platform and a maker who has built a view already knows this control. The
+   * engine evaluates it through `matchesFilterTree`, which is the same
+   * evaluator `constraints.ts` uses on write.
+   *
+   * A sibling of `config` rather than a key inside it, deliberately: `config`
+   * belongs to the plugin — "the rest belongs to it" — and an engine-owned key
+   * living in that bag would collide the day a third-party action wants its
+   * own `when`. Absent or empty means "always", exactly as an empty filter
+   * matches every record everywhere else.
+   *
+   * If/else is two steps with opposite conditions rather than a branch node:
+   * the stored shape stays a flat array, so the canvas, the run path and the
+   * draft-with-AI vocabulary all keep working, and nesting cannot go
+   * unbalanced.
+   */
+  when: filterTreeSchema.optional(),
   config: z
     .object({
       /** createEntry: target type; data template values may use {{fieldId}} placeholders. */

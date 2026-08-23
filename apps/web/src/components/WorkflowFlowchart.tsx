@@ -11,7 +11,8 @@ import {
 import "@xyflow/react/dist/style.css";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import type { Workflow, WorkflowActionMeta } from "../api";
+import type { TypeNode, Workflow, WorkflowActionMeta } from "../api";
+import FilterGroupBuilder, { countConditions, EMPTY_TREE } from "./FilterBuilder";
 import {
   FlowInsertNode,
   GAP,
@@ -47,7 +48,13 @@ const ACTION_ICONS: Record<string, string> = {
   updateEntry: "✏️",
   webhook: "🔗",
   ai: "✨",
+  stop: "⏹",
 };
+
+/** How many leaf conditions a step's `when` carries — 0 means "always". */
+function conditionCount(action: WorkflowAction): number {
+  return (action.when?.conditions ?? []).reduce((sum, node) => sum + countConditions(node), 0);
+}
 
 /**
  * A one-line hint of what a step does, read generically off whichever of its
@@ -86,12 +93,17 @@ function ActionEditor({
   actionKinds,
   tables,
   fields,
+  conditionFields,
+  operatorsFor,
   onChange,
 }: {
   action: WorkflowAction;
   actionKinds: WorkflowActionMeta[];
   tables: { id: string; name: string }[];
   fields: AppField[];
+  /** The trigger table's own columns — what a step condition may ask about. */
+  conditionFields: TypeNode[];
+  operatorsFor: (fieldId: string) => string[];
   onChange: (action: WorkflowAction) => void;
 }) {
   const meta = actionKinds.find((candidate) => candidate.kind === action.kind);
@@ -100,35 +112,63 @@ function ActionEditor({
 
   return (
     <div
-      className="flex flex-wrap items-center gap-2 border-t bg-gray-50 p-2 text-sm dark:bg-gray-800"
+      className="border-t bg-gray-50 p-2 text-sm dark:bg-gray-800"
       data-testid="workflow-action-editor"
     >
-      <select
-        className="rounded border px-2 py-1"
-        data-testid="workflow-action-kind"
-        value={action.kind}
-        onChange={(event) => onChange({ kind: event.target.value, config: {} })}
-      >
-        {actionKinds.map((candidate) => (
-          <option key={candidate.kind} value={candidate.kind}>
-            {candidate.label}
-          </option>
-        ))}
-      </select>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          className="rounded border px-2 py-1"
+          data-testid="workflow-action-kind"
+          value={action.kind}
+          onChange={(event) =>
+            // The condition survives a kind change; the config does not. A
+            // condition is about the record, not about the step, so "only for
+            // invoices over 1000" still means what it meant when the maker
+            // decides to notify instead of update.
+            onChange({ ...action, kind: event.target.value, config: {} })
+          }
+        >
+          {actionKinds.map((candidate) => (
+            <option key={candidate.kind} value={candidate.kind}>
+              {candidate.label}
+            </option>
+          ))}
+        </select>
 
-      {(meta?.configFields ?? []).map((field) => (
-        // Keyed by kind too: switching kind clears `config`, and a field
-        // control with its own local state (the `record` JSON editor) must
-        // remount rather than keep showing the previous kind's stale text.
-        <ConfigFieldControl
-          key={`${action.kind}:${field.key}`}
-          field={field}
-          value={(action.config as Record<string, unknown>)[field.key]}
-          onChange={(value) => setConfig(field.key, value)}
-          tables={tables}
-          appFields={fields}
-        />
-      ))}
+        {(meta?.configFields ?? []).map((field) => (
+          // Keyed by kind too: switching kind clears `config`, and a field
+          // control with its own local state (the `record` JSON editor) must
+          // remount rather than keep showing the previous kind's stale text.
+          <ConfigFieldControl
+            key={`${action.kind}:${field.key}`}
+            field={field}
+            value={(action.config as Record<string, unknown>)[field.key]}
+            onChange={(value) => setConfig(field.key, value)}
+            tables={tables}
+            appFields={fields}
+          />
+        ))}
+      </div>
+
+      {/*
+       * The conditional step. Deliberately on every step rather than a node of
+       * its own: two steps with opposite conditions are the if and the else,
+       * and a maker reading the chain sees which record each arm is for
+       * without following an edge to somewhere else on the canvas.
+       */}
+      {conditionFields.length > 0 && (
+        <div className="mt-2 border-t pt-2" data-testid="workflow-step-condition">
+          <p className="mb-1 text-xs uppercase tracking-wide text-gray-400">
+            Only when the record matches (leave empty to always run)
+          </p>
+          <FilterGroupBuilder
+            fields={conditionFields}
+            group={action.when ?? EMPTY_TREE}
+            operatorsFor={operatorsFor}
+            onChange={(when) => onChange({ ...action, when })}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -138,7 +178,7 @@ const FALLBACK_HEIGHT = {
   trigger: 72,
   insert: 26,
   actionCollapsed: 49,
-  actionExpanded: 160,
+  actionExpanded: 240,
   end: 40,
   hint: 40,
 } as const;
@@ -169,6 +209,8 @@ type ActionNodeData = {
   actionKinds: WorkflowActionMeta[];
   tables: { id: string; name: string }[];
   fields: AppField[];
+  conditionFields: TypeNode[];
+  operatorsFor: (fieldId: string) => string[];
   onToggle: (index: number) => void;
   onMove: (index: number, delta: number) => void;
   onRemove: (index: number) => void;
@@ -179,8 +221,22 @@ type ActionNodeData = {
 function ActionNode({ id, data }: NodeProps<Node<ActionNodeData, "action">>) {
   const ref = useReportedHeight((height) => data.reportHeight(id, height));
   const meta = data.actionKinds.find((candidate) => candidate.kind === data.action.kind);
+  const conditions = conditionCount(data.action);
   return (
     <div ref={ref} style={{ width: NODE_WIDTH }} className="overflow-hidden rounded-lg border">
+      {/*
+       * A conditional step says so while collapsed. A guard nobody can see
+       * from the chain is the failure this platform keeps finding: the
+       * automation looks like it runs on everything, and quietly does not.
+       */}
+      {conditions > 0 && (
+        <p
+          className="border-amber-200 border-b bg-amber-50 px-2 py-0.5 text-amber-800 text-xs dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+          data-testid="workflow-step-condition-badge"
+        >
+          ◆ only when {conditions === 1 ? "1 condition" : `${conditions} conditions`} match
+        </p>
+      )}
       <NodeHeaderRow
         icon={ACTION_ICONS[data.action.kind] ?? "⚙️"}
         title={meta?.label ?? data.action.kind}
@@ -197,6 +253,8 @@ function ActionNode({ id, data }: NodeProps<Node<ActionNodeData, "action">>) {
           actionKinds={data.actionKinds}
           tables={data.tables}
           fields={data.fields}
+          conditionFields={data.conditionFields}
+          operatorsFor={data.operatorsFor}
           onChange={(updated) => data.onChangeAction(data.index, updated)}
         />
       )}
@@ -245,6 +303,8 @@ function FlowchartCanvas({
   actionKinds,
   tables,
   fields,
+  conditionFields,
+  operatorsFor,
   onActionsChange,
 }: {
   triggerNode: ReactNode;
@@ -252,6 +312,8 @@ function FlowchartCanvas({
   actionKinds: WorkflowActionMeta[];
   tables: { id: string; name: string }[];
   fields: AppField[];
+  conditionFields: TypeNode[];
+  operatorsFor: (fieldId: string) => string[];
   onActionsChange: (actions: WorkflowAction[]) => void;
 }) {
   const [expanded, setExpanded] = useState<number | null>(actions.length === 0 ? null : 0);
@@ -320,6 +382,8 @@ function FlowchartCanvas({
                 actionKinds,
                 tables,
                 fields,
+                conditionFields,
+                operatorsFor,
                 onToggle: toggle,
                 onMove: move,
                 onRemove: removeAt,
@@ -391,6 +455,13 @@ export default function WorkflowFlowchart(props: {
   actionKinds: WorkflowActionMeta[];
   tables: { id: string; name: string }[];
   fields: AppField[];
+  /**
+   * The trigger table's columns, for the per-step condition. Empty when the
+   * trigger names no table — a scheduled run has no record to ask about, and
+   * offering a filter there would build a guard that can never be true.
+   */
+  conditionFields: TypeNode[];
+  operatorsFor: (fieldId: string) => string[];
   onActionsChange: (actions: WorkflowAction[]) => void;
 }) {
   return (

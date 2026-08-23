@@ -1,9 +1,10 @@
 import { assertPublicUrl } from "@simitless/connector-http";
-import { dataSchema } from "@simitless/core";
+import { dataSchema, type FilterTree } from "@simitless/core";
 import type {
   ActionWriteResult,
   WorkflowActionContext,
   WorkflowEvent,
+  WorkflowStepResult,
   WorkflowTriggerPlugin,
 } from "@simitless/plugin-sdk";
 import { and, eq } from "drizzle-orm";
@@ -21,6 +22,8 @@ import { prepareEntryData } from "../entries/prepare";
 import { applySequences } from "../entries/sequence";
 import { fromStorage, toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
+import { resolveScopeZone } from "../requestZone";
+import { isAlways, stepVerdict } from "./stepCondition";
 
 const { types, workflows } = dataSchema;
 
@@ -61,7 +64,7 @@ interface WorkflowRow {
   enabled: boolean;
   /** `kind` picks the trigger plugin; the rest of the object is its config. */
   trigger: { kind: string; typeId?: string; [key: string]: unknown };
-  actions: { kind: string; config: Record<string, unknown> }[];
+  actions: { kind: string; when?: FilterTree; config: Record<string, unknown> }[];
 }
 
 /** {{fieldId}} substitution for a single string template. */
@@ -354,13 +357,38 @@ async function runAction(
   context: WorkflowContext,
   connection: DataConnection,
   workflowNameForLog: string,
-): Promise<void> {
+): Promise<WorkflowStepResult> {
   const plugin = registry.getWorkflowAction(action.kind);
   if (!plugin) {
     console.warn(`[workflows] unknown action kind ${action.kind}`);
     return;
   }
-  await plugin.run(action.config, actionContext(context, connection, workflowNameForLog));
+  return plugin.run(action.config, actionContext(context, connection, workflowNameForLog));
+}
+
+/**
+ * What the conditions in one run are asked *of* — the record's fields and the
+ * zone the rules are read in, both loaded at most once and only when a step
+ * actually carries a condition.
+ *
+ * Lazily, because the overwhelmingly common workflow has no conditions at all
+ * and this runs on every matching record write; the two queries would be two
+ * queries per write, bought for nothing. The zone is the workspace's rather
+ * than any reader's, for the reason `writeRulesOf` gives: a saved rule is the
+ * maker's, and a day boundary that moved with whoever triggered the run would
+ * let the trigger pick which rules applied to it.
+ */
+function conditionScope(context: WorkflowContext, connection: DataConnection) {
+  let loaded: Promise<{ fields: FieldRow[]; zone: string }> | null = null;
+  return () => {
+    loaded ??= (async () => ({
+      fields: context.typeId
+        ? await fieldsOfType(connection.db, context.workspaceId, context.typeId)
+        : [],
+      zone: await resolveScopeZone(context.workspaceId),
+    }))();
+    return loaded;
+  };
 }
 
 export async function runWorkflow(
@@ -368,9 +396,27 @@ export async function runWorkflow(
   context: WorkflowContext,
   connection: DataConnection,
 ): Promise<void> {
+  const scope = conditionScope(context, connection);
   for (const action of workflow.actions) {
     try {
-      await runAction(action, context, connection, workflow.name);
+      if (!isAlways(action.when)) {
+        // Asked of `context.data`, which an earlier `updateEntry` step may
+        // already have rewritten — a condition reads the record as it is when
+        // the step is reached, not as it was when the run started. That is
+        // what makes "update the status, then notify only if it is now
+        // Overdue" a workflow rather than two.
+        const { fields, zone } = await scope();
+        const verdict = stepVerdict(action.when, fields, context.data, registry, zone);
+        if (verdict.problem)
+          console.warn(
+            `[workflows] "${workflow.name}" ${action.kind} skipped — its condition could not be evaluated: ${verdict.problem}`,
+          );
+        if (!verdict.run) continue;
+      }
+      const outcome = await runAction(action, context, connection, workflow.name);
+      // A step asking to end the run is a decision, not a failure: nothing is
+      // logged as an error and nothing after it runs.
+      if (outcome?.stop) return;
     } catch (error) {
       console.error(`[workflows] "${workflow.name}" action ${action.kind} failed:`, error);
     }

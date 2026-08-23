@@ -59,22 +59,32 @@ function fakeContext(overrides: Partial<WorkflowActionContext> = {}) {
 const action = (kind: string) => plugin.workflowActions!.find((a) => a.kind === kind)!;
 
 describe("workflow actions", () => {
-  it("registers the four the engine has always had, plus generateSeries (B43)", () => {
+  it("registers the four the engine has always had, plus generateSeries (B43) and stop", () => {
     expect(plugin.workflowActions?.map((a) => a.kind)).toEqual([
       "createEntry",
       "updateEntry",
       "webhook",
       "ai",
       "generateSeries",
+      "stop",
     ]);
   });
 
-  it("every action declares what its editor should collect", () => {
-    // M45's visual editor renders from this; an action without it is invisible.
+  it("every action that needs configuring says what to collect", () => {
+    // M45's visual editor renders each step's form from `configFields`, so an
+    // action that needs a table or a URL and does not declare it offers the
+    // maker an empty box. `stop` is the one action with genuinely nothing to
+    // collect — its condition is the engine's, on the step — and the editor
+    // renders it as a header with a kind picker and no form, which is right.
     const missing = plugin
       .workflowActions!.filter((a) => (a.configFields ?? []).length === 0)
       .map((a) => a.kind);
-    expect(missing).toEqual([]);
+    expect(missing).toEqual(["stop"]);
+  });
+
+  it("stop asks the engine to end the run", () => {
+    const { context } = fakeContext();
+    expect(action("stop").run({}, context)).toEqual({ stop: true });
   });
 
   it("createEntry resolves placeholders and writes through the pipeline", async () => {

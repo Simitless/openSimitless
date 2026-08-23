@@ -266,8 +266,46 @@ export interface WorkflowActionPlugin {
   /**
    * Do it. Throwing is reported and the workflow continues with the next
    * action, exactly as before — one failing step does not take a workflow down.
+   *
+   * Returning `{ stop: true }` ends the run cleanly instead. That is a
+   * different thing from throwing and the difference matters: a throw is "this
+   * step went wrong", a stop is "this run should not continue", and only the
+   * second is a decision the automation made on purpose.
    */
-  run(config: Record<string, unknown>, context: WorkflowActionContext): Promise<void> | void;
+  run(
+    config: Record<string, unknown>,
+    context: WorkflowActionContext,
+  ): Promise<WorkflowStepResult> | WorkflowStepResult;
+}
+
+/**
+ * What a step's `run` may hand back.
+ *
+ * `void` in the union rather than `undefined`, and the difference is what
+ * keeps every action that predates the outcome compiling: several end a branch
+ * with `return context.warn(...)`, and `warn` returns void, which is not
+ * assignable to `undefined`. Narrowing this would make an action with nothing
+ * to report rewrite its early returns to say nothing new.
+ */
+// biome-ignore lint/suspicious/noConfusingVoidType: the void arm is the point — see above
+export type WorkflowStepResult = WorkflowStepOutcome | void;
+
+/**
+ * What a step can tell the engine after doing its work.
+ *
+ * Only one thing so far, and it is deliberately a returned value rather than a
+ * capability on the context: an action that could call `context.stop()` could
+ * also call it from inside a callback long after it returned, and "did this
+ * run stop?" would stop being answerable from the step's own result.
+ *
+ * The built-in `stop` action is the plain case — pair it with a step condition
+ * and you have the guard that ends a run early. A third-party step can use it
+ * for the same reason: an approval gate that halts until somebody says yes is
+ * a stop, not a failure.
+ */
+export interface WorkflowStepOutcome {
+  /** End the run here. Later steps do not execute. */
+  stop?: boolean;
 }
 
 /** One control in a trigger's or an action's config editor. */

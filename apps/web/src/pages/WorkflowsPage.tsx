@@ -123,6 +123,26 @@ export default function WorkflowsPage() {
       tableName: (types.data ?? []).find((table) => table.id === node.parentId)?.name ?? "",
     }));
 
+  /**
+   * What a step condition may ask about: the columns of the table the trigger
+   * names, and nothing else.
+   *
+   * The engine evaluates a condition against the *triggering record*, so a
+   * filter over another table's columns could never be true — offering one
+   * would let a maker build a guard that silently stops every run. A trigger
+   * with no table (a schedule) therefore offers no condition at all.
+   */
+  const conditionTypeId =
+    typeof triggerConfig.typeId === "string" ? (triggerConfig.typeId as string) : null;
+  const conditionFields = (types.data ?? []).filter(
+    (node) => node.kind !== OBJECT_KIND && node.parentId === conditionTypeId,
+  );
+  const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
+  const operatorsFor = (fieldId: string): string[] => {
+    const field = conditionFields.find((node) => node.id === fieldId);
+    return fieldTypes.data?.find((meta) => meta.kind === field?.kind)?.operators ?? [];
+  };
+
   const openNew = () => {
     setEditingId(null);
     setName("");
@@ -318,6 +338,8 @@ export default function WorkflowsPage() {
             actionKinds={actionKinds.data ?? []}
             tables={tables}
             fields={appFields}
+            conditionFields={conditionFields}
+            operatorsFor={operatorsFor}
             onActionsChange={setActions}
           />
 
