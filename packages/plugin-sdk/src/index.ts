@@ -736,7 +736,7 @@ export class PluginRegistry {
   /**
    * The active renderer — whichever registered first. Unlike a field kind or
    * a view, a document template has no per-item kind picker of its own (see
-   * ROADMAP.md M44 Phase 2): a deployment runs one template syntax, and a
+   * DECISIONS.md M44 Phase 2): a deployment runs one template syntax, and a
    * self-hoster who wants a different one swaps which package `plugins.ts`
    * lists rather than choosing per template.
    */

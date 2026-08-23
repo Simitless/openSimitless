@@ -69,7 +69,7 @@ One doc per object-type **or** field. New folds field options into `config` JSON
 | `displ`,`displc`,`direct` (display/color/direct fields) | 📦 `config` (display config) |
 | `constFilt`,`reqFilt`,`valFilt` | 📦 `config.constraints` — `[{id, name?, when?, must, message?}]`; the unconditional pair is the same shape with `when` omitted |
 | `appTypeObjectConstraints` (cardinality) | 📦 `config.childCount` `{min?, max?}` on the sub-table |
-| `pageSize`,`tab`,`hide`,`ro`,`nohistory`,`nodb`,`barcode`, `no*` UI flags | 📦 `config` (`pageSize` wired; long tail of hide-* flags ➕ partial gap — see ROADMAP "cosmetic long tail") |
+| `pageSize`,`tab`,`hide`,`ro`,`nohistory`,`nodb`,`barcode`, `no*` UI flags | 📦 `config` (`pageSize` wired; the hide-* long tail shipped with B15 — see DECISIONS.md) |
 | `defRights`,`defRoleGroup`,`roleGroups` | 📦 `config.rowLevel` / access config (M56 capabilities) |
 | `model`,`modelOn`,`modelUse`,`modelQuota`,`basics` | 📦 `config` (template metadata; catalog handled by `@simitless/templates`) |
 | `quotaUse` (record-count cache) | 🧮 `COUNT(*)` (new returns a live `total`) |

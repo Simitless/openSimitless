@@ -25,7 +25,7 @@ import {
 /**
  * M57 P2: wizards on the same react-flow canvas M45 built for workflows —
  * "the M45 visual editor renders wizards and automations side by side"
- * (ROADMAP.md). A wizard is exactly as linear as a workflow (welcome →
+ * (DECISIONS.md). A wizard is exactly as linear as a workflow (welcome →
  * step₁ → step₂ → … → exit), so this is the same host and layout, with its
  * own node types: `wizard-start`/`wizard-step`/`wizard-end`, plus the shared
  * `insert` node from `flowCanvasKit`. Unlike `WorkflowFlowchart`'s prior

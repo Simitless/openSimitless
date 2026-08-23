@@ -7,7 +7,7 @@
  * 6,000 km apart forty minutes apart could be the same person is physics.
  *
  * Nothing here blocks a sign-in. A risk score raises the volume of a
- * notification and nothing else — see the ROADMAP section for why refusing on
+ * notification and nothing else — see DECISIONS.md's B59/B60 for why refusing on
  * a geo signal would lock out more travellers than attackers.
  */
 

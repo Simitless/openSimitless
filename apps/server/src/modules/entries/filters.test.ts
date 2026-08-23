@@ -68,7 +68,7 @@ describe("translateFilters", () => {
 });
 
 /**
- * Found while benchmarking (ROADMAP item 14). A numeric comparison used to
+ * Found while benchmarking (backlog item 14, DECISIONS.md). A numeric comparison used to
  * compile to a bare `(data->>'x')::numeric`, which Postgres refuses the moment
  * any scanned row holds a non-numeric string — an empty one is enough — and
  * that surfaces as a 500 on an ordinary filter request.

@@ -23,8 +23,15 @@ import "./widgetsPlugin";
  *
  * **Only current-state docs are scanned.** `PARITY-AUDIT.md` is dated and
  * marked superseded, `DESIGN-*.md` quote measurements taken during an
- * analysis, and `ROADMAP.md` records what each milestone shipped *when* —
- * "correcting" those numbers would falsify history rather than fix a fact.
+ * analysis, and `DECISIONS.md` records what each piece of work decided *when
+ * it shipped* — "correcting" those numbers would falsify history rather than
+ * fix a fact. `ROADMAP.md` is unscanned for the same reason: its rows say
+ * what a milestone set out to do, not what is true now.
+ *
+ * The second suite below checks the docs' *links* rather than their numbers,
+ * after the ROADMAP/DECISIONS split (2026-08-23) found a row that had
+ * promised a "section below" for months with no such section anywhere in the
+ * file, and a cross-doc anchor pointing at a heading that had moved.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +46,7 @@ const CURRENT_DOCS = [
   "docs/ARCHITECTURE.md",
   "docs/PUBLISHING.md",
   "docs/FORMULA-FUNCTIONS.md",
+  "docs/POSITION.md",
 ];
 
 /**
@@ -115,6 +123,65 @@ describe("the numbers in the docs match the source", () => {
         }
       }
       expect(wrong, `${doc} is out of date`).toEqual([]);
+    });
+  }
+});
+
+/**
+ * A row that says "section below" must have one. The Component-audit backlog
+ * row promised a section for months while the prose it meant sat unheaded
+ * inside a different one — findable only by scrolling, which is the same as
+ * not findable. The row's own `#` column names the heading it means.
+ */
+describe("ROADMAP rows point at sections that exist", () => {
+  it("every 'section below' has a section below", () => {
+    const text = read("docs/ROADMAP.md");
+    const headings = [...text.matchAll(/^## (.+)$/gm)].map((m) => m[1] ?? "");
+    const missing: string[] = [];
+    for (const line of text.split("\n")) {
+      if (!line.startsWith("| ") || !line.includes("section below")) continue;
+      const id = (line.split("|")[1] ?? "").trim();
+      if (!headings.some((h) => h.startsWith(id))) missing.push(id);
+    }
+    expect(missing, "roadmap rows promising a section that is not there").toEqual([]);
+  });
+});
+
+/**
+ * Relative links between docs, checked. Anchors are checked too: the M45
+ * cross-reference in INTEGRATIONS.md pointed into ROADMAP.md and kept
+ * pointing there after the section moved to DECISIONS.md, which a
+ * file-exists check alone would have called fine.
+ */
+describe("the docs link to things that exist", () => {
+  const slug = (heading: string) =>
+    heading
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, "")
+      .trim()
+      .replace(/\s/g, "-");
+
+  const docs = readdirSync(join(repo, "docs")).filter((name) => name.endsWith(".md"));
+
+  for (const doc of docs) {
+    it(`docs/${doc} links resolve`, () => {
+      const text = read(join("docs", doc));
+      const broken: string[] = [];
+      for (const match of text.matchAll(/\]\(([^)\s]+\.md)(#[^)\s]*)?\)/g)) {
+        const target = join(repo, "docs", match[1] ?? "");
+        let body: string;
+        try {
+          body = readFileSync(target, "utf8");
+        } catch {
+          broken.push(`${match[1]} — no such file`);
+          continue;
+        }
+        const anchor = match[2]?.slice(1);
+        if (!anchor) continue;
+        const slugs = [...body.matchAll(/^#{1,6} (.+)$/gm)].map((m) => slug(m[1] ?? ""));
+        if (!slugs.includes(anchor)) broken.push(`${match[1]}#${anchor} — no such heading`);
+      }
+      expect(broken, `docs/${doc} has dead links`).toEqual([]);
     });
   }
 });

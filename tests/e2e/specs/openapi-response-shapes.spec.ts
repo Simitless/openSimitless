@@ -103,7 +103,7 @@ test("type responses match their published schemas", async () => {
 });
 
 /**
- * entries.ts is the "design pass" ROADMAP.md flagged as deferred out of the
+ * entries.ts is the "design pass" DECISIONS.md flagged as deferred out of the
  * workspace/application/type sweep — its list endpoint alone has three
  * response shapes depending on query params. Every one of its endpoints is
  * exercised here, not just the create/update pair the other tests cover.

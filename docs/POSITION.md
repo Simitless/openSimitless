@@ -1,0 +1,275 @@
+# Position — where this is, what is missing, and what would put it ahead
+
+**Written 2026-08-23, and meant to be kept up.** Unlike
+[DECISIONS.md](DECISIONS.md), which is history and stays as written, this is a
+current view and should be edited when it stops being true. It answers four
+questions in order: where the product actually is, what is missing, what would
+help commercially most, and what would make Simitless genuinely better than the
+alternatives rather than merely comparable to them.
+
+It is written for **both audiences at once** — a paying self-hoster and a
+hosted SaaS customer — because almost every item below serves one of them
+badly if built only for the other, and the few that genuinely diverge are
+marked **(self-host)** or **(SaaS)**.
+
+Facts here are drawn from [FEATURES.md](FEATURES.md) (what exists),
+[COMMERCIAL.md](COMMERCIAL.md) (what is decided about money) and
+[LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) (what the decade-old product did).
+Where a claim is an opinion it says so.
+
+---
+
+## 1. Where this is
+
+**The feature risk is largely retired. The usage risk is entirely intact.**
+
+By count: 56 field kinds, 24 view kinds, 56 plugins, 286 formula functions, 28
+capabilities, 12 UI locales, 68 catalogue templates, an OpenAPI document
+covering every route and response shape, and an e2e suite in the five hundreds.
+Against the legacy product the coverage map has no open rows. Against the
+mid-market competitors the table in §5 has very few.
+
+That is the good news and it is also the shape of the risk. **Nobody has used
+this in anger.** Every number above measures supply. None of them measures
+whether a stranger can sign up, build the thing they came to build, and want to
+pay for it — and the platform has no evidence either way, because it has had no
+such stranger.
+
+Three things are worth being precise about, because they are easy to overstate
+in either direction.
+
+**What is genuinely unusual for this category:**
+
+- **Write-time data integrity.** Aggregate invariants (a group of child rows
+  must satisfy a rule — double-entry's "debits equal credits" is the worked
+  case), period locking ("close the month" — records dated on or before a
+  cutoff stop being editable, on every write path), cross-field constraints,
+  and cardinality bounds. No spreadsheet-shaped competitor enforces rules at
+  write time; they all let the sheet go wrong and offer a view that shows it.
+  This is the difference between a tool a finance team can use and one their
+  auditor rejects.
+- **The security posture is in the open build.** TOTP + recovery codes,
+  passkeys/WebAuthn, OIDC SSO, SAML, SCIM provisioning, step-up verification in
+  front of bulk export, known-device recognition with an email on a stranger's
+  sign-in, and optional GeoIP risk scoring — none of it behind a paywall, all
+  of it AGPL. Most open-core competitors put SSO in the enterprise tier. This
+  is a checkable, marketable difference, and today nobody outside this repo
+  knows it exists.
+- **Per-workspace database routing.** A row in `workspace_databases` can point
+  one workspace at a dedicated Postgres — including one the customer hosts.
+  Data residency, a noisy-neighbour escape hatch, and a "your data stays in
+  your VPC" answer, without running a second deployment. Competitors answer
+  this with a separate enterprise product or not at all.
+- **Machine access as a first-class surface.** A published OpenAPI document, an
+  MCP server, scoped API tokens (per-workspace, read-only), agents-as-users in
+  workflows, and a distributable Claude Code plugin whose skill builds apps
+  here from somebody else's LLM. The category is racing to bolt a chat box onto
+  a table; this is the other and more useful half.
+
+**What is built and ordinary** — necessary, not differentiating: the table/
+kanban/calendar/gallery/pivot view set, dashboards and charts, import/export,
+document templates and mail-merge, portals for external end-users, custom
+domains, notebook pages, comments, presence and co-editing, notifications,
+i18n. All of it works; none of it wins a deal on its own.
+
+**What is built but unproven.** The recurring finding of the last three months
+is worth naming as a standing risk rather than a set of closed bugs: *breadth
+was built faster than it was exercised, and several features were reachable
+only in theory.* B27's page publishing had routes, capabilities and tests and
+no way for a maker to reach any of it. M56 P3 found capability grants that
+resolved to nothing. B55's 2FA challenge screen was destroyed by its own
+sign-in. Each was found by writing an end-to-end test, never by review. The
+suite is now the counterweight and it earns its runtime — but the honest
+inference is that **any feature in this repo without an e2e walking a real
+browser through it should be assumed not to work.**
+
+---
+
+## 2. What is missing
+
+Grouped by what the absence actually costs.
+
+### 2.1 Blocks a paid launch
+
+| Gap | Why it blocks | Where it lives |
+| --- | --- | --- |
+| No billing loop | Nothing can be sold. Meters, prices, spend ceilings and plan *enforcement* are built; balances, checkout, invoices, dunning and the plan *content* are deliberately in the pro repo and not written | pro repo, per [COMMERCIAL.md](COMMERCIAL.md) §4 |
+| Nothing has been priced against real usage | Five of COMMERCIAL.md's open questions are answerable only from a week of real traffic. Guessing them is how a free tier bankrupts a business or fails to convert | needs users, not code |
+| **(SaaS)** Per-workspace SSO | SSO is configured per *deployment* (four env vars). That is exactly right for self-host and useless for hosted: an enterprise SaaS customer needs their own IdP for their own workspace. Deliberately deferred at B6 P1; still deferred | open repo |
+| No trial-to-paid instrumentation | The funnel — landing → template → first app → invite → second user — is not measured anywhere, so there is no way to tell which step loses people | open repo |
+
+### 2.2 Blocks self-host adoption
+
+| Gap | Why it blocks |
+| --- | --- |
+| No published deployment artefact | A self-hoster's first five minutes decide whether they stay. A single `docker compose up` with sane defaults, a first-run wizard, and a health page is the whole of that impression. The pieces exist as env vars and migrations; the packaged experience does not |
+| No upgrade story a stranger trusts | Migrations run on boot, which is right, but there is no documented "how do I upgrade, and what if it fails" — the question every self-hoster asks before adopting anything that holds their data |
+| Backup/restore is not rehearsed in public | Scheduled backups and one-click restore exist. A self-hoster needs a written, tested drill they can run themselves, not a feature bullet |
+| SOC 2 / audit evidence **(both)** | The primitives are there (hash-chained config history, audit log, per-recursion-level read controls). What is missing is the export and the paperwork a buyer's security review asks for: an evidence pack, a SIEM-shaped audit export, a retention statement |
+
+### 2.3 Costs deals, quietly
+
+- **Workflows are a linear chain.** Trigger → action → action, no branching, no
+  conditions, no loops. This is the commonest wall a real automation hits, and
+  hitting it looks like "your product can't do it" rather than "not yet". The
+  n8n bridge is a good answer for the complicated half and a bad answer for
+  "send a different email if the amount is over £1,000".
+- **Integration breadth is a bridge, not a catalogue.** Webhooks in, webhooks
+  out, personal tokens and an n8n recipe — architecturally the right call, and
+  it loses the comparison table against a competitor listing four hundred named
+  connectors. The gap is presentational as much as technical: a handful of
+  named, one-click integrations (Slack, Google Sheets, Stripe, Gmail) would
+  answer the question the table is really asking.
+- **No native mobile app.** The screens fit on a phone (B53) and the PWA
+  installs, which is enough for a maker and thin for a field worker — the
+  offline-capture use case (inspections, stock counts, site visits) is a whole
+  market this cannot serve today.
+- **The marketplace has no third parties in it.** Runtime plugin loading, an
+  MIT SDK on npm, an install-by-manifest-URL flow and a `PLUGIN_CATALOGUE_URL`
+  for admins to discover plugins all exist — and no catalogue ships, because
+  there is nothing yet to put in one. An ecosystem with no members is a
+  feature, not an ecosystem.
+- **M37, the learning app-builder,** remains the only unbuilt milestone, and
+  R4 (synthetic-data bias) waits with it. Phase 0 — collecting schema events
+  behind consent — is built. The rest is deliberately not started, and the
+  design says plainly that whether the student model is worth training cannot
+  be decided until the corpus exists.
+
+---
+
+## 3. What would help commercially most
+
+Ranked by expected return per unit of work, with the reasoning stated so a
+reader can disagree with the ranking rather than the list.
+
+**1. Ten real users, before anything else is built.** Not a feature. Every
+pricing question in COMMERCIAL.md, every funnel question in §2.1, and the
+entire "built but unproven" risk in §1 resolve the moment real people use this
+badly in ways nobody predicted. The cheapest version: the 68-template catalogue
+is already public and already launches into a working app — put it in front of
+ten people who have the problem, watch, and write down where they stop.
+
+**2. Per-workspace SSO (SaaS) and the packaged deployment (self-host).** These
+are the two doors. Today one enterprise SaaS customer cannot bring their own
+IdP, and one self-hoster cannot get started in five minutes. Both are bounded,
+well-understood work — the SSO half already has OIDC discovery, SAML
+verification and SCIM built and only needs its configuration moved from
+deployment scope to workspace scope.
+
+**3. Workflow branching.** The largest single "we tried and hit a wall" risk in
+the product, and modest work: the canvas, the step contracts and the run
+journal all exist; what is missing is a condition node and a second edge out.
+
+**4. Close the billing loop in the pro repo.** Half of it is already in the
+open repo and enforced — `PLAN_LIMITS`, the entitlements provider hook, spend
+ceilings in money, storage and bandwidth counters per workspace. What is
+missing is the till. This is deliberately ranked below the first three because
+a till with nobody at the counter earns nothing.
+
+**5. Say what is already true.** The security posture (§1) is a genuine
+differentiator that no prospect can currently discover: no comparison page, no
+"SSO is not an upsell here" claim, no security page listing passkeys, step-up
+and device recognition. This is writing, not engineering, and it is the
+cheapest item on the list.
+
+**6. Three named integrations.** Slack, Google Sheets, Stripe — as first-class
+connector plugins rather than webhook recipes. Enough to answer the
+integrations question in a sales conversation without conceding the point.
+
+Explicitly **not** on this list, and worth saying why:
+
+- *More field kinds or view kinds.* 56 and 24 are past the point of diminishing
+  return; a 57th kind wins nothing that the 56th did not.
+- *Starting M37.* It is the long-term gem and it is also the thing most likely
+  to absorb a quarter and produce a demo. Its own design section says the
+  decision cannot be made before the corpus exists — and the corpus needs §3's
+  item 1.
+- *A native mobile app.* Real market, wrong moment: it doubles the surface to
+  maintain before the web product has proven it converts.
+
+---
+
+## 4. What would make Simitless truly ahead
+
+The items above make it competitive. These would make it the obvious choice for
+somebody who has looked at everything else. Each is stated with the reason it
+is defensible — a differentiator a competitor can copy in a quarter is a
+feature, not a position.
+
+**4.1 The integrity story, made explicit and sold.** Write-time invariants,
+period locks and per-recursion read controls already exist and are already
+better than the category. What does not exist is the *framing*: a "your
+accountant will accept this" mode — a locked app with an evidence pack, an
+export of the hash-chained config history, and a template set for the ledgers,
+invoices and depreciation schedules the primitives were built for. Defensible
+because it is architectural: a competitor whose model is a spreadsheet cannot
+add write-time invariants without breaking every existing sheet.
+
+**4.2 Data sovereignty as a product, not a deployment note.** Per-workspace
+database routing plus AGPL plus an export that round-trips means a customer can
+start hosted, move to their own Postgres, and later take the whole thing
+in-house without losing anything. Nobody in this category offers that
+continuity — the hosted products cannot, and the open ones do not have the
+hosted half. Making it explicit ("start here, leave whenever, keep everything")
+turns the licensing choice into a sales argument.
+
+**4.3 The LLM-facing surface, finished.** The MCP server, the Claude Code
+plugin and scoped agent tokens are already unusual. The finished version is a
+platform where *an agent is a first-class builder and operator*: it can create
+the schema, populate it, run a workflow, read back a dashboard, and be bounded
+while doing it. The bounding is the differentiator, not the access — scoped
+tokens, capability grants, per-workspace spend ceilings and an audit log that
+records what the agent did are exactly the controls a company needs before it
+lets an LLM near its operational data, and they are already built. The gap is
+that this is presented as an integration rather than as the point.
+
+**4.4 Templates that are apps, not tables.** 68 catalogue models already
+launch. The step beyond the category is a template that arrives *working* — a
+portal, a workflow, a dashboard and a document template together, so a
+newcomer's first ten minutes end with something they could hand to a colleague.
+Competitors ship starter bases; a starter *business process* is a different
+promise, and the platform has every part needed to make it.
+
+**4.5 M37, eventually.** An app builder that learns from a real corpus of app
+definitions is the genuinely hard-to-copy thing on this list, because the moat
+is the corpus rather than the model. It stays last on purpose: its value is
+real, its timing is wrong until there are users generating the corpus, and its
+own design section refuses to promise the outcome.
+
+---
+
+## 5. The competitive read
+
+Opinion, stated as such, and as of 2026-08. "≈" means comparable, "+" means
+Simitless is ahead, "−" means behind.
+
+| Against | Their strength | Where this stands |
+| --- | --- | --- |
+| **Airtable** | Ecosystem, polish, brand, integrations catalogue | − ecosystem and mobile; ≈ core data/views; **+** write-time integrity, self-host, per-workspace DB, SSO not paywalled, AGPL |
+| **Notion** | Documents, adoption, network effects | − document polish and community; ≈ notebook pages and embeds; **+** typed data, permissions depth, portals, API/automation |
+| **Softr / Glide / Stacker** | Portal UX, speed to a client-facing app | ≈ portals, custom domains, external accounts; **+** the data platform underneath is ours, not a rented Airtable base |
+| **Baserow / NocoDB / Teable** | Open source, self-host, momentum | ≈ open-source posture; **+** SSO/SAML/SCIM/passkeys/step-up all in the open build, write-time invariants, formula depth, portals, plugin SDK |
+| **Grist** | Formula power, Python, integrity-minded | ≈ formulas (286 functions); **+** portals, workflows, plugin ecosystem, multi-tenant hosting story; − their spreadsheet fidelity |
+| **Retool / Budibase / Appsmith** | Internal-tool builders, developer reach | − custom-UI flexibility; **+** no-code reach, records-first model, external portals, template catalogue |
+
+The honest summary of that table: **there is no competitor this loses to on
+capability, and several it loses to on adoption.** That is the correct problem
+to have and it is not solved by building more.
+
+---
+
+## 6. Suggested order
+
+1. Ten real users on the existing product; instrument the funnel while they
+   arrive. (§3.1, §2.1)
+2. Write the security and sovereignty pages — the cheapest differentiation
+   available. (§3.5, §4.2)
+3. Per-workspace SSO **(SaaS)** and the packaged one-command deployment
+   **(self-host)**, in parallel. (§3.2)
+4. Workflow branching. (§3.3)
+5. The integrity framing: locked-app evidence pack plus the ledger template
+   set. (§4.1)
+6. Close the billing loop in the pro repo, priced from what steps 1–5
+   measured. (§3.4)
+7. Three named integrations. (§3.6)
+8. Revisit M37 against the corpus step 1 produced. (§4.5)
