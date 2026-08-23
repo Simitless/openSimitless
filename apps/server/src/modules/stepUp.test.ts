@@ -53,7 +53,21 @@ describe("stepUpMethods", () => {
     expect(stepUpMethods({ twoFactorEnabled: true, hasPassword: false })).toEqual(["totp"]);
   });
 
-  it("offers nothing to an account with nothing to prove — a guest, or SSO-only", () => {
+  it("offers nothing to an account with nothing to prove — a guest", () => {
     expect(stepUpMethods({ twoFactorEnabled: null, hasPassword: false })).toEqual([]);
+  });
+
+  it("offers the identity provider to an account that only ever arrives that way (B61)", () => {
+    // This used to be the empty case, and the gap was stated as one. A round
+    // trip with `prompt=login` is a real proof, so it is a real method.
+    expect(stepUpMethods({ hasPassword: false, ssoLinked: true })).toEqual(["sso"]);
+  });
+
+  it("puts the round trip last, behind anything typeable where you stand", () => {
+    expect(stepUpMethods({ twoFactorEnabled: true, hasPassword: true, ssoLinked: true })).toEqual([
+      "totp",
+      "password",
+      "sso",
+    ]);
   });
 });

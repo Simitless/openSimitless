@@ -813,4 +813,7 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "account.deviceForget": "Vergessen",
   "account.deviceNone": "Noch keine Geräte erfasst.",
   "account.deviceUnknownNetwork": "unbekanntes Netzwerk",
+
+  // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
+  "stepUp.continueWithSso": "Mit Ihrem Identitätsanbieter bestätigen",
 };

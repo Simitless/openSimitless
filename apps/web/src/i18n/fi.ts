@@ -795,4 +795,7 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "account.deviceForget": "Unohda",
   "account.deviceNone": "Ei vielä kirjattuja laitteita.",
   "account.deviceUnknownNetwork": "tuntematon verkko",
+
+  // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
+  "stepUp.continueWithSso": "Vahvista tunnistautumispalvelussasi",
 };

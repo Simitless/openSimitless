@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B61 | **Step-up through the identity provider** | ✅ | section below — the gap B57 shipped with, closed. An SSO-only account is sent back to its IdP with `prompt=login` **and** `max_age=0`, because the first is a request an IdP may ignore and the second is what makes the re-authentication checkable. A stale `auth_time` is refused |
 | B59 / B60 | **Unusual-connection detection** (GeoIP provider + risk scoring) | ✅ | section below — a provider contract with two implementations, because self-hosting a database and sending addresses to a service are not the same trade and neither should be imposed. Off by default. Impossible travel, country change, new network and new device weighted into one score that raises a notification and blocks nothing |
 | B58 | **Known devices, and an email when a stranger signs in** | ✅ | section below — the threat B55–B57 leave open is a stolen password, used from the intruder's own machine, where nothing about the request is invalid. One hook on session creation, a browser identified by a signed cookie and nothing else, the first device recorded silently and every later one announced |
 | B57 | **Step-up verification in front of bulk data** | ✅ | section below — a session answers *who signed in* once and then stands for weeks, which is fine everywhere except the routes that hand over a whole table, a whole app or a whole workspace in one request. A fresh proof, keyed by session rather than account, standing fifteen minutes. Two exemptions decided on purpose (API tokens, and accounts with nothing to prove with) and one refusal (recovery codes) |
@@ -2401,6 +2402,52 @@ the record screen was the other one — see B50, below.) **Both are now
 settled: B50 built the record screen, and B54 refused the caret and built
 what the line was reaching for instead.**
 
+## B61 — Step-up through the identity provider ✅ shipped (2026-08-23)
+
+B57 shipped with a hole in it, and said so: an account that only ever arrives
+through an IdP has no password and no second factor, so `stepUpMethods`
+returned an empty list and the gate stood down. **An SSO account could export
+the whole workspace with no proof at all** — on precisely the deployments
+(enterprise self-hosts with a directory) most likely to care.
+
+### An ordinary SSO round trip proves nothing
+
+This is the trap, and it is worth stating plainly because a working-looking
+implementation can miss it entirely. The browser already has a session at the
+IdP. A plain authorization request bounces straight back without anybody
+typing anything — which is exactly the enterprise experience B6 was built to
+buy, and exactly the wrong thing for a step-up. Code that redirected, came
+back, and recorded a proof would pass every happy-path test and check nothing.
+
+Two parameters fix it, and **both** are needed:
+
+- **`prompt=login`** asks the IdP to re-authenticate rather than reuse its
+  session. An IdP is free to ignore it.
+- **`max_age=0`** makes `auth_time` a REQUIRED claim in the id_token (OIDC
+  Core §3.1.2.1). That is what turns "please re-authenticate" into something
+  *verifiable*: an `auth_time` older than five minutes means the round trip
+  reused a session, and it is refused.
+
+`oidc-idp.mjs` can be told to claim a stale authentication, so the e2e asserts
+the refusal rather than only the success — and it reads back the IdP's own
+record of what was asked, so "we send `prompt=login`" is an assertion about
+the wire rather than about our source.
+
+### Three other things that had to be right
+
+- **The state is bound to the session that asked for it.** Signed and
+  expiring is not enough: a redirect captured from one browser must not be
+  completable in another, or the "proof" belongs to whoever finishes it.
+- **The identity must be this account's.** The returned `sub` is matched
+  against this user's linked `accounts` row. Without that, anybody with any
+  account at the same IdP could step up as anybody else.
+- **`returnTo` is a same-origin path, and `//` is refused explicitly.**
+  `//evil.test` is a protocol-relative URL a browser reads as another origin —
+  the classic open redirect that hides inside a "starts with `/`" check.
+
+The guest exemption stays, and stays deliberate: an anonymous account has no
+password, no factor and no directory behind it, so there is nothing to ask.
+
 ## B59 / B60 — Unusual connections: a GeoIP contract, and what to do with it ✅ shipped (2026-08-22)
 
 The last piece of the sign-in-security run, and the one with the most ways to
@@ -2547,9 +2594,9 @@ row per session in `step_up_verifications`, overwritten on each proof.
 - **An account with nothing to prove with is never asked.** A guest has no
   password and no second factor; nor does an account that only ever arrives
   through an identity provider. Refusing them would not make them safer, it
-  would lock them out of their own data. **This is a real gap and not a
-  finished story**: closing it for SSO needs a round trip to the IdP with
-  `prompt=login`, which is its own piece of work.
+  would lock them out of their own data. **This was stated here as a real gap
+  and not a finished story — B61 closed the SSO half of it**; a guest account
+  is still exempt, and still deliberately.
 - **A recovery code is refused.** Those exist to get back *into* an account
   that has lost its factor. Spending one to re-confirm a session you already
   hold trades a scarce last resort for a routine convenience, and the password

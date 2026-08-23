@@ -819,4 +819,7 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "account.deviceForget": "Dìochuimhnich",
   "account.deviceNone": "Cha deach uidheam sam bith a chlàradh fhathast.",
   "account.deviceUnknownNetwork": "lìonra neo-aithnichte",
+
+  // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
+  "stepUp.continueWithSso": "Dearbh leis an t-solaraiche dearbh-aithne agad",
 };

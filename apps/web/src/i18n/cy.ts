@@ -800,4 +800,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "account.deviceForget": "Anghofio",
   "account.deviceNone": "Dim dyfeisiau wedi'u cofnodi eto.",
   "account.deviceUnknownNetwork": "rhwydwaith anhysbys",
+
+  // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
+  "stepUp.continueWithSso": "Gwirio gyda'ch darparwr hunaniaeth",
 };
