@@ -122,8 +122,8 @@ must sit on the line *immediately* above the code; put prose on the lines
 above that, or the suppression silently does nothing (Biome reports it as
 `suppressions/unused`).
 
-Not yet enabled, with counts, rationale and a suggested order: ROADMAP.md
-item 13. The short version is that the accessibility rules (76 findings) are
+Not yet enabled, with counts, rationale and a suggested order:
+DECISIONS.md's Component-audit backlog, item 13. The short version is that the accessibility rules (76 findings) are
 real product work deserving their own milestone, and `noNonNullAssertion`
 (195, mostly `!` in tests) should stay off.
 

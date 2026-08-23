@@ -205,7 +205,7 @@ frontmatter parses, and checks the two catalogues agree. Live #24.
 **Handing over an agent-built app** (B38): an assistant that built in a guest
 account mints a one-time link (`POST /api/me/claim-link`); opening it shows what
 was built, and signing up there moves the workspaces onto the new account. It is
-deliberately not a sign-in link — see ROADMAP B38. Unit `guestClaim.test.ts`
+deliberately not a sign-in link — see DECISIONS.md B38. Unit `guestClaim.test.ts`
 (every refusal), e2e `guest-claim.spec.ts` (the hand-over, single use, and the
 three boundaries).
 
@@ -385,7 +385,7 @@ live-verified):
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39's mirror-mode sync (its credentialed
-source kinds — Airtable, Notion — shipped in P3, see ROADMAP.md's M39). M44
+source kinds — Airtable, Notion — shipped in P3, see DECISIONS.md's M39). M44
 is now fully shipped: workflow actions, triggers, dashboard widgets, the
 document renderer, email transport, and `ImporterPlugin` (CSV and Excel,
 both client-side) are all plugins. R2's
@@ -397,12 +397,13 @@ walked through in [docs/INTEGRATIONS.md](INTEGRATIONS.md) — and the visual
 editor, now a pannable/zoomable `@xyflow/react` canvas over the same linear
 trigger → action chain. **M57 is now fully shipped too (P1+P2)**: wizards
 render on that same canvas, gained a `notify` step kind, and per-wizard
-start/cancel restriction — see ROADMAP.md's M57 section. M39 P2 is done
+start/cancel restriction — see DECISIONS.md's M57 section. M39 P2 is done
 too: scheduled sync (cron), upsert-by-key, and a second connector kind
 (`csv-url`). The OpenAPI document is done too: every route, every request
 body, and now every response shape — including `entries.ts`'s branching
 list endpoint — is
-published and drift-tested; see ROADMAP.md's OpenAPI entry.
+published and drift-tested; see DECISIONS.md's OpenAPI entry (Component-audit
+backlog item 3).
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
 invoicing/billing, product landing pages, prospects CRM, billing-user flows

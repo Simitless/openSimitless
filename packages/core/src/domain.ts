@@ -192,7 +192,7 @@ const cellMapSchema = z.record(z.string(), cellSchema);
 /**
  * A record as every entries.ts response carries it (`modules/entries/wire.ts`'s
  * `WireEntry`): the row's own columns, `data`/`i18n` re-shaped from storage
- * into `Cell`s by `toWire`. This is the OpenAPI P3 follow-up `ROADMAP.md`
+ * into `Cell`s by `toWire`. This is the OpenAPI P3 follow-up `DECISIONS.md`
  * flagged as needing its own design pass — the list endpoint's branching
  * shapes below are that pass.
  */

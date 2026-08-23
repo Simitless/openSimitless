@@ -15,8 +15,10 @@ missing) · ❗ was misinterpreted — corrected or re-specified ·
 🔒 commercial scope (private repo per licensing decision).
 
 Every ⬜/🟡 row names its action: either it shipped as code in this branch
-(**code: …**) or it points at a roadmap entry (**→ M…/B…** in
-[ROADMAP.md](ROADMAP.md)) whose spec references the legacy files.
+(**code: …**) or it points at a roadmap entry (**→ M…/B…**): still-open
+ones live in [ROADMAP.md](ROADMAP.md), shipped ones in
+[DECISIONS.md](DECISIONS.md), and either way the entry's spec references the
+legacy files.
 
 ---
 
@@ -139,7 +141,7 @@ commented out; their settings templates are empty stubs).
 | Admin backoffice (20 screens: stats, day stats, sessions+perf, prospects, models, errors, webhooks, mailing, invoices) | ✅/🔒 | /admin stats/users/workspaces/emails ✅; **B26 shipped** error-log (5xx capture, control migration 0019) + webhook-log screens; prospects are now **open-source** (B15 P3 guest capture, per-app lead list); invoices/mailing-templates commercial. Audit caveat: the legacy live-ops subset (sessions list + counts, `historySessions` perf archive, server status) has no equivalent → **B32** |
 | File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | ✅ | **B13 shipped** — overlay with all four inline modes + download card, Esc close; P2 added multi-file ←/→ navigation over gallery sets |
 | Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | ✅ | purge on delete ✅; **B23 shipped** opt-in daily retention (history + activity log) + the dormant-account cycle (P2 follow-up); **orphaned storage objects shipped** (2026-08-07) — until then nothing ever deleted an uploaded file (`StorageDriver` had no `remove`), so a deleted record or purged workspace leaked its files forever. Mark-and-sweep with a grace period, because a deleted record can be rolled back |
-| PWA install prompt, forced-reload on deploy, DDP progress bar, QR-of-page popup, social share, WordPress contextual help, info-collect bot, print stylesheet | ✅/🚫 | **backlog #10 shipped** (manifest + service worker + offline banner, ROADMAP.md); **B26 shipped** deploy-reload (update banner + staggered hidden-tab reload); print CSS ✅ (doc templates); the rest 🚫 (era-specific chrome) |
+| PWA install prompt, forced-reload on deploy, DDP progress bar, QR-of-page popup, social share, WordPress contextual help, info-collect bot, print stylesheet | ✅/🚫 | **backlog #10 shipped** (manifest + service worker + offline banner, DECISIONS.md); **B26 shipped** deploy-reload (update banner + staggered hidden-tab reload); print CSS ✅ (doc templates); the rest 🚫 (era-specific chrome) |
 | Utility layer (uniqueColor, contrastColor, sanitizeHtml, deepDiff, dotted paths, reactive vars, timesync, SSR renderer…) | ✅/🚫 | equivalents exist where needed (sanitize-html, structured history diffs); Meteor-specific plumbing 🚫 |
 | Stripe billing, VAT engine, resale pricing, plans-from-Stripe-metadata | 🔒 | commercial repo, unchanged decision |
 
@@ -170,8 +172,9 @@ links, secondary emails, retention & dormancy, notification severities, SEO
 surface, ops screens…), plus M57 wizards, M58 per-record i18n and M59 kind
 conversion — each recorded inline above with a **code:** note.
 
-Everything else above carries an M-number (major) or B-number (backlog) in
-[ROADMAP.md](ROADMAP.md) with the legacy file paths as the spec reference.
+Everything else above carries an M-number (major) or B-number (backlog) —
+in [ROADMAP.md](ROADMAP.md) while open, in [DECISIONS.md](DECISIONS.md) once
+shipped — with the legacy file paths as the spec reference.
 
 ---
 
@@ -186,7 +189,7 @@ audit newly identified, none previously itemized anywhere:
 
 | Gap (legacy source) | Size | Disposition |
 | --- | --- | --- |
-| Per-field display options — the live `opts.*` keys: boolean valTrue/valFalse, rating icon, datetime countdown/hideNow, select hideDefault, textblock blockH, image imgH/imgW, gallery hideDetails, calendar `recent`, relation `showfullLink`, tag maxchar, number step | large | ✅ **B30** shipped; dead-in-legacy keys (`opts.columns`, checkbox theme, toggle visual, hideTZ, inlineAct) deliberately not ported — see ROADMAP B30 |
+| Per-field display options — the live `opts.*` keys: boolean valTrue/valFalse, rating icon, datetime countdown/hideNow, select hideDefault, textblock blockH, image imgH/imgW, gallery hideDetails, calendar `recent`, relation `showfullLink`, tag maxchar, number step | large | ✅ **B30** shipped; dead-in-legacy keys (`opts.columns`, checkbox theme, toggle visual, hideTZ, inlineAct) deliberately not ported — see DECISIONS.md B30 |
 | Sequential identifier counters (`opts.globalIncr/numIncr/upIncr`, methodsData.js) — per-parent/global sequential numbering | medium | ✅ **B30** shipped: atomic `field_counters` upsert per workspace schema (fixes legacy's concurrency-duplicate and reissue-after-delete bugs); `sequence/start/pad/prefix/perParent` config |
 | Graph series mechanics — multi-series x/y plotting, per-graph filter/sort/limit | medium | → **B31** |
 | Kanban drag-between-columns; orderlist drag-reorder | small | → **B32** |
@@ -196,7 +199,7 @@ audit newly identified, none previously itemized anywhere:
 | Aggregate `/invitations` screen with accept **and reject** | small | → **B32** |
 | Admin live-ops screens (sessions list/counts, perf archive, server status) | small | ✅ **B32**: server status (cgroup-aware, where legacy read the host's memory), sessions (connected and signed-in counted separately, which legacy could not do), and the perf archive (`recordPageTimeStats` → percentiles per route, with the path masked to a pattern rather than stored as the URL) |
 | Account-activity panel (created/modified/last-login/IP) | small | → **B32** |
-| `valFilt` cross-field value constraints + object cardinality constraints (`appTypeObjectConstraints`) | medium | ✅ **shipped 2026-08-07**: `table.config.constraints` (`{when, must}`, both ordinary filter trees, written with the same builder a view uses) enforced on every one of the eleven write paths — `validateEntryData` takes the rules as a required argument, so the compiler asks each of them. The design decision the note flagged was answered the way the note argued for: one per-operator specification carrying the SQL and in-memory spellings side by side (`filterOps.ts`), held together by a differential suite that runs every case against a real Postgres and against the evaluator. Cardinality is `config.childCount` on a sub-table, `max` on create and `min` on delete. See ROADMAP §valFilt |
+| `valFilt` cross-field value constraints + object cardinality constraints (`appTypeObjectConstraints`) | medium | ✅ **shipped 2026-08-07**: `table.config.constraints` (`{when, must}`, both ordinary filter trees, written with the same builder a view uses) enforced on every one of the eleven write paths — `validateEntryData` takes the rules as a required argument, so the compiler asks each of them. The design decision the note flagged was answered the way the note argued for: one per-operator specification carrying the SQL and in-memory spellings side by side (`filterOps.ts`), held together by a differential suite that runs every case against a real Postgres and against the evaluator. Cardinality is `config.childCount` on a sub-table, `max` on create and `min` on delete. See DECISIONS.md's valFilt section |
 | Export completeness: legacy `exportApplication` files/history options | small | unscheduled |
 | Discussion view in-thread attachments | small | ✅ **B32**: attachment fields render inside the message via the field's own Cell (so B13's preview overlay and B30's `previewHeight` apply). Legacy's composer upload zone is **not** ported — `ViewProps` has no create affordance, so messages are still written through the record form |
 | `passphraseSensitive` declared but never enforced (open.ts compares exact) | bug | ✅ **B32 P1**: key removed — it could not work where it lived (the passphrase is hashed, so case-sensitivity is decided at hash time, while the flag sat in an independently-editable config bag). Passphrases now compare trimmed + case-folded, with the raw hash still tried so existing ones keep working |

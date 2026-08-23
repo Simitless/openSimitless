@@ -1,0 +1,5261 @@
+# Decisions — what each piece of work decided, and why
+
+**A record, not a plan.** Every section below was written when the work
+shipped, and says what it decided at the time: the alternative that was
+rejected, the bug that made the decision, the limit that was accepted on
+purpose. [ROADMAP.md](ROADMAP.md) is the forward-looking half — what is
+planned and what is still open.
+
+**Read it as history.** A section dated 2026-08 describes the platform of
+2026-08. Where a later piece of work changed something, the later section
+says so; the earlier one is left as it was, because a record that gets
+quietly edited is a record nobody can trust. For what is true *now*, read
+[FEATURES.md](FEATURES.md) — which has a test keeping its numbers honest.
+
+**Append-only.** New work adds a section at the top of its era rather than
+rewriting an old one. Correcting a factual error is fine; rewriting a
+decision to look better in hindsight is what this file exists to prevent.
+
+Split out of ROADMAP.md on 2026-08-23, when that file reached 5,517 lines and
+the fifty-three shipped sections had buried the four open ones.
+
+## M48 — External end-user accounts (app portals)
+
+_Added 2026-07-18. The gap that lost real prospects: they didn't want internal
+tools, they wanted to build apps for **their own external users** who sign up
+and see only their own data. This moves Simitless from "internal-tools builder"
+(Airtable-like) into the **customer-portal / membership-app** market (Softr,
+Glide, Stacker, Bubble) — a strategic expansion, likely a premium/commercial
+capability._
+
+### The core new concept: a second class of identity
+
+Today all identities are **makers** (platform `users` → workspace `members`,
+counted as seats, with maker roles viewer<member<admin<owner). An app portal
+needs **end-users**: customers of the app the maker built, who are NOT workspace
+members, don't count as seats, never see the admin surface, and only touch their
+own rows.
+
+- New `app_users` (end-user) identity, scoped to a workspace/app, with its own
+  auth — **separate namespace and token audience from maker sessions and from
+  M38 API tokens** (an end-user token must grant zero platform access).
+- Do **not** reuse the member role system (seat/permission confusion). Extends
+  the M26 "open apps" primitive (public read + open submit) from anonymous into
+  **authenticated, personalized** public apps.
+
+### Row-level security (the hard part)
+
+End-users must see/edit only their own data. Postgres-native RLS is impractical
+for the shared JSONB multi-tenant model, so enforce at the **query layer**:
+
+- Mark a type "user-owned"; pick its **owner field**. On end-user create, stamp
+  `owner = current end-user`. On read/update/delete, inject
+  `WHERE data->>ownerField = :endUserId` server-side (never trust client
+  filters — classic IDOR risk, re-check ownership on every access).
+- Beyond ownership: **relationship visibility** ("rows where customer = me"),
+  **org/team scoping** (end-users belong to an org, see the org's rows), and
+  maker-defined **visibility rules** (a filter expression evaluated per
+  end-user — reuses the existing filter→SQL engine). Field ACL already lets the
+  maker hide internal fields from end-users.
+
+### Auth methods & sign-up modes
+
+- Email/password + **email verification**, **magic link / passwordless**
+  (low-friction consumer apps), **OAuth** social (Google/Apple…), later
+  **OIDC/SSO** federation (BYO auth for B2B portals).
+- Sign-up modes the maker picks per app: **open self-signup** (with captcha +
+  rate limiting against bots), **invite-only**, or **approval/moderated**.
+
+### Maker experience (no-code)
+
+Per-app: enable end-user accounts → choose auth methods + sign-up mode → mark
+user-owned types + owner fields + visibility rules → pick the **portal view**
+end-users see (ties into the M44 AppViewPlugin work — a "portal" app view) →
+an end-user management screen (list/invite/suspend/export).
+
+### Security & compliance
+
+Token isolation (end-user ≠ maker ≠ API token); server-side row enforcement on
+every path; captcha + rate limit on public signup; email verification;
+per-end-user **field ACL**; and **GDPR for end-users as data subjects** —
+self-service data export/delete, consent, since the maker is now a data
+controller over their customers.
+
+### Pricing implication
+
+End-users are **not seats** — they're app consumers. Price by **MAU** (monthly
+active end-users) like Softr/Glide/Memberstack: a generous included MAU
+allowance per paid tier, metered beyond. Feeds the tariff model (a new axis) and
+is a natural Business/commercial gate.
+
+### Phasing
+
+1. ~~**MVP portal**~~ — ✅ shipped: portal sign-up (email/password, out-of-band
+   verify when SMTP is set, rate-limited, enumeration-safe), app grants
+   (isolated from maker roles/seats), portal-visible tables, own-rows
+   row-level security, portal page with per-field inputs.
+2. **Richer access** — ✅ P2 shipped: **magic-link passwordless sign-in**
+   (Better Auth plugin; portal-scoped request route with neutral responses +
+   `/claim` on landing), **maker visibility rules** per table
+   (`portalAccess`: own rows / filter with `{{me.email}}`/`{{me.id}}`/
+   `{{me.name}}` substitution / all rows, plus a submissions toggle — all
+   enforced server-side), and an **end-user management screen** (list +
+   revoke in app settings), and **GDPR self-service export/erasure**
+   (2026-08-15). The judgement that shaped the second: the **maker is the
+   data controller** and the platform is the processor, so an end-user must
+   not be able to take the maker's records out of their books. Export
+   (art. 15/20) is therefore unconditional and self-service — my account
+   facts plus the rows I *created*, ACL-scrubbed as a viewer, translations
+   included; rows I merely *see* under access mode "all" are the maker's
+   data and are deliberately excluded, since handing them over under the
+   banner of subject access would be a leak dressed as a right. Erasure
+   (art. 17) always ends the grant, and defaults to **detach**: the rows
+   survive with `created_by` severed, so they stop being attributable to a
+   person through the identity system. `config.portalErasure: "delete"` is
+   the maker's opt-in to true deletion. The response says the honest limit
+   out loud — detaching does not reach personal data the maker modelled
+   *inside* a row, and only they can decide whether their records may lose
+   it. The platform account is never touched: it may hold other portals.
+   **Organisations and end-user roles shipped 2026-08-15**, which empties
+   this item. Until then every end-user was an island: a table was visible
+   as own-rows, a maker-written `{{me.*}}` filter, or all — so a supplier
+   company with three staff had no honest option, since own-rows hides
+   colleagues from each other and "all" publishes every other customer's
+   rows to them. `portal_orgs` is the missing middle, scoped to ONE app's
+   portal (the same company reaching two apps is two organisations — the
+   reasoning that put the language preference on the grant), and
+   `portalAccess.mode: "org"` shares records inside it. The rule that
+   matters is the fallback: **an end-user in "org" mode who belongs to no
+   organisation sees their OWN rows, never everybody's** — a missing org is
+   an absence of information, and absence must not widen access, which is
+   the direction this class of bug always goes. It is spelled out in
+   `ownerIdsForScope` rather than left to a `??` that would have read as
+   "no restriction" to the caller. Roles (`admin` | `member`) are read
+   defensively — only the exact string "admin" is admin, so the pre-feature
+   `"portal"` default needs no migration and an unknown value never grants
+   power — and the role's reason to exist is that an org **admin** can see
+   who is in their organisation: once records are shared inside a group,
+   somebody has to be able to see who that includes, and the roster is a
+   different fact from the records. Deleting an organisation leaves its
+   people their access (`ON DELETE SET NULL`): losing the group is not
+   losing the relationship. (OAuth social login shipped as B28.)
+3. **Enterprise/white-label:** OIDC/SSO federation; **custom domains (M49)**;
+   per-portal branding (commercial); webhooks on end-user events.
+
+---
+
+## M39 — External data connectors (aggregation & analysis)
+
+Bring outside data into normal Simitless tables so everything already built
+(formulas, dashboards, views, workflows, ask-your-data AI) applies to it.
+
+**Shipped (P1, this milestone):**
+- `ConnectorPlugin` SDK extension point (`kind`, `label`, `fetchRows(config)`)
+  on the same `PluginRegistry` as field types / views / exporters.
+- `@simitless/connector-http` — the **http-json** connector: fetches a JSON
+  array (optional `arrayPath` dot-selector), SSRF-guarded (blocks localhost,
+  loopback, private, link-local and `.internal`/`.local` hosts), 15 s timeout.
+- `connectors` data-plane table + migration `0015_connectors.sql`; routes
+  under `/workspaces/:w/applications/:a/connectors` (list / create / delete /
+  `:id/sync`), admin-gated, app-access enforced.
+- **Sync**: source keys → field ids by case-insensitive **name** match, then
+  the normal `prepareEntryData` + `validateEntryData` path; appends as new
+  records (MAX 2000/sync), returns `{fetched, inserted, failed, errors}`.
+- UI: a **Data connectors** section in the type schema drawer (kind picker,
+  URL + array-path inputs, connector list with *Sync now* + delete).
+
+**✅ Shipped (P2):**
+- **Scheduled sync** — `config.schedule` (a cron expression, the same field
+  shape as a workflow's `schedule` trigger) syncs a connector automatically
+  instead of only on a click. `modules/connectors/scheduler.ts` is a
+  parallel scanner built on exactly the primitive the original notes named:
+  a 60 s scan + Redis `NX` per-minute lock for multi-instance dedup,
+  identical in shape to `modules/workflows/scheduler.ts`. It does not share
+  code with the workflow scanner — connectors don't need a firing *window*
+  (a workflow schedule trigger fires once per matching minute; a connector
+  only needs "has enough time passed since it last ran," which its own
+  `lastSyncAt` already answers precisely, with no separate in-memory
+  bookkeeping to lose on a restart).
+- **Upsert by key** (`config.matchFieldId`) — a repeated sync of the same
+  source value updates that record instead of appending a duplicate, the
+  same upsert-by-key shape M45's inbound webhooks use. Validated against
+  the table's own fields on create *and* update, the same check inbound
+  hooks make against their `matchFieldId`.
+- **`csv-url`** — the second connector kind (`@simitless/connector-http`,
+  alongside `http-json`): fetches a URL through the same SSRF guard, parses
+  the body as CSV instead of JSON. `PATCH .../connectors/:id` is new too —
+  needed so changing a schedule or match field doesn't require a
+  delete-and-recreate that would reset `lastSyncAt` (making the very next
+  scan think the connector had never run).
+- e2e coverage: **P1 had none at all** — `sync`'s route logic had never run
+  against a real server. `tests/e2e/specs/connectors.spec.ts` covers CRUD,
+  PATCH-merges-into-config, both new validations, admin-gating, and that a
+  sync the SSRF guard refuses is never recorded as having run (mirroring
+  `workflow-ssrf.spec.ts`'s refusal-only pattern — a *successful* fetch
+  can't be exercised in this suite for the same reason the webhook action's
+  can't: the guard refuses every address a test controls, on principle).
+  The sync planner's mapping/upsert decisions (`modules/connectors/sync.ts`)
+  and the scheduler's due-to-fire math are pure functions with their own
+  unit tests, run without a database.
+
+**✅ Shipped (P3 — credentialed sources, import-from-competitors):**
+- **Credential resolution threaded into sync** — `ConnectorPlugin.fetchRows`
+  stayed a pure `config → rows` function; `syncConnector`
+  (`modules/connectors/secrets.ts`, `resolveConnectorSecrets`) resolves any
+  `{secret:NAME}` reference in a top-level string config value against the
+  workspace credential store *before* calling it, the same "resolve at fetch
+  time, never through configs" rule `enrich.ts` already used for enrichment
+  fields — a connector plugin never sees ciphertext, and `connectors.config`
+  (stored as plain, unencrypted JSON) never holds a raw key. `http-json` and
+  `csv-url` gained this for free — a `url` can now embed `{secret:NAME}` too.
+- **`ConnectorPlugin.configFields`** — the same split `WorkflowConfigField`
+  made for workflow actions/triggers: a connector declares what it needs
+  (`{key, label, kind: "text"|"url"|"secret", required?, help?}`) and the
+  **Data connectors** editor (`SchemaPanel.tsx`) renders it generically
+  instead of the old hard-coded url/arrayPath form. `kind: "secret"` prompts
+  for a `{secret:NAME}` reference rather than a raw value. `/meta/connectors`
+  now returns each kind's `configFields` alongside `kind`/`label`.
+- **`@simitless/connector-airtable`** — the **airtable** kind: paginates a
+  base's table via Airtable's REST API (`offset`-based, 100 records/page,
+  capped at 20 pages), each record flattened to `{id, ...fields}`. Config:
+  `baseId`, `table`, `apiKey` (a personal access token, `kind: "secret"`).
+- **`@simitless/connector-notion`** — the **notion** kind: pages a database
+  query (`start_cursor`-based, same 20-page cap), each of Notion's ~20
+  type-tagged property shapes (title, select, multi_select, date, formula,
+  rollup, relation, people, files, …) flattened to a plain scalar/string —
+  `flattenNotionProperty` handles the common cases with a `null` fallback
+  for anything unrecognised, unit-tested directly since it needs no network.
+  Config: `databaseId`, `apiKey` (an internal integration token).
+- `safeFetchText` (`@simitless/connector-http`) gained an optional
+  `method`/`body` — needed for Notion's POST-based query endpoint — with
+  every existing 1–2 arg call site unchanged (defaults to a bare GET).
+- **`@simitless/importer-excel`** — the second `ImporterPlugin` (M44 Phase
+  3) kind, alongside CSV: parses `.xlsx`/`.xls` client-side (SheetJS),
+  formatted-text cells coerced to the same `string[][]` shape CSV produces,
+  so every downstream step (fuzzy + AI column mapping, per-column
+  converters, the `/import` call) is unchanged. The **Import / export data**
+  dropdown (`EntriesArea.tsx`) now lists every registered importer instead
+  of a single hard-coded "Import CSV" button.
+- Genuinely still backlog: RSS/Atom, iCal, read-only SQL (Postgres/MySQL),
+  S3/bucket and Google Sheets sources; mirror mode (delete rows vanished
+  from the source, off by default); synced-table read-only flagging; M36
+  auto-mapping suggestions for the connector source→field UI (still
+  case-insensitive name match only — Excel/CSV's *file* mapping already got
+  AI suggestions in M36, this is specifically the connector picker's).
+
+## M40 — Charting engine upgrade (Apache ECharts) — ✅ shipped (#42)
+
+Shipped as designed: single-engine swap behind the unchanged widget
+config; `EChart` wrapper (modular imports, resize, dark-theme sync);
+dashboards route lazy-split; graph types grown 3→10 (bar, hbar, line,
+area, pie, donut, rose, funnel, treemap, gauge). The "still open for
+later" list has since closed — scatter shipped with B31's x/y mode, and
+the rest is **M40 P2 (2026-08-14)**, below. Original rationale kept
+below that.
+
+### M40 P2 — two dimensions, a toolbox, and sizes (2026-08-14)
+
+The leftover list was gated on one server fact: the stats endpoint could
+group by exactly one field. `groupBy2` (+ its own `groupUnit2` for
+datetime bucketing, sharing B35 P3's zone rules) turns buckets into cells
+— `{key, key2, value}` — and two decisions ride with it:
+
+- **`sort`/`dir` are ignored in cell mode, deliberately.** They order a
+  bar list; a grid's axes have exactly one honest order, the keys' own
+  (chronological for date buckets). "Largest first" on a heatmap would
+  shuffle both axes per cell value and draw noise. The e2e sends
+  `sort=value` and asserts it changed nothing.
+- **A blank dimension is the `—` bucket, not a dropped row** — same rule
+  as 1-D grouping, pinned by a test, because a heatmap whose total
+  disagrees with its table reads as corruption.
+- Cells cap at 200 by default, 400 ceiling (20×20) — the point where a
+  dashboard card stops being readable anyway.
+
+On top of that, the two 2-D types: **heatmap** (dense axes built
+client-side — the server sends only combinations that exist, and a
+sparse column must not collapse the grid) and **sankey** (flows between
+the two dimensions). The sankey carries one guard worth naming: the two
+fields can honestly produce the same label ("yes" flowing into "yes"
+between two booleans), ECharts keys nodes by name, and a self-loop makes
+its layout throw — so right-side node names carry a zero-width space.
+Both shapes are pure functions (`twoDee.ts`) with unit tests; the render
+path only draws.
+
+**The toolbox**: every chart can save itself as an image; axis charts
+(bars, lines, heatmap) also get rubber-band zoom with restore — a zoom
+you cannot leave is a trap, so restore rides with it. Pie-family, gauge
+and sankey get export only: dataZoom on a chart with no axes is a dead
+button.
+
+**Size presets**: one stored knob (`config.size` — s/m/l/xl) read twice.
+The plugin's half sets the canvas height; the host's half makes `xl`
+span the dashboard grid's full row, because the grid is the host's
+layout and the canvas is the widget's. The picker sits in the shared
+add-widget form beside title and table — a size is a concern every
+widget kind shares, not a per-kind option.
+
+Value-weighted cells need no extra machinery — `agg=sum` + `fieldId`
+weights a heatmap's cells or a sankey's flows by any numeric field, the
+same way it already weighted bars. Deliberately not built: heatmap or
+sankey on the x/y raw-points mode — B31's series shape has no second
+category axis, and the two modes answer different questions.
+
+### M40 P3 — the 2-D histogram (2026-08-15)
+
+P2's heatmap charts two *categorical* fields, one cell per combination
+that exists. The 2-D histogram asks the other question — how a pair of
+*measurements* is distributed — and it is a separate feature rather than
+"heatmap, but the fields are numbers", because binning is where the
+decisions live:
+
+- **The edges are computed once, in JavaScript, and bound into the SQL.**
+  One CTE could bin and count in a single round trip, but then the edges
+  would exist twice — arithmetic in SQL, labels in JS — and the first
+  change to a rounding rule would silently mislabel every bar.
+  `histogramAxis` decides `min`/`width`, the query is handed those two
+  numbers, and `binExpr` mirrors `binIndexOf`. Two queries (bounds, then
+  counts) is the price and it is worth paying.
+- **The maximum is clamped into the last bin.** `floor((max - min) /
+  width)` is exactly `count` — one past the end — so the single largest
+  record would otherwise vanish from its own chart. The e2e picks values
+  that put both maxima on that edge.
+- **The grid is emitted complete, zeros included.** The renderer builds
+  each axis in first-seen order, so sparse cells give a y axis reading
+  3, 5, 1. Density fixes the order *and* the gaps: an empty bin between
+  two full ones is information about the distribution.
+- **Cells are counts, not `agg`.** That is the cost of the dense grid: an
+  empty bin holds zero records honestly, but its *average* of some third
+  field is undefined and this shape has nowhere to say so. A binned
+  heatmap weighted by a third measurement is a real chart and a later
+  one; it needs a way to draw "no value" first.
+- **Bounds come from rows that have both fields.** A record carrying only
+  x would otherwise stretch the x range into a column nothing can fall
+  in. The e2e includes exactly such a record, two orders of magnitude out
+  of range, and asserts the labels ignore it.
+- Bins are 2..20 per axis (default 10), so the full grid stays under the
+  400 cells P2 already settled on as a card's readable ceiling.
+
+Degenerate cases collapse rather than crash: identical values give a zero
+range, which becomes a single bin holding everything — the honest picture
+of that data, and not a division by zero.
+
+Before: recharts 2.15, used in exactly one file (`DashboardsPage.tsx`),
+three chart types (bar/line/pie) at fixed size. The graphing system was
+the platform's thinnest feature relative to legacy ambitions.
+
+Decision (2026-07-17): **swap the engine to Apache ECharts rather than
+offering both.** Rationale: the widget config schema (`graphType`, `agg`,
+`groupBy`…) is engine-neutral and stays stable; maintaining two renderers
+doubles surface for zero user value; recharts' composable-React advantage
+is irrelevant since our charts are config-driven, which is exactly
+ECharts' model (option object in, chart out).
+
+What ECharts unlocks: many more chart types (stacked/area, scatter,
+heatmap, treemap, sunburst, sankey, gauge, radar, candlestick, calendar,
+geo/choropleth), built-in zoom/brush/toolbox/export-PNG, canvas rendering
+for large series, theming (dark mode), SSR-free tree-shakeable modular
+imports, Apache-2.0 license. Cost: bundle weight (mitigate: modular import
++ lazy route chunk — dashboards are already a separate page), imperative
+API (mitigate: one small `<EChart option={…}>` wrapper component).
+
+Plan: wrapper component + port the three existing types 1:1, then add
+stacked bar, area, scatter, heatmap, gauge as new `graphType` values; add
+per-widget size presets; dark-theme sync with the existing theme toggle.
+
+## M41 — App locking, auditability & certification path — ✅ shipped (#44)
+
+Shipped as designed (differences from the sketch: the history chain is
+per-workspace, since history rows don't carry an app id — still
+tamper-evident, noted in the bundle; Ed25519 signing of attestations and
+the no-hard-delete *retention* toggle independent of full-lock remain
+open follow-ups, as does the per-jurisdiction certification process
+itself — 🔒 pro). Original design kept below.
+
+For regulated domains (accounting, medical, quality management) an app must
+be **provably unchanged** and its data **provably untampered**. Design
+sketch (2026-07-17):
+
+- **App lock**: owner freezes the configuration (schema, formulas,
+  workflows, ACL, views). Locked apps reject every config write; unlocking
+  is itself an audited, owner-only event. Levels: `schema-lock` (structure
+  only) and `full-lock` (config + workflow + ACL).
+- **Configuration digest**: canonicalize the app definition (the M24
+  export format, stable ordering, ids normalized) → SHA-256 → the app's
+  **configuration fingerprint**, displayed in settings and stamped into
+  every export. Any drift is detectable by recomputing the digest.
+- **Attestation record**: on lock, store `{definition digest, platform
+  version, plugin versions, locker, timestamp}`; optionally signed with an
+  instance Ed25519 key so third parties can verify offline.
+- **Tamper-evident history**: extend `entries_history` with hash chaining
+  (each row stores `hash(prev_hash + row_content)`) → an append-only chain
+  whose head can be notarized/exported periodically. Combined with a
+  no-hard-delete retention mode per app.
+- **Audit bundle export**: one archive = definition + digest + attestation
+  + chain head + platform version manifest — what you hand an auditor.
+- **Certification path**: the platform provides the *technical evidence*;
+  actual certification (e.g. France NF203/NF525 for cash-register/
+  accounting software, Germany GoBD, or a future SOC-2 style trust report
+  for hosted) is a per-jurisdiction process built on these primitives.
+  Likely a 🔒 pro service on top of open primitives.
+
+## M43 — UX parity shell — ✅ first pass shipped (#46), follow-ups open
+
+The legacy IA (mapped 2026-07-18 from `layout.html`, `header*`,
+`breadCrumbs`, `editDrawer`/`editApp`, `appType`) layers everything over
+the data screen: left global nav drawer, breadcrumbs + per-app [⋮]
+shortcut menu, right slide-in edit panels driven by `?edit=` query
+params, record detail as a centered modal (`?type=&data=`).
+
+Shipped in the first pass: explicit light theme base (bug fix),
+breadcrumbs, left drawer (tables + app menu), right edit drawers for
+schema/documents/email/settings.
+
+**UX follow-ups**, audited 2026-08-08 before building — four of the six
+had shipped under other headings, which is why this list is now mostly
+ticks:
+1. ✅ Record detail as a centered modal over the table — shipped with
+   B15's popup cascade (`EntryPopup.tsx`).
+2. ✅ **Deep-linkable drawers** (2026-08-08) — `?edit=schema|documents|
+   email|settings`. Not the router's typed search params but plain
+   `URLSearchParams`, the way B17's `?ppv=` already works: one mechanism
+   for "state in the query string" rather than two fighting over the same
+   URL. **Panels push a history entry and view state replaces one** — Back
+   should close the drawer you opened, and should not step back through
+   every table you clicked on the way here.
+3. ✅ **Breadcrumb [⋮] menu + table crumb** (2026-08-08). Both needed the
+   same thing and arrived together: the breadcrumb lives in the shell,
+   above every page, so it cannot see a `useState` inside one. The table
+   is now `?table=` and the panels `?edit=`, which is also what makes each
+   of them a link somebody can send.
+4. ✅ **Workspace settings as a drawer** over the workspace page
+   (2026-08-08), with `/w/:id/settings` still its own address — the panel
+   was extracted from the page rather than moved, so both render the same
+   component instead of two that must be kept saying the same thing.
+5. ✅ Per-app colours — shipped (`appColors.ts`, brand colour → palette).
+6. ✅ Configurable app main views — shipped with M44's `AppViewPlugin`
+   (`application.mainView.kind`, picked in app settings).
+
+   *Found while building 2 and 3:* `pushState` does not fire `popstate` —
+   that event is for the **user** navigating — so two components sharing a
+   parameter never see each other's writes. The breadcrumb menu changed
+   the URL while the drawer stayed shut. `urlState.ts` is therefore a
+   subscribed store: every write announces, and `popstate` feeds the same
+   channel, so Back is indistinguishable from a write.
+7. ✅ **Global left drawer** (2026-08-14) — the condition ("if the header
+   row gets crowded") was settled by B53's phone walk: search, theme,
+   language, feedback, invitations, the bell, the account name and sign-out
+   wrapped into three rows on a 390px screen, so roughly a hundred pixels of
+   every phone screen was chrome before any of the app appeared. Below `sm`
+   the header now keeps the menu button, the wordmark and the bell, and the
+   rest lives in `NavDrawer`; at `sm` and above nothing changed.
+
+   Two decisions worth the words. The **bell stays out of the drawer**: its
+   whole job is to carry a badge, and a badge nobody sees until they open a
+   menu is not a badge. And the controls are **rendered twice** — once in the
+   drawer, once in the header — rather than once and moved: a drawer that is
+   merely CSS-hidden still holds focusable controls and a second ⌘K handler,
+   which is a worse bug than a duplicated list of five elements. Escape
+   closes it in the capture phase and stops there, the way `HelpTip` does,
+   so dismissing the menu never also discards the form behind it.
+8. ✅ **UI fidelity pass** (user directive 2026-07-18, closed 2026-08-15):
+   reproduce legacy control choices, with the correspondence map as the
+   ledger. M43b did the view-picker dropdown and grouped the data actions;
+   what remained was the map's own named gaps on the `titledData` row —
+   **`eligibleDisplayAs` gating and the per-type default `as`** (the third,
+   `noViewSwitch`, had already shipped with B15's chrome toggles and the
+   note was stale). Both shipped: `ViewPlugin.requires` declares what a
+   view needs from a table (each required role fillable by any listed
+   child kind — `"object"` names a sub-table, which is what the NEW tree
+   view actually consumes, unlike legacy's self-relation), the pure
+   `isViewEligible` filters the picker and the schema panel's new
+   **"Default view"** select alike, and `table.config.defaultView` is how
+   the table opens for everyone — the switcher stays a transient override,
+   exactly legacy's split between configuration and whim. The menu is
+   gated, the render is not: a perspective naming a kind whose field was
+   later deleted still opens rather than crashes, legacy's own posture.
+   Requirements were read from each plugin's real field filters, not
+   legacy's narrower lists, where the plugin had deliberately widened
+   (calendar takes date|datetime|startend where legacy wanted startend
+   alone). 14 view kinds carry declarations; the rest are always eligible,
+   which is also the safe default for a third-party package built before
+   the field existed.
+
+## M44 — Everything-is-a-plugin (SDK extension-point completion)
+
+Direction set 2026-07-18 by the user: *most elements should be plugins —
+app main views, dashboards, workflows, documents, emails, even export —
+swappable and expandable through open source.* When this was written only
+field kinds (56), table views (23) and stats panels rode the plugin SDK;
+app views, exporters and connectors have since joined them. Remaining
+extension points, phased by value:
+
+**Phase 1 (unblocks the workflow story + export variety):**
+- ✅ **`WorkflowActionPlugin` shipped** — the engine's action switch is a
+  registry; the four built-ins (createEntry, updateEntry, webhook, ai)
+  ship as `@simitless/workflow-actions`, each declaring its `configFields`
+  and served from `GET /meta/workflow-actions` so a deployment can be asked
+  what it can do. Opens: email-action, Slack/Matrix, connector-sync…
+  (The *editor* still renders its picker and per-step form from a hard-coded
+  list — `configFields` is the contract it will render from, and doing so is
+  M45's job. Correcting an earlier version of this line, which read as though
+  it already did.)
+
+  The contract passes **capabilities, not access**: a plugin never sees the
+  database, the network or the AI provider. It gets `createEntry`,
+  `updateEntry`, `postWebhook` and `ai`, each of which carries the check the
+  built-in used to perform inline — the normalize+validate write pipeline, the
+  SSRF guard, the AI budget. Two of those are red-team findings, and putting
+  them in the host rather than the plugin is what stops a third-party action
+  from being a fresh hole.
+
+  It also made the actions testable: they had no unit tests, because as a
+  `switch` they needed a database, a registry, an event bus and a network to
+  run at all. Against the contract a fake context is a few lines, and there
+  are now 11.
+- ✅ **`WorkflowTriggerPlugin` shipped** — the trigger side of the same idea.
+  *When* a workflow runs was never a list anywhere: it was
+  `workflow.trigger.kind !== eventKind` in the entry-write path and
+  `kind !== "schedule"` in the once-a-minute scan, with `manual` existing by
+  matching neither. `@simitless/workflow-triggers` ships the four; a trigger is
+  event-driven (`events` + optional `matches`), time-driven (`isDue`), or
+  neither — which is the whole definition of manual, and needs no special case.
+  `GET /meta/workflow-triggers` serves them with `configFields`. Opens: inbound
+  webhook, a record reaching a state, a connector finishing a sync…
+
+  **The same change made both registries reachable.** `workflowTriggerSchema`
+  and `workflowActionSchema` pinned `kind` to an enum of the built-ins, so a
+  deployment that installed a Slack-action package could *dispatch* it and
+  never *save* a workflow using it — the request died at the schema, and a
+  strict trigger object dropped its settings besides. `kind` is now a bounded
+  string checked against the registry at the route, which rejects the same
+  nonsense, accepts what the deployment installed, and can say what that is.
+  The AI draft route checks the same way (a hallucinated kind is a 422 "try
+  rephrasing", not a 400 at Save) and its prompt is now taught the registry's
+  vocabulary instead of a list frozen at build time.
+
+  It also gave the trigger side its first tests. `scheduler.test.ts` called the
+  cron helper directly, so it passed whether or not the scan used it; there was
+  nothing at all on event matching. The cron cases moved to the plugin
+  unchanged, and what replaced them tests the scan's *decision*.
+- ✅ **`ExporterPlugin` shipped (#49)** — server contract + registry;
+  `@simitless/exporters` ships CSV + JSON (table & app scope, platform
+  zips per-table when no `exportApp`); routes take `?format=`; the Data
+  menu lists formats from `/meta/exporters`. A new format (XLSX, a feed,
+  a push to another platform) is now a standalone package — the "multiple
+  export systems" the user asked for. (PDF stays entry-scoped via doc
+  templates; an entry-scope exporter hook is a later add.)
+
+**Phase 2:**
+- ✅ **`WidgetPlugin` shipped (dashboards)** — `stat`/`graph`, the two the
+  platform has always had, as the first plugins on the contract, in
+  `@simitless/widgets`. A widget fetches its own data (a `stats`
+  capability, the same shape `FieldInputContext.searchEntries` already
+  uses) rather than receiving it as a prop — the host cannot know in
+  advance what a third-party kind needs (an aggregation, a URL, nothing),
+  so unlike `ViewPlugin`/`AppViewPlugin` this contract can't pre-fetch for
+  it. The host still owns the shared card chrome (border, title) and the
+  add-widget form's kind/title/table pickers; each kind's own
+  `ConfigEditor` handles the rest. Client-only, like `ViewPlugin` — no
+  server registry, so `dashboardWidgetSchema.kind` is a bounded string the
+  server stores opaquely rather than an enum, and `typeId` is now optional
+  (a markdown or iframe widget needs no table; `stat`/`graph` require one
+  via their own `needsType: true`).
+
+  A real constraint the conversion had to solve: `stat`/`graph`'s only
+  dependency, echarts, is heavy, and every other client plugin registers
+  eagerly at app startup via `plugins.ts` — doing the same here would put
+  echarts in the main bundle for every page, not just the two that render a
+  dashboard. `apps/web/src/widgetsPlugin.ts` is a side-effect-import shim
+  registered only from the two already-lazy-loaded dashboard modules; a
+  built-web check confirmed the main chunk is unchanged (1,686.70 kB vs a
+  1,686.37 kB baseline) and echarts stayed in the lazy `dashboardRender`
+  chunk. Custom widget kinds (markdown, iframe, pivot) are now possible.
+  e2e `dashboard-widgets.spec.ts` — dashboards had none before this.
+- ✅ **`DocumentRendererPlugin` shipped** — the {{fieldId}}/{{#each:…}} tag
+  syntax, as `@simitless/doc-templates`'s `fieldTags` renderer. Unlike the
+  other Phase 2 items, a document template has no per-item kind picker
+  (M45's editor lets a maker choose each step's kind; a dashboard widget
+  picks its own) — a deployment runs one template syntax, so the registry
+  exposes `documentRenderer()` (whichever registered first) alongside the
+  normal keyed `getDocumentRenderer(kind)`, and a self-hoster wanting a
+  different syntax swaps which package `plugins.ts` lists.
+
+  `renderDocTemplate` used to be one recursive function owning both the tag
+  syntax and the database work behind it — loading the record, mapping a
+  field's kind to markup, resolving what a container names (a sub-table vs a
+  relation field), the depth (3) and row (200) caps that stop a
+  self-referencing template from recursing forever. Splitting them via
+  `DocumentRenderContext` (`fieldHtml`, `renderEach`) is what makes an
+  alternative syntax possible without reimplementing any of that — the same
+  "capabilities carry their guards" shape `WorkflowActionContext` used, so a
+  third-party renderer cannot skip the depth cap by construction.
+
+  The conversion had **no existing test to catch a regression against** —
+  `docTemplates.test.ts` covered only `sanitizeTemplateBody` (unaffected,
+  stays host-side) and `bulk-doc.spec.ts` covered one field-substitution
+  case. `doc-render-parity.spec.ts` (11 cases: unknown-field-left-verbatim,
+  both `{{#each}}` forms, five field-kind renderings, missing-template,
+  missing-record, the depth cap) was run against the unmodified engine
+  first, then again unchanged after — same result both times. Two guards
+  mutation-tested: collapsing the renderer's undefined-vs-empty distinction
+  for an unknown field (would have blanked instead of left it visible) and
+  disabling the host's depth cap, both caught. `@simitless/doc-templates`
+  also got the first unit tests this logic has ever had — impossible before
+  since it needed a live database to run at all.
+- ✅ **`EmailTransportPlugin` shipped** — `sendMail` used to be nodemailer
+  wired straight into `email.ts`; delivery is now `@simitless/email-smtp`
+  (SMTP via `SMTP_URL`/`EMAIL_FROM`, read from its own environment rather
+  than the host's typed config — a future SES/Mailgun/Postmark transport
+  needs its own distinct credentials regardless, so there is no single
+  "email config" shape for the host to own on a plugin's behalf). One
+  deployment runs one active transport, the same "first-registered-wins"
+  choice document rendering makes — nothing in a stored record ever picks
+  a transport per-item, so there is no per-item kind to route on.
+
+  The host kept what every transport shares: the log-only fallback (via a
+  new `isConfigured()` capability, so a feature — portal magic-link
+  sign-in — can ask "can we actually deliver?" before offering an
+  email-dependent flow, the same question `Boolean(env.SMTP_URL)` used to
+  answer) and the `email_log` audit trail. `sendMail`'s signature and all
+  seven call sites are unchanged.
+
+  `sendMail`'s three outcomes (logged/sent/failed) had zero test coverage
+  before this — `email.sendMail.test.ts` is new, run against the
+  unmodified nodemailer code first and unchanged again after the refactor
+  to prove parity; `@simitless/email-smtp` has its own unit suite.
+
+**Phase 3:**
+- ✅ **`AppViewPlugin` shipped (#48)** — legacy `AppViewsConfig` parity:
+  all 10 kinds (lists, sun, mobile, data, type, dash, puzzle, tab,
+  accordion, buttons) in `@simitless/app-views`, keyed by kind so third
+  parties can add/replace. `applications.main_view` stores the choice;
+  the app landing renders the configured view. (M43 follow-up 6 done.)
+- ✅ **`ImporterPlugin` shipped** — CSV import used to be `Papa.parse` called
+  directly inside `ImportPanel.tsx`; parsing is now `@simitless/importer-csv`,
+  registered client-side (`ClientPluginRegistry.getImporter(kind)`) the same
+  way field/view plugins are. Everything downstream of parsing (fuzzy
+  column-mapping, per-column converters, nested-parent resolution, the AI
+  mapping suggestion, the `/import` POST) was already format-agnostic and is
+  unchanged.
+
+  This corrects this section's original framing: an importer and a
+  `ConnectorPlugin` are *not* the same kind of extension point. A connector
+  (Airtable, Notion) needs a server round-trip — it holds remote credentials
+  and fetches rows the browser cannot reach directly, so it belongs on
+  `PluginRegistry` (server). A file importer only needs to turn a `File` the
+  user already has into `{ header, rows }`, entirely client-side, like a
+  `ViewPlugin` or `WidgetPlugin` — sharing `ConnectorPlugin`'s server registry
+  would mean a round-trip the CSV case never needed. They stay two separate
+  contracts; a second importer (Excel, most likely) is the next one to prove
+  the extension point rather than a one-off.
+
+Loading stays build-time (self-hosters add packages to the workspace);
+runtime/marketplace loading of untrusted plugins remains backlog #11.
+
+## M56 P3 — the grants that did nothing (2026-08-17)
+
+A custom role is sold as a base role plus **additive** capabilities, and the
+screen offers "Edit records" as a tick an admin can give a viewer-based role.
+Ticking it did nothing. Two separate reasons, and the second is the
+interesting one:
+
+1. **No route consulted the `data.*` capabilities.** They were declared,
+   catalogued and rendered, and no `requireCapability` named them — the same
+   omission the audit found for `dashboard.edit` and `workflow.edit`.
+2. **Even guarded, they could not have worked.** `requireWorkspaceMember`
+   refuses every non-GET from a below-member role before any route guard
+   runs. So the grant was dead twice over, and fixing only the first half
+   would have looked like a fix while changing nothing.
+
+The write capabilities (`data.create`, `data.edit`, `data.delete`,
+`data.import`) now guard the seven routes that perform them — including the
+three that are edits in disguise: restoring a snapshot, recalculating
+computed fields, and renumbering a manual-order field all rewrite records.
+
+**The read-only rule stands down narrowly.** Only for a route that *declares*
+the capability it needs, and only when the member holds it. A mutating route
+that declares nothing is still refused outright, so a grant of `data.edit`
+buys record edits and cannot be spent on workspace settings or anything else
+that never opted in. That containment is why the declaration is per-route
+rather than "does this role hold any write capability at all" — the loose
+version would turn one data grant into a skeleton key.
+
+`requireDataCapability` returns the guard and the declaration together,
+because they are one fact and two places to state it is two places to get it
+wrong.
+
+**`data.view` and `data.export` stay unguarded, and that is now the honest
+answer rather than an omission.** Every role floor from `viewer` upwards
+already holds both, and grants are additive only — so a guard on a read route
+could never refuse anybody. It would be a check that always passes, wearing
+the costume of a control. What actually gates reading is `entryReadAccess`:
+the type ACL, row-level security and the field scrub. Removal is the type
+ACL's job, which `capabilities.ts` already says in as many words.
+
+That leaves five of twenty-eight capabilities unguarded, each with a stated
+reason, and `capabilities.test.ts` fails the build if that set moves.
+
+## M56 — Custom roles + granular rights engine — ✅ shipped P1 (Option A)
+
+**Shipped:** the additive capability-grants model (Option A below).
+- Shared capability registry in `@simitless/core` (`CAPABILITIES`, per-role
+  floors `ROLE_CAPABILITIES`, `effectiveCapabilities(role, grants)`); 18
+  capabilities across workspace / app / data scopes, 2 of them commercial
+  (billing, selling — declared but hidden in the open UI and never enforced by
+  an open guard).
+- `custom_roles` table + `workspace_members.custom_role_id`
+  (control migration `0013_custom_roles.sql`). A custom role = a named set of
+  extra capabilities on top of a chosen **base role**; effective set is always
+  a superset of the base role's (additive — never a reduction).
+- `requireWorkspaceMember` resolves `request.capabilities`; new
+  `requireCapability(key)` guard factory. Representative guards migrated from
+  bare-role to capability checks (member management → `workspace.manageMembers`,
+  workspace edit/delete → `workspace.edit`/`workspace.delete`, app edit/delete
+  → `app.edit`/`app.delete`) — behaviour-preserving for members without a
+  custom role.
+- Roles CRUD routes + member assignment; `/meta/capabilities`; a **Custom
+  roles** admin panel in workspace settings (capability grid by scope) + a
+  per-member custom-role dropdown. 6 resolver unit tests.
+- Verified live: a plain member is denied `app.edit`; granting an "App Manager"
+  custom role (base member + `app.edit`) lets them edit the app, while
+  `app.delete` stays denied — granular, additive, exactly as legacy `rightsPanel`.
+
+**P2 shipped — the guard sweep finished.** P1 migrated a *representative* set
+of guards and left the rest on `requireRole`. That left the feature half-built
+in a way easy to miss: a rank check is something a custom role can never
+satisfy, so a workspace could define an "App Manager" holding `app.edit` and
+that person still could not touch connectors, backups, AI settings, per-app
+SMTP, the portal or the audit bundle. Custom roles shipped a promise the guards
+did not keep.
+
+**There are now zero `requireRole` calls in the route layer.** Eight new
+capability keys carry the guards that were left: `app.lock`, `app.audit`,
+`app.smtp`, `portal.manage`, `connector.manage`, `backup.manage`,
+`ai.configure`, `page.share`.
+
+The property that makes this non-breaking is the **floors**: each key sits at
+the rank that guarded it before, so nobody's access moves and the only new
+ability is a custom role granting it. `app.lock` keeps an **owner** floor
+rather than admin — locking is what makes a certificate mean something (M41),
+and an admin floor would quietly widen who can freeze *and unfreeze* a
+certified configuration. That is the one place where "it was owner-guarded, so
+the floor is owner" is a decision rather than a transcription, so it has its own
+test. The floors are locked by unit tests asserting each key is reachable at
+its old rank and **not** at the rank below — the failure that would otherwise
+hand a member an admin power without any route test noticing.
+
+**Scoped overrides shipped (2026-08-07)** — the first backlog item, and the
+one the sweep existed to unblock: scoping a capability per app is meaningless
+while the guard underneath reads rank.
+
+Both P1 and the sweep were still all-or-nothing across the workspace. "App
+Manager" meant *every* app, forever, including the ones nobody has made yet.
+Legacy had per-type rights panels, and the shape people actually want is
+narrow: edit the CRM's schema, delete records in Invoices but not in Payroll.
+
+`custom_roles.scoped_capabilities` (control migration `0033`) holds
+`{ "app:<id>": ["schema.edit"], "type:<id>": ["data.delete"] }`. It stays
+**additive**, like every other grant in this model: a scope says *where* a
+grant applies, never what the base role already allows. Removing an access is
+the type ACL's job — conflating the two would give a workspace two mechanisms
+that disagree about the same table.
+
+Four things worth keeping:
+
+- **The workspace-wide set is checked first.** For the overwhelming majority of
+  members `requireCapability` is still one `Set.has` and nothing else; the
+  scoped path is only entered by someone who actually has scoped grants.
+- **A grant on a table covers its fields.** Editing a field is editing that
+  table's schema, so the guard resolves the named type's parent — one indexed
+  read, and only when the direct ids did not already match. It also reads
+  `body.parentId`, because adding a field names its table there and nowhere
+  else. A rights panel that granted "schema.edit on Invoices" and then refused
+  the field editor would be lying about what it granted.
+- **The guard authorises the id the handler will use.** App from the path; type
+  from the path, then `?typeId=`, then the body — which is exactly how each
+  family of routes addresses a table. A request cannot name one table to get
+  past the check and touch another, because it would be touching the one it
+  named. Any future route that derives its target from somewhere else must not
+  be guarded by a type-scoped capability, and that invariant is written above
+  the function that depends on it.
+- **A scoped grant is still a grant.** The privilege-escalation check walks
+  scoped grants too: "app.lock, but only in this one app" is still handing out
+  `app.lock`, and narrowing the scope must not become the way around a check
+  that exists precisely to stop that.
+
+The column is read back through `normaliseScopedGrants` rather than trusted —
+it is JSONB that travels through imports and backups, and a guard is the wrong
+place to discover that an unknown capability key or a malformed scope was
+written into it. Malformed scopes are also refused at the *edit*, so somebody
+who thinks they made a grant has not silently made nothing.
+
+**Backlog (P3+):** a capability audit view. Billing/selling capabilities
+activate with the commercial layer.
+
+_Original design note:_
+
+The last item of the [PARITY-AUDIT](PARITY-AUDIT.md) fill. It
+reshapes the core role model, so it wanted an explicit decision rather than an
+autonomous refactor. After M51–M55 the platform already has a deep,
+multi-layer permission model: 4 workspace roles (viewer<member<admin<owner),
+per-app allow-list (`restrictedTo`), field ACL, **type-level ACL** (M53c),
+**owner-based RLS** (M55) and data licences. Legacy additionally had **named
+custom roles** that bundle **granular capability toggles** (view/edit workspace,
+manage rights, create apps, edit billing/selling, delete…) at workspace and app
+scope.
+
+Two ways to close the gap:
+
+- **Option A — Capability grants, additive (recommended).** Keep the 4 built-in
+  roles as the floor and add an optional `roles` table (control plane) +
+  `member.customRoleId`. A custom role is a named set of boolean capabilities;
+  the effective capability = built-in-role floor OR any granted capability.
+  Enforcement reads capabilities instead of bare role rank at each guard
+  (`requireCapability("app.create")` etc.). Non-breaking: existing rows keep
+  working (no custom role = today's behaviour). Billing/selling capabilities are
+  🔒 commercial and only appear when the commercial layer is present.
+  Effort: medium — one migration, a capability registry, a roles admin UI, and a
+  sweep replacing `requireRole` with `requireCapability` where finer control
+  matters.
+
+- **Option B — Full RBAC replacement.** Replace the 4 fixed roles with fully
+  user-defined roles everywhere. Maximum fidelity, but a breaking change to the
+  model, the seed data, every guard and the members UI. Higher risk, larger blast
+  radius, and most real workspaces never needed more than the 4 roles + ACLs.
+
+**Recommendation:** Option A. It captures the legacy granularity people actually
+used (per-capability grants) without destabilising the model that M18/M26/M53c/M55
+already layer on. Decide the scope (which capabilities to expose first) before
+building.
+
+## M49 — Custom domains — ✅ shipped P1+P2
+
+Serve an application (its portal / open page) from a customer's own hostname —
+the natural pairing with M48 external portals and the resale story.
+
+**Shipped:**
+- `custom_domains` control table (migration `0014`) + `modules/domains.ts`:
+  hostname normalise/validate (strips scheme/port/path, rejects
+  internal/loopback names), a challenge token, and **ownership verification**
+  by either a **DNS TXT** record (`_simitless-challenge.<domain>`) or an
+  **HTTP well-known** file (`/.well-known/simitless-domain-challenge`),
+  SSRF-guarded against private/loopback hosts.
+- App-scoped routes (claim / list / verify / delete; claim + verify gated by the
+  M56 `app.edit` capability) + a **public** `GET /api/public/domain` that
+  resolves the request `Host` (or `?host=` / `?domain=`) to `{workspaceId,
+  appId}` for **verified** domains only, **404** otherwise.
+- App-settings **Custom domains** UI (add → both challenge methods shown →
+  Verify → verified/pending badge → remove).
+- 7 unit tests (incl. the HTTP happy path against a local server).
+
+**Deployment (not app code):** TLS termination + Host-preserving reverse proxy.
+Because the public resolver 404s unknown hosts, it doubles as a proxy on-demand-
+TLS `ask` endpoint (Caddy `on_demand_tls` recipe in
+[OPERATIONS.md](OPERATIONS.md)) so certificates are only issued for verified
+custom domains.
+
+**Shipped (P2):** **periodic re-verification + auto-expiry** — a daily sweep
+re-runs the challenge against every verified domain; a failure is recorded with
+its reason and the domain keeps working for `DOMAIN_RECHECK_GRACE_DAYS`
+(default 7) before losing `verified_at`, at which point it stops resolving and
+stops being authorised for certificates. Closes the case where a lapsed
+registration leaves a hostname permanently trusted for whoever registers it
+next. **Cookie/session scoping** is settled too: the CORS + `trustedOrigins`
+allow-list is now computed from the verified domains (60s TTL, invalidated on
+change) instead of a static env list, and cookies stay **host-only** — a
+session on one customer's hostname is not replayable on the platform's host or
+on another customer's. Origins match exactly; nothing is reflected or
+wildcarded. See OPERATIONS.md §Custom domains.
+
+**Backlog (P3+):** apex/CNAME guidance; workspace-wide (multi-app) domains; a
+one-click DNS check in the UI (currently the owner clicks Verify/Re-check);
+notifying the owner by email when a domain starts failing rather than only
+showing it in App settings; CSP; and aligning the per-app SMTP sender domain
+(M22) with the custom domain (SPF/DKIM). White-label branding pairs here
+(commercial).
+
+## M60 — Notebook pages (Notion-like documents inside an app)
+
+_Proposed 2026-07-27. An app today is tables, views, dashboards and workflows —
+structured data with no place to put prose. Every real app has prose around it:
+what this app is for, how to fill this table, the runbook, the meeting notes,
+the customer-facing help page. Today that lives in someone else's Notion, which
+means the context and the data drift apart._
+
+**P1 shipped (2026-08-03).** The `page` type kind, tree navigation and
+title/body editing are built and land alongside this note; embeds and P2/P3
+are not — see "What's actually built" below and the phasing table for what
+comes next.
+
+### What's actually built (P1)
+
+A `page`-kind type is created on demand — the first time a maker clicks
+"+ New page" in an app's sidebar, not when the app itself is created, so an
+app with no notebook pays nothing for the feature. `isEntryHoldingKind()`
+(`packages/core/src/domain.ts`) is the widened test — `types.kind ===
+"object"` used to be the only "this owns a physical `ent_<id>` table" check
+in the codebase; it is now one of two, and every call site that cared
+(`typeTables` create/drop, `typeScope`'s cross-type queries, purge, backups,
+app-bundle import/export, the field-indexes catalog, field-kind-conversion's
+"is this actually a field" guards) was found and widened rather than
+special-cased per caller — the same sweep shape M61 used for `OBJECT_KIND`
+itself.
+
+**The one place a page type genuinely isn't a table:** a table's entries
+nest under an entry of the *enclosing* type (`types.parentId`); a page's
+entries nest under a *sibling* entry of its own type — the tree the sidebar
+draws. `routes/entries.ts`'s create-time nesting check, the delete route's
+cascade BFS and its per-descendant ownership check each needed a page-shaped
+branch beside their existing table-shaped one. The cascade change surfaced a
+real bug before it shipped: the row-level-security check skipped the bucket
+keyed by the type being deleted (reasoning "the root entry was already
+checked"), which is true for a table but not for a page tree, where that
+same bucket holds every descendant page too — fixed to exempt only the root
+id, not the whole bucket. `notebook-pages.spec.ts` pins the cascade, the
+ownership fix and the create-time validation.
+
+Each new page type gets exactly two built-in child fields, auto-created
+server-side in the same request that creates the container: a `text` Title
+and a `richtext` Body — nobody configures them, and P1 has no SchemaPanel
+surface for a page type at all. Editing a page reuses `EntryFormPanel`
+unchanged, so collaboration, field locks and field ACL apply with no new
+code; the richtext body gets the same Yjs collab room any table's richtext
+field would.
+
+Search: pages ride the same `tableTypeIdsOf*` queries every other cross-type
+sweep uses, so once `isEntryHoldingKind` included them, ⌘K found them for
+free — the only addition was tagging the hit `kind: "page"` instead of
+`"entry"` so the palette can label it. The M62 Cell wire boundary is
+unaffected — a page's `data` is `{kind, value}` cells exactly like any
+record's.
+
+**Not built in P1:** the embeds table below (this is still the differentiator
+and the next slice — see phasing), a `notebook` app main view, drag-to-reparent
+(a page's parent is fixed at creation; moving one means deleting and
+recreating it for now), and sharing/portals (P2). UI strings landed in
+English only; the other eleven locales fall back to it (existing, intended
+behaviour — see `i18n/index.tsx`).
+
+### The core idea: a page is a record
+
+Do **not** add a parallel document store. A notebook page is an **entry of a
+built-in type kind** (`kind: "page"`) with a title and a rich-text body. That
+single decision inherits, for free, machinery that would otherwise all need
+rebuilding for documents:
+
+- **versioning** — `entries_history` already snapshots every change, hash-linked (M41)
+- **collaboration** — `field-richtext` is already TipTap + Yjs with multi-cursor
+- **sanitisation** — the richtext field already sanitises HTML server-side on write
+- **translations** — M58 per-record i18n makes a page multilingual with no new work
+- **permissions** — workspace roles, M56 capabilities and field ACL apply unchanged
+- **backups / export / import** — pages travel inside the app definition and snapshots
+- **search** — the `search` tsvector puts pages in the ⌘K palette next to records
+- **workflows** — "when a page changes" is just an `entryUpdated` trigger
+
+### Embeds are the feature
+
+Prose that can only sit *beside* the data is a wiki; prose that can *contain*
+live data is what makes Notion useful. The plugin contract already exposes the
+exact hooks needed — `AppViewContext.renderTable(typeId)` and
+`renderDashboard(dashboardId)` (see `packages/plugin-sdk/src/client.ts`) — so an
+embed is a TipTap node holding `{kind, id}` and rendered through the host:
+
+| embed | renders |
+|---|---|
+| `table` | a live table view, filterable in place |
+| `perspective` | a saved view — the filtered/sorted slice the author meant |
+| `dashboard` / `widget` | a chart or a stat, live |
+| `record` | one record's fields inline |
+| `page` | a link with hover preview, and a backlink on the target |
+
+*(A `record` embed of a page is how the second half of that last row shipped:
+backlinks are on the record, so embedding a page gives its target a backlink
+without a separate `page` kind. The hover preview is the part still missing.)*
+
+**Security note, decided now rather than later:** an embed must be resolved
+**server-side against the current viewer's permissions**, never trusted from
+the stored document. A page authored by an admin can reference a table the
+reader may not see, and a page is shareable (below) — so the embed node is a
+*request* to render, and the answer is "not visible to you" whenever the
+ordinary ACL says so. Getting this wrong turns a docs feature into a data leak.
+
+### Where pages appear
+
+- A **Pages** section in the app sidebar, tree-structured (a page's `parentId`
+  is another page — the nesting already exists on entries).
+- A **`notebook` app main view** (M44 AppViewPlugin), so a wiki can *be* the
+  app's landing screen rather than a side panel — the natural front page for a
+  handbook-shaped app.
+- **Shareable** through the primitives that already exist: open apps (public
+  read) make a public help centre or changelog; portal visibility rules (M48)
+  make a customer-facing knowledge base scoped per end-user. This is arguably
+  the commercial hook — "your app comes with its own documentation site".
+
+### P2 shipped — embeds (2026-08-04)
+
+A page body can hold a **live table, a saved perspective or a dashboard**,
+inserted from the editor's toolbar. This is the slice the section above calls
+"the feature": prose that can only sit *beside* the data is a wiki.
+
+**The document holds a reference and nothing else** — two data attributes on
+an empty `div`, no cached rows. A page therefore cannot go stale, cannot be
+edited into saying something the data does not, and cannot leak a row it
+happened to contain when it was written. Copy-paste and M58 translation move
+the reference rather than a frozen copy, so a translated page embeds the same
+live table.
+
+**Where the security note landed.** The rule was decided before the feature
+existed — resolve against the current viewer, never trust the document — and
+it needed two doors, because an embed is authored HTML that survives export,
+marketplace install and anyone who can write the field:
+
+- *The sanitiser* (`plugins/field-richtext/src/index.ts`) **rebuilds** every
+  embed from its own parse rather than passing it through, so what gets stored
+  is exactly a kind from the closed set plus a structurally valid id. A `style`,
+  a `class`, an unknown kind, a malformed id: gone, not repaired. Naming the
+  attributes in an allowlist would not have been enough — `sanitize-html`
+  allowlists names and has no opinion about values.
+- *The host* (`apps/web/src/components/PageEmbeds.tsx`) resolves each id against
+  lists the API already filtered for this reader, and renders "not available
+  here" **without fetching anything**. That last part is the point: a component
+  that fetched first and rendered the refusal afterwards would still answer
+  "does this id exist?" by how it failed.
+
+Everything the resolved component then loads goes through the ordinary API
+under the ordinary ACL; the host check only removes the class of leak where the
+document itself names something the reader was never meant to reach.
+
+**The kind set is exactly what this build renders.** The embed table above also
+lists `record` and `page`; they are not in `EMBED_KINDS` because they are not
+built — a record needs a picker, a page link needs backlinks on the target —
+and a kind the sanitiser accepts but nothing renders is a node that survives a
+save and then shows as a hole. They join the set when they join the renderer.
+
+**Two smaller decisions.** The format travels by *context*
+(`EmbedHostProvider`, mirroring B35's zone and B34's date format): a field type
+that imported the app's data screens would invert the dependency the plugin
+boundary exists to keep, and the same `richtext` field in an ordinary table has
+no host and behaves exactly as before. And an embedded `EntriesArea` takes its
+view from the document rather than from `?ppv=`, and never writes it back —
+two embedded views on one page would otherwise fight over the URL of the page
+that merely contains them.
+
+**Found while testing, fixed separately:** a page's body renders from its Yjs
+collaboration room, which survived a reload, so a body changed *through the
+API* was not visible to a client rejoining a room it had already opened. It
+predated embeds — it was true of any richtext edit made outside the editor —
+which is why `page-embeds.spec.ts` asserts persistence by reading the record
+back over the API instead of trusting the screen.
+
+Chasing it turned up three defects on that path, all now fixed (see
+`docs/COLLAB-EDITING.md` §3 and `collab-staleness.spec.ts`):
+
+- **Rooms were immortal.** `y-websocket` evicts a document only when a
+  persistence layer is registered, and none was — so the map grew for the life
+  of the process and every stale room was an unreconciled second copy of a
+  value that lives in Postgres.
+- **The room's socket was dropped and rebuilt constantly**, because the
+  provider was keyed on an object the caller rebuilds every render, and the
+  document was created by `useMemo` but destroyed by a separate cleanup — so a
+  remount bound the editor to an already-destroyed document.
+- **The join dropped Yjs' opening sync message**, because the route did its
+  session and ACL lookups inside the socket handler rather than before the
+  upgrade. `provider.synced` then stayed false forever. This failed quietly —
+  edits still flowed — but seeding a room from stored HTML asks exactly that
+  question, so a record could open into an empty editor and the first keystroke
+  would save the emptiness over it.
+
+### Phasing
+
+1. **P1 — pages** — the `page` type kind, tree navigation, rich-text body
+   reusing the existing editor, `table`/`perspective`/`record` embeds with
+   server-side ACL resolution, search integration. *(Embeds moved to P2 and
+   shipped there; `record` embeds deferred — see above.)*
+2. **P2 — embeds ✅**, **public page publishing ✅**, **comments +
+   `@`-mentions ✅ (2026-08-08)**, **backlinks ✅ (2026-08-08)** and **portal
+   page publishing ✅ (2026-08-08)** — which completes the milestone. The
+   stale-room note above belonged to this slice and is fixed.
+
+   **Comments are on a *record*, which is how a page gets them.** A page is a
+   record, so one table, one route and one panel serve the notebook's "should
+   this section stay?" and the CRM's "chased them again on Tuesday".
+   `entry_comments` is shaped like `entries_history` — one table per workspace
+   carrying `type_id`, because M61 means a row id alone does not say which
+   table holds the record. Deliberately not a sub-table of records, which is
+   where legacy's discussion view keeps its messages: a comment is metadata
+   *about* a record rather than data belonging to the app, so it must not
+   appear in the schema designer, count against the record quota, or turn up in
+   an export.
+
+   **Who may say something.** Reading a thread needs what reading the record
+   needs, and writing one needs the same. That is weaker than the rule for
+   *editing*: a member who may read an admin-write table can still say "this
+   price looks wrong", which is the point — anyone who could edit it would have
+   fixed it. It is weaker than the workspace's read-only role too, deliberately:
+   a `viewer` **can** comment — Notion-style "can comment, cannot edit" —
+   because read-only is about the app's *data* rather than about having a voice,
+   and the people given that role (reviewers, clients, stakeholders) are exactly
+   the ones whose remarks a record is waiting for. The three comment routes
+   declare `config: { viewersMayWrite: true }`, which is the single thing that
+   lifts `requireWorkspaceMember`'s refusal — a route declaration rather than a
+   URL sniffed inside the guard, so `grep viewersMayWrite` finds every exception
+   there is. Nothing else about the role moves: a viewer still cannot create a
+   record, edit one, or touch the schema, and a read-only API token is refused
+   earlier, in `requireUser`, whatever role its owner holds.
+
+   **Backlinks are the other end of a reference, and the word means two
+   things.** The platform already answers "what points here?" for *relations* —
+   `/entries/:id/backlinks`, walking the relation fields that target this table,
+   which is also what the `backlinks()` formula aggregates. That is data: a
+   column somebody designed, holding an id. This slice adds the other sense, a
+   reference somebody *wrote*: a record embedded in a page body, a record
+   `@`-mentioned in a comment. Nothing in the schema declares it and no field
+   holds it, so it is served as **"linked from"** rather than "referenced by"
+   and shown in its own section, because "what does this belong to?" and "who
+   has written about this?" are different questions.
+
+   **Written down when the reference is written**, in `entry_links`, because
+   reading it the other way round means scanning every table in the app for the
+   id — one sequential scan per type since M61 gave each of them their own. The
+   index is *derived*, like `entries_history` and the orphan-file marks: losing
+   a row costs a backlink rather than data, `rebuildEntryLinks` recomputes an
+   app's from the bodies that are the truth, and indexing never fails a save.
+
+   **The body has the last word.** Every row from a body is confirmed against
+   that body on read, using the record this route already loaded to build the
+   label — so it costs nothing, and it makes the index wrong in one direction
+   only: a write path that skips indexing can lose a backlink, but none can
+   invent one. That matters because the platform has write paths that rewrite a
+   record without being about prose at all (a connector's upsert, a CSV import).
+   Wiring every one of them would be a list to keep in step for ever; confirming
+   against the body is a rule that holds however the list changes.
+
+   **A link is re-checked against the reader, never the writer.** The index was
+   written by whoever wrote the reference, and their permissions are not the
+   reader's — so each candidate goes through the source's own type ACL and
+   row-level rule before it is named, and anything that fails is dropped
+   silently. That is also why the panel is a list rather than a count: "linked
+   from 12 pages" computed before filtering leaks the existence of the eleven a
+   reader cannot open.
+
+   **Mentions are stored text, not markup**: `@[Ada](user:usr_01…)` carries the
+   label and the id together, so renaming somebody does not rewrite what was
+   said about them, while the id is what a notification resolves against. A
+   record mention carries its type too, for the same reason a record embed does.
+   Text rather than HTML because a body reaches an email, an export and a
+   terminal, none of which want markup they would have to trust.
+
+   **Portal pages: the third door, and the only one that needs an account.**
+   A page can now leave the workspace three ways, and they are three rather than
+   one because each answers a different question about *who*: a **share** hands
+   a stranger an unguessable URL, a **landing** puts one page at the app's own
+   front door, and a **portal page** is read by the end-users who signed in to
+   that app's portal (M48). The third is the customer-facing knowledge base this
+   milestone opened by promising — "your app comes with its own documentation
+   site" — and what a portal reader gets that a stranger cannot is the page
+   itself: it has no public token, so the grant is the only way to it.
+
+   The list lives on the app (`config.portalPageIds`) for the same reason
+   `landingPageId` does: which pages the portal shows is a property of the
+   portal, one read builds its whole navigation, and the ids ride the existing
+   export/template/backup remapping. Deliberately **not** a flag on the page
+   type, which is the shape a *table* uses (`config.portal`) — a type-level flag
+   would publish the whole notebook, and the notebook is where a maker keeps
+   their runbooks next to their help pages. The granularity has to be the page.
+
+   Reading goes through `loadPublicPage`, the same function the token route and
+   the landing use, so the composition rule below reaches the third door
+   unchanged: **an embed draws live data only if the thing embedded is published
+   in its own right.** Putting a page in the portal grants prose and nothing
+   else, which is what stops it becoming a second, weaker way to republish a
+   table to everyone who signed up. And it is deliberately **not** gated on a
+   verified email, unlike the portal's data routes: verification guards records,
+   while the page a maker most wants an unverified reader to see is often the
+   one explaining verification.
+
+   **The rule publishing follows — a page share grants prose, not data.**
+   A page body can embed live data, and the tempting implementation resolves
+   those embeds as the page's *author* so the published page looks the way its
+   author sees it. That would mean publishing a how-to guide silently
+   republished every row the author could read. Instead publishing composes
+   existing grants: an embed shows live data **only if the thing embedded is
+   already published in its own right**. An embedded perspective resolves to
+   its own `perspective_shares` token and serves the rows that perspective's
+   filter allows — the filter that was already the authorization boundary for
+   its own public link. Publishing the page adds no access; it arranges access
+   somebody granted deliberately.
+
+   A `table` or `dashboard` embed therefore never renders publicly, and that is
+   a decision rather than a gap: a whole table has no filter standing between
+   it and a stranger, which is precisely why perspective shares exist. The
+   route to publishing table data is the one that already exists — make a
+   perspective, share it, embed that. See `modules/pageShareEmbeds.ts` and
+   `page-publishing.spec.ts`, which tests the boundary from outside, over the
+   HTTP surface an attacker would actually use.
+3. **P3 — authoring depth** — **record embeds ✅ (2026-08-07)**, page templates
+   (`doc_templates` is adjacent and may merge), AI drafting ("write the
+   how-to for this table" — pages also become corpus for ask-your-data), and
+   only if genuinely needed, a block-level model instead of one document body.
+
+   **Record embeds, and the two reasons they were deferred.** The first was
+   known: a record needs a **picker**, because it is the one embeddable thing
+   that cannot be a list — a table has a handful of perspectives and as many
+   records as it has records. So it arrives by search: `EmbedHost` gained an
+   optional `searchRecords`, answered by the same global search ⌘K uses, which
+   is already scrubbed by field ACL and honours restricted apps. The author is
+   offered exactly the records they may see, with no second permission path to
+   keep in step with the first.
+
+   The second was found by building it. Since **M61 gave every type its own
+   table, a row id alone names nothing findable** — resolving it would mean
+   scanning every type in the app. So a record embed carries `data-embed-type`
+   as well, and that is a change to the *stored shape*, not a new option in an
+   existing menu: `parseEmbedAttrs` requires it for `record` and drops it for
+   every other kind (an attribute nothing reads is one that will eventually
+   disagree with the id beside it), the sanitiser allowlists it, and a record
+   embed without a resolvable table is dropped rather than repaired — it is
+   not a malformed embed but an unanswerable one.
+
+   **Publicly inert, for free and on purpose.** `publicEmbedTokens` is a
+   perspective-only allowlist, so `record` never publishes the moment it
+   exists — the same decision `table` and `dashboard` already carry, and for
+   the same reason: a single record has no filter standing between it and a
+   stranger. Pinned with a test so it keeps holding.
+
+   The renderer is deliberately **not** `EntryDetail`: that is a screen, with
+   sub-tables, history and actions, and a page holding three of them would be
+   three screens stacked inside a document. What a reader wants where prose
+   says "see this order" is the order, compactly, with a link through.
+
+### Open questions — decided for P1
+
+- **One body or blocks? → One body, as planned.** P1 shipped a single
+  rich-text body per page reusing the existing editor. Still true that a
+  block model is a different-sized project; revisit before any P3 block work.
+- **Does `doc_templates` merge into this? → Not decided, still open.** P1
+  didn't touch `doc_templates`; the overlap question is deferred to whichever
+  of P2/P3 gets there first.
+- **Storage interaction with the per-type storage rework → confirmed fine.**
+  M61 landed first as sequenced, so a page's Body is a `richtext` field on an
+  ordinary per-type table exactly like any table's richtext field — no new
+  TOAST behaviour, because nothing about a page's storage shape differs from
+  a table's.
+- **Does a page count against the entry quota? → Yes.** `isEntryHoldingKind`
+  widened `countEntriesOfTypes`' input alongside every other cross-type sweep,
+  so a page counts exactly like a table row. Taken as the simplest option per
+  the original lean; revisit if "documentation competes with the data quota"
+  turns out to matter in practice.
+
+## M50 — Permissions / constraints / licences parity audit (2026-07-18 findings)
+
+Cross-referenced the legacy rights model + `appType*Constraints` + `app/licence`
+against the new codebase. Results:
+
+**Migrated ✅**
+- Workspace roles viewer<member<admin<owner (M18) — `requireRole`, viewers
+  read-only.
+- App access allow-list (`restrictedTo` + `requireAppAccess`, M26).
+- **Field-level ACL** (`config.acl.read/write` = min role, enforced on every
+  read+write via `scrubEntryData`/`lockedFieldErrors`; designer UI in
+  SchemaPanel) — M18.
+- **Ownership tracing**: `entries.created_by` stamped on create,
+  `entries_history.changed_by` per change (attribution). M13/M17.
+- **Transformation templates** = **document templates** (`doc_templates`,
+  `renderDocTemplate`, {{tag}} + barcodes, PDF/print, M25) — same feature.
+- Field constraints: `required`, `minLength`/`maxLength`, per-kind `validate()`,
+  save-time transforms (M18/M11b).
+
+**Gaps — all four closed (audited 2026-08-16; the list had gone stale)**
+
+Every item below was still marked ⬜ long after its code landed, and reading
+the list rather than the source is a good way to rebuild something that
+already exists. Corrected, with where to look:
+
+- **Type-level permission override** ✅ — `config.acl.read/write` on an object
+  type is a role floor for its records (`typeAccessDenied`, `acl.ts`), the
+  port of legacy's per-type rights.
+- **Owner-based row permissions** ✅ — `config.rowLevel.read/write` restricts
+  a member to the records they created (`ownRowsOnly`); admins and above are
+  never restricted. This is the shared RLS layer the note asked for: M48's
+  portal scoping is built on the same primitive.
+- **Data licences** ✅ — shipped with the M50 gap and B25's auto-generated
+  T&C page; see LEGACY-COVERAGE.md's "Legal" row.
+- **Richer constraints** ✅ — `unique` (and the code-lookup that reads it),
+  `config.pattern` through the SDK's ReDoS-guarded `safePatternTest`, and
+  conditional/cross-field rules plus object cardinality through valFilt
+  (`constraints.ts`).
+
+What was genuinely missing was **enforcement on some surfaces, not the
+rules**. Three of them, all closed 2026-08-16:
+
+- the dashboard **stats endpoint** applied none of the three controls, so a
+  chart could read a column, a table, or somebody else's rows that a list
+  would have refused (`stats-acl.spec.ts`);
+- **document templates** rendered every field of a record into printable
+  HTML with none of them, singly and 200 at a time — the most direct read on
+  the platform, and the last one anybody thinks to check (`document-acl.spec.ts`);
+- **ask-your-data** scrubbed fields but not the type ACL or row-level
+  security, so a member could put a model in front of records the API would
+  not have handed them.
+
+The pattern in all three: the rule was written once and correctly, and the
+surface that skipped it was the one nobody thought of as a *read*. A chart, a
+print, a question. `entryReadAccess` is the answer to that — including
+`readAccessOfType` for a walk that discovers its tables as it goes, which a
+document template's recursion does at every level.
+
+## M45 — Workflows: visual editor + the n8n question
+
+Decision (2026-07-18 analysis): **keep the native engine, make it
+pluggable (M44 P1), build the visual editor, and BRIDGE to n8n rather
+than embed it.**
+
+- Embedding n8n is off the table for an open-source platform: n8n is
+  fair-code (Sustainable Use License, not OSI), embedding/white-labeling
+  requires a paid agreement, and multi-tenant hosting of it is an
+  enterprise feature. A hard dependency would compromise both the AGPL
+  story and self-hosting simplicity (per-workspace n8n containers).
+- Node-RED (Apache-2.0) is embeddable but brings a foreign runtime and
+  IoT-shaped UX; Windmill/Activepieces have similar licensing or
+  operational caveats. None integrates with entry-level triggers,
+  {{fieldId}} templates, field ACL, quotas and audit the way the native
+  engine already does.
+- ✅ **Bridge instead, shipped and documented**: the outbound `webhook`
+  action + inbound webhooks (promoted from backlog #4 into this milestone) +
+  REST/MCP make n8n a first-class *optional sidecar*: Simitless trigger →
+  n8n webhook → any of n8n's 400 nodes → writes back via inbound webhook or
+  REST token. Power users get n8n; the platform stays self-contained. The
+  worked recipe lives in [docs/INTEGRATIONS.md](INTEGRATIONS.md).
+
+  Both primitives already existed (outbound `webhook` action, inbound
+  per-table webhooks with their own e2e coverage in
+  `inbound-hooks.spec.ts`) — what this closed was the actual gap: inbound
+  webhooks had **no maker-facing UI at all**. The only way to mint one was
+  to call `POST .../inbound-hook` directly, which is not how a maker wiring
+  up n8n works. The schema panel now has an **Inbound webhook** section
+  (map incoming JSON keys to fields, pick a match field, mint/rotate/revoke
+  — the same shape as the existing public create link), covered by a new
+  `inbound-hooks-ui.spec.ts` that drives the panel through a real browser
+  and confirms the URL it shows actually works. No published
+  `n8n-nodes-simitless` community node exists — INTEGRATIONS.md says so
+  rather than implying one does.
+- **Visual editor** (legacy parity — the legacy steps editor was itself
+  unfinished): a canvas/steps UI over trigger → action chains, rendering
+  each step's plugin config editor; the M36 NL→workflow drafter plugs in as
+  "draft, then refine visually".
+
+  ✅ **The step editor's forms are plugin-driven.** `WorkflowFlowchart` had
+  its trigger and action pickers, and every per-step field, hard-coded to
+  the four built-ins of each — so `configFields` (M44 P1) existed on the wire
+  and nothing read it: an installed third-party action was dispatchable and
+  savable, but invisible in the editor. Both pickers and every field now
+  render from `GET /meta/workflow-actions`/`workflow-triggers`, generically
+  by the field's `kind` (`type`/`field`/`template`/`record`/`url`/`cron`) —
+  a shared `ConfigFieldControl`, used by both the trigger controls and the
+  action step editor. Caught a second gap while building it: `data` (the
+  `{fieldId: template}` map createEntry/updateEntry take) was declared
+  `kind: "template"`, the same as a single-string field like `ai.prompt` —
+  harmless while both were hard-coded editors, but a generic renderer needs
+  the distinction, so `record` (declared, unused until now) is now the real
+  kind for a whole-map field.
+
+  ✅ **The vertical chain now runs on a react-flow canvas.** `WorkflowFlowchart`
+  kept its exact interaction model — click a step to edit inline, "+" to
+  insert, ↑↓ to reorder — since the engine only ever runs a strictly linear
+  chain (no branching/DAG), so a general graph-layout library bought nothing.
+  What changed is the host: trigger/insert/action/end nodes render on an
+  `@xyflow/react` canvas with pan and zoom, each node's on-screen height
+  measured live (`ResizeObserver`) to compute the next node's Y position,
+  rather than a fixed-height guess. Free-form drag-to-reorder is deliberately
+  out of scope — the ↑↓ buttons already do that job unambiguously, and
+  letting a maker drop a step at an arbitrary Y coordinate would just have to
+  be snapped back onto the linear chain anyway. One real gotcha, since it'll
+  bite the next person to add an interactive custom react-flow node in this
+  codebase: react-flow sets `pointer-events: none` on a node's DOM wrapper
+  whenever the node is neither `selectable` nor `draggable` nor given an
+  `onClick` (its rationale: a non-interactive node shouldn't swallow clicks
+  meant for the pan/zoom pane beneath it) — exactly the flags this canvas
+  sets, since dragging/selecting nodes isn't part of the design. Every node
+  here is full of real buttons and selects, so each one's `style` explicitly
+  overrides `pointerEvents: "all"` back on, the same fix react-flow's own
+  docs give for interactive content inside an `<EdgeLabelRenderer>`. The
+  route (`/w/:workspaceId/a/:appId/workflows`) is lazy-loaded
+  (`lazyRouteComponent`, mirroring the M40 dashboards route's ECharts split)
+  so `@xyflow/react` never lands in the main bundle for a workspace that
+  never opens Workflows. The n8n bridge above is done too.
+
+## M57 — Guided workflow wizards (legacy workflows, re-read from source) — ✅ P1+P2 shipped
+
+_From the 2026-07 legacy source review ([LEGACY-COVERAGE.md](LEGACY-COVERAGE.md)
+§4). Legacy "workflows" were **human-guided wizards** — a person is walked
+through an ordered sequence of forms — not automations. Only the `manual`
+trigger and `create`/`edit` steps were ever live. The new automation engine
+already exceeds everything legacy shipped; this milestone builds the part that
+never got re-created._
+
+**Shipped (P1):** `wizards` + `wizard_runs` tables (migration 0026);
+create/edit steps with silent creates, per-step field selection and prefill
+wiring (`def` literals / `prev` copies from an earlier step's record);
+definition-time validation (unique step ids, edit targets must be earlier
+create steps of the same type); run journal with strict in-order advance
+(records go through the ordinary entry routes — single enforcement point —
+and advance verifies existence + type before journalling); cancel keeps the
+position; viewers can't start; runner + steps editor in the Workflows page
+(welcome → stepper on EntryFormPanel → exit text); pure-logic unit tests +
+an e2e spec over the full flow. Resume-from-runs-list shipped in the P2
+follow-up: a per-wizard Runs panel (status, kept position, records
+touched, timestamps) where active runs reopen at their position and
+cancelled runs re-activate first via `POST …/runs/:id/resume`
+(cancelled-only, viewer-refused — done runs stay done).
+
+**✅ P2 shipped, all three items:**
+
+- **The M45 visual editor renders wizards.** `WizardEditor`'s hand-rolled
+  `<ul>` of `StepEditor` rows moved onto the same `@xyflow/react` canvas M45
+  built for workflows — new `wizard-start`/`wizard-step`/`wizard-end` node
+  types (plus the shared `insert` node, now factored into
+  `flowCanvasKit.tsx` alongside `useReportedHeight`/`useMeasuredHeights`,
+  since two canvases now need the same linear-chain layout machinery). A
+  strict improvement, not just a reskin: the old list editor had no
+  reordering at all; the canvas gets the same ↑↓ buttons `WorkflowFlowchart`
+  already had.
+- **A `notify` step kind** — a templated email (`{{fieldId}}`, resolved
+  server-side against every record the run has produced so far, later
+  steps winning a field-id collision), sent via the same `sendMail()`
+  every other transactional email uses. No form is shown; like a silent
+  create step, it fires automatically the moment it's reached. It's
+  server-executed rather than client-reported like create/edit — there's no
+  client-produced record to verify, so the `/advance` route resolves the
+  template and sends *before* journalling, and a failed send (502) leaves
+  the run on the same step rather than journalling a lie. Deliberately not
+  built as a `WorkflowActionPlugin` (M44's own `email-action` is still an
+  open item, unrelated) — a wizard step's execution model (client-reported,
+  server-verified) is different enough from the workflow engine's
+  (server-dispatched by kind) that sharing the plugin registry would have
+  meant bridging two different trust models for one field.
+- **Per-wizard start/cancel restriction.** Two new workspace-wide
+  capabilities, `wizard.start`/`wizard.cancel` (M56), replace the old ad-hoc
+  `role === "viewer"` checks on start/resume — and, closing a real gap the
+  ad-hoc checks never covered, give *cancel* an explicit check for the first
+  time (previously enforced only incidentally by `requireWorkspaceMember`'s
+  blanket "viewers are read-only" rule, with no room for a custom role to
+  grant *just* wizard access without also granting general data-write
+  capabilities). Layered under that floor, a per-wizard `restrictedTo`
+  allow-list (migration 0032) mirrors `applications.restricted_to` (M26)
+  exactly: NULL = every member with the capability, an array narrows that to
+  specific users (+ admins, who always bypass) — the M56 capability system
+  itself is workspace-wide only, so "per-wizard" needed this second,
+  resource-scoped layer on top, which `requireWizardAccess` (`auth/
+  wizardAccess.ts`) enforces after the capability check.
+
+Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
+`imports/workflow/` (runner, `workflow_run` collection).
+
+- **Definition**: a wizard = welcome text → ordered steps → exit text. Step
+  kinds v1: `create` (fill a new record of type X; optional `silent` auto-run
+  with defaults) and `edit` (edit fields of a record chosen or produced
+  earlier). Each step declares which fields it shows.
+- **Variable wiring** (the clever part of the legacy model): a step input can
+  come from the wizard defaults (`src: def`) or a previous step's output
+  (`src: prev`); legacy also had sibling constraints
+  (`requireMatchSiblingInherited`, `requireSiblingSet`) and helpers
+  (`getFromEarlierSteps`, `getLastDefinedValue`) — port the semantics, not the
+  code.
+- **Validation gate**: "validate to next step" — the step's record must pass
+  uniqueness/constraint validation before advancing (reuse the entry
+  validation pipeline).
+- **Run journal**: a `workflow_runs` row per execution — `execOrder[]`,
+  per-step output (created/edited entry ids), done/doneBy timestamps;
+  cancelling keeps the current position so a run can resume.
+- **Rights**: view/start/cancel per wizard (M56 capabilities).
+- UI: a "Run" button per wizard; full-screen stepper rendering the normal
+  entry form scoped to the step's fields. The M45 visual editor renders
+  wizards and automations side by side.
+
+## M58 — Per-record multilingual content — ✅ P1 shipped
+
+_Legacy stored translatable **data** as `i18n.<lang>.<field>` on each record,
+with a resolution chain (requested lang → app default → any) and a separate
+"editing language" switch + per-field completeness colouring
+(green/amber/red). The new platform translates the UI (12 locales) but data
+had no language dimension._
+
+Spec references: `legacy/simitless-pro/src/imports/db/` (i18n resolution),
+`components/client/translationSwitch.js`, `tools/client/validationColors/`.
+
+**Shipped (P1):** sibling `entries.i18n` jsonb (migration 0027, lang →
+fieldId → value) so filters/search/formulas over the default-language `data`
+are untouched; `config.i18n: true` marks a field translatable (schema-panel
+checkbox on text-family kinds); app declares `config.contentLangs` (chips in
+app settings). Writes validate patch semantics (declared langs only,
+translatable fields only, values through the field's own validator, null
+clears) and obey field write-ACL; reads scrub translations with the same
+field read-ACL as data. Entry page: Translations section with per-language
+tabs + completeness colouring (green/amber/grey) and default-fallback hints.
+Public open pages resolve `?lang=` server-side (declared langs only, blank
+translations fall back) and the open-app meta reports `contentLangs` for a
+visitor switcher. Unit tests (merge/resolve/scrub) + e2e (store/patch/clear,
+refusals, public resolution, ACL scrub). The public page's visitor-facing
+language switcher shipped with the B25 follow-up: a pill row on open apps
+(shown only when the app declares content languages), explicit choice >
+`?lang=` in the URL > the UI language when declared; the choice is written
+back to `?lang=` so links stay shareable. Two P2 follow-ups shipped:
+exports append one "Field (lang)" column per translatable field and
+declared language (ACL-scrubbed; blanks stay blank); select-family
+fields may carry `config.optionLabels[lang][value]` (edited per
+language next to the field in the schema panel) and the public read path
+displays stored values as their translated labels — display-only, stored
+values and the submit form keep the default-language options. **The
+translated tsvector shipped 2026-08-14** — beyond legacy, which never
+searched translations: the per-row generated vector now concatenates
+`data`'s and `i18n`'s (`simple` config is already language-agnostic, so
+one combined column and one GIN index rather than a second of each), so
+⌘K, the in-table q and the relation picker all find a record by a word
+that exists only in its French title. Existing schemas are rebuilt by
+data migration 0038, rehearsed against a real database in
+`searchI18nMigration.test.ts` — including the before-state, since a
+fresh schema replays the migration over zero tables and would never
+exercise the drop-and-readd path production takes. The ACL rule keeps
+holding in both directions: ⌘K's oracle suppression now reads scrubbed
+translations too (a record found by its readable French title must not
+be suppressed as a false hidden-field match), and the in-table degraded
+path for roles with hidden fields matches each readable field's
+translations via a bound jsonpath — so a hidden field's translation is
+not a searchable side channel, pinned by `record-i18n.spec.ts`. **The
+portal language preference shipped 2026-08-15, closing M58's last open
+line.** It lives on the app grant, not the account — content languages
+are declared per app, so "my language" is an answer per portal: the same
+person can read one supplier's portal in French and another's in Welsh.
+The server re-resolves it on every read (explicit `?lang=` > stored
+preference > default, with `""` meaning "the default, out loud" so a
+shared link shows what its sender saw), re-validated against what the
+app declares NOW — a maker withdrawing a language must not leave stale
+preferences half-applying it. `toWire` gained the `lang` option to do
+the resolving at the wire boundary, and its ordering test caught a live
+leak on the first run: `resolveEntryData` writes every translated key
+into the map, so handing it unscrubbed i18n **resurrected a hidden field
+out of its translation** — including on the open surface, where an
+anonymous `?lang=` read had been receiving admin-only fields' French
+values since the option-label follow-up shipped. Both call sites now
+scrub the translations with the same rule as the data, pinned by
+`wire.test.ts` and `portal.spec.ts`.
+
+## M59 — Field-kind conversion (data migration) — ✅ shipped
+
+_Legacy `data/dataMigration/` shipped an N×N converter matrix over ~20 storage
+kinds with per-conversion args (number format, join separator, radix, cutOff)
+and lossy-conversion warnings. Before this, changing a field's kind kept raw
+values uninterpreted._
+
+Spec references: `legacy/simitless-pro/src/imports/data/dataMigration/`.
+
+**Shipped:** `POST types/:id/convert` — dry-run preview (counts +
+before/after samples) then a batched sweep (500/batch, per-row history via
+the hash-chained audit log) that flips the kind only after the data is
+converted. No hand-written N×N table: keep the value if the target kind
+validates it as-is, else round-trip source `toText` → target `deserialize` →
+validate; anything else is dropped and *counted as lossy up front* (the UI
+requires a confirmation when drops > 0). Computed, file and reference kinds
+are excluded on both sides (their values aren't plain data). Generic config
+(required/unique/readOnly/acl/default) survives; kind-specific config is
+reset. Converting **into a select-family kind seeds its options list from the
+data** (distinct values, capped at 100, split per item for multi-valued
+kinds) — without this, a fresh select config has no options and every value
+would drop. Schema-panel UI: kind picker → Preview → Convert (preview shows
+the seeded options). Unit tests over the conversion matrix + an e2e spec
+(lossy text→number, text→select seeding, dry-run isolation, refusals).
+Per-conversion args shipped in the P2 follow-up (legacy format/joint/
+radix): comma-decimal numbers incl. thousands separators, a custom list
+separator normalised before parsing, and whole-number radix (2–36,
+round-trip-verified so out-of-base digits never mis-parse) — applied
+between the source's `toText` and the target's parser, offered
+contextually in the converter UI (numeric targets get comma-decimals +
+radix, list targets get the separator) and honoured by both the dry-run
+preview and the option seeding.
+
+**Still open: converting file fields — and the reason turned out to be bigger
+than M59.** Reading the code to build it found that *nothing in this platform
+ever deleted an uploaded object*: `StorageDriver` had `put` and `presignGet`
+and no `remove`, so purging a workspace dropped its rows and left every file
+where it was, forever. A cost problem and a retention problem — a workspace
+deleted at somebody's request left their files on disk — quite apart from
+blocking this converter.
+
+**Both shipped 2026-08-07.** The primitive is mark-and-sweep (see "Orphaned
+storage objects" below), and the converter now sits on it: a file field
+converts **away** and its objects are marked, which is the effect legacy got
+by deleting inline.
+
+**One direction only, and that is a decision.** `toText` on a file gives its
+name, which is a reasonable thing to keep as text; no amount of text becomes
+an uploaded object, so converting *into* a file kind is refused. That splits
+the old `UNCONVERTIBLE_KINDS` in two: computed and reference kinds stay
+excluded both ways (their values are not plain data), file kinds are
+source-only.
+
+## Orphaned storage objects — ✅ shipped (2026-08-07)
+
+`orphan_objects` (control migration `0034`) records a storage key whose owning
+row is gone; the nightly retention pass deletes them. **Mark-and-sweep rather
+than deleting inline**, for two reasons pulling the same way: a delete
+somebody asked for must not fail because object storage is briefly
+unreachable — the row is theirs to lose, the cleanup is ours to retry — and a
+mistake in the *marking* stays recoverable while the rows are still there,
+where an inline delete would already have happened.
+
+Four things worth keeping:
+
+- **The grace period is a correctness rule, not a tuning knob.** A deleted
+  record can be rolled back from `entries_history`; a restored row pointing at
+  files deleted the same second would be worse than the leak this fixes.
+  `ORPHAN_GRACE_DAYS` (7) is how long an object waits.
+- **No foreign key to `workspaces`.** The commonest reason to mark an object
+  is that its workspace is being purged, and a cascading FK would delete the
+  very rows recording what to clean up.
+- **`storageKeyOf` refuses rather than guesses.** It is the one function here
+  that can destroy data, so it recognises only the two URL shapes `put`
+  actually writes, anchored end to end, and re-checks the segments *after*
+  percent-decoding — `%2e%2e` passes any pattern written against the raw
+  string and is `..` by the time it reaches a filesystem. Anything else is
+  "not ours to delete". The local driver then re-checks that the resolved path
+  is under the uploads root: checking twice on a delete path costs nothing.
+- **Marking never throws**, the rule `logAction` already follows — a failed
+  bookkeeping write must not fail the delete it describes. The worst case is
+  an orphaned file, which is precisely the state everything was in before.
+
+The sweep rides the existing nightly retention job rather than a cron of its
+own (same kind of work; a second scheduler is a second thing to notice has
+stopped), but is **not** opt-in the way the retention windows are: leaving
+deleted files on disk forever was a bug, not a policy somebody chose.
+
+**Wired:** record deletion and its cascade, bulk delete, app purge, workspace
+purge, and M59's file-field conversion.
+
+The two purges differ, and the difference is forced. A **workspace** purge
+marks one `<workspaceId>/` **prefix**: it happens while the rows naming those
+files are being dropped, so enumerating them would mean reading what is about
+to cease to exist — and both drivers already keep a workspace's objects under
+that one prefix. An **app** purge reads the urls out of the tables first —
+but only from tables that actually hold a file field, which is why an app
+with no uploads pays nothing.
+
+Files are foldered per app now (below), so `<ws>/<app>/` names an app's
+objects and the row scan *looks* replaceable by a second prefix mark. It is
+not, and the reason is `orphanVerdict`: a prefix is deleted unconditionally,
+which is safe only because the one thing minting prefixes is a workspace being
+destroyed — nothing survives that could still reference them. An app's
+workspace lives on, and a url copied into another app (an import, an API
+client) would be deleted out from under a record still showing it. The scan
+marks keys, and the sweep re-checks each against the live set.
+
+`removePrefix` is the driver's second delete primitive: `rm -r` under the
+uploads root locally, and a paged list-then-delete on S3 (paged because a
+workspace can hold more than one page of objects, and a partial listing would
+leave the rest behind silently). Both refuse a prefix that resolves to the
+uploads root itself — an empty or malformed prefix must never become "delete
+every workspace's files".
+
+## Foldered file storage — ✅ shipped (2026-08-08)
+
+Uploads were flat: `<workspaceId>/<uuid>-<original name>`, one directory per
+workspace holding every object it ever had. The key said nothing about what a
+file was or what it belonged to, so "how much is this app storing", "export
+everything under this table" and "what is this?" were all questions about the
+filesystem that only the database could answer. Done now, deliberately, while
+there was no production data — flattening a tree later is trivial, rebuilding
+one from flat keys is not.
+
+```
+<workspaceId>/<appId>/<typeId>/<name>-<8 hex>.<ext>   a record's file
+<workspaceId>/<appId>/<name>-<8 hex>.<ext>            an app's own asset
+<workspaceId>/<name>-<8 hex>.<ext>                    a workspace asset
+```
+
+Four decisions worth keeping:
+
+- **The record id is not in the path**, and this is the one place the shape
+  falls short of what you would draw on a whiteboard. A file is uploaded from a
+  form *before* the record is saved — on a create there is no entry id yet. The
+  only way to get one in is a staging area plus a move once the record lands,
+  which changes the stored URL after the fact, and stored URLs are already
+  embedded in rich-text bodies, exports, notifications and share pages by then.
+  The rewrite pass over all of those is a far bigger risk than the tidiness
+  buys. So the table is as deep as it goes, and the random suffix — not the
+  entry id — is what keeps two uploads of `scan.pdf` apart.
+- **Depth varies rather than padding.** An app icon has no table and a
+  workspace icon has no app; a placeholder segment would put a lie in the path
+  to buy a fixed depth that nothing needs. `<ws>/<app>/` already covers an
+  app's own assets and all of its tables.
+- **The uploader's name survives, standardised.** Folding to lowercase ASCII
+  with one separator (`Facture n°3 (final).pdf` → `facture-n-3-final-…pdf`)
+  is what makes a bucket listing or a restored directory legible at all — and
+  it removes the percent-encoding the old names needed in every URL they
+  appeared in. Accents fold rather than drop, so `Résumé` is `resume`, not
+  `r-sum`. A name with no ASCII in it falls back to `file`; the suffix still
+  makes it unique.
+- **The parser stayed narrow and grew a loop.** `storageKeyPartsOf` now
+  accepts one to three segments below the workspace, decodes **per segment**
+  before checking it (a `%2f` decoded before the split would invent a folder
+  boundary), and still refuses everything else. A property test closes the
+  circle: whatever a user names a file, the key built from it must be one the
+  parser reads back — otherwise the object could never be deleted.
+
+The flat shape is still read and still deletable, because URLs written under it
+name real objects. Nothing produces it any more and there is no migration:
+old objects keep their old keys, which is exactly what "the parser accepts
+both" is for.
+
+## M62 — Typed field values (`defineFieldType`) + data quality
+
+_Two halves of one idea, designed together in
+[DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) (decisions in §10, settled
+2026-07-28). Legacy predates TypeScript; this platform has it and currently
+throws it away at the field boundary — `FieldValue = unknown`, `FieldConfig`
+carries an index signature, and there are 41 hand-written runtime narrowings
+across the plugins._
+
+### Shipped ahead of the rest: the formula catalogue
+
+Independent of M61 — it lives entirely inside `field-calculation` and never
+touches the record-data path — so it went first.
+
+All 286 callable names now declare argument types, arity and a return type in
+`signatures.ts`, in a compact spelling (`"text, number? -> text"`) that fails
+the build on a typo. The evaluator enforces them: arity everywhere including
+the lazy special forms, argument types wherever coercion would otherwise invent
+an answer, and results against what was declared. `returnTypeOf()` reads a
+formula's type from its root, which is what `resultKind` is derived from.
+Plugin-contributed functions may declare a signature and get the same checks.
+
+Leniency is unchanged and deliberately so — `sum("3", 4)` is still 7, and a
+blank cell is never a type error. What changed is that `round("abc")` says so
+instead of answering 0.
+
+### P1 — the declaration
+
+Each kind declares its value schema, its config schema and its hooks in one
+`defineFieldType` call; both types are **inferred** from the schemas, so a
+plugin author writes no annotations and a mistyped config key becomes a
+compile error instead of a silent `unknown`. Three declaration forms, because
+not every kind can name its type (design §3b): fixed, config-derived, and
+**reference-derived** for kinds whose value comes from another field — those
+pin the resolved kind into their config so the dependency is recorded rather
+than implied. The third form turned out **not** to be needed by
+`field-calculation`, its presumed customer: a formula is maker-editable, so
+parsing stored values against its inferred result kind would blank a column on
+every read the moment the formula changed. `resultKindOf` is exported as
+advisory metadata instead, and the form waits for a kind whose value is
+*supplied* against another field's type.
+
+**Where it stands:** `defineFieldType` has shipped with the fixed and
+config-derived forms, and all 28 plugins (56 kinds) are on it. Three
+rules came out of the doing and are written up in the design's header: a
+refinement belongs in the value schema unless `normalize` is what makes it
+true; membership of a maker-editable options list is a rule rather than a
+shape — deriving the schema from that list would blank stored values on every
+read the moment an option is deleted; and a constraint belongs in the schema
+only when a value violating it should read as absent *everywhere*, which is why
+the object kinds keep theirs as rules and read through a looser schema than
+they write. Parsing the config before every hook also fixed a reachable 500:
+`options` could arrive as a string and `namedselect` called `.map` on it inside
+`validate`.
+
+`Cell` (`{ kind, value }`) **replaces** the raw value on the host's data paths
+rather than sitting beside it. That is the same sweep as M61's §9b refactor,
+so this is sequenced **after** it — two rewrites of the record-data path in
+flight at once is how silent mistakes happen. Then one plugin per commit; the
+registry holds old-style and new-style plugins side by side during the
+transition.
+
+The OpenAPI document gains a component per kind and a discriminated `Cell`
+(design §6), so consumers get a real tagged union. The components have shipped —
+56 value and 56 config schemas, `EntryData` on the entry endpoints and
+`FieldConfig` on the type endpoints, 117 named schemas where there was one. The
+discriminator has not, and the reason sharpened the case for the sweep: with no
+`kind` on the wire the union has to be `anyOf`, because 56 kinds share only 22
+distinct value shapes and a `oneOf` would reject every value the API serves. A per-app generated client
+is explicitly **out of scope** — the platform does not generate per-app UIs or
+SDKs, and that limitation is accepted.
+
+### P2 — data quality, surfaced in the table
+
+Typing the values makes it possible to *know* a stored value is wrong; this
+half is what a user does about it. When a maker edits a field's config, values
+that no longer validate are ~~**migrated where possible**~~ — see the
+correction below — and where migration cannot preserve meaning, the value is
+**marked, not dropped and not thrown at the reader**.
+
+**Correction (2026-08-01): "migrated where possible" has no customers for a
+config change.** The claim was that the M59 conversion machinery, which does
+migrate on a *kind* change, extends to a config change. Run against one it
+answers "not possible" every time, and that is structural rather than a gap in
+the plugins. Measured across the realistic edits — an option removed or
+renamed, a rating max lowered, slider bounds narrowed, a `maxLength` added,
+`maxTags` lowered — every edit that strands a value reports no migration; the
+ones that migrate cleanly are the ones where nothing was stranded.
+
+The reason is worth writing down: a **kind** change bridges two representations
+of the same fact, so `toText` and `deserialize` translate between them (`"42"`
+↔ `42`). A **config** change narrows what is acceptable *without saying what the
+value should become instead*. Deleting "draft" from a dropdown does not say
+which remaining option that record meant, and nothing but the person editing
+the field could know.
+
+So the platform does the other half of the sentence — mark, don't drop — and
+adds what was actually missing: **the maker is told what an edit will strand
+before they save it**, with an example, and told plainly that nothing is
+deleted.
+
+**Where it stands: P2 is built.** `GET /entries/issues?typeId=…` answers with
+issues grouped **per field and per rule** plus the record ids to jump to, and
+the table carries the quiet indicator — a chip that appears only when there is
+something to say, opening to one line per rule, each of which narrows the table
+to the records that break it.
+
+The narrowing goes through the ordinary list route (`?ids=`) rather than the
+filter machinery, and that is forced rather than chosen: validity is a plugin
+predicate, so "records with issues" cannot be a filter condition. Going through
+the list pipeline is what keeps the ACL, the paging and the cell wrapping right
+without restating any of them.
+
+Two things it settled. **Validity cannot be a SQL predicate** — `plugin.validate`
+runs arbitrary code against the config — so this is a scan, and a scan behind a
+number rendered on every view has to be bounded. Measured end to end on a
+50k-row table with five fields: 48–105 ms for the 10,000-row cap, 228–309 ms
+for the whole table, roughly linear at ~5 µs a row. At 2M rows an unbounded
+sweep would be ~10 s. Postgres is not the bottleneck — `count(*)` over the same
+rows is 7 ms; it is transferring and parsing 43 MB of JSONB. Past the cap the
+answer is a lower bound and says so, exactly as `boundedCount` does.
+
+**The report is a read, so it obeys read rules.** Fields are narrowed by the
+field ACL and rows by row-level security before the scan: "your hidden salary
+column has 37 bad values" is a disclosure about the data, not just the schema.
+
+Shape of the feature:
+
+- an **issue count beside the table** — a quiet indicator, not a modal
+- a **filter in the table header** — "records with issues", so the existing
+  filter/search/sort machinery is the browsing UI rather than a new screen
+- issues listed **per field and per rule**, so "37 records have an invalid
+  email" is one line rather than 37
+- fixes applied with **tools that already exist**: filter to the issue, then
+  bulk edit, convert, or clear
+
+Reads must never throw: `Cell` gets an invalid member carrying the raw value
+and the reason, so a bad value degrades its own cell and nothing else. Same
+lesson as the numeric-cast 500 fixed in #137 — one unparseable row must not
+take down the request.
+
+**Why it belongs with P1:** an invalid-value report is only as good as the
+definition of valid, and today there isn't one. P1 writes the definitions down;
+P2 is what makes them worth having to someone who is not a programmer.
+
+## The selection lift — one ticked set, shared by every view — ✅ shipped (2026-08-07)
+
+_Closes the SDK gap recorded three times over (B32's folder tiles, B32's
+discussion composer, B18's Stats follow-up): `ViewProps` had no selection API._
+
+**The bug was where the state lived.** `selected` was `useState` inside
+`EntriesTable`. Everything downstream of that followed: a gallery could not
+draw a tick because it had nothing to read; the Stats panel, which renders one
+level up in `EntriesArea`, could not answer "what do these four add up to?"
+because the ticks were one level down; and switching display type dropped the
+selection on the floor, because switching display type unmounts the table.
+
+None of those are three bugs. They are one placement error seen from three
+directions, and the fix is to put the selection where it belongs: **a selection
+is a property of the records, not of the thing drawing them.** It now lives in
+`EntriesArea`.
+
+**What that buys, concretely.** Ticks survive a switch from table to gallery
+and back. Statistics describe the ticked records when any are ticked — the
+panel says so, and offers "Describe all" to step back out. The bulk bar renders
+over a plugin view too, so a tick in a card view is actionable rather than
+decorative.
+
+**What deliberately did not change.**
+
+- *Filter-to-selection stays a table concern.* Narrowing to an id list is
+  something a paged table can do; a kanban grouped by status or a calendar laid
+  out by date cannot honour it. `BulkBar` takes the toggle as optional and
+  omits the button when the surface can't narrow, rather than offering a button
+  that does nothing.
+- *The two entry queries stay separate.* `EntriesTable` reads its own page with
+  its own sort and search; `EntriesArea` reads the resolved set for views and
+  Stats. Merging them is a bigger change with its own failure modes, and the
+  lift did not need it.
+- *A sub-table keeps its own ticks.* `EntriesTable` takes the selection as an
+  optional pair of props and falls back to local state, which is what an
+  `EntryDetail` sub-table gets — those ticks belong to that one nested list.
+
+**Two resets, both deliberate.** The selection clears when a *perspective* is
+applied (it brings its own filters, so the record set changes wholesale — the
+table used to be remounted here, which had the same effect) and when the maker
+picks a different table in the nav. That second one is a hazard the lift
+created: `AppPage` swaps the `table` prop instead of remounting, so without an
+explicit reset a bulk delete would have fired against ids from the table you
+just left. It is adjusted during render rather than in an effect, so no frame
+draws a bulk bar over records that are no longer on screen.
+
+**A selection can reach past what a view loaded** — select-all-matching returns
+every matching id while the view holds one page. Stats therefore describes the
+intersection and *says* it is doing so ("of 2,000 — the rest are on other
+pages") rather than presenting a smaller number as the whole answer. The rules
+live in `apps/web/src/selection.ts`, pure and unit-tested, so "ticked" means
+the same thing in the table, in a plugin view and in the panel.
+
+**Still not ported:** legacy's bulk create-by-upload (drop many files, get one
+record each). That is the *other* half of the same SDK gap — a create
+affordance — and is untouched here.
+
+## valFilt — cross-field constraints ✅ shipped
+
+_Design note read from the legacy source 2026-08-07; built the same day. The
+note asked one question before anything could be queued, and the answer it
+argued for is the one that shipped._
+
+**What it is.** `type.valFilt` was an array of `{_id, constFilt, reqFilt}`
+(`app/client/edition/appTypeDataConstraints.js`): *if* a record matches
+`constFilt`, it must also match `reqFilt`. "If Status is Closed, Closed Date
+must not be empty." Both halves are ordinary filter sets, built with the same
+filter UI as everything else — the elegant part of the legacy design, and kept.
+
+Here it is `table.config.constraints`, an array of `{id, name?, when?, must,
+message?}`. Legacy's bare `constFilt`/`reqFilt` pair beside the array — the
+unconditional "every record must match this" — is the same shape with `when`
+left out, because an empty filter matches everything on both sides. One form
+instead of two that have to be kept in step.
+
+**The question the note asked.** A constraint validates a record on write, when
+the record is not in the database yet, and `filters.ts` only knew how to compile
+a filter to SQL. Either evaluate in SQL (a round trip per write, against a row
+that does not exist, so a CTE over the candidate values) or write an in-memory
+evaluator — a second implementation that has to agree with the SQL one about
+everything B35 worked out: that `eq` on a bare date means that whole day in the
+effective zone, that `gt` on a day means after all of it, that a `startend`
+comparison means overlap.
+
+The note's own condition on choosing the second: *"the honest way to do it is to
+derive both from one shared per-operator specification and test them against
+each other over generated values, rather than writing the evaluator against the
+filter UI's semantics and hoping."* That is what `filterOps.ts` is. Every
+operator is one entry with two spellings side by side — `sql` and `test` —
+`filters.ts` and `evaluateFilter.ts` are both thin walks over it, and
+`filterDifferential.test.ts` runs 96 cases twice, once as a `WHERE` clause
+against a real Postgres and once in memory, over rows holding what real tables
+hold: absent keys, empty strings, text left in a numeric column by an import,
+half-filled spans. Mutation-checked in both directions — making an absent value
+answer "false" instead of "unknown" breaks 8 cases, dropping the LIKE escaping
+breaks 2.
+
+**Three-valued logic, not two.** `NULL` is not `false`. `WHERE NOT (span
+overlaps …)` drops a row with no span, so an evaluator that collapses unknown to
+false one level too early *accepts* the record the query then refuses to show.
+Unknown collapses exactly once, where `WHERE` collapses it.
+
+**Where the two readers cannot agree**, documented at the top of `filterOps.ts`
+rather than discovered later: text ordering is the database's collation and JS
+is code units (unreachable for instants, which are fixed-width ASCII);
+`ILIKE` folds case with the database's ctype; `numeric` is arbitrary precision
+and a JS number is a float64; jsonb re-renders what it stores. The differential
+suite steers around exactly these, visibly.
+
+**Enforced by every write path**, because `validateEntryData` takes the rules as
+a *required* argument. There are eleven ways a record gets written — the API,
+the guest form, the portal, a create link, an import, a connector sync, an
+inbound webhook, a workflow, a collaborative cell edit, a bulk update, a history
+rollback — and a rule that eight of them enforce is not a rule. The compiler now
+asks each of them, including the next one somebody adds.
+
+**Cardinality** (`appTypeObjectConstraints`) ships alongside as
+`table.config.childCount` on a sub-table, and is deliberately asymmetric: `max`
+is enforced on the create that would exceed it, `min` on the **delete** that
+would drop below it. Enforcing a floor on create is the tempting reading and is
+unimplementable — a record exists before its children do, so "an order needs at
+least one line" would refuse every order. Cascades are exempt: a rule about how
+many children a parent has says nothing about a parent that is going away. Both
+the single and the bulk delete check it, since a rule one path enforces is one
+you get around by ticking two boxes.
+
+**Two bugs found on the way**, both 500s reachable through an ordinary filter
+because whether a comparison is boolean or numeric is decided by the submitted
+value's JSON type rather than the column's kind. `eq` with a boolean operand
+compiled to a bare `(data->'k')::boolean`, which Postgres answers with "cannot
+cast jsonb string to type boolean" as soon as any scanned row holds a string;
+and `contains` built its LIKE pattern unescaped, so `%` and `_` typed into a
+search box were wildcards — searching for "50%" returned "50" followed by
+anything, and nothing said so.
+
+**Not built:** existing records are not re-checked when a rule is added. A rule
+refuses new writes; data that predates it stays as it is, and finding it is what
+the filter builder is for — build the rule's inverse as a view. Folding
+constraint violations into the M62 issue report is the natural next step and is
+one scan away.
+
+## B49 — The autofocus that claimed locks ✅ shipped (2026-08-13)
+
+`realtime-fanout.spec.ts` had been the suite's one intermittent failure since
+it was written, and every previous look at it treated it as a flaky *test*:
+the timeout went from 10s to 20s, a warm-up request was added for the second
+instance's cold start, and the pre-launch sweep listed it as the last red
+before launch. It was none of those things. It was reporting a real defect,
+in the one way it could.
+
+**What it was.** `useAutofocusRef(enabled = true)` in the plugin SDK defaulted
+to focusing. Every field plugin passes the prop straight through
+(`useAutofocusRef(autoFocus)`), so a field Input rendered *without* the prop
+got `undefined` → the default → focus. Three surfaces render field Inputs
+without it: the record form (`EntryFormPanel`), the record detail
+(`EntryDetail`) and the public portal form (`PortalPage`). Opening any of
+them therefore focused every field in turn as it mounted, and the last one to
+mount kept the cursor — which is the page-load focus jump the hook's own
+doc comment says never happens, and which `lint/a11y/noAutofocus` exists to
+prevent. The one call site that meant it (the formula builder's search box)
+now asks for it explicitly.
+
+**Why a lock spec was what caught it.** B44 claims a field's edit lock on
+focus. So opening a record to *read* it claimed a lock on its last field, for
+the full 30-second TTL, and colleagues saw a 🔒 on a field nobody was typing
+in. In the fan-out spec that field was Beta — the field the spec then tries
+to lock through the other instance. The route answers a refused claim with
+`200 {acquired:false}` (an advisory lock somebody else holds is an answer,
+not an error) and publishes nothing, correctly. The spec asserted only
+`ok()`, so the refusal passed, and the failure surfaced 20 seconds later as a
+missing chip — pointing at the fan-out, which had done nothing wrong. Whether
+it failed came down to which of the mount-time acquire/release calls landed
+last: three runs on an unmodified tree gave one pass and two failures.
+
+**The fix** is the default, flipped to match native `autoFocus`: an input
+that was not asked to take focus does not take it. The form deliberately does
+not then autofocus its first field instead — a record is opened to read at
+least as often as to edit, and claiming a lock on arrival is exactly the
+behaviour being removed.
+
+The spec keeps two new assertions, both about failing in the right place:
+that a record just opened holds *no* locks at all, and that the claim under
+test returns `acquired: true` rather than merely a 200.
+
+## B47 — Who is working, and taking a field back ✅ shipped (2026-08-12)
+
+B44 bought a real guarantee — nobody's uncommitted work is lost, and no
+screen ever says "free" about a field that is about to change — by keeping a
+*drafted* field's claim alive until its editor closes rather than until blur.
+The bill for that arrives the first time somebody opens a form and goes to
+lunch: the claim renews every 20 seconds, the 30-second TTL never fires, and
+the field is held until that laptop closes. Nothing in B44 or B46 can end it,
+because both are built to describe the situation rather than to intervene.
+
+**The panel** (`WhoIsWorkingPanel`, in app settings, `app.edit`) answers the
+question an admin actually has, which is the inverse of the one the avatar
+stack answers: not "who else is on my screen" but "somebody is holding a
+field I need, and I do not know who or where". One row per person per screen
+— their name, a link straight to the record they are on, and the fields they
+hold with the seconds left on each — and a Release button on every claim.
+It is collapsed by default and polls only while open: it is the one screen
+whose data is stale the instant it renders, and a five-second poll behind
+every settings visit would be a tax on people not asking the question.
+
+**Both stores were rekeyed to carry the workspace.** A lock key was
+`flock:<entryId>:<fieldId>` and a presence place was `<typeId>`, which answer
+"what is held on this record" and "who is on this screen" and nothing else.
+The listing needs the opposite direction, and no prefix of either key could
+give it: a global scan filtered by the app's tables would have been *correct*
+— ids are unique — but it reads every tenant's keys to answer one tenant's
+question. The ids moved into the keys instead, so both scans are scoped by
+construction. No migration: both are TTL'd in tens of seconds, so a deploy
+drops whatever claims were in flight, which is what a deploy does to them
+anyway.
+
+**The half that is easy to get wrong is the release.** Locks are advisory —
+they gate the editor, not the write — so freeing a field without telling its
+holder would leave that holder's form sitting on a draft it still intends to
+save, and their next Save would land on top of whoever picked the field up.
+That is exactly the clobber B44's touched-subset save removed, walked back in
+through the admin door. So the release broadcasts the holder, `LockableField`
+notices its own claim disappearing (it tracks having *observed* the claim as
+its own, since "no holder" is also the state before the first acquire lands),
+and the form drops that field's draft back to the stored value and says so in
+a notice. The change is lost, visibly and deliberately: that is the honest
+outcome when somebody with authority decides the field must be free, and a
+silently-kept draft is the dishonest one. A revoked claim is also not renewed
+— re-acquiring on the next 20-second tick would simply undo the admin — while
+focusing the field again clears it, because that is a fresh and deliberate
+intent to take the field.
+
+The force-release is audited (`lock.forceReleased`, with the holder), and the
+e2e runs the whole arc in two browsers: a colleague's abandoned draft, the
+admin finding and freeing it, the holder's screen disarming, somebody else
+committing a value, and the original holder's later Save landing without
+touching it.
+
+Deliberately not built: kicking a user out of the workspace from this panel
+(that is the members screen, and conflating "free this field" with "revoke
+this person" is how an admin does the second while meaning the first), and
+any notification to the holder beyond the on-screen notice.
+
+## B46 — Presence: who is on this screen ✅ shipped (2026-08-12)
+
+The visible half of #12. B44 made the editing CLAIM visible — the 🔒 chip on
+a field somebody is drafting — which only speaks once two people are already
+in the same field. This is the earlier signal: an avatar stack of the people
+simply *here*, so a maker knows before they start typing. It grants and
+refuses nothing, deliberately: a presence indicator that blocked anything
+would be a lock wearing a friendlier face.
+
+**The store** (`modules/presence.ts`) follows the lock stores exactly —
+ephemeral, TTL'd, in-memory by default and Redis when configured, which
+with B45's fan-out makes an avatar stack correct across instances rather
+than showing only the people who happen to share a node. A 45-second TTL
+(longer than a lock's, since presence should survive a slow tab rather than
+a walk away), a 20-second heartbeat while a screen is open, and an explicit
+leave on unmount.
+
+**One trap, caught by a unit test rather than by a user**: a table's place
+string is a PREFIX of every record place inside it (`typ_1` vs
+`typ_1:rec_1`), so the obvious prefix scan reports everyone reading any
+record as viewing the table. The separator before the viewer id is `|`,
+which no id contains, and `presence.test.ts` pins exactly that case.
+
+**The place is derived server-side** from access-checked ids — the client
+names a `typeId` (and optionally an `entryId`), never a place string — so
+presence cannot be turned into a probe for another workspace's rows; the
+e2e asserts the 404. Arrival is broadcast only when somebody actually
+arrives: publishing on every heartbeat would turn a workspace-wide
+invalidation into a 20-second metronome.
+
+The e2e runs two browsers and asserts both halves, appearing and leaving.
+Its timeouts are deliberately generous: arrival normally lands in under a
+second over the push, but the hook also polls every 30s because a push can
+be lost (the dev server's websocket proxy drops one now and then, and a
+real deployment can too) — asserting only the push made the spec fail on a
+transport artefact rather than on the feature, which is exactly the kind of
+flake that teaches people to re-run a suite instead of reading it.
+
+Deliberately not yet: cursor-level presence outside rich text. (Presence on
+the record screen was the other one — see B50, below.) **Both are now
+settled: B50 built the record screen, and B54 refused the caret and built
+what the line was reaching for instead.**
+
+## B61 — Step-up through the identity provider ✅ shipped (2026-08-23)
+
+B57 shipped with a hole in it, and said so: an account that only ever arrives
+through an IdP has no password and no second factor, so `stepUpMethods`
+returned an empty list and the gate stood down. **An SSO account could export
+the whole workspace with no proof at all** — on precisely the deployments
+(enterprise self-hosts with a directory) most likely to care.
+
+### An ordinary SSO round trip proves nothing
+
+This is the trap, and it is worth stating plainly because a working-looking
+implementation can miss it entirely. The browser already has a session at the
+IdP. A plain authorization request bounces straight back without anybody
+typing anything — which is exactly the enterprise experience B6 was built to
+buy, and exactly the wrong thing for a step-up. Code that redirected, came
+back, and recorded a proof would pass every happy-path test and check nothing.
+
+Two parameters fix it, and **both** are needed:
+
+- **`prompt=login`** asks the IdP to re-authenticate rather than reuse its
+  session. An IdP is free to ignore it.
+- **`max_age=0`** makes `auth_time` a REQUIRED claim in the id_token (OIDC
+  Core §3.1.2.1). That is what turns "please re-authenticate" into something
+  *verifiable*: an `auth_time` older than five minutes means the round trip
+  reused a session, and it is refused.
+
+`oidc-idp.mjs` can be told to claim a stale authentication, so the e2e asserts
+the refusal rather than only the success — and it reads back the IdP's own
+record of what was asked, so "we send `prompt=login`" is an assertion about
+the wire rather than about our source.
+
+### Three other things that had to be right
+
+- **The state is bound to the session that asked for it.** Signed and
+  expiring is not enough: a redirect captured from one browser must not be
+  completable in another, or the "proof" belongs to whoever finishes it.
+- **The identity must be this account's.** The returned `sub` is matched
+  against this user's linked `accounts` row. Without that, anybody with any
+  account at the same IdP could step up as anybody else.
+- **`returnTo` is a same-origin path, and `//` is refused explicitly.**
+  `//evil.test` is a protocol-relative URL a browser reads as another origin —
+  the classic open redirect that hides inside a "starts with `/`" check.
+
+The guest exemption stays, and stays deliberate: an anonymous account has no
+password, no factor and no directory behind it, so there is nothing to ask.
+
+## B59 / B60 — Unusual connections: a GeoIP contract, and what to do with it ✅ shipped (2026-08-22)
+
+The last piece of the sign-in-security run, and the one with the most ways to
+get it wrong. B58 can tell you a browser is new. It cannot tell you that a
+browser you have used for a year just signed in from another continent forty
+minutes after you were at your desk.
+
+### Two providers, because it is two different trades
+
+An IP address is personal data. Sending every visitor's to a third party is a
+processor relationship an operator has to *choose*, and requiring a 60 MB
+database file that goes stale is a burden a different operator would rather
+not carry. Forcing either on everybody would be picking somebody else's
+answer, so `GeoIpProviderPlugin` has two implementations:
+
+- **`geoip-maxmind`** reads a local GeoLite2/GeoIP2 City file. No network
+  call, no third party. This is the recommended setting and the one the docs
+  lead with.
+- **`geoip-http`** calls a configured service. Easier to run, and `docs/
+  OPERATIONS.md` states plainly what it costs.
+
+**Off by default.** With no provider the risk score falls back to what it can
+see without geography — a new device, a new network — which still catches most
+of what matters.
+
+**A provider may not throw and may not hang.** A geo lookup is advisory input
+to a score, never an authorisation step: a rate-limited or unreachable service
+has to degrade to "unknown", not to a locked-out customer. Both implementations
+answer `null` for every failure, the HTTP one on a two-second timeout, and
+private addresses are never sent anywhere at all.
+
+### The weights are arguments, not a model
+
+`riskOf` is a pure function over four booleans, and each weight is a plain
+claim meant to be disagreed with:
+
+- a **new device** is the ordinary case (a new laptop, cleared cookies), so it
+  is worth something and not much — B58 already emails about it;
+- a **new network** alone is close to meaningless, because phones change
+  network several times a day; if this were notable the email would arrive
+  daily and be filtered inside a week;
+- a **country change** is worth more than either, but travel is normal;
+- **impossible travel** is the only one with no innocent explanation short of
+  a VPN, so it alone crosses the threshold.
+
+The arithmetic underneath is not arguable and is tested as physics: Paris to
+New York in forty minutes is flagged, in eight hours is not, and a 500 km
+floor stops two neighbouring cities plus a five-minute gap from producing Mach
+4 out of GeoIP jitter — the commonest false positive in this whole idea.
+
+**Nothing blocks a sign-in.** A geo signal used as a gate would lock out more
+travellers than attackers. What a notable score buys is the email B58 could
+never send: a *familiar* browser in an unfamiliar place.
+
+### Two things this turned up
+
+**`TRUST_PROXY` was already load-bearing and now carries more.** Behind a
+reverse proxy the socket address is the proxy's, so every sign-in looks like
+127.0.0.1 — and B58's network history and all of B60's geography quietly
+become nothing. The variable already existed for rate limiting; it now also
+decides whether Better Auth reads `X-Forwarded-For`. Still off by default,
+because with it on anything that can reach the server directly can claim any
+address.
+
+**Turbo's cache was answering for the docs test.** Adding two plugins left
+"54 plugins" in four documents, and `pnpm test` passed — `docs.test.ts` reads
+README, CLAUDE.md and `docs/` from *outside* its own package, and Turbo hashes
+a package's own files. The guard #304 added was there and the cache spoke for
+it. `turbo.json` now declares those inputs, so the count test can fail again.
+
+## B58 — Known devices, and an email when a stranger signs in ✅ shipped (2026-08-22)
+
+B55 made a password insufficient, B56 made one unstealable, B57 put a fresh
+proof in front of bulk data. None of them touches the case where somebody
+simply **has** the password: they sign in normally, from their own machine,
+and every part of the request is valid. No rule can refuse that sign-in. The
+only person who can tell it was not them is the account owner, and they can
+only tell if somebody says so.
+
+**One hook, not one per route.** `databaseHooks.session.create.after` is where
+password, magic link, SSO, a passkey and the second factor's final step all
+converge. Hanging this off each sign-in route would mean finding them all
+again the next time one is added.
+
+**A browser is a signed cookie and nothing else.** A user-agent string is not
+identity: it is copyable, and it changes on every browser update. It is used
+for the label in the email and never for the decision. The honest consequence
+is that clearing cookies looks like a new device — and the email says exactly
+that rather than pretending to know better.
+
+**The first device is silent.** An account's first browser is unrecognised by
+definition; there was nothing to recognise it against. Emailing "a new device
+signed in" seconds after somebody creates an account is how a warning gets
+trained into noise. So the first is recorded quietly and every later stranger
+is not. `signInDecision` is the whole rule, in one pure function.
+
+**The network, not the address.** Rows keep a /24 (or an IPv6 /48). An IP is
+personal data, the question a risk signal actually asks is "a different
+network?", and the coarse form answers it without keeping a history of where
+somebody has been. B60 builds on this.
+
+**Admins tell each other.** A platform-admin account signing in from a new
+device also mails the other addresses in `ADMIN_EMAILS`: that account is the
+deployment's keys, and its sign-ins are everybody's business in a way an
+ordinary account's are not. Deliberately scoped to addresses that are already
+in that variable — it does not become a general "tell my colleagues".
+
+### The bug the spec caught
+
+Better Auth prefixes every cookie it mints (`better-auth.`, plus `__Secure-`
+off localhost). The first version read the bare name and wrote the prefixed
+one, so the read never found what the write had set: **every sign-in would
+have looked like a stranger**, and every single one would have sent the email
+this feature exists to make rare. The e2e that signs in twice in one context
+is what turned that from a plausible-looking feature into a caught bug.
+
+**Still to come**: a GeoIP provider (self-hosted MaxMind or an external
+service, off by default) and the risk score that uses it — country change and
+impossible travel, on top of the device and network history this records.
+
+## B57 — Step-up verification in front of bulk data ✅ shipped (2026-08-22)
+
+B55 and B56 made a password insufficient and then unstealable. Neither helps
+once a session already exists: a stolen cookie is a signed-in browser, and the
+single most valuable thing it can do is ask for everything at once. Exporting
+a table, an app or a backup needs no privilege escalation, triggers no alarm,
+and looks exactly like somebody doing their job.
+
+So the five routes that hand over data in bulk ask for a **fresh** proof — a
+TOTP code where the account has one, the password otherwise — and let it stand
+fifteen minutes, so exporting four tables is one prompt rather than four.
+
+**Keyed by the session, not the account.** Proving it is you on your laptop
+says nothing about the session somebody opened with your stolen cookie; a
+per-account stamp would hand that session the freshness you just earned. One
+row per session in `step_up_verifications`, overwritten on each proof.
+
+**Three decisions that are refusals:**
+
+- **An API token is never asked.** A script cannot answer a prompt, so gating
+  it would end automated exports rather than raise the bar. A token is already
+  a credential created deliberately, scopeable read-only and revocable in one
+  click (M38) — that is its defence, and it is a different defence.
+- **An account with nothing to prove with is never asked.** A guest has no
+  password and no second factor; nor does an account that only ever arrives
+  through an identity provider. Refusing them would not make them safer, it
+  would lock them out of their own data. **This was stated here as a real gap
+  and not a finished story — B61 closed the SSO half of it**; a guest account
+  is still exempt, and still deliberately.
+- **A recovery code is refused.** Those exist to get back *into* an account
+  that has lost its factor. Spending one to re-confirm a session you already
+  hold trades a scarce last resort for a routine convenience, and the password
+  is right there and is not consumed.
+
+### The interaction that mattered more than the feature
+
+Five existing specs export in bulk, and three of them assert a **refusal** — a
+member excluded from an app, a field the ACL hides, an empty selection. Left
+alone, the step-up 403 would have arrived first and every one of those would
+have passed on the wrong refusal: green ticks that no longer test what their
+names say. `proveStepUp` in the helpers exists for exactly that, and says so,
+because the next person adding a gate in front of an existing route will meet
+the same trap.
+
+## B56 — Passkeys, and the upgrade they came with ✅ shipped (2026-08-21)
+
+B55 made a stolen password insufficient. It did not make one **unstealable**,
+and that is the gap passkeys close: a TOTP can be read aloud to somebody on
+the phone claiming to be support, and a passkey cannot, because the browser
+checks the domain before it will use the key at all. A convincing lookalike
+site gets nothing, without the person having to notice anything.
+
+**The relying-party id is derived, not configured.** WebAuthn binds a
+credential to a domain and refuses to release it to any other; that domain has
+to be where people actually browse, which is the web app and not the API's own
+origin (a different port in development, sometimes a different host in
+production). `relyingPartyOf(WEB_URL)` is the whole of it, and it returns
+`null` — mounting no routes at all — where `WEB_URL` is not https or localhost.
+That refusal is the interesting half: WebAuthn is a secure-context API, so
+enrolling over plain http mints credentials the browser later declines to use,
+and the failure surfaces at sign-in, long after somebody believed they were
+protected. `/api/meta/auth` reports availability so the button never renders
+where it could only fail.
+
+**Several passkeys per account is the design, not an edge case.** One key
+lives in one authenticator. An account with a single passkey on a single phone
+is one dropped phone from a password reset, so the account page says so while
+you are looking at your list of one, rather than in a help page you read
+afterwards.
+
+### The upgrade this dragged in
+
+`@better-auth/passkey` went 1.5 → 1.7 with no 1.6 release, so passkeys were
+not reachable from Better Auth 1.6.23 at all. Three things broke, all fixed
+here:
+
+- **`accounts.issuer` is new and required.** 1.7 keys an identity by
+  `(issuer, accountId)` where 1.6 used `(providerId, accountId)`. Migration
+  0049 backfills Better Auth's own values — `local:credential` for passwords,
+  the real `https://accounts.google.com` for Google, the synthetic
+  `local:oauth:<id>` for the rest. **One case it cannot get right**: a
+  deployment using the generic OIDC provider stored no issuer before now, and
+  1.7 keys those by the IdP's *discovered* issuer URL, which no existing row
+  records. Those accounts relink on their owner's next sign-in (trusted
+  provider, verified email) and leave one superseded row behind. Nobody is
+  locked out; a deployment with no OIDC configured is untouched.
+- **`genericOAuthClient` is gone**, and with it `signIn.oauth2`. 1.7 registers
+  generic providers with the core social flow, so B6's own-IdP button is now
+  `signIn.social({ provider: "oidc" })`. Same provider id, same round trip, one
+  fewer client plugin.
+- **`internalAdapter.createUser` now names a provisioning source**, so a
+  deployment's `validateUserInfo` gate can refuse one route and allow another.
+  The SAML plugin hands over `sso-saml` plus the raw assertion attributes —
+  withholding them would silently narrow what a self-host can decide.
+
+### What the test actually proves
+
+`passkeys.spec.ts` drives Chromium's virtual authenticator, which is a real
+implementation of the authenticator side rather than a stub of ours: the
+origin check runs, a real assertion is signed, and `@simplewebauthn/server`
+verifies it. A mocked `navigator.credentials` would prove the buttons call
+something and prove nothing about whether the stored key can ever sign in.
+The credential is created as *discoverable*, because the sign-in button asks
+for no email — the authenticator has to volunteer which accounts it holds for
+this site.
+
+**Still to come in the sign-in-security run**: step-up verification in front
+of bulk export and backups; device recognition with a notification to the
+account owner; and unusual-connection detection over a GeoIP lookup that is
+off by default and can be self-hosted or external.
+
+## B55 — A second factor for maker accounts ✅ shipped (2026-08-21)
+
+The platform's answer to "somebody has my password" was, until now, "then
+they have your account". SSO (B6), SAML (B6 P3) and SCIM (B6 P2) hand that
+problem to a directory, which is the right answer for a deployment that has
+one — and no answer at all for the SaaS accounts, which are most of them.
+`LEGACY-COVERAGE.md` recorded the legacy platform as having no 2FA either;
+this is the first time the product has any.
+
+**TOTP with recovery codes**, on Better Auth's `two-factor` plugin. Three
+decisions are worth keeping:
+
+- **Enrolling and arming are different moments.** A row in `two_factors`
+  appears as soon as somebody is shown a QR code; `verified` flips only when
+  they type a code that works. A row alone challenges nobody, because the
+  alternative is locking people out with a half-finished setup — they scan,
+  get distracted, close the tab, and the next sign-in demands a code from an
+  authenticator that never finished enrolling.
+- **The failure budget is per account, not per challenge.** Ten consecutive
+  failures earn a fifteen-minute lock (NIST SP 800-63B section 5.2.2). Per
+  challenge, an attacker buys ten more guesses for the price of one more
+  sign-in, which is free.
+- **The challenge has to survive its own arrival.** `signIn.email` on a 2FA
+  account answers with `twoFactorRedirect` instead of a session, and the same
+  call tells Better Auth's session store to refetch. The router blanks the
+  tree while that refetch is pending — so the form holding "waiting for a
+  code" was unmounted by the very request that put it there, and came back an
+  empty password form with the challenge still open server-side. The flag
+  lives in module scope now: it survives the remount, and deliberately not a
+  reload. `two-factor.spec.ts` reloads mid-challenge to hold that line.
+
+A recovery code and a TOTP go in the same box: asking somebody who has just
+lost their phone to find a second, differently-labelled field is the worst
+possible moment for a UI puzzle. Six digits is tried as a TOTP, anything else
+as a recovery code. The codes are shown once, at enrolment, because they are
+hashed on issue — and each one spends itself, so one left in a password
+manager is not a permanent second key.
+
+**Still to come in this run** (the user's brief, 2026-08-21): passkeys and
+WebAuthn; step-up verification in front of bulk export and backups; device
+recognition with a notification to the account owner; and unusual-connection
+detection — country change and impossible travel — over a GeoIP lookup that
+is off by default and can be either self-hosted (MaxMind) or an external
+service, since an IP address is personal data and a self-host must not be
+forced into a processor relationship it did not ask for.
+
+## B54 — Presence that says where, and the caret that would not ✅ shipped (2026-08-14)
+
+The last line open under #12 was "cursor-level presence outside rich text" —
+other people's carets on an ordinary form, the way a shared document shows
+them. This is the argument for **not** building that, and for what was built
+in its place.
+
+**A caret outside rich text would mark a spot its reader cannot type in.**
+Rich text is genuinely concurrent: two people work the same paragraph at
+once, the Yjs document merges them, and the caret is what keeps them out of
+each other's way — nothing else can, because there is no moment at which the
+field belongs to one of them. Every other field kind here is the opposite by
+construction. B44 gives the (record × field) lock to whoever arrives first
+and refuses the second editor with a named chip, so by the time a colleague's
+caret could be drawn inside a text input, that input is already read-only for
+the person who would see it. Character-resolution detail about a control you
+cannot enter is precision with no decision hanging off it.
+
+What *was* missing is the plainer half of the same question. The stack (B46,
+B50) answers **who is on this record**; B44's 🔒 chips answer **which fields
+are held** — and on a twenty-field form those two answers sit at opposite
+ends of a scroll. You could see two colleagues at the top of a record and
+still have to travel the whole form to learn whether either of them was
+typing. Both facts were already on the screen; neither was next to the other.
+
+**So the locks now read back as the stack's own labels.** Hovering names
+everybody with what they are doing — "Ana (in Notes)", "Bob (reading)" —
+and each avatar whose owner holds a field wears a small amber dot. The dot
+carries no label of its own: the field name is in the title the stack
+already has, and a second tooltip nested in the first would win the pointer
+and say less. It exists because reading and typing are different risks and a
+phone has no hover to give.
+
+Three details worth keeping:
+
+**Reading has to read as reading.** The label for somebody holding nothing is
+not an absence — everyone in the list gets a phrase, because "Ana, Bob —
+Notes" would suggest Ana was in Notes too. This is also the assertion that
+guards B49: when every mounted Input focused itself, merely opening a record
+claimed its last field, and under this feature that bug would have printed
+"in <field>" against a person who had typed nothing. The e2e asserts the
+reading label *before* anybody focuses anything, so the regression would
+fail a test rather than quietly mislead a colleague.
+
+**One person can honestly hold two fields.** A lock outlives its holder's
+blur by up to its 30s TTL — that expiry is what frees a field when a tab dies
+mid-edit — so the map can see the same holder twice. `presenceActivity`
+resolves it by naming the first field in **form order**, which is both what a
+reader scanning the form would find first and, unlike "whichever key the
+object enumerated first", the same answer on every render.
+
+**It costs a request for readers, deliberately.** The lock query lives in
+`EntryDetail` rather than in the form panel, so a record that is merely open
+runs one GET plus the hook's 25s poll; the panel shares the same
+`["locks", …]` cache the moment somebody clicks Edit, and the members lookup
+is already being made by the stack underneath. Paying it for a reader is the
+whole point — the person who most needs to know a colleague is mid-edit is
+the one who has not started typing yet.
+
+## B53 — The screens fit on a phone ✅ shipped (2026-08-14)
+
+A fourth walk, on a 390-wide phone with touch, over both halves of the
+product: the maker's workspace list, app, records table, schema panel,
+settings and account; then the landing page, the templates catalogue, the
+public create form, a shared view, an open app and a portal. This one had a
+machine-checkable question to ask — does `documentElement.scrollWidth` exceed
+`clientWidth`? — so it found things an eye scrolling a screenshot would not.
+
+A page that scrolls sideways is the layout bug nobody reports and everybody
+feels: the content sits in a 390px column with dead space beside it, and
+whatever was at the right-hand end of a row is off-screen until you think to
+swipe. **The records table screen scrolled 463px sideways**, which put "New
+entry" — the button that screen exists for — past the edge, and made the
+schema panel open into the dead space rather than over the content.
+
+Three causes, all the same shape: a flex row that could not shrink.
+
+1. **The records toolbar** (`EntriesTable`) laid search, its button, the code
+   lookup, grouping, the column menu and the page size in one unwrapping row,
+   about 850px of it, with a fixed-width search input. It wraps now, and the
+   input shrinks to fill what is left.
+2. **The breadcrumb trail** put workspace, app and table names in one
+   unwrapping row. Three real names exceed a phone as soon as any of them is
+   more than a word.
+3. **The app header's title block** had `flex-wrap` on the row but no
+   `min-w-0` on the child, so the name could not shrink and pushed instead of
+   wrapping — the classic flex-item floor.
+
+And on every public page, **the marketing header** (wordmark · Templates ·
+Marketplace · Sign in) came to 418px, so `/welcome`, `/templates`,
+`/marketplace` and the template demo pages each scrolled 28px sideways.
+
+The data table itself still scrolls horizontally, inside its own box, and
+`mobile-fit.spec.ts` asserts that it does — the cheap way to make a page fit
+is to squash the table, which helps nobody. The guard checks the document,
+names the innermost visibly-overflowing element when it fails (an element
+with its own scroller is containing its content and does not count), and
+separately asserts that the new-entry button is within the viewport.
+
+This is M43 item 8 (UI fidelity) in the places it mattered most, not the whole
+of it: the global nav drawer (item 7) is still open by its own terms.
+
+## B51 — The invitation link, before you have an account ✅ shipped (2026-08-14)
+
+The visitor sweep's first recorded-not-fixed item, closed. (If the sweep's
+"Recorded, not fixed" list below still names this one, this section is the
+answer to it — they were written against the same walk, a day apart.)
+
+**What it was.** `/invite/:token` sat behind the shell's session guard, so a
+signed-out invitee was shown the platform's ordinary sign-in card: no
+workspace name, no role, no mention that an invitation existed at all. That
+is not an edge case — it is what a *new* colleague's first click always looks
+like, and signing up from that card left them somewhere else entirely with
+the link, from their point of view, spent.
+
+**Why it had not been fixed.** The only reader was `GET /invitations/:token`
+behind `requireUser`, so the page genuinely could not say anything before
+there was a session. The fix is therefore a disclosure decision rather than a
+layout change: `GET /public/invitation/:token` answers the workspace name and
+the role to whoever holds the token — the same posture as every share in
+`routes/public.ts`, and the token arrived in an email addressed to them. It
+reveals strictly less than the invitation email already did.
+
+**The refusals are kept apart**, because they want different advice: already
+used means "sign in, you are in"; expired or declined means "ask for another".
+Only "not found" is silent about detail, and it has to be — a guessed token
+must learn nothing about whether it was close. `modules/invitations.ts` holds
+that as a pure function over a row and a clock (`invitationState`), unit
+tested, with a thin caller doing the query; both the public route and the page
+speak the same four outcomes.
+
+**The page is the shape `ClaimPage` already had**: what is on offer first,
+then the account it needs, on one screen. B38 got that right because its whole
+audience is people without an account — and this page has exactly the same
+audience, which is what made the omission easy to miss. Signed in, nothing
+changes: the page keeps the app chrome and shows Accept.
+
+## B50 — Presence on the record screen ✅ shipped (2026-08-13)
+
+B46 left this as the one piece of #12 P2 that was *described* rather than
+built: "the store and the hook already take an `entryId`; only the placement
+is unbuilt". It was true — the record place, its access check, its unit test
+and the avatar stack all shipped with B46, and nothing in the web app ever
+passed an `entryId`. So this is 20 lines in `EntryDetail`, not a subsystem.
+
+**A record is its own place**, not a corner of its table's. The store keys it
+`<typeId>:<entryId>` for exactly that reason, and the distinction is the
+point: ten colleagues browsing a table is ordinary, two people opening the
+same record is the thing worth knowing. The e2e proves the two places are
+distinct by putting the colleague on the *other* record of the *same* table
+and asserting the stack stays empty — after waiting for the store to confirm
+they have arrived somewhere, because "nobody here yet" and "here but
+elsewhere" look identical from the owner's screen otherwise.
+
+Both surfaces get it for free: `EntryPage` and `EntryPopup` are thin shells
+around `EntryDetail`. It joins whether reading or editing — B44's chip only
+speaks once two people are in the same field, and **B49** removed the
+accidental claim that used to make a mere reader look like an editor, so
+without this a reader was invisible to everybody.
+
+**Where it renders** is the one judgement here. Normally it leads the record's
+button row, the same order the table toolbar uses — people first, then the
+things to do to the record. B15's `noTitleMenu` takes that whole row away,
+and rather than losing presence with it, the stack then gets a row of its own
+— but only when somebody is actually there. A maker who asked for a
+chromeless record still gets one every time they are alone, which is nearly
+always; a colleague arriving is the one fact worth a row appearing for.
+
+An unrelated flake in `presence-stack.spec.ts` was fixed in passing: the
+assertion that the visible stack has an avatar in it ran on the default 5s
+while everything around it allowed 35s, so a heartbeat lost to the dev
+proxy — which expires a viewer after 45s until the next one lands — read as
+a failure. Seen once, passing 3/3 on re-run, now on the same patience as its
+neighbours.
+
+## B45 — Realtime fan-out: the bus across instances ✅ shipped (2026-08-11)
+
+The event bus was in-process while the lock stores have spoken Redis since
+day one — a quietly broken middle state on any deployment running two
+instances: locks shared, the events announcing them not. A field lock taken
+through instance A was real on instance B and invisible to it until the
+25-second safety poll; everything B44 built (chips, live reconciliation)
+would lag exactly when a deployment is busy enough to need a second
+instance.
+
+**The bridge** (`modules/eventFanout.ts`) is one Redis pub/sub channel.
+Every locally-published event is forwarded stamped with the instance's id;
+a received message from another instance dispatches to local sockets only
+and is never re-forwarded (the channel is flat — re-forwarding would echo
+forever). Messages that are malformed or from a different protocol version
+are dropped, not crashed on: a rolling deploy briefly runs two versions
+against one channel. The failure posture is the lock stores': log and
+carry on — events are invalidation hints, and a Redis outage degrades
+remote clients to the polls they already have rather than taking a request
+down. Without `REDIS_URL` nothing changes; the bus stays purely in-process.
+
+**Proved with two real instances**: the e2e suite now boots a real
+`redis-server` beside the OIDC and S3 doubles, both API instances get
+`REDIS_URL` (so the whole suite exercises the Redis lock paths it never
+did before), and `realtime-fanout.spec.ts` takes a field lock through the
+:3002 instance and watches it surface as B44's 🔒 chip in a browser whose
+websocket is on :3001 — with assertion timeouts well under the safety
+poll, so the push is what passed, not the poll.
+
+**Correction (2026-08-13).** This section used to record a "real subtlety"
+here: that the colleague's form autofocuses its first field, correctly
+claiming that field's lock for them, so the spec locks the second field.
+Both halves were wrong, and the wrong explanation cost this spec a month of
+intermittent red. The form autofocused *every* field, the last one mounted
+won, and that was a bug rather than correct behaviour — the field it left
+locked was Beta, the one the spec claims. See B49.
+
+Presence queries (`onlineUserIds`, `isConnected`) still read local sockets
+only — cross-instance presence aggregation belongs to #12 P2's avatar
+work, not to event delivery.
+
+## B44 — Co-editing depth P1: merge and cell claims ✅ shipped (2026-08-11)
+
+Backlog #12 asked for "cell-level presence and merge instead of whole-record
+soft locks". Reading the code first found most of the substrate already
+built — (record × field) locks with TTL and Redis, a bus scope carrying
+`entryId`/`fieldId`/`holderId`, per-cell Yjs rooms for richtext — and three
+real holes, which are what this ships:
+
+**The merge.** Every editor (the standalone form, the table's row editor,
+the accordion) used to save the WHOLE data object, so two people editing
+different fields of one record silently lost the earlier save: the later
+form carried a stale snapshot of the other person's field. Each editor now
+tracks which fields ITS session touched and saves only that subset — the
+server has always merged per field (`{...stored, ...patch}`) — so disjoint
+edits compose. A cleared field travels as an explicit null, which is what
+deletes through a merge (and quietly fixes clearing, which an absent key
+never did). Same-field conflicts stay the locks' job: a merge that guessed
+between two values for one field would be a confidently wrong answer.
+
+**Live reconciliation.** An open form was a snapshot of the moment it
+opened — a peer's save was invisible until close. The refetch that the
+realtime `entries` event already triggers now folds into the open draft:
+every field this session has NOT touched takes the incoming value; touched
+fields keep the local draft; richtext is skipped (its truth is the shared
+Yjs doc, and a fetched snapshot must not fight the CRDT).
+
+**Cell claims for inline editing.** PR C's click-to-edit cells had no lock
+integration at all — two people could inline-edit one cell blind. A cell
+now takes the (record × field) lock at the click — the moment that matters,
+rather than keeping standing lock queries alive for a table of rows nobody
+is editing — renews while the editor is open, releases on commit and cancel
+alike, and a refusal shows a transient `🔒 name` chip instead of an editor.
+Locks stay advisory: if the lock service itself fails, editing degrades to
+the pre-lock behaviour rather than becoming impossible.
+
+**Lock lifetime follows the draft, not the focus** (review finding on this
+feature's first cut, and the correction that makes the locks mean
+something). Legacy released a field's lock at blur because blur WAS commit
+— a released lock always meant "the stored value is current". A draft
+form's blur is not a commit: the first cut released at blur while the edit
+sat pending invisibly, so another screen could say "free" about a field
+that was about to change. A TOUCHED field now keeps its claim (renewed on
+the same 20s cadence) until the editor unmounts — and Save commits before
+the editor closes, so the release always follows the write: other screens
+see locked-while-pending → refreshed → unlocked, which is legacy's
+ordering reproduced over the draft model.
+
+Proved in `realtime-merge.spec.ts` with two real browsers: A and B edit
+different fields of one record, B saves, B's value appears inside A's
+still-open form, A saves, both values survive — the exact sequence that
+lost data before; the same-cell refusal with the named chip, while a
+different row edits freely; and the lock-lifetime sequence above,
+including the untouched field staying free. Deliberately not yet:
+presence beyond the editing claim (avatar stacks on views), multi-node
+bus fan-out (the event bus is in-process; the lock stores already speak
+Redis), and inline cells release on commit rather than on PATCH
+acknowledgement — a ~100ms advisory window the per-field server merge
+makes harmless.
+
+## Docs sweep — the numbers, not the prose (2026-08-16)
+
+A pass over every doc against the source, prompted by finding a stale gap
+list in this file that nearly had two shipped features rebuilt.
+
+**What was wrong: only counts.** Six of them, across six files —
+
+| Claim | Said | Actually |
+| --- | --- | --- |
+| plugins | 53 | 54 |
+| view kinds | 23 | 24 |
+| graph types | 10 | 13 |
+| capabilities | 18 | 28 |
+| formula functions | 279 | 286 |
+
+The last is the telling one: `FORMULA-FUNCTIONS.md` opened by saying 279 and
+closed by saying 286, in the file whose entire subject is that list. Nobody
+recounts 286 names while reading, which is exactly why the number rots — and
+why it now has a test rather than a proofreader. `apps/web/src/docs.test.ts`
+reads the registries and fails on any current-state doc whose numbers
+disagree, the same shape as `config.test.ts` for `.env.example`.
+
+**What was right, and is worth knowing:**
+
+- **352 file citations, none broken.** Every `path/to/file.ts` the docs name
+  exists — the failure mode CLAUDE.md warns about (a B15 citation naming a
+  file that never existed) is not a live problem.
+- **25 internal doc links, none broken.**
+- **This file's index is complete**: every `## M…`/`## B…` section has a row
+  in "At a glance". The file is long, but it is not unnavigable, and the
+  instinct to reorganise it was wrong — the sections are the reasoning, and
+  moving them would cost history to buy tidiness.
+
+Scanning is limited to docs that describe the platform *now*. `PARITY-AUDIT.md`
+is dated and superseded; `DESIGN-*.md` quote measurements from the analysis
+that produced them; the milestone sections here record what was true when each
+shipped. Updating those numbers would falsify a record rather than fix a fact.
+
+## Plan entitlements — the enforcement half, in the open repo (2026-08-16)
+
+COMMERCIAL.md §4 listed "plan entitlements (which features, which limits,
+which model)" as owed by the pro repo. That turned out to be the wrong half to
+move: **the routes that must refuse are here**, and a layer that cannot see
+them cannot gate them. A commercial build that re-implemented the entry quota
+in order to price it would be a second copy of the rule, which is how two
+copies of a rule always end.
+
+So the split moved. The open repo enforces; the commercial repo says who is
+entitled to what.
+
+**The mechanism is the one that already worked, generalised.** The platform
+had exactly one plan-aware decision — the AI tier asks whether
+`settings.plan` is on the `AI_PAID_PLANS` list — so a plan could make AI
+cheaper and could not make a workspace bigger, which is not the shape any
+subscription has. `PLAN_LIMITS` is that same lookup applied to entries, apps
+and storage. `settings.plan` stays what it was: a string this repo does not
+interpret beyond looking it up.
+
+**Resolution order, most specific first**, and the middle one is new:
+
+1. the per-workspace override (`settings.quotaEntries` and friends);
+2. the plan's entitlement — `PLAN_LIMITS`, or a provider the commercial build
+   registers for anything dynamic (credits, overage, an expiring trial);
+3. the deployment default.
+
+The override outranking the plan is deliberate: support raised somebody's
+ceiling for a reason, and a plan change must not undo it silently at three in
+the morning. A deployment configuring none of this behaves exactly as before —
+step 2 is simply empty.
+
+Two decisions worth keeping:
+
+- **A malformed `PLAN_LIMITS` grants nothing**, rather than partially parsing.
+  The failure has to go this way round; a parse error that accidentally
+  granted something is the one that must be impossible.
+- **A provider that throws does not fail open.** A billing lookup falling over
+  must not take the platform down with it, and must not hand out a plan
+  either — the answer is the one an un-billed deployment gets.
+
+Settings cache for 30 s, so an upgrade takes up to half a minute to bite. That
+is the right trade for a limit being *raised*; a build needing it instant has
+its provider consulted first, from its own fresher state.
+
+While writing this up, §4's "not built" list turned out to contradict §3.1 in
+the same document: it still owed the soft-landing fallback model, which §3.1
+records as **built**. Removed.
+
+Still not here, and still deliberate: credit balances and a ledger, checkout,
+invoices, tax, dunning. A self-hoster needs the meter, not the till.
+
+## Pre-launch fresh-eyes sweep ✅ first pass (2026-08-13)
+
+Walking the product as somebody meeting it, rather than as somebody who
+built it: a new account, a new workspace, a new app, an empty table, and the
+operator's settings page. The two findings below were both on the first two
+screens a new account ever sees — which is where a dead end costs the most
+and where the people working on the code look the least.
+
+**A table with no fields was a dead end.** It read "Add a field above to
+start entering data", and the only thing above that adds a field is an
+unlabelled 🛠 at the far right of the toolbar with its meaning in a `title`
+attribute. The instruction was true and unfollowable. The empty state now
+carries the affordance itself, and says something different when the reader
+has no schema access — because "add a field" is not advice you can act on
+without the right to.
+
+**A brand-new account was shown an empty bordered box** where its workspaces
+would go: a rule across the page framing nothing, directly under the welcome
+card. The list earns its border once it has a row.
+
+Both are pinned by `onboarding.spec.ts` rather than left to be re-found.
+
+**Recorded, not fixed** — each is a real observation, and none is a small
+edit, so they are written down rather than half-done:
+
+- *Workspace settings is a wall.* Eleven panels, all expanded, in an order
+  that puts Plugins and SCIM — both rare and advanced — above Members, which
+  is what an admin almost always came for. Custom roles is the largest thing
+  on the page and renders its full 25-checkbox capability grid even when the
+  workspace has no custom roles. The page wants sections that open on
+  demand, and an order led by frequency of use. **Fixed (2026-08-13)** —
+  see the second pass below.
+- *The data surface is not translated.* The shell around it is: twelve
+  locales, enforced by `i18n.test.ts`. But `EntriesTable` and `SchemaPanel`
+  — the two screens a maker actually lives in — are hardcoded English. A
+  Welsh or Finnish user gets a translated frame around an English product,
+  which is arguably worse than a consistently English one because it implies
+  a completeness that is not there. **Fixed by B48 (2026-08-13):** P1 took
+  `EntriesArea` and `EntriesTable`, P2 took `SchemaPanel` including its
+  HelpTip prose. No maker screen is English-only now.
+- *An empty table leads with Ask AI.* On a table with no fields and no
+  records, the most prominent element is a bordered panel inviting a
+  question about records that do not exist. The prominence should follow
+  what there is to do. **Fixed (2026-08-13)** — see below.
+
+### Second pass ✅ (2026-08-13)
+
+Both of the above, now that B48 P1 had been through the same screens.
+
+**Settings sections open on demand.** `components/SettingsSection.tsx` is one
+collapsible section — the `▾`/`▸` button pattern `WhoIsWorkingPanel` already
+used, rather than a second idiom — and all eleven panels render through it.
+Children mount only while open, so the collapsed page is genuinely small
+rather than merely looking it; each panel still runs its own queries from its
+own top level, above that boundary, so collapsing does not make the page
+fetch less and the comment in the component says so rather than implying
+otherwise.
+
+Two are open on arrival: **General** and **Members**, the latter being what an
+admin almost always came for and previously the *last* thing on the page.
+**Join requests** is open too and now leads — it is rendered only when
+somebody is actually waiting, and a person waiting is not something to make an
+admin go looking for behind a heading. Everything else is closed, ordered by
+how often it is the reason for the visit rather than by the order the features
+were built: Roles, Backups, AI, Credentials, Plugins, SCIM, Research, then the
+danger zone.
+
+**The capability grid is behind a button.** `RolesPanel`'s create form — 25
+checkboxes plus the scoped-grants editor — used to render on arrival in every
+workspace, including the overwhelming majority with no custom role at all. It
+is now a `＋ New role` button; one click, and it is a click somebody wanting a
+role will make.
+
+**Ask AI stays away from an empty table.** `AskAiPanel` returns null when the
+table has no fields: a table that cannot hold a record has nothing to ask
+about, and the panel was the most prominent element on the first screen every
+new table shows. It returns the moment there is a field — asserted separately,
+so the spec is a statement about emptiness rather than about the feature.
+
+The e2e helper `openSettingsSection` is deliberately *not* idempotent: clicking
+a heading twice closes it, and a spec that opened the wrong thing should fail
+rather than quietly toggle.
+
+### Third pass — the surfaces a *visitor* sees ✅ (2026-08-14)
+
+The first two passes walked the product as a new maker. This one walks it as
+somebody who has never heard of the platform and is holding a link somebody
+else sent them: the app portal, a shared view, a published page, a public
+create form, an open app, the legal pages — and, deliberately, each of those
+links **after it has stopped working**. Sixteen stops, screenshotted from a
+browser with no session at all, plus the console errors each one raised.
+
+Most of it held up. The three findings below did not, and two of them are on
+the M48 portal, which is the surface an app's *customers* meet.
+
+**The portal's front door did not say whose it was.** A card with "Create
+account / Log in", three inputs and a button, floating on white — no app
+name, no heading, no h1 or h2 on the page at all. The platform's own sign-in
+card has named itself from the start ("Simitless · Sign in to your account");
+this one, the one strangers actually meet, named nothing. The page had the
+app's name available only *after* sign-in, from the authenticated `portal/me`.
+
+**And it offered a door that half of all apps keep shut.** Sign-up is
+per-app (`config.portalSignup`), the server refuses it outright otherwise —
+and "Create account" was not only offered regardless, it was the tab open by
+default. On an invite-only portal the front door's first action was one the
+server would refuse.
+
+Both come from the same gap: nothing public told the page which app it
+belonged to. `GET /portal/:ws/:app/signup-mode` answered deployment-wide
+flags only, so it became `…/meta` and now also carries the app's name, brand
+colour and whether it accepts sign-ups. That is per-app data on a public
+endpoint, so it is answered **only for an app that actually has a portal** —
+sign-up enabled, or at least one table exposed. An app with neither now says
+"This portal is not available" instead of asking a stranger to make an
+account for something that does not exist, and tells whoever guessed the id
+nothing else. A portal taken down and an id that was never real read
+identically, on purpose.
+
+**A dead public link printed the server's error string.** Four readers end
+the same way when a token is revoked, mistyped or never existed. The create
+form said a sentence, centred. The shared view and the published page printed
+`share not found` — lower case, red, top-left corner of an otherwise blank
+page, no page around it and nowhere to go. That is an implementation detail
+on a customer's screen, and it reads as a broken product rather than as a
+link somebody took down. `components/PublicNotice.tsx` is the one voice all
+four now share, saying what happened and what might have caused it without
+distinguishing revoked from mistyped — the same fact to the reader, and not a
+question a guessed address should have answered.
+
+**Recorded, not fixed.** Both are real, neither is a small edit:
+
+- *A signed-out invitee is not told there is an invitation.* `/invite/:token`
+  is not in the shell's public list, so somebody clicking an emailed invite
+  without a session gets the ordinary platform sign-in card with no mention
+  of the invitation, the workspace, or the role. It is the most common
+  invitation journey there is — a new colleague, invited by email — and the
+  page says nothing about why they are there. Fixing it needs a public
+  `invitations/:token` read (the current one is behind `requireUser`), which
+  is a disclosure decision rather than a layout change. **Fixed by B51
+  (2026-08-14).**
+- *The public surfaces are English-only.* The portal, the share reader, the
+  create form and the notices above are hardcoded English while the maker's
+  screens went through twelve locales in B48. The people on these pages are
+  the ones least likely to share the maker's language. **Fixed by B52
+  (2026-08-14).** Both recorded items are now closed.
+
+## B52 — The visitor surfaces, in the visitor's language ✅ shipped (2026-08-14)
+
+The visitor sweep's second recorded item, and the last of the two. B48 took
+the *maker's* screens through the twelve dictionaries — `EntriesArea`,
+`EntriesTable`, then `SchemaPanel` — and stopped at the app's own doors. What
+was left in English was every page a **stranger** sees: the app portal, a
+shared view, a published page, the public create form, an open app and its
+auto-composed terms, and the invitation link.
+
+Those are the pages least likely to share the maker's language. A maker in
+Cardiff building for Welsh speakers had a translated schema editor and an
+English form for the people filling it in, which is the wrong way round.
+
+**94 keys × 12 locales**, under six prefixes named for the surface —
+`portal.`, `share.`, `createLink.`, `invite.`, `openApp.`, `legal.` — all
+through `/i18n-key`, so `i18n.test.ts`'s parity, placeholder and non-empty
+assertions hold. Every English value is byte-identical to what was there
+before, which is what lets the existing e2e assertions stand unchanged as
+proof that nothing moved.
+
+**The language was already resolving correctly**: `detectLanguage()` reads
+`navigator.languages` with an explicit choice in `localStorage` winning, so a
+signed-out visitor has always had a language — there was simply nothing
+translated for it to select. `public-locale.spec.ts` drives it the way a
+visitor does, with a browser context in `fr-FR` and one in `cy` and no session
+anywhere, and asserts that the maker's own words (table names, records) stay
+the maker's while the chrome around them changes.
+
+Two sentences kept their fragments deliberately, and say why in the code: the
+legal page's "composed from what *AppName* declares" wraps a link that has to
+BE the app's name, and the invite page's role sentence went the other way —
+it was assembled around a `<strong>` and is now one key with a `{role}`
+placeholder, because half these languages put the role somewhere else in the
+sentence. That is B48's lesson applied rather than re-learnt.
+
+## B6 P3 — SAML sign-in ✅ shipped (2026-08-13)
+
+P2 left this out and said why: everything here turns bytes an
+unauthenticated caller posted into a session, so a mistake is an
+authentication bypass rather than a bug, and that deserved its own change.
+This is that change.
+
+Three endpoints, matching what an IdP administrator expects — `saml/metadata`
+to import, `saml/login` to leave with, `saml/acs` to come back to. It is a
+**Better Auth plugin** rather than Fastify routes beside one, specifically so
+the session at the end is minted by the same `internalAdapter.createSession`
+and `setSessionCookie` the magic-link plugin uses; hand-rolling a session
+cookie next to a framework that owns them is how the two drift apart.
+
+What the ACS checks, and why each one is load-bearing:
+
+| Check | Without it |
+| --- | --- |
+| Signature, against the configured certificate | the endpoint signs in anybody who can POST |
+| Issuer, against the configured IdP | a valid assertion from *another* IdP is accepted |
+| Audience | an assertion minted for another service provider works here |
+| NotBefore / NotOnOrAfter | an old assertion never stops working |
+| Assertion id spent once (`saml_assertions`) | a captured assertion is a reusable password |
+| An actual email address | a transient NameID becomes a new account per sign-in |
+
+The replay check is a primary key, not a select-then-insert: two requests
+racing the same assertion both attempt the insert and exactly one wins, which
+is the only shape that holds across instances.
+
+**Proved, not asserted.** `saml-idp.mjs` mints an RSA key at startup and
+signs for real, so the platform does genuine XML-DSIG verification against a
+certificate it was configured with. The spec signs in, then re-posts the same
+signed bytes (`/replay`) and watches the second one refused, then edits one
+address inside a genuine assertion and watches that refused too. The key is
+fetched out of the IdP by the API server's own command line rather than
+committed — a signing key in a repository is a signing key somebody
+eventually uses somewhere real.
+
+Four things cost real time and are worth writing down:
+
+- **samlify's types drag in the DOM.** Its declarations reach
+  `@xmldom/xmldom` and `xpath`, which open with
+  `/// <reference lib="dom" />` — not scoped to those packages, so the whole
+  DOM library lands in the *server's* program: `window` and `document` start
+  typechecking in Node code, and `BodyInit` changes meaning under every
+  `fetch` in the codebase. Two unrelated storage modules stopped compiling
+  the moment the dependency was added, which is how it was noticed.
+  `auth/samlifyModule.ts` never writes `from "samlify"`, so TypeScript never
+  resolves the package; the interface is a hand-written subset instead.
+- **A `paths` mapping is not the fix**, though it silences it. `tsx` honours
+  `paths` at RUNTIME too, so the server loaded the `.d.ts` as the module and
+  got an empty object — a boot failure that reads like a broken package.
+- **The XSD validator must be the WASM one.** samlify's usual
+  `@authenio/samlify-xsd-schema-validator` shells out to a Java class it
+  compiles at install; pnpm skips build scripts by default, so it installs
+  "fine" and then rejects every assertion with `ClassNotFoundException` —
+  an error indistinguishable from malformed XML. `samlify-node-xmllint`
+  needs no JVM, which also keeps a JRE out of the server image.
+- **Fastify answered the ACS with 415.** The SAML POST binding is
+  `application/x-www-form-urlencoded` and nothing had registered a parser, so
+  every real assertion bounced before any handler ran — the identical bug
+  B6 P2 hit with `application/scim+json`, and invisible the same way. The
+  parser is scoped to the auth routes, and the bridge now re-labels the body
+  it re-encodes, because a form forwarded as JSON-stringified content with
+  its original content type reaches Better Auth as a document with every
+  field missing.
+
+**Still out:** IdP-initiated logout (SLO), encrypted assertions, and
+per-workspace IdPs. The first two are additions to this shape rather than
+changes to it; the third is the multi-tenant surface B6 P1 already deferred.
+
+## B48 — Translating the data surface ✅ P1 shipped (2026-08-13)
+
+The sweep above found the shell translated into twelve locales and the two
+screens a maker actually lives in hardcoded English. P1 closes the larger
+half: **`EntriesArea` and `EntriesTable`** — the toolbar, the perspective
+menu, the filter and data-quality chips, the column menu, the Columns and
+grouping dropdowns, paging, the row actions, the empty states and the inline
+editor — **92 new keys across 12 locales**, all through `/i18n-key` so
+`i18n.test.ts`'s parity, placeholder and non-empty assertions hold.
+
+Three things were decided rather than mechanically converted:
+
+- **Sentences, not fragments.** The stats line used to be assembled from
+  `"Describing the "` + a count + `"record"` + `"s"` + an optional tail. That
+  is correct in English and nowhere else — the count sits in a different
+  place in several of these locales, and a concatenation cannot follow it. It
+  is now three complete sentences (`statsDescribingOne` /
+  `…Many` / `…Partial`) chosen by the same condition. The
+  select-all-matching banner got the same treatment.
+- **Where a hook cannot reach.** `META_COLUMNS` is built once at module
+  scope, so it can no more call `t` than it could call `useFormatDate` — the
+  existing code already passes the formatter in as an argument for exactly
+  this reason. The column now carries a `labelKey`, and the word is chosen
+  where the header is drawn. `TranslationKey` is re-exported from `../i18n`
+  to make that expressible.
+- **English stays byte-identical.** Twelve e2e specs locate controls by their
+  English title or label (`getByTitle("Display as")`,
+  `getByText("Describing the 2 selected records.")`). Every `en` value
+  reproduces the string it replaced exactly, so the suite proves the
+  translation did not move anything — 445/445 on a fresh database, no spec
+  edits.
+
+**Deliberately not in P1:** `SchemaPanel`. Its 33 controls are the same kind
+of work, but its HelpTip prose blocks are not — they are paragraphs of
+explanation, and translating them badly is worse than leaving them in a
+language the reader can at least recognise as untranslated. That is P2 below,
+and it wanted more care per string than a control label does.
+
+## B48 P2 — the schema editor, in twelve languages ✅ shipped (2026-08-13)
+
+The other half, and the half P1 said it was leaving: `SchemaPanel` — the
+screen where a maker designs their data. **131 keys across 12 locales**, and
+with it the last English-only surface a maker meets is gone.
+
+The controls were the easy part. The **18 HelpTip prose blocks** are what P1
+deferred, and they are the reason this is a separate change: they are
+paragraphs, not labels, and several of them are the only explanation a maker
+ever gets of a mechanic that would otherwise be guessed at — what a helper
+field does to exports, what closing a period settles, why a floor on child
+records can only be enforced on the way down. A bad translation of those is
+worse than an untranslated one, because it reads as an answer.
+
+Three shapes needed more than a key:
+
+- **Prose with markup inside it.** The helper-field tip carries a
+  `<strong>Not a privacy setting</strong>` in the middle of a sentence, and
+  the portal-rules hint threads `<code>` and `<em>` through one. Both are
+  split into fragments the JSX re-assembles, rather than flattened — the
+  emphasis is the point in each case.
+- **The cron example.** `0 * * * *` was a `<code>` element inside the
+  sentence; it is now a `{example}` placeholder, so a translator moves the
+  clause without touching the expression.
+- **The stranded-records warning** was assembled from a count, a `+`, an
+  English plural `s` and a sample value. One key with three placeholders now,
+  in the same "(s)" style the rest of the dictionary uses.
+
+One comment came out with the strings. It read *"Untranslated, like every
+other label in this panel — the schema editor is English throughout, and one
+translated string beside eleven English ones reads as a bug rather than as
+progress."* That was true when it was written and is the argument for doing
+the whole screen at once; leaving it in place beside 131 translated strings
+would have made it the wrong kind of monument.
+
+`ConnectorConfigInput` deliberately keeps no `t`: every label it draws comes
+from a connector plugin's own config schema, which is the plugin author's
+text and not ours to translate.
+
+## B6 P2 — SCIM: the directory decides who is a member ✅ shipped (2026-08-13)
+
+P1 answered "how does somebody sign in through our IdP". This answers the
+other half of running a directory, and it is the half with teeth: **who has
+stopped being a member.** Sign-in already fails the moment an account is
+disabled upstream, but the workspace membership does not notice — the person
+stays in the members list, in every colleague picker, and in everyone's
+mental model of who is on the team, until an admin remembers to remove them.
+An offboarding that depends on somebody remembering is the one that gets
+missed.
+
+`POST /api/scim/v2/Users` provisions, `PATCH …/Users/:id` with `active:
+false` deprovisions, and `GET …/Users?filter=userName eq "…"` answers the
+existence question every IdP asks first. `/ServiceProviderConfig` and
+`/ResourceTypes` are there because a client will not sync until it has read
+them.
+
+**Three decisions worth the words:**
+
+**A SCIM token is not an `api_tokens` row.** A personal token carries a
+person's whole authority; a directory needs to add and remove members and
+nothing else. It also cascades on the owner's account — so provisioning
+would die on the day that person left, which is exactly the day an IdP is
+most likely to be deprovisioning people. Its own table, its own tiny grant.
+
+**Deprovisioning removes the membership and never the account.** An account
+belongs to several workspaces and authors records, comments and history in
+each. Deleting it because one directory stopped listing somebody would
+destroy authorship in workspaces that directory has no relationship with.
+Ending the membership is the complete answer to "no longer with us" as far
+as one workspace is concerned — the same thing an admin clicking Remove
+does. Re-provisioning the same address lands back in the *same* account, and
+the e2e asserts that rather than assuming it.
+
+**Users, not Groups.** Group push would have to mean something here, and the
+only honest meaning is "a group maps to a workspace role", which needs an
+admin UI to declare the mapping before the endpoint can do anything but
+guess. A `/Groups` endpoint that accepted pushes and silently dropped them
+would be *worse* than its absence, because the IdP would report success.
+Both Entra and Okta support a users-only configuration, so this is a smaller
+feature rather than a broken one.
+
+Two bugs the tests caught that would otherwise have shipped silent: Entra
+sends `active` as the **string** `"False"`, and a strict boolean read makes
+deprovisioning quietly do nothing; and Fastify has no parser for
+`application/scim+json`, so every real create and patch was a 415 before any
+of this code ran. Both are pinned now, the first by a unit test and the
+second by the e2e.
+
+**SAML is not in this** — deliberately, and with the groundwork done rather
+than hand-waved. It was probed properly first: `samlify` plus a WASM schema
+validator installs cleanly here, and a signed assertion round-trips and
+verifies (IdP signs → SP validates → `nameID` extracted), so the feasibility
+question is answered and the e2e double is a known quantity. What is left is
+the part where being wrong is an authentication bypass rather than a bug:
+turning a verified assertion into a session. That deserves its own focused
+change. It is also the narrower gap — P1's OIDC already covers Keycloak,
+Entra, Okta, Authelia and Google, so SAML's remaining audience is the
+ADFS/Shibboleth-era deployments, while nothing at all covered provisioning
+before today.
+
+## B6 — Self-host SSO: sign in with your own IdP ✅ shipped P1 (2026-08-11)
+
+The enterprise self-host ask, verbatim: "our people sign in with our IdP".
+One OIDC provider per deployment, because that is what a self-hosted
+instance IS — one organisation's install with one directory behind it.
+Multi-tenant SSO (per-workspace IdPs, domain claims, SCIM provisioning) is
+a different product surface and deliberately not this; SAML likewise later.
+
+**Configuration is four variables** (`OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+`OIDC_CLIENT_SECRET`, plus a cosmetic `OIDC_NAME`/`OIDC_SCOPES`) — all a
+Keycloak/Entra/Okta admin has to hand over, with discovery doing the
+endpoint work. `auth/oidcProvider.ts` follows `socialProviders.ts`
+deliberately: a pure function of the environment, complete-or-absent, so a
+half-configured provider never draws a button that leads to an error page
+nobody reading it can fix. Better Auth's `genericOAuth` mounts only when
+configured; `/api/meta/auth` advertises `{sso: {name}}` (a deployment-wide
+capability the sign-in page needs before any session exists, same posture
+as the portal's signup-mode) and the AuthForm draws "Continue with
+{name}" from it.
+
+**The IdP is a trusted email authority for account linking** — a stronger
+claim than the social providers' and the point of the purchase: for
+enterprise SSO, the directory being the authority on who someone is IS the
+feature. A directory user signing in twice, from different browsers, lands
+on one account.
+
+**Proved, not inspected**: `oidc-idp.mjs` is a minimal IdP double on a
+fixed port (discovery, authorize, token, RS256-signed id_token with a real
+JWKS, userinfo), booted by the Playwright config like the S3 double, so
+`sso-oidc.spec.ts` walks the real authorization-code exchange in a real
+browser — button → IdP → callback → session — and then proves the
+same-account property on a second sign-in. The double's header says
+honestly what it does not prove (it is not a conformance harness; it
+verifies nothing the platform sends — the flow is what is under test).
+
+## B43 — generateSeries: schedules that add up ✅ shipped (2026-08-11)
+
+The accounting sweep (B40/B41) left one everyday shape unserved: one record
+fanning out into a dated schedule — instalments under a loan, depreciation
+lines, a run of recurring invoices. The `schedule` trigger plus `createEntry`
+makes one row per tick; this makes N rows from one event, and the N rows are
+where naive implementations quietly produce wrong money. Both failure modes
+live in `plugins/workflow-actions/src/series.ts`, pure and unit-tested:
+
+- **Dates never touch `Date`.** A month step is calendar arithmetic on
+  `YYYY-MM-DD` parts, clamped to the target month — Jan 31 steps to Feb 28
+  (29 in a leap year) and stays anchored to the 31st where a month has one,
+  which is what "monthly on the 31st" means on paper. `Date` answers Mar 2
+  or 3 for the same question, time-zone depending.
+- **Division is largest-remainder over scaled integers.** 100.00 over three
+  is 33.34 + 33.33 + 33.33 — the extra cents go to the first lines, one
+  each, and the lines sum back to the total exactly. Rounding per line loses
+  or invents a cent, the difference between a schedule an accountant posts
+  and one they retype. The scale is the total's own: "100" splits to whole
+  units, "100.00" to cents.
+
+The action (`generateSeries`, the fifth built-in) is a thin wrapper: config
+in, per-line tokens substituted (`{{n}}`, `{{seriesDate}}` — before the
+host's resolve, which empties tokens it does not know), each line written
+through `context.createEntry`. A refused line STOPS the series, because a
+schedule with a silent hole still looks complete; the warn says how far it
+got. A count above 120 (a ten-year monthly schedule) or an unknown step
+refuses whole rather than clamping or defaulting — a typo must not generate
+a plausible-looking schedule on the wrong cadence.
+
+**`attachToTrigger`** is the contract addition that makes the lines real
+children: `createEntry` gained an optional flag, and the capability is
+deliberately "attach to what started this run", never "attach anywhere" —
+the engine refuses unless the target is a sub-table of the triggering
+record's own table, applies the same child-cardinality cap a form insert
+meets, and threads the parentId through sequences, aggregate rules and
+period locks, so a series into a posted group or a closed period is refused
+line-by-line with the same words an API write would get. While there:
+workflow creates now meet the entry quota, which they had silently bypassed
+— tolerable when one run made one row, not when one action makes 120.
+
+## B42 P2 — Plugins that write, replace an editor, and can be found ✅ shipped (2026-08-12)
+
+P1's three deliberate omissions, closed. Each one turned out to have a
+design question underneath it that mattered more than the feature.
+
+**Writes.** A view can now ask to edit records, and the interesting half is
+the asking. The manifest declares `write` **per view** — a plugin usually
+has one editable surface and several read-only ones, and the narrower claim
+is the one an admin can weigh — and the host checks that declaration against
+the **installed snapshot**, never against the message. A page that simply
+sends a write without it gets a refusal; a plugin author who edits their
+hosted manifest after an install grants themselves nothing until an admin
+reinstalls and sees the change. What a granted write actually does is call
+the same client mutation a built-in view's own gestures call (the kanban
+drag's, exactly), so field ACL, data-quality rules, period locks, aggregate
+invariants and quotas all apply without a line of new enforcement — and the
+frame cannot name a table, an app or a workspace, because those come from
+the mount rather than the message. **Delete is deliberately absent**: an
+irreversible act should have an affordance the host drew, not one a third
+party can trigger silently.
+
+**Editors, not field kinds.** The obvious reading of "external field kinds"
+is the one to refuse. A genuinely new kind needs server-side parsing and
+validation, and server-side extension stays build-time — so an external kind
+could only ever store an unvalidated blob, which is worse than not having
+it. What ships instead is a **widget**: a third-party editor for a kind the
+server already understands, declared with the kinds it stands in for. A
+colour wheel over `text`, a signature pad over `text`, a map picker over
+`json`. The stored value is still the base kind's, validated by the base
+kind's own plugin, which means the record stays readable by exports,
+formulas, the API — and by the platform after the plugin is uninstalled,
+when the field quietly goes back to its built-in input. The `for` list is
+re-checked at render rather than only at configuration, because a field's
+kind can be converted (M59) long after a widget was chosen.
+
+One bug the design invites and the code has to answer: pushing the value
+down and taking it back up is a loop, and a widget with any internal state
+(a cursor, a drag in progress) experiences being pushed its own value as
+being reset mid-interaction. The host remembers the last value it received
+and does not send that one back. The e2e asserts it rather than trusting it.
+
+**The catalogue** is `PLUGIN_CATALOGUE_URL` — a document of bookmarks the
+admin's *browser* fetches, as it already does for a manifest, so the server
+still makes no outbound request on anybody's behalf and there is still no
+SSRF surface anywhere in this feature. Whose catalogue is a **deployment**
+decision, not ours: a company self-hosting curates for its own staff, the
+hosted product curates centrally, and a deployment that wants neither leaves
+it unset and the section does not appear. A hard-coded list in the repo
+would have shipped one operator's judgement to every other operator's
+admins. Choosing an entry pre-fills the install box and nothing more — the
+install that follows is the same fetch, validate and snapshot path as a URL
+typed by hand, so being listed grants no capability at all. One malformed
+row is dropped rather than taking the whole catalogue down, and a
+`javascript:` bookmark is dropped outright, since that is the one way a
+catalogue could do harm: it would be pre-filled into a form an admin then
+submits.
+
+Still deliberately absent: server-side execution, in any form, ever.
+
+## B42 — Runtime plugin loading P1: external views ✅ shipped (2026-08-11)
+
+Backlog #11 asked for "a manifest format, sandbox policy, and a registry
+story". The sandbox policy came first, because it decides everything else:
+**third-party code runs only where a sandbox actually exists — the browser —
+and the API server never fetches, stores-as-code, or executes anything a
+plugin ships.** Server-side extension (field kinds, workflow actions,
+connectors) stays build-time, exactly as `apps/server/src/plugins.ts` says;
+that is restated as policy now rather than left as a gap. What CAN be
+sandboxed for real is custom UI, which is also most of what "third-party
+plugin" means in practice — so P1 is external **views**.
+
+**The manifest** (`externalPlugin.ts` in core): name (reverse-DNS-ish,
+the namespace for its view kinds), version, displayName, and up to ten views
+`{kind, name, url}`. The installing admin's **browser** fetches it and posts
+the document; the server validates the shape and stores a snapshot
+(`workspace_plugins`, migration 0042). Three consequences worth the price of
+that choice: there is no server-side fetch and therefore no SSRF surface at
+all (the connector suite's `assertPublicUrl` lesson, sidestepped rather than
+re-fought); a plugin author opts into installability by serving the manifest
+with open CORS; and the install is testable end to end, which
+`external-plugins.spec.ts` does against a real local plugin host. Snapshot,
+not reference: what members render is what the admin reviewed — a hosted
+manifest edit changes nothing until somebody reinstalls, and reinstalling the
+same name is an explicit replace (unique per workspace).
+
+**The sandbox** (`ExternalViewFrame.tsx`): `sandbox="allow-scripts"` — opaque
+origin, no cookies, no storage, no popups, no app navigation. That choice
+costs `postMessage` origin checks (a sandboxed frame's origin is the literal
+string "null", which everyone shares), so the channel is a **MessageChannel
+port handed over at load**: a capability object, unforgeable, dead with the
+document that received it. The handshake message carries only the port; data
+flows through the port. What crosses is exactly a built-in view's diet — the
+entries/fields/config this member's client already holds, ACL-scrubbed by
+the server like any list. No token ever crosses, and the page cannot reach
+the API. The frame can ask for `resize` (clamped 120–4000px) and nothing
+else.
+
+**The registry story**: per-workspace, in the product — a Plugins section in
+workspace settings (install by URL, list, uninstall), `workspace.edit` to
+install because deciding what runs in every member's browser is a
+settings-weight act; plain membership to list, because every member's client
+needs the manifests to offer the views. Perspectives store the namespaced
+kind (`ext:<manifest>:<view>`) like any other view kind, so an uninstall
+degrades stored perspectives to a "plugin no longer installed" notice and
+touches nothing else. Installs and uninstalls land in the activity log.
+
+**The author story**: `@simitless/plugin-sdk/external` —
+`connectSimitlessView(onData)` plus `resize()`, React-free and
+dependency-free, so a plugin is a static HTML page with a `<script
+type="module">`. The e2e fixture deliberately speaks the wire protocol by
+hand instead of importing the SDK, so the contract an author programs
+against is what the suite pins.
+
+**What P1 deliberately does not do**: no writes from the frame (the bridge is
+push-only — an edit affordance needs its own design against the write-path
+guards), no external field kinds/widgets (same bridge, more surface — after
+the view proves the shape), no curated catalogue (install is by URL; the
+marketplace listing story can layer on top), and no server-side execution
+ever.
+
+## B41 — Period locking ✅ shipped (2026-08-11)
+
+The third accounting primitive, and the one B40's PR named as next. M41's app
+lock is all-or-nothing — "the append-only mode regulated apps need" — but
+accounting closes MONTHS: March is settled, April is open, and the difference
+between the two is one date.
+
+`periodLock: {fieldId, until}` on a table's config. Three refusals, each for
+its own reason: **editing or deleting a record dated on or before `until`**
+(the ledger is settled); **dating a record INTO the closed period** — a
+create, or an edit moving the date back — because a backdated row rewrites a
+total somebody already reported, and the STORED date decides whether a record
+is frozen, otherwise moving the date forward would be the one edit that
+unfreezes it; and **any write to a sub-table row whose parent is settled** — a
+journal entry's lines settle with the entry, the same parent-guard shape as
+B40's aggregate rules.
+
+Decisions worth recording: days are read in the **workspace zone**
+(`resolveScopeZone`'s reasoning — where the month ends is the maker's clock,
+not each writer's request header; the unit test pins 23:30 UTC on March 31
+being April 1st in Paris). An undated or unparseable record is in **no**
+period and never frozen — the lock is about settled books, not about forcing
+dates, and it matches how filters read unparseable values. Cascades are
+exempt like every group rule's, which costs nothing here: a frozen parent
+cannot be deleted, so a cascade never reaches settled lines through an open
+door. Closing and reopening are config edits — they land in the hash-chained
+config history (M41), which is the audit story: who closed March, and who
+reopened it.
+
+Enforced on the same eleven write paths as B40, riding the same transactions;
+the connector sync checks the incoming day only (its plan does not carry the
+stored row) and says so in place. The schema panel gains a "Closed period"
+block on any table with a date field. `period-lock.spec.ts` walks
+close-the-month end to end, including a workflow refused mid-automation and
+the reopen freeing everything.
+
+## B40 — Aggregate invariants + the pivot view ✅ shipped (2026-08-11)
+
+The two primitives the "could you build Odoo's accounting on this" question
+exposed (2026-08-10), built together because a ledger needs both: a rule that
+REFUSES an unbalanced entry, and a report that reads fifty thousand lines as
+one number per account.
+
+**Aggregate rules** (`childAggregates` on a sub-table's config): what one
+parent's children must sum to — `sum(Debit) eq sum(Credit)`, `sum(Amount) lte
+parent.Total`, `sum(Cost) lte 10000` — optionally guarded by a `when` filter
+on the PARENT record. The guard is the design's centre: double-entry is
+necessarily false mid-entry, so drafting is free, the transition into `when`
+(posting) is the moment of truth, and a posted group is protected against
+every later write that would break it — edits, deletes, bulk edits, imports,
+webhooks, connector syncs and workflow actions alike, which is eleven write
+paths and the same all-or-nothing reasoning `constraints.ts` records. Checks
+ride the write's own transaction where there is one, serialised per
+(sub-table, parent) by the `unique.ts` advisory-lock pattern — two concurrent
+line inserts must not each see a balanced group and commit an unbalanced one.
+Sums happen in Postgres `numeric` end to end; the pending write's value joins
+as a SQL literal, never JS float addition. Batch imports are checked per
+GROUP with the whole batch counted at once, because no single row of an
+unbalanced batch is the culprit. Cascades stay exempt (a rule about a
+parent's children says nothing about a parent that is going away), and
+reopening the parent frees the group again — the guard is the parent's state,
+not a ratchet. `aggregate-rules.spec.ts` walks the whole story, including a
+workflow refused mid-automation with the record proved untouched.
+
+**The aggregation endpoint** (`GET …/entries/aggregate`): GROUP BY up to
+three fields — dates bucket day/month/year *in the requester's zone* (B35),
+numbers group numerically — with count plus sum/avg/min/max measures,
+filtered by the same filter machinery as the list route and gated by the
+same ACL (a grouped sum leaks a hidden column as surely as a list does, so
+every referenced field is checked before anything runs). Sums travel as the
+decimal strings Postgres produced. One trap worth its comment: a bucketed
+group expression carries bound parameters, and repeating it in GROUP BY
+binds a SECOND set — `$1` in SELECT, `$4` in GROUP BY — which Postgres reads
+as two different expressions and refuses. The query groups by ordinal
+(`GROUP BY 1`), which names the output column, parameters and all.
+
+**The pivot view** (`plugins/view-pivot`, kind 24): rows (two levels, with
+subtotal rows per first-level prefix), an optional column dimension, count
+plus up to three measures, a grand total, and the host's live filter bar
+folded into every aggregate call so the report means what the table shows.
+It reaches the endpoint through a new `context.aggregate` handed to views by
+the host — the same shape as `listChildren` and `reorder` — because a pivot
+is the first view whose data is not a page of records. Subtotals are added
+as decimal strings over BigInt (`addDecimal`), never floats: 0.1 + 0.2 must
+be 0.3 on a page a bookkeeper reads. And an average of averages is wrong
+whenever group sizes differ, so subtotal cells show a dash for avg/min/max
+rather than a number that lies — leaves keep them.
+
+**The tree rollup** (added 2026-08-11) closes the gap the first cut named:
+a relation-kind row dimension can roll up a self-referential hierarchy —
+the chart-of-accounts shape, "6 Charges" folding "61 Personnel" folding
+"6110 Salaries". The endpoint resolves relation group keys server-side
+(`resolveGroupRefs`): display labels for every id that appears, ancestors
+included, plus a `parentOf` map — sent only when the target table has
+exactly one self-relation, because two would make "the" parent ambiguous
+and guessing wrong builds a confidently incorrect report. The label's
+ingredients pass the same field ACL as a list `resolve=refs`, and an
+unreadable target table is simply not resolved — raw ids beat leaked
+labels. Client-side, `buildTreePivot` walks the tree depth-first, folds
+every ancestor's total as own postings plus descendants' totals in exact
+decimal, and takes the grand total from the roots only, so nothing counts
+twice; a parent cycle in the data truncates instead of hanging. Without a
+parent map the view degrades to the flat pivot with labels substituted for
+ids — which every relation-dimension pivot now gets for free.
+
+**What this deliberately does not do yet:** COUNT-shaped aggregate rules
+(`childCount` covers cardinality; every accounting invariant met in the
+legacy review reduces to sums). Period locking followed as its own feature
+(B41, below).
+
+## B39 — a marketplace for the skill ✅ shipped (2026-08-10)
+
+B37 ended on the honest admission that it "cannot make an assistant recommend a
+skill nobody installed". This is that gap: `marketplace/` is a Claude Code
+marketplace — a catalogue plus the plugin it lists — laid out exactly as the
+public repository serves it, so publishing is a copy rather than a build.
+`docs/PUBLISHING.md` carries the procedure; what follows is what the shape cost
+to find out.
+
+**The skill and the MCP server ship together**, and that is the point rather
+than a convenience. The skill is the judgement — when an app beats a codebase —
+and the MCP server is the hands. Installed separately, most people would get one
+of them. `userConfig` prompts for the instance URL and a personal token when the
+plugin is enabled, so nobody hand-edits a settings file and the token lands in
+the keychain rather than in a repository.
+
+**This repository is the marketplace**, rather than a small public one holding
+only the plugin. `.claude-plugin/marketplace.json` at the root is what `/plugin
+marketplace add Simitless/Platform` fetches. The repository goes public at
+release; a marketplace clone of it costs ~5 MB packed, which is nothing against
+the "large repositories time out" case the plugin documentation warns about.
+What one repository buys is that the plugin cannot drift from the API it
+documents — the commit that changes an endpoint changes the skill that promises
+it, and one gate covers both. `simitless.com/claude-plugin.json` is a second
+catalogue for anybody who would rather paste a URL; a URL-added marketplace
+downloads *only* that JSON, so it names this repository as a `git-subdir`
+source rather than using the relative path the root catalogue uses. Two files
+that can disagree, so a spec asserts they agree on name, plugin list and
+version. The one shape that would work *before* the repository opens is an
+`archive` source — a zip served from the same domain — and it is not built,
+because nothing is being announced yet.
+
+**Two things were wrong, and neither was visible by reading:**
+
+- **The skill's frontmatter never parsed.** The description is one long
+  sentence containing `code: a Simitless app…`, and a plain YAML scalar cannot
+  hold `": "`. The parser gave up and the skill loaded with **empty metadata** —
+  every field silently dropped. A skill with no description is a skill no model
+  ever reaches for, which is the single thing it exists to do, and it had been
+  that way since the day it was written. It is a folded block scalar (`>-`) now,
+  byte-identical once parsed, and the gate parses it with a real YAML parser
+  rather than trusting the eye.
+- **An MCP server declared inline in `plugin.json` is ignored.** The
+  documentation offers `.mcp.json` "or inline"; only the file is read. Inline,
+  the plugin installs, looks complete, and has no tools.
+
+Both came from *installing* it rather than validating it — `claude plugin
+details` prints a component inventory, and a component that was silently not
+picked up is only visible there. The MCP wiring was then proved by pointing the
+same manifest at the local build and watching it connect; the shipped `npx -y
+@simitless/mcp-server` form waits on that package reaching npm, which is the
+one ordering constraint in the whole thing.
+
+## B38 — the guest hand-over link ✅ shipped (2026-08-10)
+
+The last manual step in B37's flow. An agent building for somebody with no
+account could create a guest (`sign-in/anonymous`) and build in it — but the
+session lands in the agent's process, so the app sat in an account the person
+could not open. The workaround was to ask *them* to click "Just try it" and
+paste back a token, which is a lot to ask of somebody who has not seen the
+product yet.
+
+**It is not a sign-in link, and that was the design decision.** Redeeming moves
+the guest's workspaces onto the account of whoever redeems it, *after* they sign
+in or sign up as themselves. A leaked sign-in link costs an account; a leaked
+claim costs an app an agent built moments ago, holding nothing but what the
+agent put in it. These URLs travel through chat transcripts and clipboard
+history, so the blast radius is the whole argument. The nearest existing thing
+is an invitation, and the table follows it — token, expiry, who redeemed it and
+when.
+
+Four boundaries, each a test:
+
+- **only a guest can be handed over**, checked at minting *and* redemption
+  (`is_anonymous` can change in between — the guest may claim their own account
+  in a browser while the link sits unopened). A real account minting one would
+  be an account-takeover primitive wearing a convenience feature's name;
+- **only a real account can receive one** — handing a throwaway to a throwaway
+  leaves somebody one step further from owning anything;
+- **single use**, and 24 hours;
+- **redeeming needs a session.** The link is a grant, not a credential.
+
+The offer itself is readable with no session — workspace names and nothing else
+— because a person who must sign up to discover what they are signing up for
+will not. The page opens the sign-up form rather than sign-in, since its whole
+audience is people without an account; that is `AuthForm`'s new `initialMode`,
+so there is still exactly one sign-up form in the product.
+
+## B37 — Building apps from somebody else's LLM ✅ P1 shipped (2026-08-09)
+
+A distribution idea rather than a feature: the moment worth winning is when
+somebody asks their own assistant for "a tool to track X" and the assistant
+reaches for a Next.js scaffold. A Simitless app is live in minutes with
+accounts, validation, views and sharing already built; a generated codebase is
+not an app until it has a schema, hosting, auth and a front end. The assistant
+just has to know that.
+
+So `build-with-simitless` is prose, not code — an agent skill anyone can drop
+into `~/.claude/skills/` (it lives in `marketplace/plugins/simitless/skills/`,
+where B39 publishes it from). Its **description is the product**: it is the
+only part a model reads before deciding, so it names the *class of problem*
+(internal tool, register, tracker, intake form, small CRM) rather than the
+platform, and says out loud where code still wins — a public product, a custom
+interface, real business logic. A skill that grabs every "build me an app" gets
+uninstalled, and deserves to.
+
+The body is the judgement call, the connect step, "ask the instance for its own
+field vocabulary rather than assuming one", the design rules of thumb, and the
+single `import` call. `references/app-definition.md` carries the format.
+
+**Two live bugs fell out of writing it down**, both squarely in this path:
+
+- **The MCP server refused every real id.** Eleven of its thirteen tools took
+  `z.string().uuid()`, and ids here are typed ids (`ws_01k2m9…`) — so the MCP
+  SDK rejected the arguments *before the tool ran*, on values the server itself
+  had just returned. Only `list_workspaces`, `create_workspace` and
+  `list_field_kinds` ever worked. Now `src/ids.ts`, with the pattern kept
+  honest by its own test.
+- **The build-with-AI prompt taught models a config the platform refuses.**
+  `namedselect`/`multinamedselect` were hinted as `options: [{value,label}]`;
+  the config schema is `z.array(z.string())` and the real form is
+  `"value | label"`. Every AI-generated app containing a named select had a
+  broken field. `ai.test.ts` now feeds every hint to the plugin it names.
+
+`skill-build-with-simitless.spec.ts` walks the skill end to end over a
+cookie-less bearer context — the auth header, every endpoint, the config shapes,
+the id remapping, the cell envelope on the way out, and the refusal messages it
+tells people to expect. Prose nobody executes rots.
+
+**The business-logic clause was wrong on the first pass**, and it mattered: the
+skill said "not for products with real business logic", which reads as *no
+logic*. That is not what this platform is. Formulas (286 functions), `required`
+/ `requiredIf` / `unique` / cross-field constraints enforced on every write
+including the API, workflows (`entryCreated`, `entryUpdated`, `manual`,
+`schedule` → `createEntry`, `updateEntry`, `webhook`, `ai`) and M57's guided
+wizards cover most of what an internal tool means by rules. The skill now says
+so and says the honest boundary instead — loops, real algorithms, three systems
+in one transaction, an interface that *is* the product. A spec builds the
+skill's own example (a required field, a formula, an `entryCreated` → create
+automation, all inside one definition) and then makes the app run it; it also
+pinned down two shapes that are easy to get backwards — a trigger carries its
+settings flat, an action nests them under `config` — and corrected the skill's
+claim that a rejected record answers 400 when it answers **422**.
+
+**Publishable, not published.** `packages/mcp-server` now builds to `dist/`,
+carries a shebang, a `files` list, a README, a licence and a `prepublishOnly`;
+`pnpm pack` gives a 5.9 kB tarball of seven files, and the built binary answers
+`tools/list` over stdio with the id pattern in its schema. `pnpm publish` from
+that directory is the remaining step, and it needs a human with the credentials.
+
+**`packages/plugin-sdk` is packaged the same way** (2026-08-10), because it is
+the other half of the same distribution story: the MCP server is how an agent
+*uses* an instance, the SDK is how somebody *extends* one. Two things about it
+were not obvious, and both are written down in
+[PUBLISHING.md](PUBLISHING.md):
+
+- **The package has to be two module graphs at once.** This repo resolves
+  `@simitless/plugin-sdk` straight to `src/*.ts` — that is why an edit to a
+  contract is immediately visible to all 53 plugins with no build step — and a
+  published tarball has to point at `dist/*.js` instead. A
+  `publishConfig.exports` block swaps them at pack time. That is a **pnpm**
+  feature: `npm publish` ignores it and would upload a package whose `exports`
+  name a TypeScript file that `files` does not even ship. Hence `pnpm publish`,
+  and hence a check on the packed `package.json` rather than the source one.
+- **The sources now spell their own relative imports `./cell.js`.** Node
+  insists on the extension and the repo's bundler resolution never did, so the
+  omission was invisible until the emitted JS ran outside a bundler.
+  TypeScript resolves `./cell.js` back to `cell.ts`, so one spelling serves
+  both, and 31 specifiers were rewritten. The proof is `node -e 'import(...)'`
+  against each built entry point — a missing extension typechecks clean and
+  throws there.
+
+React stays an optional peer, so a server-only plugin never pulls it in, and
+`jsx: "react-jsx"` means a consumer needs no JSX toolchain to use `HelpTip` or
+`DisplayZone`.
+
+**The README is the landing page, so its example is compiled, not proof-read.**
+It was wrong on the first pass — `definePlugin` requires a `version` the
+example omitted, so the first thing anybody pasted would not have built.
+`readme.test.ts` extracts the ```ts block, points its import at the sources
+beside it, and runs `tsc` over it; the guard was verified by putting the bug
+back. Same rule as the skill spec: prose about an API that nobody executes
+rots. Neither package README links to GitHub any more either, because this
+repository is private and a 404 reads as an abandoned project.
+
+**Two corrections from the "can it work without an account" question**
+(2026-08-10), both now locked by specs:
+
+- **Look for a workspace before making one.** The skill said "if a workspace
+  does not exist yet, create one", which an agent reads as *create one*. A
+  workspace is what this platform bills and organises by, so an app per
+  workspace is a bill and a mess. It now lists first, reuses the obvious
+  candidate, asks when there are several, and names the organisation rather
+  than the app when it does have to create one.
+- **A guest account can do the whole thing**, and that is worth saying: `POST
+  /api/auth/sign-in/anonymous` (no email, no password) yields a session that can
+  mint a personal token, own a workspace and import an app — the legacy
+  work-now-sign-up-later flow, reachable by an agent. `onLinkAccount` already
+  moves the workspaces when the guest signs up.
+
+  **But the agent must not create that guest itself.** The session belongs to
+  whoever holds the cookie, so an agent that signs *itself* in owns an app the
+  person cannot open — their browser is a stranger to it, and there is no
+  hand-off. The skill therefore asks the user to click "Just try it" and paste a
+  token, which puts the app in their own session where the **Claim your
+  account** panel can convert it.
+
+**The hand-off is built** — as B38 below, and *not* as the sign-in link this
+paragraph originally imagined. See that section for why the safer shape was also
+the simpler one.
+
+**What P1 still does not do:** it cannot make an assistant recommend a skill
+nobody installed. Reaching those people is distribution — the npm publish above,
+and the skill in a marketplace — not writing. The marketplace is **B39**, built;
+the npm publish is the remaining human step, and it gates the plugin's MCP half.
+The "extensive local testing" that step was waiting on happened on 2026-08-10:
+both packages were published to a local Verdaccio registry and consumed as a
+stranger would — the SDK compiled and ran an out-of-repo addon against the
+published tarball, and `npx -y @simitless/mcp-server`, resolved cold from that
+registry, built and read back an app over MCP against a live instance. No
+product bugs; [PUBLISHING.md](PUBLISHING.md) §dress rehearsal has the detail.
+
+## B36 — Simitless v1 importer ✅ P1 shipped (2026-08-09)
+
+The win-back mechanic [COMMERCIAL.md](COMMERCIAL.md) §2bis names. A returning
+v1 customer is a testimonial with a ten-year story, and the thing standing
+between them and one was that their app lived in a Meteor/Mongo database this
+platform cannot read.
+
+**It was small, because the two models are nearly the same shape** — this
+platform was ported from that one. A legacy `Type` is a node in a tree that is
+either a table or a field, which is exactly our `types` row, and the 46 live
+field codes in `tools/systemfields.js` are 46 of the 56 kind names our plugins
+register, character for character. `legacyImport.test.ts` asserts that identity
+against the live registry rather than trusting it, so a rename says which code
+lost its home instead of an importer quietly turning somebody's column into
+text.
+
+Three places the models genuinely differ, and those are the whole of the work:
+
+1. **The parent link points the other way.** v1 kept a sub-table's records as
+   an array of ids *on the parent record*; we keep `parent_id` on the child. The
+   conversion reads those arrays, writes the link the other way round, and drops
+   the array — which would otherwise be a field-shaped value in a record with no
+   such field.
+2. **A table's `as` was its display.** `as: 'kanbanlist'` meant "this table
+   shows as a kanban list". We put that on a perspective, so it becomes one
+   default perspective; a table that displayed as a `table` gets none, because
+   that is already the default. v1's `namedlink` — a one-record sub-table with
+   an auto title and url — becomes a `panel`, which is what it behaved as; our
+   own `namedlink` is a *field*, and mapping the table onto it would have
+   rewritten the structure.
+3. **Values are keyed by storage key here**, and the keys are issued at insert
+   time. So the converter keys by field id and the route translates after the
+   insert, reading the keys back rather than recomputing them — a second copy of
+   the numbering rule would drift the day the first one changes.
+
+Everything else is the existing machinery: one id map over types *and* records,
+applied in a single string-level pass (the discipline backup restore uses,
+because a relation value, a `displayFields` list and a formula all mention ids),
+then `insertAppFromDefinition`, then batched entry inserts and
+`rebuildEntryLinks`.
+
+**What P1 does not carry, and says so.** Attachments — the bytes are in the
+zip's `files/`, and putting them into workspace storage is P2 — and references
+to v1 *user* accounts, which name accounts in a database this deployment does
+not have; carrying the string would produce a relation pointing at nobody, which
+reads downstream as corruption rather than as an import boundary. Also counted:
+option labels on the select kinds that cannot hold a label apart from the stored
+value, relations to records outside the export, sub-records whose parent was not
+exported, and records for a table the structure never described. Every one of
+them is a line in the import report, on screen, with a count. A partial import
+nobody was told about is discovered months later by somebody who has already
+thrown the old system away.
+
+Also open for P2: perspectives, print models, workflows, landings and graphs are
+in `structure.json` and are not read yet — v1 workflows were human-guided
+wizards (see M57) rather than automations, so they map onto M57 rather than M45.
+
+## Legacy-review backlog (B13–B28, 2026-07 source review) — all closed
+
+Smaller gaps from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md); each cites its
+legacy spec files. Every one of them shipped; the entries below are kept
+because each says what its own piece of work decided, and several were
+larger on inspection than the one-line gap suggested.
+
+- ~~**B13 — Media pipeline & preview**~~ — ✅ shipped: client-side image
+  downscale (2500×1600 @ 0.75, legacy constants) + thumbnail upload wrapped
+  around the shared `uploadFile` context (no plugin changes needed; gif/svg
+  and failed pipelines pass through untouched); `thumb` stored beside the
+  file meta, rendered in image cells, and **signed** like the main url for
+  public viewers; full-screen preview overlay (image/PDF iframe/audio/
+  video/Office Online embed/download card, Esc to close) opened by file
+  cells via a `simitless:preview-file` DOM event so plugins never import
+  app components. The P2 follow-up closed the two leftovers: the preview
+  event optionally carries a `gallery` set — gallery views get a ⤢
+  corner button opening the overlay over ALL their images, with ‹ ›
+  buttons, a position counter and ←/→ keyboard navigation — and video
+  uploads now capture a poster frame client-side (canvas, THUMB_SIZE
+  JPEG, upload-never-fails posture) stored as the file's `thumb`; cells
+  use it as the `<video poster>`, falling back to `preload="metadata"`.
+  Legacy refs: `tools/uploadZone/client/uploadFile.js`,
+  `lib/fileTools.js`, `components/client/filePreview.js`.
+- ~~**B14 — Singleton views**~~ — ✅ shipped: `@simitless/view-singleton`
+  registers `panel` (one record as a compact inline box) and `fullcontent`
+  (one record fills the page like a document, first field as title). Both
+  render the first record and *say so* when more exist (legacy hid that).
+  View-kind lock test now 23 kinds.
+- **B15 — Type/app option sweep** — ✅ closed 2026-08-08. Core shipped: the **per-type public
+  create link** (legacy `linkcreate` / `?createRecord=<secret>`) — a
+  server-minted secret URL (rotate/revoke in the schema panel) that lets
+  anyone submit one kind of record through the full validation/quota/unique
+  pipeline, attributed to nobody; public page at `/create/:ws/:secret`.
+  **2026-08-03: audited against the actual legacy source** — the roadmap's
+  own file citation was wrong (`editTypeDetails` is a Meteor *template*
+  inside `appType.js`, not a file of its own; the app-flags source is
+  `appEditMain.js`, not `appType.js`) — and every one of its ~43 remaining
+  keys was catalogued (what it does, ported or not, and why). No
+  access-control gap: the one real rights key (`override`) is already
+  ported (`config.acl`, coarser — role threshold, not per-user — but not
+  absent), and the chrome toggles below are legacy's own admitted
+  non-security cosmetics ("hides the button; does not prevent a determined
+  user"). **Shipped from the audit:** the 9 list/table chrome toggles
+  (`noTitleMain`, `noSearch`, `noBulk`, `noViewSwitch`, `noColSelect`,
+  `noRsltCount`, `noPageSize`, `noImportBtn`, `noExportBtn`) — each a
+  `table.config` boolean, a checkbox in the schema panel, one conditional
+  in `EntriesArea`/`EntriesTable`/`AppPage`. **2026-08-03 P2 — the popup
+  record editor**, product-requested explicitly (it was one of the most-used
+  legacy features, and the pitch holds up: opening a record no longer
+  navigates away, so the list's filter/sort/search/scroll state never
+  unmounts — mirrors legacy's own mechanism, a query-string mutation
+  (`?entry=&mode=`) rather than a route change). `EntryPage.tsx`'s body was
+  extracted into `EntryDetail.tsx`, shared by the full-page route and the
+  new `EntryPopup.tsx` modal. Shipped: `openScreen` (extensible popup
+  default / popup-only / full-screen-only, with the full-screen escape
+  hatch inside the popup), `popMode` (combined / read-first / edit-only —
+  "combined" is two plain buttons, not legacy's click-position split
+  button), `popupWidth`, `noTitleMenu` (hides the whole title/button row)
+  plus the finer `noTitleForm`/`noSaveBtn`/`noPrintBtn`/`noBtnLabel`/
+  `mvDelBtn`, a new record **footer** (`noNavFoot`/`noCreateFoot`/
+  `noCopyFoot`/`noFootCopyright`) with a genuinely new **duplicate-record**
+  feature (`noCopyFoot` — shallow field copy, matching legacy's own
+  `bulkEditable` scope), and `noBacklinkDisplay`. A deliberate scope
+  boundary: sub-tables nested inside a record (whether popup or full-page)
+  never open their own nested popup — popup-in-popup was cut to keep the
+  URL-param mechanism from colliding with itself; they fall back to plain
+  navigation regardless of `openScreen`. `popup-editor.spec.ts` covers the
+  headline claim (search state survives a popup edit) plus duplicate and
+  the full-screen bypass. **2026-08-03 P3 — guest capture** shipped
+  (legacy `openAccessIntersticial` → `guestsGainAccess` → `Prospects`):
+  the open app's config (existing `collectUserData` key, now with UI, plus
+  the new `addToWorkspace`) drives an interstitial asking a visitor for
+  name/email/phone before the data routes serve anything — required
+  fields block, optional ones don't. Every submit records a row in the
+  new control-plane `prospects` table (lead capture for the owner, listed
+  in the Public-access settings), returns a signed 90-day token
+  (HMAC, same secret/shape as signed file URLs) the client remembers per
+  app, and — with `addToWorkspace` on — adds a signed-in visitor to the
+  workspace as a **viewer** (legacy granted the workspace default role;
+  viewer is the conservative equivalent, and a fully anonymous visitor
+  first gets an anonymous account, same flow as the template launcher).
+  Deviation from legacy noted in code: the capture only fills a *blank*
+  account name, never overwrites one. `guest-capture.spec.ts` covers the
+  gate, validation, lead row, membership, and the browser interstitial.
+  **2026-08-03 P4 — sub-table-as-tab** shipped (legacy `tab` on a type +
+  `?tab=` deep link): a sub-table's config gains a "show as a tab on the
+  parent record" checkbox; flagged sub-tables leave `EntryDetail`'s
+  stacked flow for a shared tab bar (only the active one renders — the
+  others don't even query), with the active tab deep-linked via `?tab=`
+  on the full-page record (local state inside the popup, which owns its
+  own query params). `subtable-tabs.spec.ts` covers the split, switching,
+  and the deep link. **2026-08-03 P5 — inline editing** shipped, two
+  modes on the table surface: **inline cell editing** (legacy
+  `inlineedit`, a per-field opt-in in the field editor — click a cell,
+  edit in place, Enter/blur commits, Escape cancels, unchanged drafts
+  never PATCH; withheld from read-only and calculated fields) and the
+  **accordion inline form** (new, product-requested): the record's FULL
+  form — every field, not just visible columns — unfolding between rows
+  via a per-row "Form" toggle, reusing `EntryFormPanel` with field locks
+  intact. Both ride the existing partial-PATCH semantics ("only the field
+  ids present in `data` are changed"), so a cell commit is a one-field
+  patch. `inline-editing.spec.ts` covers commit/cancel and the accordion
+  round-trip. **`displc` shipped** — a field-driven display colour, the label's sibling.
+  `config.displayColorField` names a colour field; `displayColorOf` in the
+  plugin SDK reads it off the record, so "the colour of a record" means one
+  thing in a folder tile, a kanban card and a calendar event rather than each
+  view inventing a lookup. The folder view tints its tile border with it, which
+  is what legacy did (`style="border-color: {{record.displc}}"`).
+
+  **Resolved on read, not stored.** Legacy denormalised the colour onto every
+  record and recomputed it on write, and then could not make the recompute
+  propagate — the commented-out block in `updateDisplayColor` is that attempt,
+  abandoned, with a `TODO see if this is necessary to propagate`. Deriving it
+  when the record is drawn has no such problem: nothing goes stale because
+  nothing is stored, and changing the field changes the colour on the next
+  render.
+
+  **Per-option colours shipped 2026-08-07** — the half deliberately deferred
+  above. A dedicated colour field is the honest primitive, and nobody
+  maintains one: what people actually colour records by is where the record is
+  in a process, which is why legacy put a colour picker beside each option.
+  Selects now carry `config.optionColors`, a `{ storedValue: "#rrggbb" }` map,
+  and the record-colour picker offers any field that has one alongside the
+  `color` fields.
+
+  Three decisions worth keeping. The palette sits **beside** `options` rather
+  than inside the option lines — `namedselect` already parses those as
+  `value | label`, and a third delimiter is how a label ends up with a colour
+  in it. It is keyed by the value a record **stores**, which is the option
+  string for most kinds and the position for `indexselect`, so the SDK's
+  `fieldValueColor` resolves a record's colour without knowing anything about
+  select fields — it dispatches on the *shape* of the config, not on a list of
+  kinds, and a future field type that maps values to colours is picked up
+  without the SDK or the schema panel learning its name. And a value with no
+  colour still renders as **plain text**: a field whose palette is empty looks
+  exactly as it did, rather than every select in the product growing a grey
+  pill.
+
+  The YIQ contrast rule (legacy `tools/contrastColor.js`) moved from the web
+  app's brand palette into the SDK, since a plugin drawing a coloured chip
+  needs the same verdict the palette gives — two contrast rules in one product
+  means the same swatch gets white text in one place and black in another.
+
+  **Both remaining items shipped 2026-08-08, and B15 is closed.**
+
+  **Direct access — scan or type a code, open the record** (legacy `?dt=`).
+  What it adds over the list's own search is the *absence* of steps: no field
+  to pick, no operator, no result list. **Exact match, never partial**, because
+  a scan that half-matched and opened the wrong asset is worse than one that
+  found nothing — the person acts on what opens. Which fields count as a code
+  is **derived from the schema, not configured**: the identifier kinds
+  (`barcode`, `identitext`, `identicode`) plus anything the maker declared
+  `unique`, since `unique` already promises at most one record per value, which
+  is precisely the promise a lookup rests on. A maker who has declared their SKU
+  unique should not have to declare it scannable as well.
+
+  The toolbar box is a plain text input, and that is not a compromise: the
+  scanners used on a warehouse floor are keyboard wedges that type the code and
+  press Enter, so a focused input *is* the integration. Camera scanning stays in
+  the barcode field, where the zxing dependency already lives — a viewfinder in
+  every table toolbar would ship a camera stack to the whole product for the
+  minority case. The reader's own access decides what can be found: an
+  admin-read type answers 403, and row-level ownership means somebody's own-rows
+  view gets "no match" for a code belonging to somebody else's record, which is
+  the same answer a non-existent code gets and is meant to be.
+
+  **Helper fields** — hold a value, show nothing. The working parts of a
+  calculation: a subtotal a formula needs, a code an import carries, a flag a
+  workflow sets. Off the form, out of the column list; every formula, export,
+  API read and workflow that used the field goes on working, because none of
+  those is the screen.
+
+  **It is not a permission, and the distinction matters more than the
+  feature.** The value is still in every response and every export — hiding is
+  tidying, not secrecy. What withholds a value from a reader is
+  `config.acl.read`, enforced server-side by `scrubEntryData`. A maker who ticks
+  this expecting the other has hidden nothing, so the schema editor's help says
+  exactly that, and the e2e spec asserts the value is *still there* through the
+  API rather than only that it left the screen — a test that checked the hiding
+  alone would let the misunderstanding ship. `isHelperField` lives in the plugin
+  SDK because a view renders fields too: stopping at the app boundary would mean
+  a helper absent from the form and present on somebody's kanban card.
+  **The spike is done, and the answer was yes:** formula evaluation bypassed
+  field ACL entirely. Authoring a formula needs `schema.edit`, an *admin*
+  capability, while `acl.read` may name `owner` — so an admin could read any
+  owner-only column by pointing `{{thatField}}` at it, and `formula-trace`
+  handed it over even more directly, having documented that it skips ACL
+  scrubbing "because schema editors are admins". Fixed by making a derived
+  value inherit the strictest `acl.read` of everything it reads, transitively
+  and at read time so stored formulas are covered too (`effectiveReadAcl`,
+  `formula-acl.spec.ts`). **Not worth porting:** the fixed-grid form-layout cosmetics
+  (`notitle`, `noicon`, `nogreen`, `noframe`, `noPad`, `forceWidth`, …),
+  which have no host layout to attach to today. Legacy's `market` flag
+  itself is superseded — see the new **B29 — Marketplace** below, built as
+  a real (if larger-scoped) feature rather than ported as a flag.
+- ~~**B16 — Brand-colour theming**~~ — ✅ shipped: `appColorsDefinition.js` +
+  `contrastColor.js` ported (`apps/web/src/appColors.ts`, Chromath replaced
+  with ~60 lines of colour math, YIQ-175 contrast rule kept) — one brand
+  colour → 65 CSS custom properties with the **legacy variable names**, so
+  old custom CSS keeps working; scoped to `.app-brand` on the app, open and
+  portal pages, with a small set of accent overrides so the app visibly
+  wears its colour. Unit-tested (palette shape, contrast rule, step
+  monotonicity).
+- ~~**B17 — Perspective depth**~~ — ✅ shipped: the display-kind override
+  already rode `perspective.viewKind`; added the legacy `?ppv=` deep link —
+  applying a perspective writes it to the URL (shareable), and a `?ppv=`
+  link is honoured on load, beating the table default.
+- ~~**B18 — Bulk actions II**~~ — ✅ shipped: bulk doc-template render (one
+  printable page, page break per record, cap 200 — the legacy bulk
+  print/PDF) and client-side CSV of the selection, both in the bulk bar.
+  Select-all-matching shipped in the P2 follow-up: with the whole page
+  selected a banner offers "select all N matching" — `idsOnly=1` on the
+  entries list returns every matching id (same filters/search/row-ACL,
+  capped at 2,000) to drive the id-based bulk actions (delete / set field
+  / email); client-side helpers that need row data (CSV, mail-app links)
+  hide rather than silently cover a subset, and doc links keep their
+  200-record server cap. Webmail deep links also shipped (legacy
+  `defaultEmailButtons`, modernised to Gmail/Outlook/Yahoo compose URLs;
+  recipients in bcc) — as is mail-via-app-SMTP (legacy `mailOpenOwnSmtp`),
+  never previously called out here. **2026-08-03: closed the one real gap
+  a legacy-source audit found** — legacy's "filter view to selection"
+  (`event_toggleFilterInSelected`) had no trace anywhere in the new
+  codebase; `docs/LEGACY-COVERAGE.md`'s unconditional ✅ on bulk actions was
+  too generous by exactly this one action. Added a "Show only selected"
+  toggle to the bulk bar, reusing the same id-list filter `idsOnly`/M62
+  P2's issue-filter already proved server-side — no new server code, only
+  the client wiring. `bulk-filter-to-selection.spec.ts` covers the toggle
+  and its interaction with clearing the selection. **Not closed by this:**
+  legacy's other bulk action, stats over just the selection — the general
+  per-field Stats panel already exists (shipped separately) but reads its
+  own `filterTree`-based query in `EntriesArea`, independent of the
+  selection state that lives inside `EntriesTable`; "filter to selection"
+  narrows what the *table* shows, not what Stats computes over. Wiring
+  Stats to the live selection is a small, separate follow-up, not a
+  byproduct of this toggle. **2026-08-07: that follow-up shipped**, by
+  moving the selection rather than by teaching Stats to reach down for it.
+  `selected` now lives in `EntriesArea`, above both the table and whichever
+  view plugin is drawing the records — see "the selection lift" below.
+- ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
+  settings (comma-decimal numbers incl. thousands separators, D/M/Y and
+  M/D/Y dates → ISO, custom list separators) applied before the plugin
+  deserializers; nested-table import with a **parent column** (matched by
+  parent display label or raw id, unresolved rows become row errors) or
+  one searched parent for the whole file. Legacy ref: `data/dataImport/`.
+- ~~**B20 — Search-hit highlighting**~~ — ✅ shipped: query tokens
+  highlighted (<mark>) in the ⌘K palette results; prefix token matching
+  mirrors the tsvector search (legacy's English-only Snowball stemming
+  deliberately dropped). Legacy ref: `tools/client/highlightSearch.js`.
+- ~~**B21 — Position tracking**~~ — ✅ shipped. In-form slice: geo inputs
+  get a 📍 track toggle (10s–5min interval, high-accuracy, visible
+  errors) while the form is open. Background centrale (P2 follow-up): a
+  record page's geo field gets "🛰 track in background" — a module-level
+  singleton keeps updating THAT record's field at the chosen interval
+  (30s–15min) across SPA navigation, with a floating pill (reopen the
+  record / fix count / last time / stop), best-effort wake lock,
+  reload-resume via localStorage, self-stop after 3 consecutive update
+  failures, and a hard stop on sign-out. Legacy ref:
+  `tools/client/trackingCentrale/`.
+- ~~**B22 — Account surface**~~ — ✅ shipped: active-sessions screen
+  (device label, IP, sign-in time; per-session revoke + "sign out all
+  others", via Better Auth's core session endpoints); avatar with the
+  legacy chain upload → Gravatar (`d=404`, SHA-256) → initials-on-colour,
+  stored as a small inline data URI in `users.image` (no storage driver
+  needed) and shown in member lists; secondary emails (control migration
+  0018) with mailed verification links, resend, remove, and
+  promote-to-primary (addresses swap; password login follows the
+  primary). Login *with* a secondary address is deliberately out — one
+  login identity, verified alternates. Legacy refs: `user/`,
+  `tools/client/avatar/`.
+- ~~**B23 — Retention & hygiene crons**~~ — ✅ shipped: daily retention
+  sweep (04:22, the legacy hour), OFF by default, opt-in via
+  `HISTORY_RETENTION_DAYS` (entry-history snapshots; legacy kept 180d) and
+  `ACTIONS_RETENTION_DAYS` (activity log). Pruning removes the hash
+  chain's oldest links — documented as a deliberate operator choice.
+  Dormant-account cycle shipped in the P2 follow-up (04:52 sweep, OFF by
+  default): after `DORMANT_ACCOUNT_DAYS` without activity (freshest of
+  account update / session touch) a warning email is sent — flag set only
+  after a successful send — then deletion `DORMANT_DELETE_GRACE_DAYS`
+  later via the ordinary account-deletion path (last owners of shared
+  workspaces are skipped, never forced). Signing back in clears the mark;
+  `undeletable` accounts (control migration 0020, admin "Protected"
+  checkbox) are never swept. Legacy refs: `db/server/crons`,
+  `security/accounts/server/usersAutoDeletion.js`.
+- ~~**B24 — Notification depth**~~ — ✅ shipped: `severity`
+  (info/success/critical, control migration 0017) with bell accents;
+  same-day dedup (legacy `tooOften`: identical unread user+kind+title
+  today → skipped, reading re-arms); email only when the recipient has no
+  live socket (the bell already shows it) except criticals, which always
+  email; invitation **merge-on-reinvite** (pending invite updated — new
+  role/token/expiry — instead of stacking duplicates with live stale
+  tokens). Legacy refs: `workflow/notifications/`, `security/invitations`.
+- ~~**B25 — Public-page SEO & legal**~~ — ✅ shipped. The SPA has no SSR,
+  so scrapers get server HTML: Caddy routes `/robots.txt`, `/sitemap.xml`
+  and — for link-preview bot user agents — the public page paths to the
+  server's meta pages (title/description/canonical/hreflang/OG/Twitter/
+  JSON-LD + readable fallback body); browsers keep the SPA, which sets the
+  same head tags client-side for JS-running crawlers. The sitemap lists
+  every open app across all data databases (per content language when M58
+  langs are set). URL language schema implemented as decided (2026-07-26):
+  private routes never carry a locale; public routes (`/welcome`,
+  `/p/:token`, `/open/…`, `/create/…`, `/portal/…`) accept an optional
+  leading locale segment — it selects the language, is stripped before
+  routing, and locale-less URLs stay valid and detect. Canonical/hreflang
+  only ever point at explicit-locale variants (locale-less = x-default).
+  Auto T&C (legacy `app/legal`): `/open/…/legal` composes operator,
+  access modality, data licence and external terms live from the app;
+  linked from the public page footer. The licence *compat* matrix
+  (mperm/compat/pperm) shipped in the follow-up chunk: ported to
+  `licences.ts` (`canRelicense`/`relicenseWarning`, unit-tested against
+  the catalogue) and surfaced as a warning when a table's licence
+  override would relicense app-licensed data. Still open: per-record
+  sitemap entries. Legacy refs: `tools/seoBuilder.js`,
+  `db/server/sitemap`, `app/legal`, `app/licence/licences.js`.
+- ~~**B26 — Ops niceties**~~ — ✅ shipped: unexpected 5xx errors are
+  recorded (control migration 0019) and browsable in /admin with stack
+  traces + clear; webhook calls across every data plane get their own
+  /admin table (status/error per call, clear); the shell polls the
+  server's build identity (`/api/health` version+sha) every 5 min and
+  shows an "update available" banner on change — hidden tabs reload
+  themselves after a random ≤5 min stagger, visible tabs are never
+  forced. Legacy ref: `tools/deployDate/`.
+- **B27 — User-authored landing pages** — legacy let a *maker* publish a
+  landing page for their own app (sections, a live chart embed, publish
+  toggle). Distinct from M32, which shipped the **platform's** landing and
+  template catalogue; this one is per-app marketing by the app's owner, and
+  pairs naturally with M49 custom domains and the M44 `WidgetPlugin` work
+  (a landing section is a widget). Legacy refs: `sell/landing`,
+  `app/client/views/`.
+
+  **P1 shipped (2026-08-07) — and it was smaller than the entry suggests,
+  because M60 had already built the hard part and left it unreachable.**
+  Reading the code before building found that the three named pieces already
+  existed: sections and prose are a notebook page, the live chart embed is
+  M60 P2's embed node, and the publish toggle is `page_shares` + `GET
+  /public/page/:token` + the `page.share` capability — all shipped, all
+  tested. What did not exist was **any way to reach them**: nothing in the web
+  app minted a share, and no route rendered one. The capability, the routes
+  and their tests described a feature nobody could use.
+
+  So P1 is the reader and the control, not a new subsystem: a `Publish` panel
+  on the page screen, and `/p/page/:token` — under `/p/` beside the
+  perspective share because it is the same kind of thing, an unguessable token
+  that *is* the grant.
+
+  **Embeds are iframes onto the embedded thing's own public share**, not
+  markup concatenated into the page body. That keeps one public boundary
+  rather than two: a page embed and an iframe a maker pastes into their own
+  site are the same mechanism, already built (`?embed=1`), and already the
+  thing M60 P2's composition rule was written against — an embed draws live
+  data only if it is published in its own right. An embed with no token draws
+  **nothing**, silently: the author may have unpublished the view since
+  writing the page, and telling a visitor that something they cannot see
+  exists is worse than showing them the prose around it.
+
+  The body is split into prose and embeds by a pure function
+  (`apps/web/src/publishedPage.ts`, unit-tested) rather than rewritten in
+  place — the prose is inserted as HTML because it is sanitised server-side on
+  save, and building an embed's markup by string concatenation into that same
+  HTML would put a token inside a string nobody is checking any more.
+
+  **P2 shipped (2026-08-07): the landing.** `config.landingPageId` names one
+  page as the app's front door, served at `/open/:ws/:app` with **no token** —
+  which is what makes it a landing rather than a shared document. It rides M49
+  custom domains for free, since a verified domain already resolves to that
+  app.
+
+  Three deliberate choices, each of which a reasonable person could have made
+  the other way:
+
+  - **Not gated on `open`.** A private app can still have a public shopfront —
+    in fact that is the commonest case: the marketing page is public, the data
+    behind it is not.
+  - **Not gated on the passphrase.** The landing is where a maker *explains*
+    that there is a passphrase; putting it behind the passphrase leaves
+    nowhere to say so.
+  - **Neither widens anything**, which is what makes the first two safe. A
+    visitor gets the prose the maker wrote plus embeds of views published in
+    their own right — the same `loadPublicPage` the token route uses, extracted
+    so the two doors cannot drift. Nominating a page publishes that page and
+    nothing else.
+
+  The landing renders *before* the passphrase gate and offers "Open the app →":
+  a front door, not a wall. The id is stored on the app rather than a flag on
+  the page because "which page is the front door" is a property of the app —
+  exactly one page holds it, and asking the app is how you find out without
+  reading every page. It is not validated as a live page id at write time: an
+  app definition travels through exports, templates and backups where ids are
+  remapped, and a config that refused to import because a page did not exist
+  yet would be worse than one that names nothing. The public route resolves it
+  and 404s — the same answer an app that never had a landing gives.
+- **B28 — Portal social login (M48 P3)** — ✅ shipped (2026-08-08). OAuth
+  sign-in for *portal end-users*; self-host maker SSO stays B6.
+
+  **It was small, because the hard part was already built.** A social sign-in
+  produces a session and nothing else — no workspace membership, no portal
+  grant — and "signed in but with no grant" is exactly the state the magic link
+  introduced and `/claim` already resolves. So this is a provider config, a
+  button, and a redirect back to the portal page; arriving holding a session is
+  all a new sign-in method has to do.
+
+  **Credentials are deployment-wide, not per app**, and that is the design
+  rather than a shortcut. A per-app client id would mean every maker
+  registering their own OAuth application with the provider, proving a domain,
+  and handing this platform a client secret to store — a large ask and a
+  secret-custody problem, bought for a consent screen that says their name
+  instead of the operator's. One client per deployment is what a hosted
+  platform normally is, and a self-hoster registering their own is the same two
+  variables.
+
+  **What is actually tested is what counts as configured.** Not "does OAuth
+  work" — Better Auth's job — but that a *half*-set pair offers nothing: a
+  client id pasted in while somebody goes to fetch the secret must leave the
+  portal looking exactly as it did. `configuredSocialProviders` is a pure
+  function of the environment for that reason, and a deployment that has not
+  asked for any of this gets `social: []` and no buttons.
+
+  An OAuth provider has already proved the address it hands over, so those
+  accounts are trusted for linking — which matters because the portal's data
+  routes gate on a verified email, and a user who has just proved who they are
+  to Google should not then be sent hunting for a confirmation mail.
+- **B29 — Marketplace** — ✅ shipped (2026-08-03), product-requested
+  explicitly over the smaller options this could have stayed. Legacy's
+  `market` flag was thin: a self-serve per-app toggle plus a static
+  `/market` directory page linking straight to the live app — no
+  moderation, no install/clone step. Built the real thing instead of
+  porting the flag — publish/discover/**install**, free (no payments;
+  legacy's own monetization, `showSale`/Stripe Connect, was a separate,
+  explicitly "experimental" staff-gated system anyway, and billing already
+  lives behind the documented closed-repo boundary — see
+  `LEGACY-COVERAGE.md`'s commercial-capabilities row). New control-plane
+  table `marketplace_listings` (one per source app; `definition` is a
+  snapshot, refreshed on republish — installing never touches the source
+  app or its data). Install reuses the M21 template-instantiation pipeline
+  (`remapDefinition` + `insertAppFromDefinition`) directly — the hard part
+  (cloning an app definition into another workspace, every id remapped)
+  already existed and needed no changes. Public routes (`GET
+  /marketplace/listings`, `/marketplace/listings/:id` — the latter shaped
+  by the same `templatePreview` module the template catalogue uses, so a
+  listing shows real tables/fields before installing) need no auth;
+  publish/unpublish is gated on the source app (`app.edit`, same as any
+  other app-settings change); install is gated on the target workspace
+  (`workspace.createApp`, same as creating an app or instantiating a
+  template). Web: a public gallery + listing page (`/marketplace`,
+  `/marketplace/:id`, forked from `TemplatesPage`/`TemplateDemoPage`'s
+  shape — `useMarketplaceLauncher` mirrors `useTemplateLauncher`, including
+  the anonymous-guest "try it free" flow) and a publish/republish/unpublish
+  panel in the app's settings drawer. `marketplace.spec.ts` covers the full
+  loop against a real server — publish, anonymous browse (a genuinely
+  unauthenticated request context, not just an unchecked auth header),
+  install into a second workspace (asserting the installed field id is
+  freshly remapped, not copied verbatim), install-count increment,
+  unpublish, and that a workspace outsider is refused (403) rather than
+  silently allowed to publish someone else's app.
+
+- ~~**B30 — Per-field display options sweep**~~ — ✅ shipped: the live
+  `opts.*` keys as per-kind config + ConfigEditor + renderer, re-read
+  from legacy source first (the audit's key list had drifted — e.g.
+  "height" is `blockH`, "truelabel" is `valTrue`). Ported: boolean
+  `trueLabel`/`falseLabel` (through `toText`, so exports and labels say
+  "Paid"/"Outstanding" too), rating `icon` (legacy's ten glyphs as
+  unicode), datetime `relative` (countdown phrasing via
+  Intl.RelativeTimeFormat) + a new one-click "now" button with `hideNow`,
+  select `hideDefault` (+ the "(default)" marker it hides), textblock
+  `rows` (blockH), image `previewHeight` (imgH/imgW pair, one px value),
+  tags `maxTagLength` (maxchar) beside the existing `maxTags`, number
+  `step`, relation `fullPath` ("Order 1042 | Line 3" labels, one
+  ACL-checked parent hop server-side — legacy showfullLink), calendar
+  `openAtRecent` (opts.recent, user navigation always wins), gallery
+  `hideDetails`, identifier `barcode` (CODE128; legacy default-on
+  `nobar` inverted to opt-in since existing fields render text).
+  **Sequential identifiers**: `sequence`/`start`/`pad`/`prefix`/
+  `perParent` on identicode/identitext replace `globalIncr` (perParent
+  off = global) and make `numIncr`'s emergent zero-padded format
+  declarative; allocation is an atomic per-(field, scope) counter upsert
+  in one `field_counters` table per workspace schema, wired through all
+  seven create paths (API, open, portal, create-links, import, workflow
+  engine, connector sync), so it fixes legacy's duplicate-under-
+  concurrency and reissue-after-delete bugs; counters drop with the
+  field. Deliberately NOT ported (dead or broken in legacy source —
+  full reasons in LEGACY-COVERAGE.md §"Deliberately not ported"):
+  `opts.columns` (inert since a data migration; B15's chrome toggles
+  supersede), checkbox `theme` / toggle `visual` (selectors were bound
+  to the wrong key and never reflected state), `inlineAct` (no-op on
+  latlngmap even in legacy), voting/cumulvote icon defaults (never
+  read), and the alphanumeric odometer (`upIncr` — four distinct bugs
+  in alphaIncrement.js; prefix+pad covers the real uses). Number
+  `valMin`/`valMax` already exist as `min`/`max` with real server
+  enforcement; slider min/max/step already existed. **Correction
+  (2026-08-04):** `hideTZ` was first filed here as "timezone-naive by
+  design" — wrong; it sat on top of legacy's UTC-instant storage +
+  zone-aware display, which is a real gap → **B35**. **Follow-up
+  shipped (same PR):** immediate client-side validation — the server's
+  `validateEntryData` moved into the plugin SDK and now also runs in
+  the browser (form fields flag min/max/pattern/plugin-rule problems
+  as the user types, `required` checked on the Save click, the inline
+  cell editor refuses to commit an invalid draft and says why); the
+  server's 422 stays the authority, its per-field messages already
+  rendered under the inputs.
+- ~~**B31 — Graph series mechanics**~~ — ✅ shipped, after a source
+  re-read that corrected the audit line in four places: legacy series
+  were N *independent* (x, y) field pairs (its renderer formatted every
+  series against series[0]'s x anyway); the ≤10 cap covered 4 of 6
+  chart types (pie/discreteBar capped at 1) and was UI-only (the server
+  method accepted an eleventh); there was **no aggregation at all** —
+  raw point plotting, one point per row, empties dropped; and the nvd3
+  renderer was dead code in the final snapshot (dependency absent,
+  draw call commented out). Shipped: **x/y series mode** on the graph
+  widget — one x field (numeric or date/datetime; legacy accidentally
+  excluded datetime) vs up to ten numeric y fields, raw points
+  x-ascending with per-series empty-drop, rendered as
+  line/area/bar/scatter with a legend and a time axis when x is
+  temporal; **per-widget filters** on BOTH modes (the entries list's
+  flat {fieldId, op, value} shape through the same schema + translate
+  engine — legacy's whole graph doc was a saved search); **sort/limit
+  on grouped mode** (by key or value, default 50 buckets, cap 200);
+  the ≤10 cap enforced **server-side**; and the stats endpoint's bare
+  `::numeric` cast replaced with `numericExpr`'s regex guard (one
+  dirty value degraded a widget to a 500). Point cap 1000/5000 —
+  legacy's 200k bound existed to feed a client-side renderer and its
+  three "cache modes" (permanently stale snapshots in
+  `graphseries.values`, no refresh path) existed to avoid re-fetching
+  those 200k rows; server-side querying makes both moot. Grouped
+  aggregation mode (which legacy never had) stays the default.
+  Deliberately not ported: per-series independent x (superseded by the
+  shared-x adaptation legacy's own renderer implied), the snapshot
+  cache modes, and the 6-step standalone graph wizard (graphs are
+  dashboard widgets here; a standalone graph page can return with
+  M60-style embeds if wanted).
+- **B32 — Small-parity basket** (2026-08-03 audit; each item small).
+  **P1 shipped — direct manipulation + the dead-config fix:**
+  - *Kanban drag-between-columns*, plus ←/→ on a focused card as the
+    keyboard equivalent (a drag with no keyboard path is a feature only
+    some people get). The written value matches the group field's own
+    type, so a checkbox-grouped board stores `true`, not `"true"`.
+  - *Orderlist drag-reorder*, with a focusable ⠿ handle and ↑/↓. Offered
+    only when the table has a manual-order field — without somewhere to
+    store the order, a rearranged list springs back on the next read,
+    which is worse than no dragging. Backed by a new atomic endpoint,
+    `POST …/types/:typeId/reorder`, which renumbers the ids it is given
+    1…N in one transaction (moving one row shifts the ones it passed —
+    legacy used a single `$inc` for the same reason) and leaves rows
+    outside the request alone, so it is safe from a filtered or paged
+    view. Read-only fields, field ACLs, type write-ACLs and row-level
+    ownership all refuse a drag exactly as they refuse a form save.
+  - *SDK*: `ViewProps.onPatch` (write a field without opening the form —
+    what direct manipulation is) and `ViewContext.reorder`.
+  - *`passphraseSensitive` dead config* — **removed, and the behaviour it
+    promised built properly.** It could never have worked where it lived:
+    the passphrase is stored *hashed*, so case-sensitivity has to be
+    decided when the hash is computed, while the flag sat in a config bag
+    editable independently of it. Open-app passphrases are now compared
+    trimmed and case-folded — a soft gate read out to guests must survive
+    a phone's auto-capitalisation and a paste's trailing space — with the
+    raw hash still tried first so every passphrase set before the change
+    keeps working. If case-sensitive passphrases are ever wanted, the
+    choice must travel WITH the hash (a prefix on the stored value).
+
+  **P2 shipped — contextual help everyone can reach.** `HelpTip`
+  (`packages/plugin-sdk/src/HelpTip.tsx`, exported from
+  `@simitless/plugin-sdk/client`) is legacy's ❔ popover back: a
+  focusable button with a visible glyph, opened by click/tap/Enter/Space,
+  hover *previews* it for mouse users (the immediacy a `title` gave them)
+  while click *pins* it, Escape closes and returns focus, and the panel is
+  announced as a `role="note"`. Escape is bound in the *capture* phase and
+  stops there, because help always sits on top of something that also
+  closes on Escape — a drawer, a popup, a menu — and asking what a setting
+  means must not throw away the form you were filling in. It replaces
+  native `title` attributes,
+  which lose the help for most of the people it was written for: **touch
+  has no hover**, keyboards get nothing on focus, screen readers treat it
+  inconsistently, and nothing on screen says help exists at all. The ❔
+  always sits *beside* its `<label>`, never inside — inside, every click
+  for help would flip the checkbox.
+
+  It lives in the **plugin SDK**, not in the app, because a plugin's
+  field-config editor renders *inside* the schema panel next to the app's
+  own settings: help that stopped at the package boundary would leave one
+  half of the same form explaining itself and the other half silent. (The
+  two importer plugins that only ever imported types from
+  `/client` gained a `jsx` compiler option as a result — the honest cost
+  of the client entry point now shipping a component.)
+
+  **The sweep is done**: every explanatory `title` is now a ❔ — the
+  field-editor settings (read-only, indexing, inline edit, translatable),
+  SchemaPanel's connector/webhook match fields, sync schedule, importer
+  number and list parsing, value pattern, portal visibility, record label
+  and public create link; CredentialsPanel's rate limit and rotation
+  strategy; WizardFlowchart's silent steps and step fields; WizardsSection's
+  cancel; ImportPanel's per-column converters and parent record;
+  DocTemplatesPanel's `#each`; EntryDetail's background tracking;
+  EntryFormPanel's read-only marker; AdminPage's protected accounts; and
+  fourteen plugin field/view settings (identifier ×5, datetime ×2, files,
+  number, relation, select, tags, calendar, gallery).
+
+  What deliberately stays a `title`: names on icon-only buttons (the title
+  *is* the accessible name there), and the sentence some text buttons carry
+  on top of their own visible label — "Quick edit", "Show only selected",
+  "Cancel run" already say what they do, and a ❔ beside every button in a
+  toolbar would be noise where a ❔ beside every *setting* is help. The line
+  is teaching versus naming: a checkbox called "read-only" needs a sentence
+  to be usable, a button called "Quick edit" does not.
+
+  **Still open:** nothing. B32 is closed.
+
+  **Also shipped:** the **folder view**, as legacy actually had it. It had been
+  registered in `@simitless/view-tree` as the same hierarchy component with a 📁
+  for an icon — the right name on a different feature. Legacy's `folder.html`
+  renders a `tiled-wall` of **one card per record**, each showing that record's
+  file: an image thumbnail when the file is an image, and a format icon
+  otherwise (`FileTools.getIcon`). There is no child expansion anywhere in it.
+  So it moves to `@simitless/view-gallery`, which is where tiled walls are
+  built, and `view-tree` keeps `tree`, which genuinely is a hierarchy. The
+  view-kind lock still counts 23 — the kind did not change, only what it does.
+
+  Clicking the picture opens B13's preview overlay with **the whole folder as
+  the browsable set**, so ←/→ walk it — legacy's `siblingNav=files`, and the
+  thing a file browser exists for. Clicking the caption opens the record: two
+  targets, two intentions, which is what legacy's two handlers
+  (`event_openPreviews` / `event_openRecordDetailsPopup`) did.
+
+  The format icon is picked off the **extension first, MIME second**, because a
+  browser hands back `application/octet-stream` for precisely the formats
+  somebody most wants to recognise at a glance. The file field defaults to the
+  first one on the table (legacy `type.auto.file`) and falls back to it when a
+  configured field has since been deleted — a stale id must not blank the wall.
+
+  **Not ported, recorded rather than left to be rediscovered:** legacy's bulk
+  create-by-upload (drop many files, get one record each) and the per-tile
+  bulk-select checkbox. `ViewProps` gives a view neither a create affordance nor
+  a selection API — the same SDK gap the discussion composer hit — and the
+  per-record border colour wanted B15's `displc`, which has since shipped —
+  the tiles read it now, from a colour field or a select's option colours.
+
+  **Also shipped:** **discussion in-thread attachments.** Legacy rendered a
+  message's file inline (`filePreview inline=true`); this view drew only the
+  body, so a photo attached to a message was invisible unless you opened the
+  record — the data was there and the view simply did not say so. Attachment
+  fields now render inside the message, using the field's own Cell, which means
+  B13's preview overlay, video posters and the B30 `previewHeight` all come for
+  free rather than being reimplemented here.
+
+  **Unset means all of them**, deliberately: a file already on a message should
+  be visible without anybody configuring the view first — that is what legacy
+  did (it auto-detected the type's file field) and it is the bug being fixed, a
+  view that silently hides data until configured being the same failure in new
+  clothes. So an explicit empty list differs from an absent one, and the config
+  editor writes the full list on every change rather than leaving it absent.
+
+  **Not ported, and worth recording:** legacy's composer upload zone (with its
+  destination selector when a type had several image fields). `ViewProps` gives
+  a view no create affordance to hang one on, so messages are still written
+  through the ordinary record form. That is an SDK gap, not a discussion-view
+  one, and inventing a view-local composer would have put a second way to
+  create records beside the one every other view uses.
+
+  **Also shipped:** the **perf archive** (legacy `recordPageTimeStats`), which
+  finishes the live-ops row. A beacon after load reports what the browser
+  measured — TTFB, DNS, response, DOM complete, load complete, plus
+  `navigator.connection` — and the admin screen reads those rows as **p50/p75/
+  p95 per route, slowest first**. Legacy listed the raw rows, which answers no
+  question anybody has: "is it slow" is a percentile question, and a mean hides
+  precisely the tail people complain about.
+
+  Two things it does that legacy did not. **The path is reduced to a route
+  pattern before storage** — `/w/:id/a/:id`, never the ids. Legacy stored the
+  last URL on the session document beside the IP and user agent, which turned
+  every page load into a record of one person's browsing; percentiles need none
+  of that, and the masking rule fails *safe* (mask anything unrecognised) rather
+  than fails open (mask only what matches a known id format). And **the beacon
+  is unauthenticated**, because public share pages are exactly the ones whose
+  slowness costs somebody a visitor — so everything about that endpoint is
+  bounded: closed shape, a ceiling on every number, per-IP limit, and a
+  malformed body gets 202-and-discarded rather than an error page a browser
+  could not act on anyway.
+
+  A mark of **0 means "not reached", never "instant"** — every navigation-timing
+  mark is 0 before the event that sets it, so a beacon sent mid-load would
+  report a 0 ms page and drag every percentile down. Caught by the unit test
+  rather than in production; `span()` had the rule and the raw marks did not.
+
+  Retention defaults **on** here (`TIMINGS_RETENTION_DAYS`, 90) where the other
+  two retention sweeps default off: this table grows with traffic rather than
+  with the platform, which makes "keep forever" a decision nobody makes on
+  purpose.
+
+  **Also shipped:** the **live-ops screens** — server status and sessions.
+
+  *Server status* ports legacy's `tools/serverstats/` (cpu/memory/uptime/
+  loadavg/versions) and corrects the thing that port would otherwise inherit:
+  legacy read `os.totalmem()` and reported the **host's** memory, which was
+  right for a VM and is wrong for a container, where the process is killed at
+  the cgroup limit instead. The cgroup limit wins wherever one is readable —
+  v2's `memory.max`, then v1's `memory.limit_in_bytes` — and the response names
+  which source it used, because a percentage is meaningless without knowing its
+  denominator. cgroup **v1 writes a sentinel near 2^63 for "no limit"**, a
+  perfectly valid number that would report an 8-exabyte ceiling; only the "must
+  be below the host's own memory" rule catches it, and the container this was
+  written in reports exactly that, which is how it was found. CPU utilization
+  is a delta against the previous call rather than legacy's background sampler
+  torn down on a timer — same answer, no timer, and "since you last asked" is
+  what a polling screen wants. Load average stays host-wide and says so: a
+  container genuinely cannot measure its own.
+
+  *Sessions* splits what legacy could not. There, a DDP connection **was** the
+  session, so one number meant both. Here they are separate facts — an open
+  websocket (the app is on a screen) and an unexpired row in `sessions`
+  (somebody is signed in, tab open or not) — so the screen reports connections,
+  connected users, multi-device users, signed-in, and the difference between the
+  last two: signed in but away. That last count did not exist in legacy and is
+  the one most worth having.
+
+  *And the admin surface became testable at all.* `ADMIN_EMAILS` was unset in
+  the e2e server, so every admin screen was covered only by its own 403 —
+  `ops.spec.ts` said as much. One fixed address is now a platform admin, which
+  leaves every other spec (random addresses) a non-admin and their refusal
+  assertions intact.
+
+  **Also shipped:** the **white-label flags**, which finish this row's legacy
+  chrome set. `nobread`/`nofoot` had already come across as
+  `hideBreadcrumbs`/`hideFooter`; `greyhead` is now `greyHeader` (the app
+  header without its brand tint — the colour still drives the rest of the
+  palette, since a header that reads better plain is not a request to give up
+  the colour everywhere), and `wl` is now `whiteLabel`, dropping the platform
+  attribution from an app's public pages. That is the app-level counterpart of
+  `noFootCopyright`, which B15 already shipped at record level, which is why
+  it sits in the open repo: it is attribution, not resale. **Reselling apps
+  under your own brand stays commercial** (`workspace.selling`, `products`).
+  Only `whiteLabel` crosses into the public bundle — an app's other config is
+  nobody's business out there, and a test holds that line.
+
+  **Also shipped:** the **account-activity panel**. The `user_actions` log
+  already existed and only platform admins could read it, which is backwards
+  for the person it is about — "was that me?" is a question you ask about
+  your own account, and it belongs beside the session list B22 already
+  offers. `GET /api/me/activity` returns strictly own rows, newest first,
+  named with the workspace they happened in (left-joined, so an action
+  outlives the workspace it happened in rather than vanishing with it).
+  Worth knowing for whoever reads the panel: it is only ever as complete as
+  `logAction`'s call sites. **2026-08-07 closed the largest hole in them.**
+  Building an app left no trace at all: `entry.created` was recorded, so the
+  panel could show a hundred rows added to a table nobody appeared to have
+  made, in an app nobody appeared to have created, in a workspace that seemed
+  to have always been there. Now `workspace.created`, `app.created` and the
+  schema lifecycle are logged too.
+
+  Two decisions inside that. **Schema events are named per node kind** —
+  `table.created`, `page.created`, `field.created` — because one route creates
+  all three and the panel prints the kind verbatim; "type.created" tells the
+  person asking "was that me?" nothing. The mapping is `schemaActionKind` in
+  `modules/audit.ts`, unit-tested, so the create and delete call sites cannot
+  drift into naming the same node differently. And **deletions are logged
+  alongside creations**, carrying the node's `name` read *before* the delete —
+  a log that only grows is not an audit trail, and after the row is gone there
+  is nothing left to resolve the id against.
+
+  Not logged, and deliberately: the Title and Body fields an M60 page
+  container gets for free. Nobody asked for them, and attributing them to
+  whoever made the page would put work in their activity list they never did.
+  Schema *edits* stay with the per-app config history, which records a
+  digest-diffable version rather than a line of prose.
+
+  **Also shipped:** the **in-app feedback widget and the exit-feedback
+  prompt** (legacy `sendFeedbackEmail`, usersecurity.js:159). One route,
+  `POST /api/feedback`, behind two doors: a header control that sends the
+  current path along with the message, and an optional "why are you
+  leaving?" note in the account Danger zone. The exit note goes *before*
+  the deletion, because afterwards there is no session to send it with, and
+  its failure is swallowed on purpose — somebody who has asked to leave must
+  leave, whatever the mail server thinks. Recipients come from
+  `FEEDBACK_EMAIL`, falling back to `ADMIN_EMAILS`; with neither set the
+  route refuses with a clear error rather than accepting the message and
+  dropping it. Bounded at 10 an hour per account, so one person cannot bury
+  the operators' inbox.
+
+  **Shipped since:** the aggregate **`/invitations` screen**. An invitation
+  used to be reachable only through the token link in the notification
+  announcing it, so clearing the notification stranded a perfectly valid
+  invitation with nowhere to look it up and no way to refuse it. The screen
+  lists everything waiting on the account — matched against the sign-in
+  address *and* B22's verified secondary addresses, never unverified ones,
+  or adding somebody else's address would list their invitations — and
+  offers Decline beside Accept. Declining is a state on the invitation
+  (`declined_at`), so the inviter stops seeing it as pending and can tell
+  refusal from inattention; re-inviting the address clears it, or a single
+  "no thanks" would lock that address out for good.
+
+  **Also shipped:** **notification replies + a full notifications page.**
+  The bell is for glancing — a handful of recent lines — so anything older
+  had nowhere to live, and somebody who had clearly written *to* you could
+  not be answered. `/notifications` holds the history, filters to unread,
+  and carries the reply box. Notifications now record `from_user_id`, and
+  its presence is what makes one repliable: a quota alert or a failed
+  workflow has no author, so no box appears rather than the UI
+  special-casing it. A reply threads onto what it answers (`reply_to_id`)
+  and is exempt from the same-day dedup — that guard exists to stop a chatty
+  workflow repeating itself, and applied to a person writing twice it would
+  silently swallow the second message.
+- ~~**B33 — SaaS consent & terms acceptance**~~ — ✅ shipped (#206):
+  required T&C + privacy checkbox at signup, **versioned consent
+  records** in `terms_acceptances` (one row per user+version, kept as
+  the evidence trail), a one-click re-acceptance banner when
+  `TERMS_VERSION` is bumped (anonymous guests exempt until they claim
+  their account), and built-in `/terms` + `/privacy` pages that
+  `PLATFORM_TERMS_URL` / `PLATFORM_PRIVACY_URL` override with an
+  operator's real documents (B25's legal surface covers per-*app* terms
+  only). A
+  cookie banner is NOT currently required — the open build ships no
+  client-side trackers (legacy ran Hotjar/Matomo/Meteor APM; new Sentry
+  is server-side) — but if client analytics return, route that through
+  this consent surface (Matomo can run cookieless; Hotjar cannot).
+- ~~**B34 — User display & accessibility preferences**~~ — ✅ shipped.
+  Legacy only ever *commented out* these prefs (dbschema.js USER block;
+  the date-format `<select>` and "Themes" dropdown sit disabled in
+  userpreference.html with a "DO NOT USE FOR NOW" warning) — so there
+  was nothing to port, only an intent to build properly. All three keys
+  live in B35's `users.display_prefs`, beside the zone.
+
+  **Date format, from `Intl` parts rather than templates.** Legacy
+  sketched six string templates (`dd/mm/yyyy` and friends); read as
+  *intent* those are two questions — which order the fields go in, and
+  whether the month is digits or a name — so that is what the setting
+  asks. `formatDate` formats with `Intl`, then rearranges the parts, so
+  a Japanese or Arabic reader keeps their own numerals, separators and
+  month names while the *order* is the one they chose. Porting the
+  templates literally would have hard-coded Latin digits and Western
+  separators into every date the app renders.
+
+  *And it declines when rearranging would lie.* A locale's literals are
+  not always separators: Japanese with a written month gives
+  `2026年8月04日`, where the marks are **suffixes bound to the field
+  before them**. Reordering around them yields `04年8月2026日` — the day
+  labelled as a year. That shape is identified by a literal *after the
+  last field* together with disagreeing literals between fields; there
+  the locale keeps its order and only the month style applies. Ignoring
+  a preference is a poor outcome; rendering a date that says something
+  false is a worse one. (The first rule tried was simply "every
+  separator must match", which also declined en-US's `Aug 04, 2026` —
+  space then comma-space, both real punctuation — and so silently
+  ignored the setting for the app's most common locale. A date already
+  in the requested order is likewise left alone rather than rebuilt,
+  which is what keeps that comma.)
+
+  **Contrast and text size follow the account, not the device** — unlike
+  light/dark, which stays in `localStorage` because a bright office and
+  a dark bedroom are genuinely different places to want different
+  things. These two are not tastes: they are what somebody needs in
+  order to read the screen, and that need does not change when they pick
+  up a different laptop. Both default to "auto", which defers to
+  `prefers-contrast` and the browser's own font size — somebody who has
+  already told their OS what they need is not asked again.
+
+  *The flash, and the mirror that prevents it.* Account preferences
+  arrive one or two frames after first paint. For most settings a brief
+  wrong value is invisible; for these it is the entire problem — a flash
+  of small, low-contrast text aimed at precisely the people who set the
+  preference because they cannot read that. So every applied value is
+  mirrored into `localStorage` and re-applied synchronously before React
+  mounts. The account stays the source of truth; the mirror only decides
+  the first frame.
+
+  *Text size scales the root font size*, a multiplier on `100%` rather
+  than a pixel value: `100%` is whatever the reader already told their
+  browser, so a 24px default keeps its 24px and gets this on top —
+  hard-coding `16px × 1.15` would have quietly overridden an
+  accessibility setting they had already found. Tailwind's scale is
+  entirely `rem`, so one variable moves text, padding, gaps and control
+  heights together. That only holds if *everything* is `rem`, which
+  meant converting the sizes that weren't: avatar and entity-icon
+  dimensions (set from JS, so px) and eight absolute `text-[Npx]`
+  classes that would otherwise have stayed put while the text around
+  them grew.
+
+  **Reaching every date.** The format is a React context, for the reason
+  B35's zone is one: a date can be rendered by a table cell, a detail
+  panel, a kanban card, a calendar day or a plugin nobody here wrote,
+  and a format threaded through each call site is a format half of them
+  will miss. The table's Created/Modified columns follow it too — they
+  are real dates the app renders, not chrome exempt from the setting.
+
+  **Merge semantics, said out loud.** `display_prefs` is shared with
+  B35's zone and the route merges rather than replaces, so a write that
+  never mentions the zone cannot erase it. The cost is that *omitting* a
+  key is not the same as clearing it, so returning a setting to "auto"
+  sends an explicit `null`. Legacy's "screenreader mode" toggle is
+  deliberately superseded: the modern approach is the semantic-HTML/ARIA
+  work the accessibility pass already invested in, not a separate mode.
+- ~~**B35 — UTC-instant datetime storage & zone-aware display**~~ — ✅
+  **P1 shipped.** `datetime` and `startend` store a fixed-width UTC
+  instant (`2026-08-04T12:00:00.000Z`); `date` and `time` stay zone-less,
+  because a birthday has no timezone and shifting one is how you land a
+  day early west of UTC.
+
+  **Reading is tolerant, writing is strict.** The value schema still
+  accepts the old naive form, because `toText` returns `""` for a value
+  that fails it — tightening the schema alone would blank every
+  un-migrated row rather than merely refuse the next write. `normalize`
+  converts naive → instant on the way in (idempotent, so API clients
+  written against the old shape keep working), and `validate` holds
+  writes to the instant form once it has.
+
+  **Zone conversion is hand-written on `Intl`**
+  (`packages/plugin-sdk/src/zone.ts`) — the platform ships no date
+  library and `Temporal` is not in Node 22. The two DST days are decided
+  explicitly rather than falling out of the arithmetic: a spring-forward
+  gap resolves *forward* (02:30 reads back as 03:30, what `moment.tz`
+  did and therefore what legacy stored), and a fall-back overlap takes
+  the *first* of the two readings (matching moment and Luxon).
+
+  **Precedence, resolved in one place** (`useFieldZone`): the field's
+  pinned zone, then the view's chosen zone, then the reader's own. The
+  zone travels by React context, not as a prop — every surface showing a
+  datetime renders a field `Cell`, and threading it through each
+  separately is how a column ends up showing two zones at once. The 🌐
+  switcher is a labelled `<select>` rather than legacy's click-to-open
+  popover: same interaction, keyboard-reachable, and the zone you are
+  reading in is *visible* instead of hidden behind a button. Ephemeral,
+  as legacy had it. `hideTZ` keeps its legacy meaning; the **per-field
+  pinned zone** is the setting legacy users kept asking `hideTZ` to be
+  and it wasn't (hiding the switcher left everyone reading in their own
+  zone, hiding the control without settling the question).
+
+  **Recurrence steps the wall clock**, not the instant: "every day at
+  09:00" stays 09:00 through a DST change instead of drifting an hour,
+  so the interval between two occurrences is 23 or 25 hours where the
+  calendar says it should be.
+
+  **Migration `0033`** converts stored naive values, interpreting them in
+  `simitless.legacy_datetime_zone` (unset = UTC = the identity
+  transform, the only default that cannot silently move somebody's
+  data — see OPERATIONS.md). It re-implements `wallToInstant` in
+  PL/pgSQL rather than using Postgres's `AT TIME ZONE`, which resolves
+  the repeated hour to the *second* occurrence where the application
+  resolves it to the first; a migration that quietly disagreed with the
+  runtime would make the "same wall clock, same instant, everywhere"
+  guarantee false in the one place nobody would look. Asserted in
+  `datetimeMigration.test.ts` against a real Postgres, which is why the
+  `checks` CI job now has one.
+
+  **Server-side rendering** (exports, record emails, doc templates,
+  search index, kind conversion) all goes through `toText`, so it uses
+  the field's pinned zone or UTC — never the host's `TZ`, which is a
+  deployment accident. Renderings carry their offset
+  (`2026-08-04 14:00 +02:00`): unambiguous, and `deserialize` takes it
+  back unchanged.
+
+  Two legacy bugs did **not** need porting-and-fixing because the port
+  never had them: the calendar's fetch-window/display-zone disagreement
+  (this calendar filters client-side over already-fetched entries, so
+  there is no fetch window), and the `date` off-by-one in the cell
+  renderer (already `${value}T00:00`) — though `date`'s `deserialize`
+  did still round-trip through `toISOString`, and that is fixed.
+
+  **P2 shipped — the zone reaches the query, not just the rendering.**
+
+  *Zone-aware filtering.* "Entries on 2026-08-04" is a question about a
+  calendar, and a calendar belongs to somebody. A day named against a
+  `datetime` column now expands to that day's half-open instant range in
+  the effective zone, so Sydney's 4th and Los Angeles's 4th select
+  different rows — as they should. `eq` on a bare day previously matched
+  **nothing** (a ten-character operand against a twenty-four-character
+  value, and equally broken before B35 against the naive form); the range
+  operators worked but cut the day at UTC midnight. `gt "the 4th"` now
+  means after the *whole* of it. Bounds are the same fixed-width strings
+  the column stores, so it stays a text range scan and the expression
+  index still serves it — which is what storing instants fixed-width
+  bought.
+
+  *Getting the zone there.* An `X-Time-Zone` header on the web client's
+  one `request` wrapper, so no route has to remember it; the switcher
+  writes to it, so switching to Tokyo re-asks the question rather than
+  only re-rendering the answer. Fallback chain, resolved in one place
+  (`requestZone.ts`): field pin → request header → workspace default →
+  UTC. Never the host's `TZ`.
+
+  *A security line inside that chain.* A filter that **scopes what
+  someone may see** — a portal access rule, a published perspective's
+  saved filters — is resolved by `resolveScopeZone`, which ignores the
+  header. Those filters are the maker's rule, not the viewer's question,
+  and the viewer controls the header: given "only records dated before
+  today", a request claiming a far-eastern zone moves the boundary and
+  returns rows the rule was written to withhold. Small window, but it is
+  a client deciding the bounds of its own authorization.
+
+  *Workspace default zone* in `workspaces.settings.defaultZone`,
+  validated at the write so a typo is refused once rather than ignored
+  on every query, and cache-invalidated on change.
+
+  *Per-user preference* in a new `users.display_prefs` JSONB — named for
+  the category, not for its first occupant, so **B34**'s date format,
+  high-contrast theme and text size become keys here instead of a second
+  competing bag. Remembering is an explicit ☆ rather than a side effect
+  of switching: someone checking a deadline in Tokyo has not moved to
+  Tokyo. Absent means "follow this device", which is deliberately not the
+  same as storing today's zone — a person who travels should travel with
+  the app.
+
+  **P3 shipped — grouping, and spans.**
+
+  *Grouping a datetime* now groups by a calendar bucket (day, month or
+  year) read in the effective zone, chosen per widget. The P2 note above
+  said this "buckets on the stored instant's UTC day", which was too
+  kind: it grouped on the **raw stored string**, distinct per
+  millisecond, so a hundred meetings gave a hundred buckets of one and
+  the chart was a picket fence. That was true before B35 too — the naive
+  form was distinct per minute — so instants did not cause it; they are
+  what makes it fixable, because there is now a well-defined moment to
+  round down. The truncation happens *after* converting into the zone, so
+  23:30Z on the 4th falls under the 5th for a reader in Paris and the 4th
+  for one in New York. Guarded like `numericExpr`: a row whose value is
+  not an instant becomes NULL and joins the "—" bucket instead of taking
+  the dashboard down with a failed cast.
+
+  *An event span is filterable by date*, which it was not — `startend`
+  declared only empty/notEmpty because `data->>key` is the JSON object's
+  text and comparing that to a date is meaningless. Reaching one level in
+  gives two instants, and the question a period actually answers is
+  **overlap**: "what is on Tuesday" returns the three-day workshop
+  running through it, not only what begins that morning. `gt`/`lt` mean
+  the whole span has cleared the day. A comparison against something that
+  is not a date is now refused rather than silently building
+  `data->>key > 'urgent'` and returning whatever JSON text sorted above
+  it.
+
+  **Still open:** nothing in B35. `date` and `time` remain zone-less by
+  design, and sorting needs no zone (fixed-width instants sort
+  chronologically as text, which is why the format was chosen).
+
+  **Legacy, verified against source** (the analysis this was built from):
+  every datetime write went
+  `moment.tz(<wall clock>, <display zone>).toISOString()` — a UTC instant —
+  and every render went `moment.tz(value, zone)` with the zone defaulting
+  to the viewer's browser (`moment.tz.guess()`). A per-view globe button
+  switched the display zone, ephemeral per template instance, with an
+  amber warning when viewing a zone other than your own; `opts.hideTZ`
+  hid that button, and `sameZones` compared zone *names*, so it warned
+  about differences that weren't ones (now `sameClock`, which compares
+  the offsets in force). Refs: datetime.js:16-99, startend.js:19-161,
+  calendar.js:46-639, systemfields.js:557-744, dbschema.js:16.
+
+## Typed identifiers everywhere (2026-07-27)
+
+**Platform decision (2026-07-27): typed identifiers everywhere.** Every
+entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for
+the API/MCP/LLM-first reality where ids cross context boundaries
+constantly; done pre-launch while the switch was a mechanical change.
+Contract, registry and rationale: [IDS.md](IDS.md). Strict — bare UUIDs
+are not accepted (pre-launch, nothing to keep); the shape regex is
+defined once in the plugin SDK. Secrets (`sim_` tokens,
+share/create-link secrets) are a separate concept and keep their own
+conventions.
+
+## Component-audit backlog (2026-07-27) — all fourteen shipped
+
+Suggestions from a full pass over the platform; unnumbered until promoted,
+roughly priority-ordered. This heading did not exist until the 2026-08-23
+split: the list sat unheaded inside the legacy-review section while the
+roadmap's at-a-glance table promised a "section below" that no reader could
+find.
+
+**Agreed order (2026-07-27):** #9 rate limiting & abuse protection first
+(✅ shipped — M32's public "try this template" button and M48's portal
+sign-up both mint accounts from unauthenticated requests, so the guard
+belonged with the doors we had just opened), then **#3 OpenAPI**, the
+artifact the API/MCP/LLM story needs — in progress next.
+
+1. ~~**Global search**~~ — ✅ shipped as **M42** (#45): cross-workspace
+   `/api/search` (apps/tables by name, records via tsvector, scope/ACL
+   aware) + ⌘K palette in the header.
+2. ~~**Scheduled backups & one-click restore**~~ — ✅ shipped: nightly
+   per-workspace snapshots (definitions + entries + files manifest, one
+   zip to S3/`BACKUPS_DIR`), opt-in via `BACKUP_KEEP_DAILY`/`_WEEKLY`
+   rotation, "back up now" + download + restore-as-new-app (full id
+   remap incl. entries) in workspace settings, last-backup status in
+   `/admin`. See OPERATIONS.md §Backups.
+3. ~~**OpenAPI spec + docs**~~ — ✅ P1 shipped: `GET /api/openapi.json`
+   serves an OpenAPI 3.1 document **derived from the routes the server
+   actually serves** (an `onRoute` hook records every registration), so it
+   cannot drift; path parameters carry the typed-id pattern of their entity,
+   and a route can attach zod schemas (`zodBody`/`zodQuery`/`zodResponse`)
+   which are converted natively by zod 4. Tests fail the build if a served
+   route is missing from the document or a documented path no longer exists.
+   ✅ P2 shipped: every route that reads a request body now declares it
+   (64 of 64), so the document carries request detail and not just paths, and
+   the higher-traffic endpoints carry a summary and a description. Several
+   handlers that had been parsing an inline `z.object(...)` now share one
+   named schema with the declaration, so the documented shape and the
+   validated shape cannot diverge.
+
+   ✅ **P3 shipped**: a rendered reference page, and `zodResponse` on the
+   whole route surface `entries.ts` included — `Workspace`,
+   `WorkspaceWithRole`, `Application`, `ApplicationListItem`, `Type` across
+   `workspaces.ts`/`applications.ts`/`types.ts` (9 endpoints), plus every
+   endpoint in `entries.ts` (12 more: the branching list endpoint, detail,
+   create/update, history, backlinks, issues, lookup, restore, recalculate).
+   The reference page is `GET /api/docs`: Swagger UI, its assets served from
+   this app (`swagger-ui-dist`, mounted via the same `@fastify/static`
+   already used for uploads) rather than a CDN, so the page works offline
+   and never depends on a third party being up.
+
+   `zodResponse` is purely descriptive (`modules/openapi.ts`'s own doc
+   comment: "inert to Fastify" — nothing enforces it at runtime), so nothing
+   else would catch the document drifting from what a handler actually
+   returns. `openapi-response-shapes.spec.ts` closes that gap: it fetches
+   the REAL response from every documented endpoint and parses it against
+   the exact same schema the document publishes. Mutation-tested twice: an
+   initial pass corrupted one field's type in `Workspace`, a follow-up pass
+   corrupted `Cell`'s `error` field — each failed exactly the one test
+   exercising it, with the real vs. expected shapes both in the failure
+   message.
+
+   `entries.ts` needed the design pass the first sweep deferred, for two
+   reasons a mechanical repeat couldn't handle:
+   - **The list endpoint has three response shapes**, chosen by query params
+     (`idsOnly=1`, `resolve=refs`, or the bare-array default) rather than by
+     status code — which is the only thing `zodResponse` can key on. The
+     honest way to document "it's one of these" is `entriesListResponseSchema
+     = z.union([...])`, not picking one shape and overclaiming the others.
+   - **No zod schema existed yet for a `Cell`** (`{kind, value}`, the M62
+     sweep's tagged wire format every field value carries). The OpenAPI
+     document already renders a richer, per-kind discriminated union for
+     this shape once every registered field type's own schemas are known at
+     doc-build time (`modules/openapi.ts`'s `fieldTypeComponents`) — the new
+     `cellSchema` in `@simitless/core` is deliberately the coarser structural
+     shape every cell has in common regardless of kind, which is what a
+     drift test can check without re-deriving 56 field kinds' value schemas
+     a second time in a different form.
+4. ~~**Inbound webhooks**~~ — ✅ shipped: a per-table secret URL
+   (`POST /api/hooks/:workspaceId/:secret`) that external systems deliver
+   JSON to. The maker maps incoming keys — dot-paths included, so nested
+   third-party payloads need no reshaping — to field ids, and may name a
+   **match field** so repeated deliveries update one record instead of
+   piling up duplicates. Unmapped keys are ignored (a sender adding fields
+   must not break the integration), every delivery is written to the webhook
+   log next to the outbound calls, and rotating or revoking kills the URL.
+5. ~~**Embeddable widgets**~~ — ✅ shipped, with one framing correction.
+   Reading the two "public form" candidates before building found they
+   aren't the same mechanism: `openSubmit` (open apps) has no dedicated
+   page — it's a submit panel nested inside `OpenAppPage`'s full
+   multi-table browsing UI, so iframing it would mean embedding that whole
+   page just to expose one button. The per-table **create link**
+   (`/create/:workspaceId/:secret`, `CreateLinkPage.tsx`) already IS the
+   focused, chrome-free, single-purpose public form the item was actually
+   asking for — a title, one form, a thank-you state, nothing else — so
+   that's the target this shipped against, not `openSubmit`.
+   Both `/p/:token` and `/create/:workspaceId/:secret` already rendered
+   without the app shell (`router.tsx`'s `AuthedShell` strips chrome for
+   every public-share route), so "embeddable" came down to three things:
+   an `EmbedSnippet` component (copy-paste `<iframe>` code, next to the
+   existing Copy/Revoke controls on both the perspective share block in
+   `EntriesArea.tsx` and `CreateLinkControl` in `SchemaPanel.tsx`); a
+   `?embed=1` flag both public pages read to drop their page-scale
+   max-width/padding and (on the perspective page) the "Powered by
+   Simitless" footer, neither of which belongs in a narrow iframe; and —
+   the part that actually needed a design decision — a `frame-ancestors`
+   policy. **None existed anywhere before this**: no `X-Frame-Options`, no
+   CSP, on any route, including the authenticated app shell (confirmed by
+   grep — the only CSP header anywhere is scoped to raw `/files/*` bytes).
+   So this wasn't "punch a hole in an existing protection" — it's the
+   first time clickjacking was addressed at all, and the honest fix is a
+   default-deny with an explicit allow only where framing is now
+   sanctioned: `docker/caddy/Caddyfile` sends `X-Frame-Options: DENY` +
+   `frame-ancestors 'none'` on everything, `frame-ancestors *` only on
+   `/p/*` and `/create/*` (locale-prefixed variants included, matching the
+   existing `@linkbots` path list). This lives at the edge proxy because
+   the SPA is one `index.html` for every client-side route — the API
+   server never serves the document Caddy/nginx does, so it's the only
+   layer that can tell these paths apart before the browser decides
+   whether to render them in a frame. A deployment not using the provided
+   Caddy config needs to replicate this itself — see
+   [docs/OPERATIONS.md](OPERATIONS.md) §Embedding.
+6. ~~**SSO for self-host**~~ — ✅ P1 shipped as B6 (section above): one
+   env-configured OIDC provider per deployment, discovery-driven, proved by
+   a real code exchange against an IdP double in e2e. Still later: SAML,
+   per-workspace IdPs, SCIM provisioning.
+7. ~~**Import from competitors**~~ — ✅ shipped, split across two SDK
+   extension points once the shapes turned out not to match: Excel is a
+   local file a browser can parse, exactly what M44 Phase 3's
+   `ImporterPlugin` already existed for (`@simitless/importer-excel`,
+   alongside CSV) — M36's AI mapping applies to it with zero code changes,
+   confirming the "much easier" framing this entry predicted, but only for
+   the file-based source. Airtable and Notion need a server-held API
+   credential and paginate a remote API, which is `ConnectorPlugin` (M39)
+   territory, not `ImporterPlugin` — see M39 P3 above for what that took
+   (credential resolution had to be threaded into `syncConnector` first,
+   since connector config is unencrypted and `fetchRows` never sees secrets
+   directly).
+8. ~~**Data-quality rules**~~ — ✅ shipped: unique constraints and regex
+   validators (`config.unique`/`config.pattern`) were already server-side
+   and enforced at every entry-write path since M53b (#57) — this entry was
+   never struck through when that landed, which is a docs bug this line is
+   fixing. `requiredIf` (an AND-list of same-record conditions) was ALSO
+   already enforced server-side since M53b; what was genuinely missing was
+   a maker-facing UI to build one — before this there was no way to set a
+   `requiredIf` short of hand-crafting `config` JSON against the raw API.
+   The schema editor now has a condition-builder (field/operator/value rows)
+   next to the existing `pattern`/`unique` controls, and the field-list
+   chip glyphs gained a `*?` marker to match `⭑`/`⁓`. Two small, real gaps
+   turned up while re-reading the write paths for this: bulk-update
+   (`POST .../entries/bulk-update`) validated but never unique-checked —
+   now atomic like every other write, same advisory-lock pattern; and a
+   kind conversion (M59) silently dropped `pattern`/`requiredIf` from its
+   surviving-config allowlist alongside `required`/`unique`/`indexed` —
+   both now survive a conversion like the rest of that list
+   (`survivingConfig` in `convertKind.ts`). Deliberately not extended:
+   M62 P2's issue scanner (`scanIssues`) does not retroactively surface a
+   stored `unique`/`pattern`/`requiredIf` violation — it only re-runs each
+   field-type plugin's own `validate`, the same boundary that already
+   excludes plain `required` from that scan ("required is a separate rule
+   the write path owns"). Extending the scan is a different, adjacent
+   feature (post-hoc detection) from what this item asked for
+   (write-time prevention).
+9. ~~**Rate limiting / abuse protection**~~ — ✅ shipped: per-IP limits on
+   account minting (sign-up / guest / magic link), workspace creation and
+   the unauthenticated read surfaces, all on by default and Redis-shared
+   across instances, returning 429 + `Retry-After`; `TRUST_PROXY` so the
+   real client address is visible behind a proxy; and the workspace AI
+   provider key encrypted at rest like every other stored secret. See
+   OPERATIONS.md §Abuse protection.
+
+   **Gap closed:** `routes/seo.ts` (`/robots.txt`, `/sitemap.xml`, the
+   `/welcome`/`/templates`/`/open`/`/p`/`/create`/`/portal` bot meta pages,
+   each with an optional `/:locale` prefix) is registered *without* the
+   `/api` prefix so Caddy can route it straight to the server — which also
+   put it outside the public-read hook's `path.startsWith("/api/...")`
+   check entirely. `/sitemap.xml` scans every workspace's database on every
+   hit; it was the single most expensive endpoint the server had, and the
+   only one with no budget at all. `app.rateLimit.test.ts` proved the gap
+   first (three new cases, red against the unmodified hook), then the hook
+   gained a second, locale-stripping check for this un-prefixed surface,
+   sharing the same "public-read" budget rather than a separate one.
+   `/api/health` stays deliberately unlimited (infrastructure health checks
+   must never be throttled); `/api/openapi.json` and `/api/meta/*` stay
+   unlimited too (registry listings, not database reads).
+10. ~~**PWA/offline shell**~~ — ✅ shipped: a web manifest (`display:
+    standalone`, generated icons — the open build has no branded logo, see
+    `Wordmark.tsx`, so these reuse its neutral "stacked records" mark) and a
+    hand-written service worker (`apps/web/public/sw.js`) make the app
+    installable with an offline-capable shell. Deliberately not a
+    Workbox/`vite-plugin-pwa` setup: there's no build-time asset manifest to
+    precache against here, so the SW caches the shell opportunistically as
+    it's actually requested (network-first for navigations so a real deploy
+    is never masked by a stale cache, cache-first for Vite's content-hashed
+    `/assets/*`) rather than precaching a fixed list.
+
+    **`/api/*` is deliberately never cached** — not an oversight, a read on
+    the actual auth model: the client authenticates via a session cookie,
+    never a header (`api.ts`'s `request()`), and the Cache Storage API keys
+    purely by URL with no visibility into which cookie produced a cached
+    response. On a shared device — guest/anonymous accounts make this a real
+    flow here, not an edge case — caching workspace data would risk serving
+    one signed-out user's data to whoever signs in next. Caching only the
+    shell (identical for every visitor) sidesteps the risk instead of
+    building a policy to manage it. Per-workspace offline data is a real
+    follow-up, scoped out for the same reason the backlog item's own text
+    scopes out CRDT: it needs its own design, not a rider on this one. Sign-out
+    (both the main app and the portal) now also purges the Cache Storage API
+    as hygiene, even though nothing sensitive lives there today.
+
+    Also new: a `useOnlineStatus` hook + banner — the app had no network-status
+    indicator at all before this. Covered by `tests/e2e/specs/pwa.spec.ts`
+    (manifest served + linked, every declared icon resolves, banner
+    appears/clears with `context.setOffline`); the service worker itself only
+    registers in a production build (dev's unbundled-module-per-request model
+    would fight a caching SW for no benefit dev needs), so `pnpm --filter
+    @simitless/web build` was used to confirm `sw.js`/`manifest.webmanifest`/
+    icons land at the dist root instead.
+11. **Plugin marketplace / third-party plugin loading** — ✅ shipped as
+    B42 P1+P2 (sections above): manifest format, sandbox policy and per-workspace
+    registry for external **views**, loaded at runtime into a sandboxed
+    iframe with a MessageChannel bridge; the server never executes plugin
+    code, and server-side extension stays build-time as policy. **P2 shipped**
+    (section above): declared writes from the frame, third-party editors for
+    built-in field kinds, and a deployment-configured catalogue on top of
+    install-by-URL. Nothing is left open here — server-side execution stays
+    refused as policy rather than deferred.
+12. **Realtime co-editing depth** — ✅ P1 shipped as B44 (section above):
+    dirty-field merge saves, live draft reconciliation, and inline cells
+    claiming the (record × field) lock at the click; multi-node bus fan-out
+    then shipped as B45, the presence stack as B46, and the admin's "who is
+    working" view with force-release as B47. Presence on the record screen
+    shipped as B50, and B54 finished the line by making the record's stack
+    say *where* each colleague is rather than only that they are here.
+    Nothing is left open: cursor-level presence outside rich text stays
+    refused as policy rather than deferred — B44 hands the field to one
+    editor, so a caret would mark a spot its reader cannot type in. See B54.
+13. **Enable the Biome linter** — ✅ the allow-list is now wide (2026-08-13):
+    **114 rules**, up from 16, across correctness, suspicious, complexity,
+    performance, security, style and a11y. The measurement that made it
+    cheap: running the whole `recommended` preset as a probe found findings
+    for **three rules only**, so almost everything in it was already at zero
+    and could be adopted at once rather than one slice at a time.
+    Four rules were tried and left OUT, each because it is not at zero and
+    fixing it would trade something real for the rule:
+    `noEmptyBlockStatements` (13 sites, and they are `.catch(() => {})` on
+    fire-and-forget work where swallowing IS the behaviour — the fix is 13
+    comments saying "yes, on purpose"), `noDelete` (`delete obj[key]` is not
+    interchangeable with `= undefined` where a key must be ABSENT, which the
+    touched-subset save and the form draft both rely on), `noArrayIndexKey`
+    (18 sites, each needing a per-site judgement about what a stable key is,
+    and several lists genuinely have no id), and `noNonNullAssertion` (19).
+    One `noPrecisionLoss` site is suppressed at the line with its reason: it
+    is the literal a real container reported, and rounding it would test a
+    number nobody ever saw. The policy is an explicit
+    allow-list, never the recommended preset: a rule goes into `biome.json`
+    only once it is at zero, so `pnpm lint` in CI fails on new findings
+    rather than reporting a standing backlog. Enabled so far: unused
+    imports/variables/parameters, `noVoidTypeReturn`,
+    `useExhaustiveDependencies`, `useJsxKeyInIterable`, `noImplicitAnyLet`,
+    `noAssignInExpressions`, `noShadowRestrictedNames`,
+    `useIterableCallbackReturn`, and — new — `noAutofocus`,
+    `noLabelWithoutControl`, `noStaticElementInteractions`,
+    `useKeyWithClickEvents`, `useMediaCaption`, `useSemanticElements`.
+
+    ~~**76 accessibility errors**~~ — ✅ shipped. By the time this was picked
+    up the live count had grown to 82 errors across the same six rules (the
+    codebase moved on since the 76 snapshot was taken); all six are at zero
+    and enabled above. This was real product work, not a mechanical
+    satisfy-the-rule pass:
+    - **`noAutofocus` (29→then-more)** — every instance was a field `Input`
+      autofocusing when a cell/row genuinely just entered edit mode because
+      the user asked for it (the one case autofocus is the right call, not
+      a page-load focus-steal). Converted to a `useAutofocusRef` hook
+      (`packages/plugin-sdk/src/client.ts`) — a ref + mount-only effect,
+      the exact behavioural equivalent of the JSX attribute, just outside
+      the rule's reach. Two call sites (`EntriesArea.tsx`'s inline
+      perspective rename, `TemplateGallery.tsx`'s search box) turned out to
+      be persistently-mounted components with an internal open/close
+      toggle rather than a fresh mount per use, where the hook's mount-only
+      semantics would silently never fire again after the first open — a
+      plain memoized callback ref was used there instead. Caught by testing
+      the actual UI, not by reading the diff.
+    - **`useKeyWithClickEvents` / `noStaticElementInteractions`** — mostly
+      one shape: a modal/menu backdrop that closes on click, and a content
+      wrapper inside it that stops that click from bubbling. Both already
+      have full keyboard equivalents elsewhere (Escape, an explicit close
+      button, or — for menus — the real `<button>`s inside, whose native
+      Enter/Space activation already bubbles the same as a mouse click) —
+      documented, targeted suppressions rather than bolting on a redundant
+      `role`/`onKeyDown`. The flowchart nodes (`WizardFlowchart.tsx`,
+      `WorkflowFlowchart.tsx`) were a real bug, not just a lint gap: their
+      move-up/move-down/remove controls were `role="button"` spans nested
+      *inside* the row's own `<button>` — invalid HTML (a button can't
+      contain another button) as well as unreachable by keyboard. Pulled
+      into a shared `NodeHeaderRow` (`flowCanvasKit.tsx`) with the controls
+      as real sibling `<button>`s. The formula builder's node-picker spans
+      (`field-calculation/builder.tsx`) recurse into each other (a binary
+      expression's operands are themselves clickable nodes), so they
+      genuinely can't be `<button>`s either — kept `role="button"` with a
+      real `onKeyDown`, and suppressed only `useSemanticElements`'
+      `<button>` suggestion, which doesn't account for the nesting.
+      `FilePreview.tsx`'s "Close preview" button turned out to have no
+      `onClick` at all — a real dead button, found while reading the
+      surrounding markup for the a11y pass, fixed alongside.
+    - **`noLabelWithoutControl` (6)** — biome can't see through a
+      plugin-provided `Input` component to know whether it renders one
+      native control or several. First pass followed biome's own suggested
+      fix (`<fieldset>`/`<legend>` in place of the wrapping `<label>`) — and
+      shipped a real regression: a `<legend>` labels the *group*, not each
+      control inside it, so both `getByLabel`-based e2e tests and most
+      assistive tech stopped resolving these fields at all. Caught by
+      running `wizards-ui.spec.ts`, not by the lint pass itself. Reverted to
+      the wrapping `<label>` (correct for the common single-control case,
+      no worse than before for the few multi-control ones) with a
+      documented suppression explaining exactly this. Two sites
+      (`AppSettingsPanel.tsx`/`SchemaPanel.tsx`'s licence picker,
+      `field-relation/client.tsx`'s target-table picker) render exactly one
+      native control every time, so those got the precise fix instead:
+      `id`/`htmlFor` pairing (`useId()` where the component can mount more
+      than once on a page).
+    - **`useMediaCaption` (7)** — every instance is either a live camera
+      viewfinder (`field-barcode`'s scanner — no audio track exists to
+      caption) or playback of an arbitrary user-uploaded file
+      (`FilePreview.tsx`, `field-files`, `view-media` — no captions track
+      exists or could be authored for it here). Suppressed with that
+      reasoning; a real captions feature is a distinct, unrequested
+      product feature (letting uploaders attach a captions file), not an
+      a11y bug in the player.
+    - **`noNoninteractiveElementInteractions`** — left off, deliberately not
+      part of the 6 enabled above. New in the Biome version this pass ran
+      against; not in the original 76-error snapshot. Every remaining
+      instance is either an `onError` image-fallback handler (a
+      resource-load lifecycle callback, not a user interaction — a clear
+      false positive for this rule) or the same backdrop/menu-wrapper click
+      pattern already correctly suppressed under the other two click rules.
+      Fires at "info" severity by default even in Biome's own recommended
+      set; matches the existing `noArrayIndexKey` precedent below of
+      leaving a rule off with the reasoning on record rather than adding
+      suppressions that would all say the same thing.
+    - **`noArrayIndexKey` (17)** — reviewed individually; every one is safe.
+      They are fixed-length arrays where the index *is* the identity (rating
+      stars, histogram buckets, select-by-index options, padding cells) or
+      lists whose children are fully controlled by props and hold no internal
+      state (the filter builder's `ConditionRow`). Enabling it would mean 17
+      suppressions all saying the same thing, so the rule stays off; the
+      hazard it guards against — index keys on a reorderable list of
+      *stateful* children — is worth watching for in review instead.
+    - **`noNonNullAssertion` (195 warnings)** — mostly `!` in tests, where
+      `expect(rows[0]!.data)` is the honest thing to write. Leave off.
+14. **Per-field indexes for entry filters** — ✅ **shipped as M61**; this entry
+    is the investigation that led to it, kept for the measurements. Everything
+    under "Next" below is done: indexes are created on demand on first
+    filter/sort (plus a field-editor toggle), built `CONCURRENTLY` off the
+    request path, dropped with the field and rebuilt on kind conversion; keyset
+    pagination and a bounded count shipped alongside. **The numbers below were
+    measured on the shared `entries` table this platform no longer has** —
+    [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §2 carries the re-measurement on the
+    real per-type shape, along with three corrections the re-run turned up.
+    Legacy handled **2M+ rows per table** with a **collection
+    per type** — it did *not* index individual fields (verified in
+    `legacy/simitless-pro`; the TODO wanting them is still in the source). So
+    the capability actually lost is per-type storage, and per-field indexes are
+    new — see [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §2b.
+    This platform ships three static indexes on `entries`
+    (scope btree, GIN on `data jsonb_path_ops`, GIN on `search`). The GIN
+    serves containment (`@>`), but filters compile to `data->>'<fieldId>'`
+    comparisons and sorts to `lower(data->>'<fieldId>')`, which it cannot
+    serve — so those operations sequential-scan.
+
+    **Measured** with `pnpm --filter @simitless/server bench:entries`
+    (2,000,000 rows, best of 3, Postgres 16):
+
+    | operation | today | with an expression index |
+    |---|---|---|
+    | `eq` on a text field | 410 ms | 0.0 ms |
+    | sort by a text field, first page | 435 ms | 0.1 ms |
+    | filter + sort together | 249 ms | 0.1 ms |
+    | `contains` (ILIKE `%…%`) | 18 ms | 0.1 ms (GIN trigram) |
+    | numeric range | 1.5 ms | 0.0 ms |
+    | sort, deep page (`OFFSET 100000`) | 922 ms | **165 ms** |
+    | `count(*)` of a filtered set | 189 ms | **192 ms** |
+
+    So the headline is real — common operations go from ~0.4-0.9 s to
+    sub-millisecond — but two of them are **not** an index problem, and
+    shipping indexes alone would leave both:
+
+    - **Deep pagination** only improves 5.6×, because `OFFSET 100000` still
+      walks 100k index entries. The fix is keyset (`WHERE (sort_key, id) >
+      (…)`) pagination, not another index.
+    - **`count(*)` does not improve at all** — the whole matching set has to be
+      counted however it is reached. If a total is needed on big tables it
+      wants an estimate, a cached count, or no count.
+    - Index storage cost measured at **+28%** (1035 MB → 1325 MB for six
+      indexes over 2M rows); each built in 1-4 s.
+
+    **Design constraints found while measuring** (both non-obvious):
+    - `entries` is shared by every app in a data database, so a per-field index
+      must be **partial** — `… WHERE type_id = 'typ_…'` — or every table pays
+      for every other table's fields. *This constraint is what M61 removed:
+      with a table per type an index is ordinary and scoped by construction.*
+    - A numeric index must use the **regex-guarded** expression, not
+      `((data->>'x')::numeric)`: the bare cast refuses to build if any row
+      holds a non-numeric string. Filters now emit that same guarded
+      expression (see below), so one index expression serves filter and sort
+      alike.
+
+    **Next**: create the index when a field is marked filterable/sortable,
+    `CREATE INDEX CONCURRENTLY` off the request path, dropped with the field,
+    per data-plane database; plus keyset pagination as its own piece.

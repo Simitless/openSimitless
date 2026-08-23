@@ -1,6 +1,6 @@
 # Integrations: connecting Simitless to n8n (and similar tools)
 
-M45's "bridge instead of embed" decision ([ROADMAP.md](ROADMAP.md#m45--workflows-visual-editor--the-n8n-question)):
+M45's "bridge instead of embed" decision ([DECISIONS.md](DECISIONS.md#m45--workflows-visual-editor--the-n8n-question)):
 n8n is fair-code, not OSI-licensed, and embedding it would compromise both
 this platform's AGPL story and its self-hosting simplicity. Instead, three
 existing primitives make n8n (or Zapier, Make, IFTTT — anything that speaks

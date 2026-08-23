@@ -85,8 +85,10 @@ commit message, PR body, code comment, or anything else pushed to the repo.
 | Question | Read |
 | --- | --- |
 | What exists, and what proves it | `docs/FEATURES.md` |
-| What is planned, and what shipped when | `docs/ROADMAP.md` |
+| What is planned, and still open | `docs/ROADMAP.md` |
+| What each shipped piece of work decided, and why | `docs/DECISIONS.md` |
 | Pricing, tiers, and what the platform owes the commercial build | `docs/COMMERCIAL.md` |
+| Where the product stands, what is missing, what would put it ahead | `docs/POSITION.md` |
 | How records are stored (schema per workspace, table per type, storage keys) | `docs/DESIGN-STORAGE.md` |
 | How field kinds are declared and validated | `docs/DESIGN-FIELD-TYPES.md` |
 | Running it: env vars, storage, backups, telemetry, AI tiers | `docs/OPERATIONS.md` |
@@ -103,8 +105,11 @@ commit message, PR body, code comment, or anything else pushed to the repo.
 `docs/PARITY-AUDIT.md` is deliberately **not** in that list: it is a dated
 2026-07-18 audit, superseded by `LEGACY-COVERAGE.md`, kept for its milestone
 history. Read it as a record of what was true then, never as a description of
-now — and the same goes for the `## M…`/`## B…` sections of `ROADMAP.md`,
-which say what each piece of work decided at the time it shipped.
+now. `docs/DECISIONS.md` is the same kind of file and reads the same way:
+every section in it was written when that work shipped and says what it
+decided *then*, so it is history rather than a description of today. It was
+split out of `ROADMAP.md` on 2026-08-23, which is why older commits and
+comments cite ROADMAP sections that now live there.
 
 Two storage facts worth knowing before touching records: each workspace gets its
 own Postgres schema with **a table per type**, and record `data` is keyed by a

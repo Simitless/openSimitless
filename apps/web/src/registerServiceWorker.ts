@@ -1,5 +1,5 @@
 /**
- * PWA/offline shell (ROADMAP.md backlog #10). Registered only in a
+ * PWA/offline shell (DECISIONS.md backlog #10). Registered only in a
  * production build: Vite's dev server serves unbundled modules on every
  * request, which a caching service worker would fight (stale modules,
  * confusing HMR) for no offline benefit dev never needs anyway.

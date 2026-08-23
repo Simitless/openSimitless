@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { freshApp } from "./helpers";
 
 /**
- * PWA/offline shell (ROADMAP.md backlog #10). The service worker itself only
+ * PWA/offline shell (DECISIONS.md backlog #10). The service worker itself only
  * registers in a production build (see registerServiceWorker.ts — Vite's dev
  * server, which this suite runs against, would fight a caching SW for no
  * offline benefit dev needs), so it isn't exercised here; `pnpm --filter

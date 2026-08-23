@@ -138,9 +138,10 @@ addressed. Webhooks already let external agents react to data changes;
 dedicated service-account *users* remain a possible refinement.
 
 > Roadmap phases below are tracked as milestones in
-> [ROADMAP.md](ROADMAP.md) (the living future-features document); the risks
-> in §4 are tracked there as workstreams R1–R4. Both files are updated as
-> items ship or risks are addressed.
+> [ROADMAP.md](ROADMAP.md) (what is still ahead) and, once shipped, in
+> [DECISIONS.md](DECISIONS.md) (what each one decided); the risks in §4 are
+> tracked in ROADMAP.md as workstreams R1–R4. All three are updated as items
+> ship or risks are addressed.
 
 ## 4. Honest risks
 - **Token scoping** — ✅ addressed in M38: tokens can be scoped to one
