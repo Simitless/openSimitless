@@ -2203,6 +2203,83 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B63 — The write-path audit, and the two doors it found open ✅ shipped (2026-08-23)
+
+_A testing pass rather than a feature, run against [POSITION.md](POSITION.md)'s
+standing risk: "any feature in this repo without an e2e walking a real browser
+through it should be assumed not to work." The interesting finding was not an
+untested feature. It was a rule enforced almost everywhere._
+
+**Four guards, eleven doors, and a class of omission.** A record write has to
+pass cross-field constraints, aggregate invariants, period locks and the entry
+quota. `constraints.ts` argued this in prose and enforced it with the compiler:
+`validateEntryData` takes the rules as a *required* argument, so every caller is
+asked whether it likes it or not. The other three are ordinary function calls,
+and an ordinary function call is something a new write path can simply not
+make.
+
+Reading all twelve paths side by side found the quota missing from two:
+
+- **The portal create path.** An app with `portalSignup` open mints accounts
+  from unauthenticated requests, so this is the door strangers use — and it was
+  the only create path with no bound on how many records they could add. It
+  applied constraints, unique checks, aggregates and period locks; the quota
+  had simply never been added.
+- **The connector sync.** A scheduled pull writes rows with nobody watching,
+  which makes it the create path least likely to notice: a source that grew
+  overnight arrives as thousands of records.
+
+Neither was a new bug. The workflow engine had exactly the same omission and it
+was fixed when somebody noticed — *"tolerable when one run made one row, not now
+that a series action makes 120"* — and its siblings were not looked at. One
+instance of a class fixed, the class left open. That is the shape a checklist in
+somebody's head produces, and it is the reason the fix here is a test rather
+than two more calls.
+
+**So the audit is `writePaths.test.ts`.** It reads every file that writes a
+record and fails on one that does not call the guards. A path may be exempt, and
+must then say why in one sentence — an exemption that cannot be written down in
+a sentence is usually a bug. Four are: enrichment (writes only its own
+provenance envelope, creates no row, and runs behind a write that already
+passed everything), restore-as-a-new-app and the v1 importer (replay rows into
+an app whose rules do not exist yet; both still count against the quota), and
+field-kind conversion (rewrites values in place).
+
+Three things about that test are deliberate:
+
+- **Only create paths are asked for the quota.** `collab.ts` edits cells and
+  records votes and never inserts a record, so requiring it there would be a
+  false positive — and a test that cries wolf gets an exemption written for it,
+  which is how an exemption list stops meaning anything.
+- **Imports are stripped before the check.** The first version was not, and
+  deleting the quota call from `portal.ts` while leaving its `import` line
+  still passed. A guard test a stale import satisfies proves nothing: the same
+  silent pass this file exists to stop, one level up.
+- **It asserts it found the paths at all.** A source-level search that quietly
+  stops matching turns every assertion after it into a vacuous one.
+
+**The runtime half is separate, because a source check proves the call exists
+and never that it refuses.** `write-path-quotas.spec.ts` walks a stranger
+through portal sign-up into a workspace another account has already filled to
+one below its limit — the shape a real deployment hits, and the one a per-user
+counter would get wrong — and asserts the last row lands, the next is refused,
+and the workspace ends holding exactly its quota. It was confirmed to fail
+without the fix: a plain `201`.
+
+**The connector sync's refusal is NOT walked end to end, and that is a
+decision.** Reaching it needs a source the suite can serve, which means an HTTP
+endpoint on localhost, which the SSRF guard blocks — deliberately, since R2's
+red-team pass added it and connector URLs are user-supplied. Buying this
+coverage would mean shipping an escape hatch that a misconfigured deployment
+could turn on, which is a worse trade than the coverage is worth. The guard
+test covers that the call is there; its refusal is the same `entryQuotaError`
+proved at runtime through the portal.
+
+**One thing noticed and left alone:** enrichment can write into a record inside
+a closed period. It stores provenance rather than a user value, so it is
+arguably right, and changing it on the way past would have been an
+undiscussed decision about what a period lock means.
+
 ## B62 — The conditional step, and the end of the straight line ✅ shipped (2026-08-23)
 
 _The wall [POSITION.md](POSITION.md) named as the commonest one a real

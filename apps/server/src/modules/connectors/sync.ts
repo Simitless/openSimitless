@@ -8,6 +8,7 @@ import { aggregateRuleErrors } from "../entries/childAggregates";
 import { periodLockErrors } from "../entries/periodLock";
 import { type WriteRules, writeRulesOf } from "../entries/constraints";
 import { prepareEntryData } from "../entries/prepare";
+import { entryQuotaError } from "../quota";
 import { applySequences } from "../entries/sequence";
 import { storageKeyOf, toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
@@ -186,6 +187,17 @@ export async function syncConnector(
         .where(and(eq(table.workspaceId, connector.workspaceId), eq(table.id, item.existingId)));
       updated++;
     } else {
+      // A sync is a create path, so the entry quota binds — and it is the
+      // create path least likely to notice: a source that grew overnight
+      // arrives as thousands of rows with nobody watching. Checked per row
+      // rather than for the batch so a sync that crosses the line lands what
+      // fits and reports the rest, which is what every other bounded write
+      // here does.
+      const quotaError = await entryQuotaError(db, connector.workspaceId, 1);
+      if (quotaError) {
+        if (errors.length < 20) errors.push({ row: -1, message: quotaError });
+        continue;
+      }
       // Sequential identifiers allocate at apply time — the plan is built
       // synchronously and deliberately database-free.
       await applySequences(connector.workspaceId, fields, item.data);

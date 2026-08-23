@@ -75,13 +75,21 @@ i18n. All of it works; none of it wins a deal on its own.
 **What is built but unproven.** The recurring finding of the last three months
 is worth naming as a standing risk rather than a set of closed bugs: *breadth
 was built faster than it was exercised, and several features were reachable
-only in theory.* B27's page publishing had routes, capabilities and tests and
+only in theory.* A 2026-08-23 audit added a second shape to that risk, and it
+is the more dangerous one: a rule enforced at almost every door. The entry
+quota bound ten create paths and not the portal's — the one an app with open
+sign-up exposes to strangers — because the same omission had been found and
+fixed in the workflow engine without anybody looking at its siblings. B27's page publishing had routes, capabilities and tests and
 no way for a maker to reach any of it. M56 P3 found capability grants that
 resolved to nothing. B55's 2FA challenge screen was destroyed by its own
 sign-in. Each was found by writing an end-to-end test, never by review. The
 suite is now the counterweight and it earns its runtime — but the honest
 inference is that **any feature in this repo without an e2e walking a real
-browser through it should be assumed not to work.**
+browser through it should be assumed not to work**, and that **any rule
+enforced by a call rather than by the compiler should be assumed to be missing
+somewhere.** `writePaths.test.ts` is the second inference made mechanical;
+`config.test.ts` and `docs.test.ts` are the same idea for env keys and doc
+numbers.
 
 ---
 
