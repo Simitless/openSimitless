@@ -241,6 +241,18 @@ npm packages, agent skills and deploys each have their own pre-flight — see
 ## Production
 
 ```sh
+./scripts/self-host.sh --domain apps.example.com --admin you@example.com
+```
+
+That is the whole first run: it generates `POSTGRES_PASSWORD` and
+`BETTER_AUTH_SECRET`, writes `.env`, brings the stack up and waits until
+`/api/health` answers. Docker is the only prerequisite — no Node, no pnpm — and
+re-running never overwrites a value it already wrote.
+[docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) covers upgrading, the backup
+drill, and what to do when it does not come up. The long way round is still
+there:
+
+```sh
 cp .env.example .env    # set POSTGRES_PASSWORD, DOMAIN and BETTER_AUTH_SECRET
 docker compose -f docker-compose.prod.yml up -d --build
 ```

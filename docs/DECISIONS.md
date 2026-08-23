@@ -2136,6 +2136,73 @@ the record screen was the other one — see B50, below.) **Both are now
 settled: B50 built the record screen, and B54 refused the caret and built
 what the line was reaching for instead.**
 
+## B63 — The first five minutes of self-hosting ✅ shipped (2026-08-23)
+
+_[POSITION.md](POSITION.md) §2.2 named three gaps that block self-host
+adoption and none of them was a feature: no packaged first run, no upgrade
+story a stranger trusts, and a backup nobody had rehearsed. `docker-compose.prod.yml`
+has been runnable for months — and it asks for a `POSTGRES_PASSWORD`, a
+`BETTER_AUTH_SECRET` and a `DOMAIN` before it will start, which is three values
+a person evaluating the platform has to invent, in a file they have not read,
+before they have seen anything work._
+
+**`scripts/self-host.sh` writes them.** POSIX `sh`, deliberately: a
+self-hoster's first command should need Docker and nothing else. Using the
+repo's own Node would mean `pnpm install` before `hello world`, which is a
+worse first impression than the one being fixed, and it would make the script
+useless to somebody who cloned only to run it.
+
+**Never overwriting an existing value is the whole safety property**, and it is
+not politeness. `POSTGRES_PASSWORD` is baked into the database volume at first
+boot, so regenerating it on a second run produces a stack that cannot
+authenticate against its own data — with the data still there, which is the
+worst shape a failure can take. Rotating `BETTER_AUTH_SECRET` signs everybody
+out and invalidates every pending verification link. Re-running has to be
+boring, so `ensure` appends only what is missing, and treats `KEY=` in a
+half-finished file as missing rather than as an answer.
+
+The one exception is a setting passed explicitly this run. `--domain` moving a
+deployment from `localhost` to a real name is a thing people do, and a flag
+that quietly did nothing would be diagnosed as a TLS fault rather than as a
+no-op — so `set_value` rewrites it, and the health check reads `DOMAIN` back
+out of the file rather than trusting the argument, because those two must
+agree.
+
+**`docker info`, not just `docker compose version`.** The CLI answers with
+Docker Desktop closed; the daemon does not. Asking now costs a second and the
+answer is one sentence, where the same failure five minutes later arrives as a
+wall of build output. (This was found here rather than reasoned about: this
+sandbox has the Docker CLI and no daemon, so the check fired on its first run.)
+
+**Upgrading is a restart, and that is a property rather than a simplification.**
+Migrations run inside the server container *before it listens*, so a healthy
+`/api/health` also means "the schema is current" — which is what lets
+[SELF-HOSTING.md](SELF-HOSTING.md) §2 be two commands instead of a procedure.
+Downgrading is stated as unsupported rather than left ambiguous: an old build
+may not understand the schema it finds.
+
+**The backup section is written to be run, not read.** It reads the variables
+out of the operator's own `.env`, dumps through the running container so no
+local `psql` is needed, and states the restore order (control → data → uploads)
+with the reason: the control plane holds the routing table, so a data plane
+restored first has nothing pointing at it. It also gives the rehearsal trick —
+a second compose project name, so a restore drill cannot collide with the live
+volumes. A backup nobody has restored is a hypothesis.
+
+**What this deliberately does not do:**
+
+- **No published image.** The first run still builds from source, which is
+  minutes rather than seconds. That is the largest remaining piece of the
+  self-host story and it needs a registry and a release process, not a script.
+- **No first-run admin wizard.** The first account is an ordinary account;
+  platform admin means `ADMIN_EMAILS` and a restart. That is defensible —
+  admin is deployment-level and must not be something an account can grant
+  itself — and it is still a worse tenth minute than it needs to be. Named in
+  POSITION.md rather than quietly left.
+- **No secret rotation.** The script writes secrets once and never touches
+  them again; rotating one is a documented operation the platform does not
+  have yet.
+
 ## B62 — The conditional step, and the end of the straight line ✅ shipped (2026-08-23)
 
 _The wall [POSITION.md](POSITION.md) named as the commonest one a real

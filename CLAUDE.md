@@ -92,6 +92,7 @@ commit message, PR body, code comment, or anything else pushed to the repo.
 | How records are stored (schema per workspace, table per type, storage keys) | `docs/DESIGN-STORAGE.md` |
 | How field kinds are declared and validated | `docs/DESIGN-FIELD-TYPES.md` |
 | Running it: env vars, storage, backups, telemetry, AI tiers | `docs/OPERATIONS.md` |
+| Standing it up, upgrading it, and the backup drill | `docs/SELF-HOSTING.md` |
 | What the legacy platform did | `docs/LEGACY-COVERAGE.md` + `legacy/simitless-pro/` |
 | Ids, and why they are typed | `docs/IDS.md` |
 | Shipping an artefact: npm, skills, deploys | `docs/PUBLISHING.md` |

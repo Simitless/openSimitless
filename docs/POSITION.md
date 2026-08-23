@@ -102,9 +102,10 @@ Grouped by what the absence actually costs.
 
 | Gap | Why it blocks |
 | --- | --- |
-| No published deployment artefact | A self-hoster's first five minutes decide whether they stay. A single `docker compose up` with sane defaults, a first-run wizard, and a health page is the whole of that impression. The pieces exist as env vars and migrations; the packaged experience does not |
-| No upgrade story a stranger trusts | Migrations run on boot, which is right, but there is no documented "how do I upgrade, and what if it fails" — the question every self-hoster asks before adopting anything that holds their data |
-| Backup/restore is not rehearsed in public | Scheduled backups and one-click restore exist. A self-hoster needs a written, tested drill they can run themselves, not a feature bullet |
+| ~~No packaged first run~~ | Closed 2026-08-23: `./scripts/self-host.sh` generates the secrets, writes `.env`, brings the stack up and waits for `/api/health` — Docker the only prerequisite. What is still missing is a **published image**, so a first run compiles from source and takes minutes rather than seconds |
+| ~~No upgrade story a stranger trusts~~ | Closed 2026-08-23: [SELF-HOSTING.md](SELF-HOSTING.md) §2. It is a restart, because migrations run before the server listens — which is what makes a healthy `/api/health` mean "the schema is current" |
+| ~~Backup/restore is not rehearsed in public~~ | Closed 2026-08-23: [SELF-HOSTING.md](SELF-HOSTING.md) §3, written to be *run* — including the second-project trick for rehearsing a restore without colliding with the live volumes. A backup nobody has restored is a hypothesis |
+| No first-run admin | The first account is an ordinary account; becoming a platform admin means editing `ADMIN_EMAILS` and restarting. Defensible (admin is deployment-level, not something an account can grant itself) and still a worse first ten minutes than it needs to be |
 | SOC 2 / audit evidence **(both)** | The primitives are there (hash-chained config history, audit log, per-recursion-level read controls). What is missing is the export and the paperwork a buyer's security review asks for: an evidence pack, a SIEM-shaped audit export, a retention statement |
 
 ### 2.3 Costs deals, quietly
@@ -152,12 +153,14 @@ badly in ways nobody predicted. The cheapest version: the 68-template catalogue
 is already public and already launches into a working app — put it in front of
 ten people who have the problem, watch, and write down where they stop.
 
-**2. Per-workspace SSO (SaaS) and the packaged deployment (self-host).** These
-are the two doors. Today one enterprise SaaS customer cannot bring their own
-IdP, and one self-hoster cannot get started in five minutes. Both are bounded,
-well-understood work — the SSO half already has OIDC discovery, SAML
-verification and SCIM built and only needs its configuration moved from
-deployment scope to workspace scope.
+**2. Per-workspace SSO (SaaS), and the rest of the self-host packaging.** These
+are the two doors. The self-host half is now most of the way through — one
+command, generated secrets, an upgrade that is a restart, a rehearsable backup
+drill — and what remains is a **published image**, so the first run is a pull
+rather than a build. The SaaS half is untouched: an enterprise customer still
+cannot bring their own IdP, because SSO is configured per deployment. That one
+is bounded work — OIDC discovery, SAML verification and SCIM are all built and
+only need their configuration moved from deployment scope to workspace scope.
 
 **3. ~~Workflow branching.~~** Shipped 2026-08-23 — a per-step condition rather
 than a branch node, which keeps the stored shape a flat array and gets the
@@ -269,8 +272,8 @@ to have and it is not solved by building more.
    arrive. (§3.1, §2.1)
 2. Write the security and sovereignty pages — the cheapest differentiation
    available. (§3.5, §4.2)
-3. Per-workspace SSO **(SaaS)** and the packaged one-command deployment
-   **(self-host)**, in parallel. (§3.2)
+3. Per-workspace SSO **(SaaS)**; the one-command deployment **(self-host)** is
+   done, a published image is what is left of it. (§3.2)
 4. ~~Workflow branching~~ — done; iteration if anyone asks. (§3.3)
 5. The integrity framing: locked-app evidence pack plus the ledger template
    set. (§4.1)
