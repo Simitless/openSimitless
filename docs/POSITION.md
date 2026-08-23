@@ -276,6 +276,11 @@ to have and it is not solved by building more.
 
 ## 6. Suggested order
 
+The dated version of this, for the four weeks from 2026-08-24, is
+[LAUNCH.md](LAUNCH.md) — which starts at item 1 below and stops at item 3,
+because the rest needs numbers this month is meant to produce.
+
+
 1. Ten real users on the existing product; instrument the funnel while they
    arrive. (§3.1, §2.1)
 2. Write the security and sovereignty pages — the cheapest differentiation
