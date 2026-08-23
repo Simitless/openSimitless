@@ -220,8 +220,30 @@ const generateSeries: WorkflowActionPlugin = {
   },
 };
 
+/**
+ * Stop the run here.
+ *
+ * On its own it ends every run at the same point, which is useful only while
+ * building one. Its purpose is the pair: a step condition plus this, which is
+ * the guard — "stop unless the amount is over a thousand" — and the reason a
+ * maker does not have to repeat the same condition on the six steps that
+ * follow.
+ *
+ * It carries no config. The condition is the engine's, on the step, exactly
+ * like every other step's — a `stop` with its own private notion of a
+ * condition would be a second filter builder to learn, and a second reading of
+ * what `gt` means.
+ */
+const stop: WorkflowActionPlugin = {
+  kind: "stop",
+  label: "Stop the automation",
+  run() {
+    return { stop: true };
+  },
+};
+
 export default definePlugin({
   name: "@simitless/workflow-actions",
   version: "0.1.0",
-  workflowActions: [createEntry, updateEntry, webhook, ai, generateSeries],
+  workflowActions: [createEntry, updateEntry, webhook, ai, generateSeries, stop],
 });

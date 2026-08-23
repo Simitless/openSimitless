@@ -403,6 +403,13 @@ export interface Workflow {
   };
   actions: {
     kind: string;
+    /**
+     * Run this step only for records matching this filter — the conditional
+     * step. An ordinary filter tree, the same object a view's filter is, and
+     * a sibling of `config` because it belongs to the engine rather than to
+     * the step's plugin.
+     */
+    when?: FilterTree;
     config: Record<string, unknown>;
   }[];
 }

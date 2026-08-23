@@ -2136,6 +2136,89 @@ the record screen was the other one — see B50, below.) **Both are now
 settled: B50 built the record screen, and B54 refused the caret and built
 what the line was reaching for instead.**
 
+## B62 — The conditional step, and the end of the straight line ✅ shipped (2026-08-23)
+
+_The wall [POSITION.md](POSITION.md) named as the commonest one a real
+automation hits: trigger → action → action, every step for every record. "Send
+a different email if the amount is over £1,000" needed two workflows and no way
+to say the second was the else of the first._
+
+**A condition on each step, not a branch node.** The obvious design is a
+diamond with two edges out, and it was rejected on the shape of the stored
+object rather than on the drawing. A workflow's `actions` is a flat array, and
+everything that reads one — the react-flow canvas, the run path, the AI
+drafter's vocabulary, the wizard editor that shares the canvas — reads it as a
+list. A branch node makes it a graph, which means an editor that can produce an
+unbalanced one, a runner that has to walk it, and a whole class of "the else
+arm never ran" bugs that a list cannot have. A `when` on each step keeps the
+array and buys the same expressiveness for the cases that matter: **two steps
+with opposite conditions are the if and the else.**
+
+**It is the same filter object as everywhere else.** Not a new expression
+language, not a mini-DSL on the step: `when` is a `FilterTree` — the object a
+view's filter is, and the object a table's `valFilt` constraint is — evaluated
+by `matchesFilterTree`, the evaluator `constraints.ts` already uses on write.
+Three things follow, and each of them is the argument:
+
+- A maker who has built a view filter has already learned this control. The
+  editor mounts the same `FilterGroupBuilder`.
+- There is exactly one answer in this codebase to what `gt` means on a date in
+  a zone, because `filterOps.ts` carries the SQL and the in-memory spelling
+  side by side and a differential suite runs every operator against both.
+- A condition selects the same records whether it is asked of the database or
+  of a record that is not in it yet.
+
+**A condition that cannot be evaluated does not run its step.** The live case
+is a field deleted after the workflow was written: the filter names an id
+nothing answers to. Running the step anyway is the dangerous default — an
+automation writes records and posts webhooks, and the guard existed precisely
+to stop that for this record — so it fails closed and the engine logs *why*.
+This is also what `WHERE` does with unknown, which is what keeps the two
+readings of a filter agreeing. An **empty** field is deliberately not the same
+thing: a record that does not match is silent, because an automation over
+half-filled records would otherwise warn on every save.
+
+**`when` is a sibling of `config`, not a key inside it.** `config` belongs to
+the step's plugin — the SDK says "the rest belongs to it" — and an
+engine-owned key living in that bag collides the day a third-party action wants
+its own `when`. It also survives a kind change in the editor, which is right: a
+condition is about the record, not about the step, so switching from *update*
+to *notify* keeps "only for invoices over 1000".
+
+**`stop`, and why it is a returned value.** A condition on every following step
+expresses "stop here" but verbosely, so there is now a `stop` action: paired
+with a condition it is the guard, and it is the one action with no config at
+all. The engine learns about it through a new `WorkflowStepOutcome` returned
+from `run` rather than a `context.stop()` capability — an action that could
+call `stop()` could call it from inside a callback long after returning, and
+"did this run stop?" would stop being answerable from the step's own result. It
+is also a genuine extension point rather than a special case: an approval gate
+that halts until somebody says yes is a stop, not a failure, and a third-party
+step can now say so.
+
+The guard is spelled at the leaf (`lte`) rather than as a negated tree, because
+the filter language shared with views has no NOT and adding one here would be a
+second reading of what a filter means — the exact thing the rest of this
+section is built to avoid.
+
+**Two costs, taken on purpose.** The fields and the workspace zone a condition
+is read in are loaded lazily and at most once per run, because the
+overwhelmingly common workflow has no condition at all and this code runs on
+every matching record write. And a scheduled workflow whose trigger names no
+table gets no condition builder in the editor at all: there is no triggering
+record to ask about, and offering a filter there would let a maker build a
+guard that can never be true.
+
+**What is still not there:** iteration. A step that runs once per row of a
+related table, and a branch that rejoins, are both genuinely absent. The n8n
+bridge remains the answer for the complicated half; it is no longer the answer
+for "different email over a thousand".
+
+Found by writing the tests, as usual: the editor's own step-kind picker cleared
+`config` *and* would have cleared the condition with it, which reads as a
+workflow that silently lost its guard the moment somebody changed a step's
+kind.
+
 ## B61 — Step-up through the identity provider ✅ shipped (2026-08-23)
 
 B57 shipped with a hole in it, and said so: an account that only ever arrives

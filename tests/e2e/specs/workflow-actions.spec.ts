@@ -158,6 +158,7 @@ test("the deployment advertises its workflow actions, with their config shape", 
     "ai",
     "createEntry",
     "generateSeries",
+    "stop",
     "updateEntry",
     "webhook",
   ]);
