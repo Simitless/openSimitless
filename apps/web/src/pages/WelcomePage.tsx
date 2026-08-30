@@ -337,8 +337,26 @@ export default function WelcomePage() {
         </section>
       </main>
 
-      <footer className="mx-auto max-w-5xl px-6 py-10 text-center text-sm text-gray-400">
+      <footer className="mx-auto max-w-5xl px-6 py-10 text-center text-gray-400 text-sm">
         <Wordmark size={20} /> · Open-source no-code data platform (AGPL-3.0).
+        {/*
+          The security page is only a differentiator if a prospect can reach
+          it. A page with no link into it is the same failure this platform
+          keeps finding in its own features — built, correct, unreachable.
+        */}
+        <span className="mt-2 block">
+          <Link className="hover:text-blue-600" to="/security">
+            Security
+          </Link>
+          {" · "}
+          <Link className="hover:text-blue-600" to="/terms">
+            Terms
+          </Link>
+          {" · "}
+          <Link className="hover:text-blue-600" to="/privacy">
+            Privacy
+          </Link>
+        </span>
       </footer>
     </div>
   );

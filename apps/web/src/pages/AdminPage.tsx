@@ -3,6 +3,27 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { formatBytes } from "../formatBytes";
 
+type ActivationStepKey = "app" | "record" | "invite" | "returned";
+
+/** `GET /api/admin/activation` — see `modules/activation.ts` for the meaning. */
+interface ActivationReport {
+  window: number;
+  rows: {
+    userId: string;
+    email: string;
+    signedUpAt: string;
+    reached: Record<ActivationStepKey, string | null>;
+    firstAppFrom: "template" | "scratch" | null;
+  }[];
+  funnel: {
+    signedUp: number;
+    reached: Record<ActivationStepKey, number>;
+    medianHoursTo: Record<ActivationStepKey, number | null>;
+    firstAppFromTemplate: number;
+    firstAppFromScratch: number;
+  };
+}
+
 interface AdminStats {
   users: number;
   workspaces: number;
@@ -846,6 +867,135 @@ function ManagementSections() {
   );
 }
 
+/**
+ * The activation funnel (LAUNCH.md §3): of the people who signed up, how many
+ * built something, and how many came back.
+ *
+ * Beside the cards rather than inside them, because it answers a different
+ * kind of question. A card is a level — "entries: 412" — and every card on
+ * this page can be large while nobody is activating. This is the cohort.
+ */
+function ActivationSection() {
+  const [days, setDays] = useState(30);
+  const funnel = useQuery({
+    queryKey: ["admin", "activation", days],
+    queryFn: () => fetchJson<ActivationReport>(`/api/admin/activation?days=${days}`),
+    retry: false,
+  });
+
+  const report = funnel.data;
+  const percent = (count: number) =>
+    report && report.funnel.signedUp > 0
+      ? `${Math.round((count / report.funnel.signedUp) * 100)}%`
+      : "—";
+  /** Hours are the honest unit for a day-one funnel; days once it is not. */
+  const elapsed = (hours: number | null) =>
+    hours === null ? "—" : hours < 48 ? `${Math.round(hours)}h` : `${Math.round(hours / 24)}d`;
+
+  const steps: [ActivationStepKey, string][] = [
+    ["app", "Built an app"],
+    ["record", "Added a record"],
+    ["invite", "Invited somebody"],
+    ["returned", "Came back another day"],
+  ];
+
+  return (
+    <>
+      <h3 className="mt-8 mb-2 flex items-center gap-3 font-semibold text-gray-500 text-sm uppercase tracking-wide">
+        Activation
+        <select
+          className="rounded border px-1.5 py-0.5 font-normal text-xs normal-case"
+          data-testid="activation-window"
+          value={days}
+          onChange={(event) => setDays(Number(event.target.value))}
+        >
+          <option value={7}>last 7 days</option>
+          <option value={30}>last 30 days</option>
+          <option value={90}>last 90 days</option>
+        </select>
+      </h3>
+
+      <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-5" data-testid="activation-funnel">
+        <div className="rounded-lg border p-3">
+          <p className="text-gray-400 text-xs uppercase tracking-wide">Signed up</p>
+          <p className="mt-1 font-semibold text-2xl" data-testid="activation-signed-up">
+            {report ? report.funnel.signedUp : "…"}
+          </p>
+        </div>
+        {steps.map(([key, label]) => (
+          <div key={key} className="rounded-lg border p-3">
+            <p className="text-gray-400 text-xs uppercase tracking-wide">{label}</p>
+            <p className="mt-1 font-semibold text-2xl" data-testid={`activation-${key}`}>
+              {report ? report.funnel.reached[key] : "…"}
+              {report && (
+                <span className="ml-1 font-normal text-gray-400 text-sm">
+                  {percent(report.funnel.reached[key])}
+                </span>
+              )}
+            </p>
+            <p className="text-gray-400 text-xs">
+              {report ? `median ${elapsed(report.funnel.medianHoursTo[key])}` : ""}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {report && report.funnel.reached.app > 0 && (
+        // Which door works. A product decision rather than a vanity number:
+        // if nobody starts from scratch, the empty state is the problem.
+        <p className="mb-3 text-gray-500 text-sm">
+          First app: <strong>{report.funnel.firstAppFromTemplate}</strong> from a template,{" "}
+          <strong>{report.funnel.firstAppFromScratch}</strong> from scratch.
+        </p>
+      )}
+
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-gray-400 text-xs uppercase tracking-wide">
+              <th className="px-3 py-2">Account</th>
+              <th className="px-3 py-2">Signed up</th>
+              {steps.map(([key, label]) => (
+                <th key={key} className="px-3 py-2">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {(report?.rows ?? []).map((row) => (
+              <tr key={row.userId} data-testid="activation-row">
+                <td className="px-3 py-2">{row.email}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                  {new Date(row.signedUpAt).toLocaleDateString()}
+                </td>
+                {steps.map(([key]) => (
+                  <td key={key} className="whitespace-nowrap px-3 py-2">
+                    {row.reached[key] ? (
+                      <span className="text-green-600" title={row.reached[key] as string}>
+                        ✓{key === "app" && row.firstAppFrom ? ` ${row.firstAppFrom}` : ""}
+                      </span>
+                    ) : (
+                      <span className="text-gray-300">—</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {report?.rows.length === 0 && (
+              <tr>
+                <td className="px-3 py-3 text-gray-400" colSpan={6}>
+                  Nobody signed up in this window.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 /** Platform admin dashboard (ADMIN_EMAILS): stats + activity feed. */
 export default function AdminPage() {
   const stats = useQuery({
@@ -926,6 +1076,8 @@ export default function AdminPage() {
           </div>
         ))}
       </div>
+
+      <ActivationSection />
 
       <LiveOpsSections />
 
