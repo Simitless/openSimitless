@@ -2203,6 +2203,110 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B64 — Week 1 of the launch month: measure it, and say what is already true ✅ shipped (2026-08-30)
+
+_[LAUNCH.md](LAUNCH.md) week 1, whose defining property is that none of it is a
+capability. POSITION.md's conclusion decides the shape of the month — the
+feature risk is largely retired and the usage risk is untouched — so the first
+week buys the ability to read what the next three produce._
+
+### The activation funnel
+
+`/admin/stats` answers with **levels**: users, workspaces, apps, records,
+snapshotted daily. A level is the wrong shape for the only question the month
+asks, and more history does not fix it — a thousand records says nothing about
+whether one person made a thousand or a hundred people made ten.
+
+`/admin/activation` is per account and five first-times. **Four queries on the
+control plane and no data-plane scan**, which is not an optimisation:
+`user_actions` has recorded `app.created`, `app.imported` and `entry.created`
+against the acting account since the audit log was widened to creation events,
+so a funnel over what already exists answers for people who arrived before
+anybody thought to measure. A new event stream could only ever answer for the
+future.
+
+Six decisions live in `modules/activation.ts` rather than the route, because
+each is about meaning rather than plumbing, and each could reasonably have gone
+the other way:
+
+- **The steps are not a staircase.** Somebody can invite a colleague before
+  adding a record. Forcing an order would under-report the last step for
+  exactly the most engaged accounts.
+- **Median, not mean.** With the cohort of ten this month plans for, one person
+  who returns three weeks later drags a mean to a number describing nobody.
+- **A same-day session is not a return.** Sign up, close the tab, reopen after
+  lunch — that says nothing, and counting it would make the one honest
+  retention number dishonest on its first day. Days are UTC: arbitrary, but
+  uniform across a cohort whose own boundaries are not reliably known.
+- **Guests are excluded.** An anonymous account is minted by a "try this
+  template" click, so counting them reports a funnel whose first step is a
+  button nobody chose to press.
+- **A null median, never a zero.** "Nobody took any time" and "nobody got
+  there" are different statements; `0h` makes the first.
+- **Truncation is reported, not silent.** The row cap was added for the
+  instance large enough to need it — and on exactly that instance, a report
+  quietly returning the newest 500 of 900 would state a percentage computed
+  from a sample and read as a fact about the cohort. It now carries the cohort
+  size and says when it is showing a sample. Found by the e2e failing on a
+  bloated development database: the backdated account had fallen below the cap,
+  which is the same failure a real instance would have shown silently.
+
+**Why the e2e was insisted on** (LAUNCH.md asked for it by name): a funnel that
+quietly records nothing looks exactly like a funnel with no users, and week 4 —
+when somebody sits down to read it and decide — is the worst possible moment to
+find that out. It walks one account through all five steps and names the
+platform event behind each assertion.
+
+It also caught the staging in its own first draft. "Came back" means a sign-in
+on a *later calendar day*; backdating the session but not the sign-up left both
+on today, and the step correctly reported nothing. The failure was right, which
+is the small proof the step means what it says.
+
+### The security page
+
+Every claim on `/security` already shipped and is covered by tests, and none of
+it could be discovered from outside this repository. Most open-core competitors
+put single sign-on behind an enterprise tier; a prospect had no way to learn
+that here it is four environment variables and no invoice.
+
+Linked from the landing footer, in the sitemap, with a bot-facing meta card and
+a Caddyfile `@linkbots` entry so previews render server-side — and the e2e
+walks in *from the landing page* rather than opening the URL, because a page
+nobody can reach is the same failure this platform keeps finding in its own
+features.
+
+It carries a **"what we do not claim"** section — no SOC 2 report,
+self-hosting responsibilities are the operator's, SSO is per deployment rather
+than per workspace — and that section is why the rest is worth reading. A
+security page listing only strengths teaches a careful reader to discount all
+of it. Every limit named there is one POSITION.md already names.
+
+### Launch readiness
+
+LAUNCH.md §2 opens by saying *every item on this checklist is invisible when it
+is wrong*, and then leaves it to a person to walk. Nothing fails without SMTP —
+invitations and the new-device warning are simply written to a log. Nothing
+fails with the quotas at 0 — the workspace is simply unbounded on the day
+sign-up opens to strangers.
+
+So the server answers it, at boot (beside `logAiProvisioning`, which set that
+precedent) and on `/admin`.
+
+**Three states, and that is the whole design.** A screen showing green for "a
+restore has been rehearsed" because a retention number is set would be worse
+than no screen: it would launder a question nobody answered into a
+reassurance. So a check is `ready`, `notReady`, or **`decide`** — a fact
+reported with the question left open, because the platform can see the setting
+and cannot see the judgement. Two rows are permanently `decide` by their
+nature: the rehearsed restore, and whether the rate limits suit a launch rather
+than a test box.
+
+Two smaller choices worth keeping: email is asked of the *registry* rather than
+of `SMTP_URL`, so a deployment on SES or Postmark reads as configured; and the
+section hides itself when there is nothing to say, so a healthy deployment does
+not train its operator to scroll past a permanent green banner and stop seeing
+it.
+
 ## B63 — The write-path audit, and the two doors it found open ✅ shipped (2026-08-23)
 
 _A testing pass rather than a feature, run against [POSITION.md](POSITION.md)'s

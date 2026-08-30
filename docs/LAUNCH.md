@@ -49,6 +49,14 @@ A checklist, because every item on it is invisible when it is wrong.
 **None of this is code.** If any of it is not true, the fix is an afternoon and
 it belongs before week 1, not in it.
 
+**The checklist is now answered by the server** (2026-08-30). `/admin` opens on
+a readiness section, and the boot log warns about anything on this table that
+would fail silently. Two rows are deliberately never green: *a restore
+rehearsed* and *rate limits reviewed* are judgements the server cannot make,
+and reporting them as ready because a related setting exists would launder a
+question nobody answered into a reassurance. They report the fact and leave the
+question open.
+
 ---
 
 ## 3. Week 1 — instrument the funnel ✅ built (2026-08-30)

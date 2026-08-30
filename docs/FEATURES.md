@@ -301,9 +301,15 @@ from `user_actions`, `invitations` and `sessions` rather than a new event
 stream, so it answers for accounts that predate it; guests are excluded and the
 window is bounded, because a cohort question mixed with a year of abandoned
 trials answers neither.
+**Launch readiness** (LAUNCH.md §2): the settings that fail *silently* — no
+mail transport, an unset entry or storage quota, no backup rotation, no
+operator terms, nobody in `ADMIN_EMAILS` — answered at boot and on `/admin`.
+Three states rather than two: a check the server cannot answer (has a restore
+been rehearsed? do the rate limits suit a launch?) reports `decide` and stays
+open, because a reassurance nobody earned is worse than a blank.
 Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
-`seo.test.ts`, `activation.test.ts` · e2e `ops.spec.ts`, `public-seo.spec.ts`,
-`activation-funnel.spec.ts`.
+`seo.test.ts`, `activation.test.ts`, `readiness.test.ts` · e2e `ops.spec.ts`,
+`public-seo.spec.ts`, `activation-funnel.spec.ts`.
 
 ## 18. Public surfaces (M26, M48, M32, B15, B25)
 
