@@ -52,6 +52,9 @@ export default async function seoRoutes(app: FastifyInstance) {
       // M32: the template catalogue and one demo page per template — the
       // platform's indexable surface ("free CRM template", …).
       { loc: `${origin}/templates`, locales: SITE_LOCALES },
+      // The security posture is a differentiator nobody can act on if they
+      // cannot find it (POSITION.md §3.5).
+      { loc: `${origin}/security`, locales: SITE_LOCALES },
       ...listTemplates().map((template) => ({
         loc: `${origin}/templates/${template.slug}`,
         locales: SITE_LOCALES,
@@ -176,6 +179,14 @@ export default async function seoRoutes(app: FastifyInstance) {
     title: "Simitless — build your own data application",
     description:
       "Create custom data applications without code: tables, forms, views, automation and sharing — your data, your structure.",
+    image: null,
+    locales: SITE_LOCALES,
+  }));
+
+  metaRoute("/security", async () => ({
+    title: "Security — Simitless",
+    description:
+      "Passkeys, two-factor, SSO, SAML and SCIM, step-up verification and device recognition — in the open-source build, with no enterprise tier.",
     image: null,
     locales: SITE_LOCALES,
   }));

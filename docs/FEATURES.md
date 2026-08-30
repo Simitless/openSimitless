@@ -293,13 +293,23 @@ admin (`/admin`: stats + 90-day history, error and webhook logs, user and
 workspace management, quota overrides, broadcast; gated by `ADMIN_EMAILS`),
 SEO surface (robots.txt, sitemap.xml, bot-facing meta pages — B25), update
 check against the running build, CI (typecheck + tests on every push).
+**Activation funnel** (LAUNCH.md §3): a per-account timeline of five
+first-times — signed up, first app (template or from scratch, split, because
+which door works is a product decision), first record, first invitation, and a
+sign-in on a later day — with cohort counts and the *median* time to each. Read
+from `user_actions`, `invitations` and `sessions` rather than a new event
+stream, so it answers for accounts that predate it; guests are excluded and the
+window is bounded, because a cohort question mixed with a year of abandoned
+trials answers neither.
 Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
-`seo.test.ts` · e2e `ops.spec.ts`, `public-seo.spec.ts`.
+`seo.test.ts`, `activation.test.ts` · e2e `ops.spec.ts`, `public-seo.spec.ts`,
+`activation-funnel.spec.ts`.
 
 ## 18. Public surfaces (M26, M48, M32, B15, B25)
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
+| **Security page** (`/security`) | the account-protection and data-control posture, said where a prospect can find it — linked from the landing footer, in the sitemap, with a bot-facing meta card. Carries a "what we do not claim" section (no SOC 2 report, self-hosting responsibilities, SSO is per deployment rather than per workspace), because a page that lists only strengths teaches a careful reader to discount all of it | e2e `security-page.spec.ts` |
 | Open apps | publish an app read-only at `/open/:ws/:app`, optional passphrase, optional public submissions, auto T&C page | e2e `public-seo.spec.ts`, `files-access.spec.ts` |
 | Perspective shares | capability token → `/p/:token` read-only view, unauthenticated API; embeddable (copy-paste `<iframe>` snippet, `?embed=1` drops page chrome) — see [docs/OPERATIONS.md](OPERATIONS.md) §Embedding. A revoked or mistyped link answers with a written notice (`PublicNotice`, shared by all four public readers) rather than the server's own error string | Live #19 · e2e `embed-ui.spec.ts`, `public-dead-links.spec.ts` |
 | Per-type create links | server-minted revocable secret → one-record public submission form; embeddable the same way | e2e `create-link.spec.ts`, `embed-ui.spec.ts` |

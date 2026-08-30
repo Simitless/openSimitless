@@ -51,7 +51,10 @@ it belongs before week 1, not in it.
 
 ---
 
-## 3. Week 1 — instrument the funnel
+## 3. Week 1 — instrument the funnel ✅ built (2026-08-30)
+
+_Both halves shipped: `/admin/activation` and the security page. What the
+building changed about the plan is at the end of this section._
 
 The platform can say how many users, workspaces, apps and records exist, daily,
 in `/admin/stats` and its history. That is a **level**, and a level cannot
@@ -82,10 +85,30 @@ Two rules for this work, both learned the hard way in this repo:
   looks exactly like a funnel with no users, and we would not find out until we
   tried to read it in week 4.
 
+**What building it changed.** Two things the plan assumed turned out
+differently, and both are worth carrying forward:
+
+- **The five steps are not a staircase.** Somebody can invite a colleague
+  before they add a record, so the funnel counts each step independently rather
+  than forcing an order. A funnel that assumed a sequence would under-report
+  the last step for exactly the most engaged accounts.
+- **"Came back" needed the clock staged, not the behaviour.** A suite that runs
+  in twelve minutes cannot wait a day, so the e2e backdates the account *and*
+  its first session, then signs in for real. The first attempt moved only the
+  session — which left sign-up still on today, and the step correctly reported
+  nothing. The failure was right, which is the small proof that the step means
+  what it says.
+
 Also in week 1, and cheap: **the security page**. POSITION.md §3.5 calls it the
 cheapest differentiation available — passkeys, TOTP, SSO/SAML/SCIM, step-up
 verification, device recognition, all in the open build with no upsell. It
 currently cannot be discovered by anyone outside this repository.
+
+Shipped at `/security`, linked from the landing footer, in the sitemap, and
+rendered for link-preview bots. It carries a **"what we do not claim"**
+section — no SOC 2, self-hosting responsibilities, SSO per deployment rather
+than per workspace — because a security page that lists only strengths teaches
+a careful reader to discount all of it.
 
 ---
 

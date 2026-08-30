@@ -33,6 +33,7 @@ import InvitationsPage from "./pages/InvitationsPage";
 import ClaimPage from "./pages/ClaimPage";
 import InvitePage from "./pages/InvitePage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
+import SecurityPage from "./pages/SecurityPage";
 import MarketplaceListingPage from "./pages/MarketplaceListingPage";
 import MarketplacePage from "./pages/MarketplacePage";
 import NotificationsPage from "./pages/NotificationsPage";
@@ -117,7 +118,8 @@ function AuthedShell() {
     pathname.startsWith("/portal/") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/terms") ||
-    pathname.startsWith("/privacy")
+    pathname.startsWith("/privacy") ||
+    pathname.startsWith("/security")
   ) {
     return (
       <>
@@ -507,6 +509,13 @@ const privacyRoute = createRoute({
   component: PrivacyPage,
 });
 
+/** POSITION.md §3.5 — the security posture, where a prospect can find it. */
+const securityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/security",
+  component: SecurityPage,
+});
+
 /** M32 public template catalogue + one demo page per template. */
 const templatesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -587,6 +596,7 @@ const routeTree = rootRoute.addChildren([
   welcomeRoute,
   termsRoute,
   privacyRoute,
+  securityRoute,
   templatesRoute,
   templateDemoRoute,
   marketplaceRoute,

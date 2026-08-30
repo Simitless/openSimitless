@@ -1,11 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { count, desc, eq, gt, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { requireUser } from "../auth/session";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { forEachWorkspace } from "../db/routing";
+import { activationFunnel, activationRow } from "../modules/activation";
 import { formatMicrocents } from "../modules/ai/pricing";
 import { aiUsageByWorkspace } from "../modules/aiUsage";
 import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "../modules/entries/typeScope";
@@ -106,6 +107,107 @@ export default async function adminRoutes(app: FastifyInstance) {
       .onConflictDoNothing()
       .catch(() => {});
     return stats;
+  });
+
+  /**
+   * The activation funnel — who got past which moment (LAUNCH.md §3).
+   *
+   * Every figure comes from the control plane, in four queries and no scan of
+   * a data plane. That is not an optimisation: `user_actions` already records
+   * `app.created`, `app.imported` and `entry.created` against the account that
+   * did them, so a funnel over it can answer for the people who arrived before
+   * anybody thought to measure. A new event stream could not.
+   *
+   * Bounded to a window because this is a *cohort* question. "How many of
+   * everybody who ever signed up built an app" mixes last week's ten with a
+   * year of abandoned trials and answers neither.
+   */
+  app.get("/admin/activation", async (request) => {
+    const { days } = request.query as { days?: string };
+    const window = Math.min(Math.max(Number(days) || 30, 1), 365);
+    const since = new Date(Date.now() - window * 86_400_000);
+
+    const people = await controlDb
+      .select({
+        userId: controlSchema.users.id,
+        email: controlSchema.users.email,
+        signedUpAt: controlSchema.users.createdAt,
+      })
+      .from(controlSchema.users)
+      .where(
+        and(
+          gte(controlSchema.users.createdAt, since),
+          // Guests are not a cohort: an anonymous account is minted by a
+          // "try this template" click, so counting them would report a funnel
+          // whose first step is a button nobody chose to press.
+          or(eq(controlSchema.users.isAnonymous, false), isNull(controlSchema.users.isAnonymous)),
+        ),
+      )
+      .orderBy(desc(controlSchema.users.createdAt))
+      .limit(500);
+    if (people.length === 0) return { window, rows: [], funnel: activationFunnel([]) };
+
+    const ids = people.map((person) => person.userId);
+    const firstActions = await controlDb
+      .select({
+        userId: controlSchema.userActions.userId,
+        kind: controlSchema.userActions.kind,
+        at: sql<Date>`MIN(${controlSchema.userActions.at})`,
+      })
+      .from(controlSchema.userActions)
+      .where(
+        and(
+          inArray(controlSchema.userActions.userId, ids),
+          inArray(controlSchema.userActions.kind, ["app.created", "app.imported", "entry.created"]),
+        ),
+      )
+      .groupBy(controlSchema.userActions.userId, controlSchema.userActions.kind);
+
+    const firstInvites = await controlDb
+      .select({
+        userId: controlSchema.invitations.invitedBy,
+        at: sql<Date>`MIN(${controlSchema.invitations.createdAt})`,
+      })
+      .from(controlSchema.invitations)
+      .where(inArray(controlSchema.invitations.invitedBy, ids))
+      .groupBy(controlSchema.invitations.invitedBy);
+
+    // A row per sign-in, reduced to the days. Sessions are pruned when they
+    // expire, so this under-reports for an account older than the session
+    // lifetime — which is why the window above is a cohort window and not a
+    // year.
+    const signIns = await controlDb
+      .select({
+        userId: controlSchema.sessions.userId,
+        day: sql<string>`TO_CHAR(${controlSchema.sessions.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+      })
+      .from(controlSchema.sessions)
+      .where(inArray(controlSchema.sessions.userId, ids))
+      .groupBy(
+        controlSchema.sessions.userId,
+        sql`TO_CHAR(${controlSchema.sessions.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+      );
+
+    const actionAt = (userId: string, kind: string): Date | null => {
+      const found = firstActions.find((row) => row.userId === userId && row.kind === kind);
+      return found?.at ? new Date(found.at) : null;
+    };
+    const rows = people.map((person) =>
+      activationRow({
+        userId: person.userId,
+        email: person.email,
+        signedUpAt: person.signedUpAt,
+        firstAppAt: actionAt(person.userId, "app.created"),
+        firstTemplateAppAt: actionAt(person.userId, "app.imported"),
+        firstRecordAt: actionAt(person.userId, "entry.created"),
+        firstInviteAt: (() => {
+          const found = firstInvites.find((row) => row.userId === person.userId);
+          return found?.at ? new Date(found.at) : null;
+        })(),
+        signInDays: signIns.filter((row) => row.userId === person.userId).map((row) => row.day),
+      }),
+    );
+    return { window, rows, funnel: activationFunnel(rows) };
   });
 
   /** Daily stats history for trends (legacy platformstats). */
