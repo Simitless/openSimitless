@@ -349,6 +349,14 @@ export default function WelcomePage() {
             Security
           </Link>
           {" · "}
+          <Link className="hover:text-blue-600" to="/your-data">
+            Your data
+          </Link>
+          {" · "}
+          <Link className="hover:text-blue-600" to="/how-to-compare">
+            How to compare
+          </Link>
+          {" · "}
           <Link className="hover:text-blue-600" to="/terms">
             Terms
           </Link>

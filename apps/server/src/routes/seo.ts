@@ -55,6 +55,8 @@ export default async function seoRoutes(app: FastifyInstance) {
       // The security posture is a differentiator nobody can act on if they
       // cannot find it (POSITION.md §3.5).
       { loc: `${origin}/security`, locales: SITE_LOCALES },
+      { loc: `${origin}/your-data`, locales: SITE_LOCALES },
+      { loc: `${origin}/how-to-compare`, locales: SITE_LOCALES },
       ...listTemplates().map((template) => ({
         loc: `${origin}/templates/${template.slug}`,
         locales: SITE_LOCALES,
@@ -187,6 +189,22 @@ export default async function seoRoutes(app: FastifyInstance) {
     title: "Security — Simitless",
     description:
       "Passkeys, two-factor, SSO, SAML and SCIM, step-up verification and device recognition — in the open-source build, with no enterprise tier.",
+    image: null,
+    locales: SITE_LOCALES,
+  }));
+
+  metaRoute("/your-data", async () => ({
+    title: "Your data — Simitless",
+    description:
+      "Start hosted, move to your own Postgres, take everything with you. Per-workspace database routing, exports that round-trip, and an AGPL licence that makes the exit permanent.",
+    image: null,
+    locales: SITE_LOCALES,
+  }));
+
+  metaRoute("/how-to-compare", async () => ({
+    title: "How to compare — Simitless",
+    description:
+      "Eight questions worth asking any low-code data platform, and our own answers — including the two where the established tools win.",
     image: null,
     locales: SITE_LOCALES,
   }));

@@ -33,7 +33,9 @@ import InvitationsPage from "./pages/InvitationsPage";
 import ClaimPage from "./pages/ClaimPage";
 import InvitePage from "./pages/InvitePage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
+import HowWeComparePage from "./pages/HowWeComparePage";
 import SecurityPage from "./pages/SecurityPage";
+import YourDataPage from "./pages/YourDataPage";
 import MarketplaceListingPage from "./pages/MarketplaceListingPage";
 import MarketplacePage from "./pages/MarketplacePage";
 import NotificationsPage from "./pages/NotificationsPage";
@@ -119,7 +121,9 @@ function AuthedShell() {
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/terms") ||
     pathname.startsWith("/privacy") ||
-    pathname.startsWith("/security")
+    pathname.startsWith("/security") ||
+    pathname.startsWith("/your-data") ||
+    pathname.startsWith("/how-to-compare")
   ) {
     return (
       <>
@@ -516,6 +520,20 @@ const securityRoute = createRoute({
   component: SecurityPage,
 });
 
+/** POSITION.md §4.2 — start here, leave whenever, keep everything. */
+const yourDataRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/your-data",
+  component: YourDataPage,
+});
+
+/** POSITION.md §3.5's comparison page, written as questions — see the page. */
+const howToCompareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/how-to-compare",
+  component: HowWeComparePage,
+});
+
 /** M32 public template catalogue + one demo page per template. */
 const templatesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -597,6 +615,8 @@ const routeTree = rootRoute.addChildren([
   termsRoute,
   privacyRoute,
   securityRoute,
+  yourDataRoute,
+  howToCompareRoute,
   templatesRoute,
   templateDemoRoute,
   marketplaceRoute,
