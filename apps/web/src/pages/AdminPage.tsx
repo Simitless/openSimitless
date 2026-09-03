@@ -3,11 +3,26 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { formatBytes } from "../formatBytes";
 
+/** `GET /api/admin/readiness` — see `modules/readiness.ts` for the three states. */
+interface ReadinessReport {
+  checks: {
+    id: string;
+    title: string;
+    state: "ready" | "notReady" | "decide";
+    detail: string;
+    docs?: string;
+  }[];
+  summary: { ready: number; notReady: number; decide: number; blocking: string[] };
+}
+
 type ActivationStepKey = "app" | "record" | "invite" | "returned";
 
 /** `GET /api/admin/activation` — see `modules/activation.ts` for the meaning. */
 interface ActivationReport {
   window: number;
+  /** Accounts in the window, before the row cap — see `truncated`. */
+  cohort: number;
+  truncated: boolean;
   rows: {
     userId: string;
     email: string;
@@ -868,6 +883,77 @@ function ManagementSections() {
 }
 
 /**
+ * Launch readiness (LAUNCH.md §2): the settings that fail silently.
+ *
+ * At the top of the page, above every level and every feed, because it is the
+ * only section that can be *wrong right now* — the rest describe what
+ * happened. It hides itself when there is nothing to say, so a healthy
+ * deployment does not train its operator to scroll past a permanent green
+ * banner and stop seeing it.
+ */
+function ReadinessSection() {
+  const readiness = useQuery({
+    queryKey: ["admin", "readiness"],
+    queryFn: () => fetchJson<ReadinessReport>("/api/admin/readiness"),
+    retry: false,
+  });
+  const [openAnyway, setOpenAnyway] = useState(false);
+
+  const report = readiness.data;
+  if (!report) return null;
+  const quiet = report.summary.notReady === 0 && !openAnyway;
+
+  return (
+    <section className="mb-8" data-testid="readiness">
+      <h3 className="mb-2 flex items-center gap-3 font-semibold text-gray-500 text-sm uppercase tracking-wide">
+        Launch readiness
+        {report.summary.notReady > 0 ? (
+          <span
+            className="rounded-full bg-amber-100 px-2 py-0.5 font-normal text-amber-800 text-xs normal-case dark:bg-amber-950 dark:text-amber-200"
+            data-testid="readiness-blocking"
+          >
+            {report.summary.notReady} would fail silently
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="font-normal text-gray-400 text-xs normal-case hover:text-blue-600"
+            onClick={() => setOpenAnyway((open) => !open)}
+          >
+            {openAnyway ? "hide" : `configured · ${report.summary.decide} to confirm`}
+          </button>
+        )}
+      </h3>
+
+      {!quiet && (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {report.checks
+            // A configured deployment still shows what only a person can
+            // answer: those are the two that stay open by their nature.
+            .filter((check) => (openAnyway ? true : check.state !== "ready"))
+            .map((check) => (
+              <li
+                key={check.id}
+                className="rounded-lg border p-3 text-sm"
+                data-testid={`readiness-${check.id}`}
+              >
+                <p className="font-medium">
+                  <span className="mr-1">
+                    {check.state === "ready" ? "✓" : check.state === "decide" ? "?" : "!"}
+                  </span>
+                  {check.title}
+                </p>
+                <p className="mt-0.5 text-gray-500">{check.detail}</p>
+                {check.docs && <p className="mt-1 text-gray-400 text-xs">docs/{check.docs}</p>}
+              </li>
+            ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/**
  * The activation funnel (LAUNCH.md §3): of the people who signed up, how many
  * built something, and how many came back.
  *
@@ -939,6 +1025,16 @@ function ActivationSection() {
           </div>
         ))}
       </div>
+
+      {report?.truncated && (
+        // Said rather than left implied: the percentages above describe the
+        // rows below, and on an instance large enough to hit the cap that is
+        // a sample rather than the cohort.
+        <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-900 text-sm dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          Showing the {report.rows.length} most recent of {report.cohort} accounts in this window —
+          the figures above describe those, not the whole cohort.
+        </p>
+      )}
 
       {report && report.funnel.reached.app > 0 && (
         // Which door works. A product decision rather than a vanity number:
@@ -1076,6 +1172,8 @@ export default function AdminPage() {
           </div>
         ))}
       </div>
+
+      <ReadinessSection />
 
       <ActivationSection />
 

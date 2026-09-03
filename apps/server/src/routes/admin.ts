@@ -7,6 +7,8 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { forEachWorkspace } from "../db/routing";
 import { activationFunnel, activationRow } from "../modules/activation";
+import { readinessSummary } from "../modules/readiness";
+import { readinessNow } from "../modules/readinessNow";
 import { formatMicrocents } from "../modules/ai/pricing";
 import { aiUsageByWorkspace } from "../modules/aiUsage";
 import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "../modules/entries/typeScope";
@@ -127,6 +129,20 @@ export default async function adminRoutes(app: FastifyInstance) {
     const window = Math.min(Math.max(Number(days) || 30, 1), 365);
     const since = new Date(Date.now() - window * 86_400_000);
 
+    // How many accounts the window actually holds, before the cap below. A
+    // report that silently returned the newest 500 of 900 would state a
+    // percentage computed from a sample and read as a fact about the cohort —
+    // and on the instance that needs the cap, it would be wrong by half.
+    const [cohort] = await controlDb
+      .select({ total: count() })
+      .from(controlSchema.users)
+      .where(
+        and(
+          gte(controlSchema.users.createdAt, since),
+          or(eq(controlSchema.users.isAnonymous, false), isNull(controlSchema.users.isAnonymous)),
+        ),
+      );
+
     const people = await controlDb
       .select({
         userId: controlSchema.users.id,
@@ -145,7 +161,9 @@ export default async function adminRoutes(app: FastifyInstance) {
       )
       .orderBy(desc(controlSchema.users.createdAt))
       .limit(500);
-    if (people.length === 0) return { window, rows: [], funnel: activationFunnel([]) };
+    const total = cohort?.total ?? 0;
+    if (people.length === 0)
+      return { window, cohort: total, truncated: false, rows: [], funnel: activationFunnel([]) };
 
     const ids = people.map((person) => person.userId);
     const firstActions = await controlDb
@@ -207,7 +225,25 @@ export default async function adminRoutes(app: FastifyInstance) {
         signInDays: signIns.filter((row) => row.userId === person.userId).map((row) => row.day),
       }),
     );
-    return { window, rows, funnel: activationFunnel(rows) };
+    return {
+      window,
+      cohort: total,
+      truncated: total > rows.length,
+      rows,
+      funnel: activationFunnel(rows),
+    };
+  });
+
+  /**
+   * Is this deployment ready for people it does not know (LAUNCH.md §2)?
+   *
+   * On the admin screen rather than only in the boot log, because the boot log
+   * is read once by whoever deployed and never again — and every setting here
+   * can be changed later by somebody who was not there.
+   */
+  app.get("/admin/readiness", async () => {
+    const checks = readinessNow();
+    return { checks, summary: readinessSummary(checks) };
   });
 
   /** Daily stats history for trends (legacy platformstats). */

@@ -5,6 +5,7 @@ import { controlSql } from "./db/control";
 import { migrateControl } from "./db/migrate";
 import { closeDataConnections } from "./db/routing";
 import { logAiProvisioning } from "./modules/ai/provisioning";
+import { logReadiness } from "./modules/readinessNow";
 import { startBackups, stopBackups } from "./modules/backups";
 import { startConnectorScheduler, stopConnectorScheduler } from "./modules/connectors/scheduler";
 import { startDomainRecheck, stopDomainRecheck } from "./modules/domains";
@@ -46,6 +47,10 @@ async function main() {
   // deployment provides AI at all, and on whose rate card its spend is
   // metered. Both are things an operator can be wrong about for months.
   logAiProvisioning();
+  // The same posture for the settings LAUNCH.md §2 calls invisible when wrong:
+  // no SMTP means invitations are logged rather than delivered, and an unset
+  // quota means unbounded — neither of which errors.
+  logReadiness();
 
   const app = await buildApp();
   // B29 P2: after the open routes — a pro build may add its own (billing).

@@ -152,3 +152,40 @@ test("the funnel renders on the admin screen", async ({ browser }) => {
 
   await context.close();
 });
+
+/**
+ * Launch readiness (LAUNCH.md §2) is on the screen an operator actually opens.
+ *
+ * The suite's own server is a fresh box — no SMTP, no quotas, no operator
+ * terms — so it is exactly the deployment the section exists to warn about,
+ * and the assertion below is that it says so rather than showing green.
+ */
+test("the readiness section names what would fail silently", async ({ browser }) => {
+  const admin = await signInAsPlatformAdmin();
+  const response = await admin.get("/api/admin/readiness");
+  expect(response.status(), await response.text()).toBe(200);
+  const report = (await response.json()) as {
+    checks: { id: string; state: string }[];
+    summary: { notReady: number; blocking: string[] };
+  };
+
+  // The item the server cannot know, whatever else is configured. Green here
+  // would launder a question nobody answered into a reassurance.
+  expect(report.checks.find((check) => check.id === "restoreRehearsed")?.state).toBe("decide");
+  expect(report.summary.blocking, "a test box has no SMTP and no quotas").toContain("email");
+
+  const context = await browser.newContext({ storageState: await admin.storageState() });
+  const page = await context.newPage();
+  await page.goto("/admin");
+  await expect(page.getByTestId("readiness")).toBeVisible();
+  await expect(page.getByTestId("readiness-blocking")).toBeVisible();
+  // Named, not counted: a red dot sends an operator back to the docs to work
+  // out which of six settings it meant.
+  await expect(page.getByTestId("readiness-email")).toContainText(/invitations/i);
+  await context.close();
+});
+
+test("readiness is platform-admin only", async () => {
+  const person = await signUp();
+  expect((await person.api.get("/api/admin/readiness")).status()).toBe(403);
+});
