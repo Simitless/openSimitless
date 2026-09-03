@@ -34,6 +34,7 @@ Rules of maintenance:
 | M32 | Platform landing page w/ template demos | ✅ | landing + public `/templates` catalogue and per-template demo pages, one-click launch, sitemap/meta per template |
 | M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |
 | M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
+| B67 | **Offline capture** (queued writes on a phone) | ⬜ | section below — the one row `/how-to-compare` concedes that is fixable. Not started on purpose: nobody has asked, and the server-side write pipeline (sequences, period locks, aggregate rules) makes "queue the POST" a design project rather than plumbing |
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
 | M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1+P2+P3 | [DECISIONS.md](DECISIONS.md) — http-json + csv-url, scheduled sync, upsert-by-key, credentialed sources (Airtable + Notion, `{secret:NAME}` resolution) and a generic per-kind config UI all shipped |
@@ -90,6 +91,50 @@ Rules of maintenance:
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | [DECISIONS.md](DECISIONS.md) — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
 
 ---
+
+## B67 — Offline capture (queued writes on a phone) ⬜ open
+
+_Raised 2026-09-03, when `/how-to-compare` had to concede it. Deliberately not
+started: LAUNCH.md's month says build nothing until ten people have used this,
+and nobody has yet asked for it. Written down now so the next person does not
+have to rediscover why it is harder here than it looks._
+
+**What exists.** Every screen is laid out for a 390px phone and
+`mobile-fit.spec.ts` fails the build if any page scrolls sideways. The PWA
+installs with an offline shell and a read cache. `useOnlineStatus` shows a
+banner. So *reading* on a phone with no signal already works.
+
+**What does not.** The service worker returns early on anything that is not a
+`GET`, so a write with no network simply fails. An inspector underground can
+look and cannot record — which is the whole of the field-work use case
+(inspections, stock counts, site visits).
+
+**Why the obvious implementation is a trap.** "Queue the POST and replay it" is
+a fortnight of work in most products. Here every write goes through a
+server-side pipeline that a phone cannot evaluate: cross-field constraints,
+aggregate invariants over a whole group, period locks, entry and storage
+quotas, unique checks, and sequence allocation. A queued write is therefore
+*accepted on the phone and possibly refused on sync* — and the person is then
+holding data the platform will not take, in the one situation where they cannot
+go back and look at the thing they were recording.
+
+Four decisions that need making before any code:
+
+1. **What a refused replay does.** Discard, or keep as a draft the maker has to
+   resolve? The second is the only humane answer and it needs a screen that
+   does not exist.
+2. **Sequences.** They allocate at write time. Two inspectors offline both
+   "get" number 41. Either the identifier is allocated on sync (and the number
+   on the paper form is wrong) or it is reserved in advance (and gaps appear).
+3. **Period locks.** A month can close between capture and sync, which turns a
+   valid capture into a refused one through nobody's fault.
+4. **Aggregate rules** are evaluated over a group, so a queued line cannot be
+   checked at all until its siblings are known.
+
+**A cheaper piece worth doing first, and separately:** make the *failure*
+honest. Today an offline write fails with whatever the fetch error produces;
+the banner says data may be stale but nothing says "this did not save". That is
+the same invisible-when-wrong class as B66 and is a day, not a fortnight.
 
 ## M37 — The learning app-builder (NN / Bayesian)
 
