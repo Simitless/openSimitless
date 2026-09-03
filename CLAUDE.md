@@ -77,8 +77,13 @@ Prefer a pure function plus a thin caller over logic embedded in a route — the
 pure half gets unit tests, and the route keeps only what genuinely needs a
 database. `modules/legacyImport.ts` beside `routes/legacyImport.ts` is the shape.
 
-Never write a model identifier (the assistant's own name or version) into a
-commit message, PR body, code comment, or anything else pushed to the repo.
+Keep model identifiers out of the *prose* — a comment, a doc or a commit body
+that names the model that wrote it dates itself and tells a later reader
+nothing they can act on. The **attribution trailers** are the exception and are
+set by the harness, not by this file: whatever `Co-Authored-By` and footer the
+session is told to use, use it verbatim. This paragraph used to forbid both,
+which put it in direct conflict with the harness the day the trailer format
+changed.
 
 ## Where the reasoning lives
 
