@@ -290,6 +290,25 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (typeof status === "number" && status >= 400 && status < 500) {
       return reply.code(status).send({ error: (error as Error).message });
     }
+    /**
+     * A deliberate 5xx is somebody else's failure, and it keeps its status and
+     * its message.
+     *
+     * This branch is why `chatComplete` has always tagged a provider HTTP
+     * error `statusCode: 502` and the caller has always seen `500 internal
+     * error` anyway: the status was set, read, and then dropped by the range
+     * check above. So an unreachable or misconfigured AI provider reported
+     * itself to the user as an internal fault and to the operator as a row in
+     * the error log — which is the wrong person's problem in both directions.
+     *
+     * And it is deliberately NOT recorded below. That log exists so an
+     * operator can find what they can fix; a provider timing out is not that,
+     * and burying the real entries under it is how the log stops being read.
+     */
+    if (typeof status === "number" && status >= 500 && status < 600) {
+      app.log.warn({ err: error, status }, "upstream failure");
+      return reply.code(status).send({ error: (error as Error).message });
+    }
     app.log.error(error);
     // B26: unexpected errors land in the admin error log (fire-and-forget).
     void import("./db/control").then(({ controlDb }) =>

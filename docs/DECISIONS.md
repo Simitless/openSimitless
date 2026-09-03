@@ -2203,6 +2203,69 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B66 — Whose failure was it? ✅ shipped (2026-09-03)
+
+_Found by reading `error_log` after a full suite run rather than by a spec: a
+green 523/523 had left four unexpected 500s behind it. The specs that provoke
+them assert "this fails", and a 500 satisfies that exactly as well as a 502
+would — the passing tests were the camouflage._
+
+**Three failures, none of them ours, all reported as ours.**
+
+- `POST /ai/generate-app` and `/ai/suggest-fields`, twice each: `fetch failed`.
+  The AI provider was unreachable.
+- `POST /files/direct/complete`: `S3 CompleteMultipartUpload failed: 404
+  NoSuchUpload`. A client completing an upload whose parts had expired.
+
+The AI one is a self-hoster's first bad afternoon: a wrong `AI_API_KEY`, a
+proxy with no egress, or a local model that is not running, surfacing to the
+person as `internal error` with nothing to act on and to the operator as a row
+in the log implying their platform is broken. The S3 one is the mirror image —
+a client's stale upload id filling an operator's log with something they cannot
+fix, which is how a log stops being read.
+
+**The first fix was in the error handler, and it was already half-written.**
+`chatComplete` has tagged provider HTTP errors `statusCode: 502` since it was
+written. The handler read that status, checked it against `>= 400 && < 500`,
+and dropped it — so a deliberate 502 became a 500 anyway, was logged as
+internal, and told the user nothing. Honouring an explicit 5xx makes that
+existing intent work and covers every future upstream error without another
+special case. A 5xx honoured this way is **not** recorded: the log exists for
+what an operator can fix.
+
+**Then the two sites.** `fetch` throwing covers everything that happens before
+a response — DNS, refused connection, a proxy in the way, TLS, the timeout —
+and none of it is internal. It now answers `502` naming the provider and host,
+or `504` when it was the 120-second timeout, because the difference tells an
+operator whether to look at the model or at the network. `NoSuchUpload`
+becomes `409 this upload is no longer available — start it again`, which is
+the sentence the person actually needs; any other object-store failure is a
+`502`.
+
+**One spec changed, and the change is the point.** `ai-budgets.spec.ts`
+asserted `not.toBe(429)` for the within-budget case — satisfied by a 500 and by
+a 502 alike, which is precisely why nobody noticed for months. It now asserts
+`502` and that the message names the provider and host. A test that exercised
+this path every single run could not tell a working platform from a broken
+one, and that is a lesson about assertions rather than about AI.
+
+### The mobile row on `/how-to-compare`, corrected the same day
+
+B65 shipped a comparison page conceding native mobile with "if your team's main
+surface is a phone in a warehouse, this is not the tool yet." That was unfair
+to work that shipped: **B53 laid every screen out for a 390px phone and
+`mobile-fit.spec.ts` fails the build if any page scrolls sideways**, and the
+PWA installs with an offline shell. The legacy platform was usable on a phone
+and so is this one.
+
+The real gap is narrower and worth stating precisely, because two questions
+were being answered as one: the screens resize *and* are tested; what is absent
+is **offline capture**. The service worker handles `GET` only — reads can come
+from cache, writes need the network — so an inspector underground cannot record
+anything until they surface. The question is now "can you actually work from a
+phone?", answered yes for the first half and no for the second, and the spec
+asserts both halves so neither can quietly drift back.
+
 ## B65 — The two pages the position review asked for ✅ shipped (2026-09-03)
 
 _POSITION.md §3.5 ranked "say what is already true" as the cheapest

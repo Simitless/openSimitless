@@ -67,10 +67,10 @@ const QUESTIONS: Question[] = [
     fair: "This is the row where the established tools win, and it is not close. If a large integration catalogue is what decides it, they are the right answer.",
   },
   {
-    ask: "Is there a native mobile app?",
-    why: "Field work — inspections, stock counts, site visits — needs offline capture on a phone.",
-    ours: "No. The screens work on a phone and the web app installs, which is enough for a maker and thin for a field worker.",
-    fair: "If your team's main surface is a phone in a warehouse, this is not the tool yet.",
+    ask: "Can you actually work from a phone?",
+    why: "Two different questions get answered as one. Most tools mean “the screens resize”; field work — inspections, stock counts, site visits — means capturing data with no signal and syncing later.",
+    ours: "Yes for the first: every screen is laid out for a 390px phone, and a test fails the build if any page scrolls sideways. The web app installs to the home screen with an offline shell. No for the second: reads can come from cache, writes need the network.",
+    fair: "If your team captures data underground or in a warehouse with no signal, offline capture is the thing to ask about — and it is the half we do not have.",
   },
 ];
 
@@ -78,7 +78,7 @@ export default function HowWeComparePage() {
   const { language } = useI18n();
   usePageMeta(
     "How to compare — Simitless",
-    "Eight questions worth asking any low-code data platform, and our own answers — including the two where the established tools win.",
+    "Eight questions worth asking any low-code data platform, and our own answers — including where we are behind.",
     language,
   );
 
@@ -94,7 +94,7 @@ export default function HowWeComparePage() {
       <p className="mb-8 text-gray-600 text-lg dark:text-gray-300">
         Not a table of competitors — those go stale the week somebody changes a price, and you can
         check them faster than we can update them. These are the questions where tools in this
-        category genuinely differ, with our own answers. Two of them we lose.
+        category genuinely differ, with our own answers — including where we are behind.
       </p>
 
       <ol className="space-y-6">

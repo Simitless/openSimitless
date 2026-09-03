@@ -74,10 +74,16 @@ test("the comparison page keeps the rows we lose", async ({ page }) => {
     page.getByRole("heading", { name: /single sign-on on the price list/i }),
   ).toBeVisible();
 
-  // The two concessions. A comparison that wins every row is one nobody
-  // believes, so their absence is the regression worth failing on.
+  // The concessions. A comparison that wins every row is one nobody believes,
+  // so their absence is the regression worth failing on.
   await expect(page.getByText(/this is the row where the established tools win/i)).toBeVisible();
-  await expect(page.getByText(/not the tool yet/i)).toBeVisible();
+  await expect(page.getByText(/offline capture is the thing to ask about/i)).toBeVisible();
+
+  // And the claim that is *not* a concession, because the product earns it:
+  // the screens are laid out for a phone and `mobile-fit.spec.ts` guards it.
+  // An earlier draft of this page conceded mobile wholesale, which was unfair
+  // to work that shipped and tested.
+  await expect(page.getByText(/390px phone/i)).toBeVisible();
 });
 
 test("both are crawlable", async ({ request }) => {

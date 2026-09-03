@@ -249,17 +249,61 @@ export function buildChatRequest(
  * be added that skips the budget check or the usage record. Exported for
  * tests only via `__chatCompleteForTests`.
  */
+/**
+ * A provider answered 200 with nothing usable in it.
+ *
+ * Still upstream: our request was fine and the shape that came back was not,
+ * which is a 502 for the same reason a 500 from the provider is.
+ */
+function emptyResponse(provider: string): Error {
+  return Object.assign(new Error(`the ${provider} provider returned an empty response`), {
+    statusCode: 502,
+  });
+}
+
 async function chatComplete(
   config: AiConfig,
   input: ChatInput,
 ): Promise<{ text: string; usage: TokenUsage }> {
   const { url, headers, body } = buildChatRequest(config, input);
-  const response = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(120_000),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch (error) {
+    // `fetch` throws for everything that happens before a response: DNS,
+    // refused connection, a proxy in the way, TLS, or the timeout above. None
+    // of it is an internal error, and reporting it as one gives the operator
+    // "internal error" in a log they cannot act on and the user nothing at
+    // all — which is the commonest first-afternoon failure for a self-hoster
+    // with a wrong key, no egress, or a local model that is not running.
+    //
+    // The message names the provider and the host, because "fetch failed" is
+    // the least actionable string in Node and it is what this used to surface.
+    const timedOut = (error as Error)?.name === "TimeoutError";
+    const host = (() => {
+      try {
+        return new URL(url).host;
+      } catch {
+        return url;
+      }
+    })();
+    throw Object.assign(
+      new Error(
+        timedOut
+          ? `the ${config.provider} provider at ${host} did not answer within 120s`
+          : `could not reach the ${config.provider} provider at ${host}: ${(error as Error).message}`,
+      ),
+      // 504 for "answered too slowly", 502 for "did not answer at all" — the
+      // difference tells an operator whether to look at the model or the
+      // network.
+      { statusCode: timedOut ? 504 : 502 },
+    );
+  }
   if (!response.ok) {
     const detail = (await response.text()).slice(0, 300);
     throw Object.assign(new Error(`AI provider error (${response.status}): ${detail}`), {
@@ -271,12 +315,12 @@ async function chatComplete(
   if (config.provider === "anthropic") {
     const content = payload.content as { type?: string; text?: string }[] | undefined;
     const text = content?.find((block) => block.type === "text")?.text;
-    if (typeof text !== "string") throw new Error("empty response from AI provider");
+    if (typeof text !== "string") throw emptyResponse(config.provider);
     return { text, usage };
   }
   const choices = payload.choices as { message?: { content?: unknown } }[] | undefined;
   const text = choices?.[0]?.message?.content;
-  if (typeof text !== "string") throw new Error("empty response from AI provider");
+  if (typeof text !== "string") throw emptyResponse(config.provider);
   return { text, usage };
 }
 
