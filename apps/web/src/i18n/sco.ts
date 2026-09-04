@@ -798,4 +798,12 @@ export const sco: Partial<Record<TranslationKey, string>> = {
 
   // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
   "stepUp.continueWithSso": "Verify wi yer identity provider",
+
+  // Write that never reached the server (B68) — offline or connection lost
+  "save.offline":
+    "Yer chynge wisnae saved — the server couldnae be raxed. Check yer connection an gie it anither shot.",
+
+  // A write held back because the browser is offline (B68)
+  "save.queued":
+    "No sent yet — ye seem tae be aff the wab. It'll gang when the connection's back; haud this tab open.",
 };

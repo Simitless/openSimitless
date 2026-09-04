@@ -798,4 +798,12 @@ export const sv: Partial<Record<TranslationKey, string>> = {
 
   // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
   "stepUp.continueWithSso": "Bekräfta hos din identitetsleverantör",
+
+  // Write that never reached the server (B68) — offline or connection lost
+  "save.offline":
+    "Din ändring sparades inte — servern gick inte att nå. Kontrollera anslutningen och försök igen.",
+
+  // A write held back because the browser is offline (B68)
+  "save.queued":
+    "Inte skickat än — du verkar vara offline. Det skickas när anslutningen är tillbaka; låt den här fliken vara öppen.",
 };

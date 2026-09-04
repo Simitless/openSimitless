@@ -630,6 +630,7 @@ export default function EntryDetail({
           fields={fields}
           initial={entry.data}
           pending={update.isPending}
+          paused={update.isPaused}
           error={update.error}
           onSave={(data) => update.mutate(data)}
           onCancel={() => (forceEdit ? undefined : setEditing(false))}

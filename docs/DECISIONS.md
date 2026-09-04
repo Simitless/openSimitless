@@ -2203,6 +2203,63 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B68 — The save that did nothing ✅ shipped (2026-09-03)
+
+_Set out to replace an unhelpful error message and found there was no error
+message, because there was no error. The bug was one layer under the one being
+fixed._
+
+**What a save with no network did.** React Query's default `networkMode` is
+`"online"`, which **pauses** a mutation rather than attempting it. So offline
+there was no request, no rejection, no `isError`, and nothing rendered
+anywhere: a person pressed Save, watched nothing happen, and had no way to tell
+whether their record existed. The PWA's banner said "some data may be out of
+date", which is true about reading and silent about the thing that costs
+somebody their work.
+
+Paused is a **third state** beside pending and failed, and the reason it needs
+its own sentence is that the outcome is different: this one is still going to
+happen. React-query resumes a paused mutation by itself when the browser
+reports itself back online — the machinery was already there and only the
+surfacing was missing. The e2e asserts both halves, and the second is what
+makes the message honest rather than hopeful: it reconnects and checks the
+record actually arrives.
+
+The wording says "keep this tab open" because a paused mutation lives in
+memory. This is not offline capture (B67) and must not be mistaken for it; a
+reload loses the write, and promising otherwise would be worse than the silence
+it replaced.
+
+**The original bug was real too, and is fixed underneath.** `fetch` rejects for
+everything that happens before a response — a connection dropping mid-flight,
+DNS, a proxy — and `request()` let that rejection through untouched, so every
+save surface in the app rendered the browser's internal wording: "Failed to
+fetch" in Chromium, "Load failed" in Safari, "NetworkError when attempting to
+fetch resource" in Firefox. In English, whatever language the person had
+chosen, and saying nothing about whether their change had landed. `OfflineError`
+names the case once, in the one place every request passes through.
+
+Two deliberate limits on that:
+
+- **Its message is a true English sentence rather than an empty string**, so
+  the surfaces that have *not* been taught the translated wording still improve
+  — "Your change was not saved — the server could not be reached" instead of
+  "Failed to fetch". `AppSettingsPanel` has ten such sites and is untranslated
+  anyway; converting them would have been churn for a file that already reads
+  correctly now.
+- **`useSaveError` is for writes only.** `OfflineError` is thrown for reads
+  too, and "your change was not saved" is a false sentence when nothing was
+  being saved. A failed list needs "could not load", which is a different
+  string and a different key, and pretending otherwise would trade one wrong
+  message for another.
+
+**Found by the test rather than by reading.** The first version of the spec
+asserted the old plan — that an offline save shows "was not saved" — and failed
+with no error text on the page at all. The instinct was to fix the selector;
+the page dump showed the form still open with the value in it, no failed
+request, and no message. A test written for the wrong hypothesis is how the
+right one turned up.
+
 ## B66 — Whose failure was it? ✅ shipped (2026-09-03)
 
 _Found by reading `error_log` after a full suite run rather than by a spec: a

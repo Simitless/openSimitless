@@ -32,6 +32,7 @@ import { type TranslationKey, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { toggleSelected } from "../selection";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
+import { useSaveError } from "../saveError";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
 import EntryFormPanel from "./EntryFormPanel";
@@ -360,6 +361,7 @@ function EntryEditorRow({
   fields,
   initial,
   pending,
+  paused = false,
   error,
   onSave,
   onCancel,
@@ -371,6 +373,17 @@ function EntryEditorRow({
   fields: TypeNode[];
   initial: Record<string, unknown>;
   pending: boolean;
+  /**
+   * The write is held back because the browser reports itself offline.
+   *
+   * React Query's default `networkMode: "online"` **pauses** a mutation rather
+   * than attempting it, so offline there is no request, no error and — until
+   * this — nothing on screen at all: pressing Save did nothing observable and
+   * the person could not tell whether their record had been written. Paused is
+   * a third state beside pending and failed, and it needs its own sentence
+   * because the outcome is different: this one is still going to happen.
+   */
+  paused?: boolean;
   error: Error | null;
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
@@ -383,6 +396,7 @@ function EntryEditorRow({
   leadingCheckboxCol?: boolean;
 }) {
   const t = useT();
+  const saveError = useSaveError();
   const [data, setData] = useState<Record<string, unknown>>(initial);
   // B44 (#12) — same dirty-field discipline as EntryFormPanel: save only what
   // this row's session touched (the server merges per field, so a colleague's
@@ -496,8 +510,9 @@ function EntryEditorRow({
         <button className="text-sm text-gray-500 hover:underline" type="button" onClick={onCancel}>
           {t("data.cancel")}
         </button>
-        {error && fieldErrors.length === 0 && (
-          <p className="mt-1 text-xs text-red-600">{error.message}</p>
+        {paused && <p className="mt-1 text-amber-700 text-xs">{t("save.queued")}</p>}
+        {!paused && error && fieldErrors.length === 0 && (
+          <p className="mt-1 text-red-600 text-xs">{saveError(error)}</p>
         )}
       </td>
     </tr>
@@ -1466,6 +1481,7 @@ export default function EntriesTable({
                 fields={fields}
                 initial={{}}
                 pending={create.isPending}
+                paused={create.isPaused}
                 error={create.error}
                 onSave={(data) => create.mutate(data)}
                 onCancel={() => setAdding(false)}
@@ -1491,6 +1507,7 @@ export default function EntriesTable({
                     fields={fields}
                     initial={entry.data}
                     pending={update.isPending}
+                    paused={update.isPaused}
                     error={update.error}
                     onSave={(data) => update.mutate({ entryId: entry.id, data })}
                     onCancel={() => setEditingId(null)}
@@ -1634,6 +1651,7 @@ export default function EntriesTable({
                         fields={fields}
                         initial={entry.data}
                         pending={update.isPending}
+                        paused={update.isPaused}
                         error={update.error}
                         onSave={(data) =>
                           update.mutate(

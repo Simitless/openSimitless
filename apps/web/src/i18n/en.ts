@@ -804,6 +804,14 @@ export const en = {
 
   // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
   "stepUp.continueWithSso": "Verify with your identity provider",
+
+  // Write that never reached the server (B68) — offline or connection lost
+  "save.offline":
+    "Your change was not saved — the server could not be reached. Check your connection and try again.",
+
+  // A write held back because the browser is offline (B68)
+  "save.queued":
+    "Not sent yet — you appear to be offline. It will be sent when the connection returns; keep this tab open.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

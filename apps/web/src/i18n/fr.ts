@@ -827,4 +827,12 @@ export const fr: Record<TranslationKey, string> = {
 
   // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
   "stepUp.continueWithSso": "Vérifier avec votre fournisseur d'identité",
+
+  // Write that never reached the server (B68) — offline or connection lost
+  "save.offline":
+    "Votre modification n'a pas été enregistrée : le serveur est injoignable. Vérifiez votre connexion et réessayez.",
+
+  // A write held back because the browser is offline (B68)
+  "save.queued":
+    "Pas encore envoyé : vous semblez hors ligne. L'envoi se fera au retour de la connexion ; gardez cet onglet ouvert.",
 };

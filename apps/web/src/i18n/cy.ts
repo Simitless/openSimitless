@@ -803,4 +803,12 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
   "stepUp.continueWithSso": "Gwirio gyda'ch darparwr hunaniaeth",
+
+  // Write that never reached the server (B68) — offline or connection lost
+  "save.offline":
+    "Ni chafodd eich newid ei gadw — nid oedd modd cyrraedd y gweinydd. Gwiriwch eich cysylltiad a rhowch gynnig arall arni.",
+
+  // A write held back because the browser is offline (B68)
+  "save.queued":
+    "Heb ei anfon eto — mae'n ymddangos eich bod all-lein. Caiff ei anfon pan ddaw'r cysylltiad yn ôl; cadwch y tab hwn ar agor.",
 };

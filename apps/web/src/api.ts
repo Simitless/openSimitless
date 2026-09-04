@@ -824,17 +824,52 @@ export function setRequestZone(zone: string): void {
   sessionZone = zone;
 }
 
+/**
+ * The request never reached a server.
+ *
+ * `fetch` rejects for everything that happens before a response — offline, DNS,
+ * a dropped connection mid-flight, a proxy in the way — and the message it
+ * rejects with is browser-specific and useless to a person: Chrome says
+ * "Failed to fetch", Firefox "NetworkError when attempting to fetch resource",
+ * Safari "Load failed". Every save surface in this app renders `error.message`,
+ * so that string is what somebody who just pressed Save was being told.
+ *
+ * The distinction that matters is not the browser's wording, it is **whether
+ * the write happened**. A refused write is answered by the server and shows a
+ * reason; this one may not have arrived at all, and the person's change is
+ * still only in the form in front of them. Naming the case lets the surfaces
+ * say so — and say it in the reader's language, which a browser string could
+ * never do.
+ *
+ * The server-side mirror of this is B66: a failure that is not ours should not
+ * claim to be.
+ */
+export class OfflineError extends Error {
+  constructor(cause?: unknown) {
+    // A plain-English fallback for any surface that has not been taught the
+    // translated wording yet, so the worst case is still a true sentence.
+    super("Your change was not saved — the server could not be reached.");
+    this.name = "OfflineError";
+    this.cause = cause;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // Only send a JSON content-type when there's a body — otherwise Fastify's
   // body parser rejects a bodyless DELETE/GET with 400 "Body cannot be empty".
-  const response = await fetch(path, {
-    ...init,
-    headers: {
-      ...(init?.body != null ? { "Content-Type": "application/json" } : {}),
-      "X-Time-Zone": sessionZone,
-      ...init?.headers,
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: {
+        ...(init?.body != null ? { "Content-Type": "application/json" } : {}),
+        "X-Time-Zone": sessionZone,
+        ...init?.headers,
+      },
+    });
+  } catch (error) {
+    throw new OfflineError(error);
+  }
   if (!response.ok) {
     let body: unknown;
     try {

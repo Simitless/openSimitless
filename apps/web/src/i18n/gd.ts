@@ -822,4 +822,12 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
   "stepUp.continueWithSso": "Dearbh leis an t-solaraiche dearbh-aithne agad",
+
+  // Write that never reached the server (B68) — offline or connection lost
+  "save.offline":
+    "Cha deach an t-atharrachadh agad a shàbhaladh — cha b' urrainn dhuinn am frithealaiche a ruighinn. Thoir sùil air a' cheangal agad is feuch a-rithist.",
+
+  // A write held back because the browser is offline (B68)
+  "save.queued":
+    "Cha deach a chur fhathast — tha coltas gu bheil thu far loidhne. Thèid a chur nuair a thilleas an ceangal; cùm an taba seo fosgailte.",
 };
