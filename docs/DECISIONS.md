@@ -2203,6 +2203,55 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B65 — The two pages the position review asked for ✅ shipped (2026-09-03)
+
+_POSITION.md §3.5 ranked "say what is already true" as the cheapest
+differentiation available and named three artefacts: a security page, a
+sovereignty claim, and a comparison page. The first shipped with B64; these are
+the other two._
+
+**`/your-data` — start here, leave whenever, keep everything.** §4.2's argument
+is that per-workspace database routing plus AGPL plus an export that
+round-trips add up to a continuity nobody else in the category offers — the
+hosted products structurally cannot, and the open ones do not have the hosted
+half — and that it currently reads as a deployment note rather than a promise.
+
+Every claim on it names its mechanism, because "your data is yours" is a
+sentence every vendor writes and none of them mean the same thing by. The app
+export is worth singling out: it round-trips through the import path, which is
+the same mechanism the template catalogue is built on, so it is exercised
+constantly rather than only on the day somebody leaves.
+
+**`/how-to-compare` — and it is deliberately not a competitor table.** §3.5
+asked for a comparison page, and a table of named competitors was rejected on a
+practical ground rather than a squeamish one: it would assert facts about other
+people's pricing and roadmaps that we cannot verify, that change without
+telling us, and that a reader can check faster than we can update. One stale
+row and the whole page reads as marketing.
+
+Eight questions instead — each a real fork in how a tool in this category is
+built, answered in one sentence about *our own* mechanism, and portable to
+whoever else the reader is evaluating. **Two are conceded outright**: ecosystem
+size ("this is the row where the established tools win, and it is not close")
+and native mobile ("if your team's main surface is a phone in a warehouse, this
+is not the tool yet"). A comparison that wins every row is one nobody believes,
+and the concessions are what make the other six worth reading.
+
+**Both carry a limits section, and the e2e asserts it.** `/your-data` names the
+three seams between "nothing is locked" and "leaving is a button": a workspace
+snapshot lists files rather than copying them, moving a workspace onto your own
+database is an operator action rather than a toggle, and there is no single
+button that exports everything and closes the account. The spec fails if those
+disappear — a page that quietly loses its limits over a few edits becomes the
+marketing it was written not to be, and that erosion is invisible in a diff
+review one bullet at a time.
+
+**One claim was wrong in the first draft and fixed before it shipped:** the
+licensing bullet lumped the plugin SDK in with the platform as AGPL. The SDK is
+MIT precisely so a third-party addon can carry whatever licence its author
+wants, and blurring that on a page whose argument *is* the licensing would have
+been the worst place to be sloppy.
+
 ## B64 — Week 1 of the launch month: measure it, and say what is already true ✅ shipped (2026-08-30)
 
 _[LAUNCH.md](LAUNCH.md) week 1, whose defining property is that none of it is a

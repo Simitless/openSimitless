@@ -182,11 +182,14 @@ ceilings in money, storage and bandwidth counters per workspace. What is
 missing is the till. This is deliberately ranked below the first three because
 a till with nobody at the counter earns nothing.
 
-**5. Say what is already true.** The security posture (§1) is a genuine
-differentiator that no prospect can currently discover: no comparison page, no
-"SSO is not an upsell here" claim, no security page listing passkeys, step-up
-and device recognition. This is writing, not engineering, and it is the
-cheapest item on the list.
+**5. ~~Say what is already true.~~** Shipped 2026-09-03: `/security`,
+`/your-data` and `/how-to-compare`, linked from the landing footer and
+crawlable. The comparison page deliberately is **not** a competitor table —
+that would assert facts about other people's pricing that we cannot verify and
+that change without telling us, and one stale row makes the whole page read as
+marketing. It is eight questions instead, two of which are conceded outright.
+What remains of this item is distribution rather than writing: the pages exist
+and nobody has been sent to them.
 
 **6. Three named integrations.** Slack, Google Sheets, Stripe — as first-class
 connector plugins rather than webhook recipes. Enough to answer the
@@ -221,7 +224,9 @@ invoices and depreciation schedules the primitives were built for. Defensible
 because it is architectural: a competitor whose model is a spreadsheet cannot
 add write-time invariants without breaking every existing sheet.
 
-**4.2 Data sovereignty as a product, not a deployment note.** Per-workspace
+**4.2 Data sovereignty as a product, not a deployment note.** _Said, at
+`/your-data`, on 2026-09-03 — including the three seams between "nothing is
+locked" and "leaving is a button"._ Per-workspace
 database routing plus AGPL plus an export that round-trips means a customer can
 start hosted, move to their own Postgres, and later take the whole thing
 in-house without losing anything. Nobody in this category offers that

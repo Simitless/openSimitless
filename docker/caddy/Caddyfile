@@ -26,7 +26,7 @@
 	# locale segment). Browsers fall through to the SPA below.
 	@linkbots {
 		header_regexp User-Agent (?i)(facebookexternalhit|twitterbot|slackbot|linkedinbot|whatsapp|discordbot|telegrambot|pinterest|embedly|bingpreview|redditbot|applebot|googlebot)
-		path /welcome /security /p/* /open/* /create/* /portal/* /*/welcome /*/security /*/p/* /*/open/* /*/create/* /*/portal/*
+		path /welcome /security /your-data /how-to-compare /p/* /open/* /create/* /portal/* /*/welcome /*/security /*/your-data /*/how-to-compare /*/p/* /*/open/* /*/create/* /*/portal/*
 	}
 	handle @linkbots {
 		reverse_proxy server:3001

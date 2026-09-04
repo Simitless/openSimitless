@@ -46,3 +46,53 @@ test("crawlers and link previews can see it", async ({ request }) => {
   expect(html).toContain("Security — Simitless");
   expect(html.toLowerCase()).toContain("passkeys");
 });
+
+/**
+ * The other two pages POSITION.md asked for, held to the same bar.
+ *
+ * Both make claims a prospect is meant to act on, so both are checked for the
+ * part that is easy to drop later: the section that says where we are weak.
+ * A page that quietly loses its limits over a few edits becomes the marketing
+ * it was written not to be.
+ */
+test("the sovereignty page is reachable and names its seams", async ({ page }) => {
+  await page.goto("/welcome");
+  await page.getByRole("link", { name: "Your data", exact: true }).click();
+  await expect(page).toHaveURL(/\/your-data$/);
+
+  await expect(page.getByRole("heading", { name: "Your data", level: 1 })).toBeVisible();
+  await expect(page.getByText(/own Postgres/i).first()).toBeVisible();
+  // The honesty half: leaving is possible, not automated.
+  await expect(page.getByRole("heading", { name: /Where the seams are/i })).toBeVisible();
+  await expect(page.getByText(/not automated end to end/i)).toBeVisible();
+});
+
+test("the comparison page keeps the rows we lose", async ({ page }) => {
+  await page.goto("/how-to-compare");
+  await expect(page.getByRole("heading", { name: "How to compare", level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /single sign-on on the price list/i }),
+  ).toBeVisible();
+
+  // The two concessions. A comparison that wins every row is one nobody
+  // believes, so their absence is the regression worth failing on.
+  await expect(page.getByText(/this is the row where the established tools win/i)).toBeVisible();
+  await expect(page.getByText(/not the tool yet/i)).toBeVisible();
+});
+
+test("both are crawlable", async ({ request }) => {
+  const sitemap = await (await request.get(`${API_BASE}/sitemap.xml`)).text();
+  expect(sitemap).toContain("/your-data");
+  expect(sitemap).toContain("/how-to-compare");
+
+  for (const [path, marker] of [
+    ["/your-data", "Your data — Simitless"],
+    ["/how-to-compare", "How to compare — Simitless"],
+  ]) {
+    const card = await request.get(`${API_BASE}${path}`, {
+      headers: { "User-Agent": "Slackbot-LinkExpanding 1.0" },
+    });
+    expect(card.ok(), `${path} should render a card for bots`).toBeTruthy();
+    expect(await card.text()).toContain(marker);
+  }
+});
