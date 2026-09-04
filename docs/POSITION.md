@@ -132,9 +132,11 @@ Grouped by what the absence actually costs.
   connectors. The gap is presentational as much as technical: a handful of
   named, one-click integrations (Slack, Google Sheets, Stripe, Gmail) would
   answer the question the table is really asking.
-- **No native mobile app.** The screens fit on a phone (B53) and the PWA
-  installs, which is enough for a maker and thin for a field worker — the
-  offline-capture use case (inspections, stock counts, site visits) is a whole
+- **No offline capture.** The screens fit on a phone (B53, guarded by
+  `mobile-fit.spec.ts`) and the PWA installs, so *working* from a phone is
+  fine. What is absent is narrower and worth naming precisely: the service
+  worker handles `GET` only, so reads can come from cache and writes need the
+  network. Inspections, stock counts and site visits with no signal are a whole
   market this cannot serve today.
 - **The marketplace has no third parties in it.** Runtime plugin loading, an
   MIT SDK on npm, an install-by-manifest-URL flow and a `PLUGIN_CATALOGUE_URL`

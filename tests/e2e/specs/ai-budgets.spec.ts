@@ -39,10 +39,21 @@ test("the per-user call budget refuses before reaching the provider", async () =
       data: { prompt: "a small CRM" },
     });
 
-  // Within budget: allowed through, and fails at the (dead) provider.
+  // Within budget: allowed through, and fails at the (dead) provider — as a
+  // **502 naming the provider**, not a 500.
+  //
+  // This assertion used to be `not.toBe(429)`, which a 500 satisfied as
+  // happily as a 502 and is why the platform reported an unreachable provider
+  // as an internal error for months: the spec that exercised the path every
+  // run could not tell the two apart. The suite was green and the operator's
+  // error log filled up with somebody else's outage.
   for (let attempt = 0; attempt < 2; attempt++) {
     const response = await generate();
-    expect(response.status(), await response.text()).not.toBe(429);
+    const body = await response.text();
+    expect(response.status(), body).toBe(502);
+    expect(body, "the message has to say which provider and where").toMatch(
+      /could not reach the .* provider at/i,
+    );
   }
 
   // Over budget: refused by us, with the reason.

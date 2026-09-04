@@ -204,7 +204,7 @@ export default async function seoRoutes(app: FastifyInstance) {
   metaRoute("/how-to-compare", async () => ({
     title: "How to compare — Simitless",
     description:
-      "Eight questions worth asking any low-code data platform, and our own answers — including the two where the established tools win.",
+      "Eight questions worth asking any low-code data platform, and our own answers — including where we are behind.",
     image: null,
     locales: SITE_LOCALES,
   }));

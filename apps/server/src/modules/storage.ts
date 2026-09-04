@@ -414,14 +414,34 @@ function s3Driver(): StorageDriver {
           body,
         });
         const text = await response.text();
-        if (!response.ok)
-          throw new Error(`S3 CompleteMultipartUpload failed: ${response.status} ${text}`);
+        if (!response.ok) {
+          // `NoSuchUpload` means the upload id is gone: the parts expired
+          // under `INCOMPLETE_UPLOAD_DAYS`, the bucket lifecycle rule swept
+          // them, or somebody aborted it. That is the *client's* state being
+          // stale, not the server failing — as a 500 it told the person
+          // "internal error" when the honest answer is "start the upload
+          // again", and it filled the operator's error log with something
+          // they cannot fix.
+          if (/NoSuchUpload/.test(text))
+            throw Object.assign(new Error("this upload is no longer available — start it again"), {
+              statusCode: 409,
+            });
+          throw Object.assign(
+            new Error(`S3 CompleteMultipartUpload failed: ${response.status} ${text}`),
+            // Anything else from the object store is the store's failure and
+            // keeps its own status rather than borrowing ours.
+            { statusCode: 502 },
+          );
+        }
         // S3 can answer 200 and then report a failure in the body — the
         // response streams while the assembly runs, so the status line is
         // written before the outcome is known. Treating 200 as success is the
         // classic way to record a URL for an object that does not exist.
         if (/<Error>/.test(text))
-          throw new Error(`S3 CompleteMultipartUpload failed in-body: ${text.slice(0, 300)}`);
+          throw Object.assign(
+            new Error(`S3 CompleteMultipartUpload failed in-body: ${text.slice(0, 300)}`),
+            { statusCode: /NoSuchUpload/.test(text) ? 409 : 502 },
+          );
       },
 
       async abortMultipart(key, uploadId) {

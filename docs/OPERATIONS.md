@@ -421,7 +421,30 @@ costs real money by surprise.
 - `OTEL_EXPORTER_OTLP_ENDPOINT` enables OpenTelemetry traces with automatic
   http/fastify/pg instrumentation.
 - Unhandled 5xx responses are also recorded in the `error_log` table and shown
-  in `/admin` (with a clear-all action).
+  in `/admin` (with a clear-all action). **Only errors an operator can act on**
+  land there: a failure that is upstream or the client's is answered with its
+  own status and kept out of the log, because a log filled with somebody else's
+  outage is one nobody reads.
+
+### Which status a failure gets
+
+A route may throw an error carrying a `statusCode`, and the handler honours it
+rather than flattening everything to 500. What that buys, in the cases that
+occur:
+
+| Situation | Answer | In the error log? |
+| --- | --- | --- |
+| A bug in this platform | `500 internal error` | **Yes** — this is what the log is for |
+| The AI provider is unreachable (DNS, refused, no egress, wrong host) | `502`, naming the provider and host | No |
+| The AI provider did not answer within 120s | `504`, naming the provider | No |
+| The AI provider answered with an error, or with nothing usable | `502` | No |
+| The object store failed | `502` | No |
+| A multipart upload id no longer exists (parts expired or were aborted) | `409 this upload is no longer available — start it again` | No |
+
+The AI cases matter most on a self-hosted deployment: a wrong `AI_API_KEY`, a
+proxy with no egress, or a local model that is not running used to surface as
+`internal error` to the person and as a row in the operator's error log — the
+wrong answer in both directions.
 - Delivery/audit trails inside the product: `email_log`, `webhooks_log`,
   `user_actions`, `entries_history`, `config_history`.
 
