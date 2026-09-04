@@ -1182,6 +1182,7 @@ export default function EntriesArea({
                 fields={fields}
                 initial={{}}
                 pending={createEntry.isPending}
+                paused={createEntry.isPaused}
                 error={createEntry.error}
                 onSave={(data) => createEntry.mutate(data)}
                 onCancel={() => setAdding(false)}
@@ -1194,6 +1195,7 @@ export default function EntriesArea({
                 fields={fields}
                 initial={editingEntry.data}
                 pending={updateEntry.isPending}
+                paused={updateEntry.isPaused}
                 error={updateEntry.error}
                 onSave={(data) => updateEntry.mutate({ entryId: editingEntry.id, data })}
                 onCancel={() => setEditingId(null)}

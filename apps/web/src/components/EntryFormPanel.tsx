@@ -5,6 +5,7 @@ import { authClient } from "../auth-client";
 import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
 import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
+import { useSaveError } from "../saveError";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import { ExternalWidgetFrame, useExternalWidgets } from "./ExternalFieldWidget";
 import LockableField from "./LockableField";
@@ -33,6 +34,7 @@ export default function EntryFormPanel({
   fields,
   initial,
   pending,
+  paused = false,
   error,
   onSave,
   onCancel,
@@ -42,6 +44,13 @@ export default function EntryFormPanel({
   fields: TypeNode[];
   initial: Record<string, unknown>;
   pending: boolean;
+  /**
+   * Held back because the browser reports itself offline — React Query pauses
+   * a mutation rather than attempting one, so this is a third state beside
+   * pending and failed, and the only one where the write is still going to
+   * happen. See `EntriesTable`'s row editor for the longer note.
+   */
+  paused?: boolean;
   error: Error | null;
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
@@ -188,6 +197,7 @@ export default function EntryFormPanel({
   };
 
   const t = useT();
+  const saveError = useSaveError();
   const widgets = useExternalWidgets(lockScope?.workspaceId ?? context?.workspaceId, fields);
 
   return (
@@ -337,8 +347,9 @@ export default function EntryFormPanel({
         <button className="text-sm text-gray-500 hover:underline" type="button" onClick={onCancel}>
           Cancel
         </button>
-        {error && fieldErrors.length === 0 && (
-          <span className="text-sm text-red-600">{error.message}</span>
+        {paused && <span className="text-amber-700 text-sm">{t("save.queued")}</span>}
+        {!paused && error && fieldErrors.length === 0 && (
+          <span className="text-red-600 text-sm">{saveError(error)}</span>
         )}
       </div>
     </div>

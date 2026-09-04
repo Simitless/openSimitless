@@ -58,6 +58,7 @@ Rules of maintenance:
 | — | Component-audit backlog (the fourteen numbered items) | ✅ | [DECISIONS.md](DECISIONS.md) — all fourteen shipped |
 | — | Legacy-review backlog B13–B28 | ✅ | [DECISIONS.md](DECISIONS.md) — all closed; sourced from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 | B63 | **The first five minutes of self-hosting** (one command, an upgrade, a backup drill) | ✅ | [DECISIONS.md](DECISIONS.md) — the prod compose stack was runnable and asked for three invented secrets before it would start. `scripts/self-host.sh` generates them in POSIX sh, because a self-hoster's first command should need Docker and nothing else; never overwriting an existing value is a correctness property, not politeness. A published image is what is left |
+| B68 | **The save that did nothing** (a held write says so, and lands later) | ✅ | [DECISIONS.md](DECISIONS.md) — set out to replace an unhelpful message and found there was none: react-query *pauses* a mutation when the browser is offline, so Save produced no request, no error and nothing on screen. A held write is now announced and sent on reconnect; a transport failure that does fire says the change was not saved, in 12 locales |
 | B66 | **Whose failure was it?** (upstream errors stop being ours) | ✅ | [DECISIONS.md](DECISIONS.md) — a green suite left four unexpected 500s in `error_log`: an unreachable AI provider and a stale upload id, both reported as internal faults. The handler was dropping a `statusCode: 502` that had been set all along. Upstream now answers 502/504, a stale upload 409, and neither pollutes the log an operator reads. Includes the mobile row correction — the screens *are* phone-laid-out and tested; offline capture is the actual gap |
 | B65 | **The position pages** (`/your-data`, `/how-to-compare`) | ✅ | [DECISIONS.md](DECISIONS.md) — the sovereignty argument said as mechanisms rather than a promise, and a comparison page written as eight questions rather than a competitor table, because a table asserts facts about other people's pricing that we cannot verify. Two questions conceded outright; both pages carry a limits section the e2e refuses to let vanish |
 | B64 | **Week 1 of the launch month** (activation funnel, security page, launch readiness) | ✅ | [DECISIONS.md](DECISIONS.md) — none of it a capability: a per-account funnel read from events the platform already records, the security posture said where a prospect can find it, and LAUNCH.md §2's invisible-when-wrong checklist answered by the server in three states, because a question it cannot answer must never come back green |
@@ -131,10 +132,15 @@ Four decisions that need making before any code:
 4. **Aggregate rules** are evaluated over a group, so a queued line cannot be
    checked at all until its siblings are known.
 
-**A cheaper piece worth doing first, and separately:** make the *failure*
-honest. Today an offline write fails with whatever the fetch error produces;
-the banner says data may be stale but nothing says "this did not save". That is
-the same invisible-when-wrong class as B66 and is a day, not a fortnight.
+**The cheaper piece is done (B68, 2026-09-03), and it found something worse
+than the missing message.** An offline write did not fail with an unhelpful
+error — it did not fail at all. React Query's default `networkMode: "online"`
+*pauses* a mutation rather than attempting it, so there was no request, no
+error and nothing on screen: pressing Save did nothing observable. A held write
+now says so and is sent when the connection returns, which react-query does by
+itself once the state is surfaced. That is not offline capture — it lives in
+memory and a reload loses it, which is why the message says to keep the tab
+open — but it covers the tunnel-and-lift case that was silently losing work.
 
 ## M37 — The learning app-builder (NN / Bayesian)
 

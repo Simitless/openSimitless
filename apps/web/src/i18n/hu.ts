@@ -804,4 +804,12 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   // B61 SSO step-up: the button that sends somebody back to their identity provider to re-authenticate.
   "stepUp.continueWithSso": "Ellenőrzés az identitásszolgáltatóval",
+
+  // Write that never reached the server (B68) — offline or connection lost
+  "save.offline":
+    "A módosítás nem mentődött el — a kiszolgáló nem érhető el. Ellenőrizze a kapcsolatot, és próbálja újra.",
+
+  // A write held back because the browser is offline (B68)
+  "save.queued":
+    "Még nincs elküldve — úgy tűnik, nincs kapcsolat. Elküldjük, amint a kapcsolat visszatér; hagyja nyitva ezt a lapot.",
 };
