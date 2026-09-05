@@ -4,6 +4,7 @@ import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { sendMail } from "./email";
+import { escapeHtml } from "./html";
 
 /**
  * Platform email templates (legacy Mailer.templatesList + emails.i18n.json):
@@ -28,9 +29,6 @@ interface RenderedTemplate {
 
 type TemplateFn = (params: TemplateParams) => RenderedTemplate;
 
-const esc = (text: string) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-
 export const EMAIL_TEMPLATES: Record<
   string,
   { category: EmailCategory; render: Record<Locale, TemplateFn> }
@@ -40,11 +38,11 @@ export const EMAIL_TEMPLATES: Record<
     render: {
       en: ({ inviterName = "", workspaceName = "", acceptUrl = "" }) => ({
         subject: `${inviterName} invited you to "${workspaceName}" on Simitless`,
-        body: `<p>${esc(inviterName)} invited you to join the workspace <strong>${esc(workspaceName)}</strong>.</p><p><a href="${esc(acceptUrl)}">Accept the invitation</a></p><p>If you don't have an account yet, you can create one with this email address.</p>`,
+        body: `<p>${escapeHtml(inviterName)} invited you to join the workspace <strong>${escapeHtml(workspaceName)}</strong>.</p><p><a href="${escapeHtml(acceptUrl)}">Accept the invitation</a></p><p>If you don't have an account yet, you can create one with this email address.</p>`,
       }),
       fr: ({ inviterName = "", workspaceName = "", acceptUrl = "" }) => ({
         subject: `${inviterName} vous invite à rejoindre « ${workspaceName} » sur Simitless`,
-        body: `<p>${esc(inviterName)} vous invite à rejoindre l'espace de travail <strong>${esc(workspaceName)}</strong>.</p><p><a href="${esc(acceptUrl)}">Accepter l'invitation</a></p><p>Si vous n'avez pas encore de compte, créez-en un avec cette adresse e-mail.</p>`,
+        body: `<p>${escapeHtml(inviterName)} vous invite à rejoindre l'espace de travail <strong>${escapeHtml(workspaceName)}</strong>.</p><p><a href="${escapeHtml(acceptUrl)}">Accepter l'invitation</a></p><p>Si vous n'avez pas encore de compte, créez-en un avec cette adresse e-mail.</p>`,
       }),
     },
   },
@@ -53,11 +51,11 @@ export const EMAIL_TEMPLATES: Record<
     render: {
       en: ({ name = "", url = "" }) => ({
         subject: "Reset your Simitless password",
-        body: `<p>Hello ${esc(name)},</p><p>Someone requested a password reset for this account. The link below expires in one hour:</p><p><a href="${esc(url)}">Choose a new password</a></p><p>If this wasn't you, you can safely ignore this email.</p>`,
+        body: `<p>Hello ${escapeHtml(name)},</p><p>Someone requested a password reset for this account. The link below expires in one hour:</p><p><a href="${escapeHtml(url)}">Choose a new password</a></p><p>If this wasn't you, you can safely ignore this email.</p>`,
       }),
       fr: ({ name = "", url = "" }) => ({
         subject: "Réinitialisez votre mot de passe Simitless",
-        body: `<p>Bonjour ${esc(name)},</p><p>Une réinitialisation du mot de passe de ce compte a été demandée. Le lien ci-dessous expire dans une heure :</p><p><a href="${esc(url)}">Choisir un nouveau mot de passe</a></p><p>Si ce n'était pas vous, ignorez simplement cet e-mail.</p>`,
+        body: `<p>Bonjour ${escapeHtml(name)},</p><p>Une réinitialisation du mot de passe de ce compte a été demandée. Le lien ci-dessous expire dans une heure :</p><p><a href="${escapeHtml(url)}">Choisir un nouveau mot de passe</a></p><p>Si ce n'était pas vous, ignorez simplement cet e-mail.</p>`,
       }),
     },
   },
@@ -66,11 +64,11 @@ export const EMAIL_TEMPLATES: Record<
     render: {
       en: ({ name = "", url = "" }) => ({
         subject: "Verify your Simitless email address",
-        body: `<p>Hello ${esc(name)},</p><p>Please confirm this email address:</p><p><a href="${esc(url)}">Verify my address</a></p><p>If you didn't create a Simitless account, you can ignore this email.</p>`,
+        body: `<p>Hello ${escapeHtml(name)},</p><p>Please confirm this email address:</p><p><a href="${escapeHtml(url)}">Verify my address</a></p><p>If you didn't create a Simitless account, you can ignore this email.</p>`,
       }),
       fr: ({ name = "", url = "" }) => ({
         subject: "Vérifiez votre adresse e-mail Simitless",
-        body: `<p>Bonjour ${esc(name)},</p><p>Merci de confirmer cette adresse e-mail :</p><p><a href="${esc(url)}">Vérifier mon adresse</a></p><p>Si vous n'avez pas créé de compte Simitless, ignorez cet e-mail.</p>`,
+        body: `<p>Bonjour ${escapeHtml(name)},</p><p>Merci de confirmer cette adresse e-mail :</p><p><a href="${escapeHtml(url)}">Vérifier mon adresse</a></p><p>Si vous n'avez pas créé de compte Simitless, ignorez cet e-mail.</p>`,
       }),
     },
   },
@@ -79,11 +77,11 @@ export const EMAIL_TEMPLATES: Record<
     render: {
       en: ({ title = "", link = "" }) => ({
         subject: `Simitless: ${title}`,
-        body: `<p>${esc(title)}</p>${link ? `<p><a href="${esc(env.WEB_URL)}${esc(link)}">Open in Simitless</a></p>` : ""}`,
+        body: `<p>${escapeHtml(title)}</p>${link ? `<p><a href="${escapeHtml(env.WEB_URL)}${escapeHtml(link)}">Open in Simitless</a></p>` : ""}`,
       }),
       fr: ({ title = "", link = "" }) => ({
         subject: `Simitless : ${title}`,
-        body: `<p>${esc(title)}</p>${link ? `<p><a href="${esc(env.WEB_URL)}${esc(link)}">Ouvrir dans Simitless</a></p>` : ""}`,
+        body: `<p>${escapeHtml(title)}</p>${link ? `<p><a href="${escapeHtml(env.WEB_URL)}${escapeHtml(link)}">Ouvrir dans Simitless</a></p>` : ""}`,
       }),
     },
   },
@@ -99,11 +97,11 @@ export const EMAIL_TEMPLATES: Record<
     render: {
       en: ({ name = "", device = "", network = "", when = "", url = "" }) => ({
         subject: "New sign-in to your Simitless account",
-        body: `<p>Hello ${esc(name)},</p><p>Your account was signed in to from a browser we have not seen before.</p><ul><li><strong>${esc(device)}</strong></li><li>Network: ${esc(network)}</li><li>When: ${esc(when)}</li></ul><p>If this was you, there is nothing to do — the browser is now remembered and you will not be told again.</p><p><strong>If it was not you</strong>, change your password and sign the other sessions out: <a href="${esc(url)}">your account settings</a>.</p>`,
+        body: `<p>Hello ${escapeHtml(name)},</p><p>Your account was signed in to from a browser we have not seen before.</p><ul><li><strong>${escapeHtml(device)}</strong></li><li>Network: ${escapeHtml(network)}</li><li>When: ${escapeHtml(when)}</li></ul><p>If this was you, there is nothing to do — the browser is now remembered and you will not be told again.</p><p><strong>If it was not you</strong>, change your password and sign the other sessions out: <a href="${escapeHtml(url)}">your account settings</a>.</p>`,
       }),
       fr: ({ name = "", device = "", network = "", when = "", url = "" }) => ({
         subject: "Nouvelle connexion à votre compte Simitless",
-        body: `<p>Bonjour ${esc(name)},</p><p>Une connexion à votre compte a eu lieu depuis un navigateur que nous n'avions jamais vu.</p><ul><li><strong>${esc(device)}</strong></li><li>Réseau : ${esc(network)}</li><li>Quand : ${esc(when)}</li></ul><p>Si c'était vous, il n'y a rien à faire — ce navigateur est désormais reconnu et vous ne serez plus prévenu.</p><p><strong>Si ce n'était pas vous</strong>, changez votre mot de passe et déconnectez les autres sessions : <a href="${esc(url)}">vos paramètres de compte</a>.</p>`,
+        body: `<p>Bonjour ${escapeHtml(name)},</p><p>Une connexion à votre compte a eu lieu depuis un navigateur que nous n'avions jamais vu.</p><ul><li><strong>${escapeHtml(device)}</strong></li><li>Réseau : ${escapeHtml(network)}</li><li>Quand : ${escapeHtml(when)}</li></ul><p>Si c'était vous, il n'y a rien à faire — ce navigateur est désormais reconnu et vous ne serez plus prévenu.</p><p><strong>Si ce n'était pas vous</strong>, changez votre mot de passe et déconnectez les autres sessions : <a href="${escapeHtml(url)}">vos paramètres de compte</a>.</p>`,
       }),
     },
   },
@@ -120,11 +118,11 @@ export const EMAIL_TEMPLATES: Record<
     render: {
       en: ({ name = "", device = "", country = "", why = "", when = "", url = "" }) => ({
         subject: "Unusual sign-in to your Simitless account",
-        body: `<p>Hello ${esc(name)},</p><p>A sign-in to your account looked unusual:</p><ul><li><strong>${esc(why)}</strong></li><li>${esc(device)}</li><li>Country: ${esc(country)}</li><li>When: ${esc(when)}</li></ul><p>Location is estimated from the network address and can be wrong — a VPN or a phone roaming will do it. If this was you, nothing needs doing.</p><p><strong>If it was not</strong>, change your password and sign the other sessions out: <a href="${esc(url)}">your account settings</a>.</p>`,
+        body: `<p>Hello ${escapeHtml(name)},</p><p>A sign-in to your account looked unusual:</p><ul><li><strong>${escapeHtml(why)}</strong></li><li>${escapeHtml(device)}</li><li>Country: ${escapeHtml(country)}</li><li>When: ${escapeHtml(when)}</li></ul><p>Location is estimated from the network address and can be wrong — a VPN or a phone roaming will do it. If this was you, nothing needs doing.</p><p><strong>If it was not</strong>, change your password and sign the other sessions out: <a href="${escapeHtml(url)}">your account settings</a>.</p>`,
       }),
       fr: ({ name = "", device = "", country = "", why = "", when = "", url = "" }) => ({
         subject: "Connexion inhabituelle à votre compte Simitless",
-        body: `<p>Bonjour ${esc(name)},</p><p>Une connexion à votre compte a semblé inhabituelle :</p><ul><li><strong>${esc(why)}</strong></li><li>${esc(device)}</li><li>Pays : ${esc(country)}</li><li>Quand : ${esc(when)}</li></ul><p>La localisation est estimée à partir de l'adresse réseau et peut se tromper — un VPN ou un téléphone en itinérance suffit. Si c'était vous, il n'y a rien à faire.</p><p><strong>Sinon</strong>, changez votre mot de passe et déconnectez les autres sessions : <a href="${esc(url)}">vos paramètres de compte</a>.</p>`,
+        body: `<p>Bonjour ${escapeHtml(name)},</p><p>Une connexion à votre compte a semblé inhabituelle :</p><ul><li><strong>${escapeHtml(why)}</strong></li><li>${escapeHtml(device)}</li><li>Pays : ${escapeHtml(country)}</li><li>Quand : ${escapeHtml(when)}</li></ul><p>La localisation est estimée à partir de l'adresse réseau et peut se tromper — un VPN ou un téléphone en itinérance suffit. Si c'était vous, il n'y a rien à faire.</p><p><strong>Sinon</strong>, changez votre mot de passe et déconnectez les autres sessions : <a href="${escapeHtml(url)}">vos paramètres de compte</a>.</p>`,
       }),
     },
   },
@@ -141,11 +139,11 @@ export const EMAIL_TEMPLATES: Record<
     render: {
       en: ({ name = "", device = "", network = "", when = "", email = "" }) => ({
         subject: `New device signed in to the admin account ${email}`,
-        body: `<p>The platform administrator <strong>${esc(email)}</strong> (${esc(name)}) signed in from a browser that account has not used before.</p><ul><li><strong>${esc(device)}</strong></li><li>Network: ${esc(network)}</li><li>When: ${esc(when)}</li></ul><p>You are receiving this because your address is in ADMIN_EMAILS. If this was not expected, treat it as an incident.</p>`,
+        body: `<p>The platform administrator <strong>${escapeHtml(email)}</strong> (${escapeHtml(name)}) signed in from a browser that account has not used before.</p><ul><li><strong>${escapeHtml(device)}</strong></li><li>Network: ${escapeHtml(network)}</li><li>When: ${escapeHtml(when)}</li></ul><p>You are receiving this because your address is in ADMIN_EMAILS. If this was not expected, treat it as an incident.</p>`,
       }),
       fr: ({ name = "", device = "", network = "", when = "", email = "" }) => ({
         subject: `Nouvelle connexion au compte administrateur ${email}`,
-        body: `<p>L'administrateur de la plateforme <strong>${esc(email)}</strong> (${esc(name)}) s'est connecté depuis un navigateur que ce compte n'avait jamais utilisé.</p><ul><li><strong>${esc(device)}</strong></li><li>Réseau : ${esc(network)}</li><li>Quand : ${esc(when)}</li></ul><p>Vous recevez ceci parce que votre adresse figure dans ADMIN_EMAILS. Si ce n'était pas prévu, traitez-le comme un incident.</p>`,
+        body: `<p>L'administrateur de la plateforme <strong>${escapeHtml(email)}</strong> (${escapeHtml(name)}) s'est connecté depuis un navigateur que ce compte n'avait jamais utilisé.</p><ul><li><strong>${escapeHtml(device)}</strong></li><li>Réseau : ${escapeHtml(network)}</li><li>Quand : ${escapeHtml(when)}</li></ul><p>Vous recevez ceci parce que votre adresse figure dans ADMIN_EMAILS. Si ce n'était pas prévu, traitez-le comme un incident.</p>`,
       }),
     },
   },
@@ -154,11 +152,11 @@ export const EMAIL_TEMPLATES: Record<
     render: {
       en: ({ workspaceName = "", quota = "" }) => ({
         subject: `Workspace "${workspaceName}" reached its entry quota`,
-        body: `<p>The workspace <strong>${esc(workspaceName)}</strong> reached its quota of ${esc(quota)} records — new records are being rejected.</p><p>Free up space or raise the quota to keep collecting data.</p>`,
+        body: `<p>The workspace <strong>${escapeHtml(workspaceName)}</strong> reached its quota of ${escapeHtml(quota)} records — new records are being rejected.</p><p>Free up space or raise the quota to keep collecting data.</p>`,
       }),
       fr: ({ workspaceName = "", quota = "" }) => ({
         subject: `L'espace « ${workspaceName} » a atteint son quota`,
-        body: `<p>L'espace de travail <strong>${esc(workspaceName)}</strong> a atteint son quota de ${esc(quota)} fiches — les nouvelles fiches sont refusées.</p><p>Libérez de l'espace ou augmentez le quota pour continuer à collecter des données.</p>`,
+        body: `<p>L'espace de travail <strong>${escapeHtml(workspaceName)}</strong> a atteint son quota de ${escapeHtml(quota)} fiches — les nouvelles fiches sont refusées.</p><p>Libérez de l'espace ou augmentez le quota pour continuer à collecter des données.</p>`,
       }),
     },
   },
@@ -179,11 +177,24 @@ export function unsubscribeSignature(userId: string, category: string): string {
     .slice(0, 32);
 }
 
-function layout(locale: Locale, rendered: RenderedTemplate, unsubscribeUrl?: string): string {
+/**
+ * The email a recipient actually receives: the rendered template wrapped in
+ * the platform's chrome.
+ *
+ * Exported so it can be tested as the whole document. Testing the *body*
+ * alone is what let a template's escaped body sit under a heading built from
+ * the same unescaped value — a subject line is plain text where it is a
+ * subject, and markup the moment it becomes an `<h2>`.
+ */
+export function layout(
+  locale: Locale,
+  rendered: RenderedTemplate,
+  unsubscribeUrl?: string,
+): string {
   const footer = unsubscribeUrl
     ? `<p style="font-size:12px;color:#888;text-align:right"><a href="${unsubscribeUrl}" style="color:#888">${locale === "fr" ? "Se désabonner de ces e-mails" : "Unsubscribe from these emails"}</a></p>`
     : "";
-  return `<div style="font-family:system-ui,sans-serif;max-width:36rem;margin:0 auto;line-height:1.5"><h2 style="text-align:center">${rendered.subject}</h2>${rendered.body}${footer}</div>`;
+  return `<div style="font-family:system-ui,sans-serif;max-width:36rem;margin:0 auto;line-height:1.5"><h2 style="text-align:center">${escapeHtml(rendered.subject)}</h2>${rendered.body}${footer}</div>`;
 }
 
 function toPlainText(html: string): string {
