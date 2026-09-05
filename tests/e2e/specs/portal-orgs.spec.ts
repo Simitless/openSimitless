@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import postgres from "postgres";
 import { API_BASE, createField, dataOf, freshApp, signUp } from "./helpers";
 

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, expectComplaint, type Page, test } from "./fixtures";
 import { addMember, createField, entryPath, freshApp } from "./helpers";
 
 /**
@@ -83,6 +83,14 @@ test("two members of a workspace edit one field and see each other's typing", as
  * saved result would carry no trace of who did it.
  */
 test("a viewer can read the record but not join its editing room", async ({ browser }) => {
+  // The refused handshake is the assertion, not a defect: the browser reports
+  // a 403 on the websocket because the server did exactly what this test came
+  // to prove. Declared here rather than allowed everywhere, because the same
+  // message anywhere else means the collaboration socket has broken.
+  expectComplaint(
+    /ws\/collab\/.*Unexpected response code: 403/,
+    "this test's whole point is that the editing room refuses a viewer",
+  );
   const { api, workspaceId, appId, tableId } = await freshApp();
   const notes = await createField(api, workspaceId, appId, tableId, "richtext", "Notes");
   const created = await api.post(entryPath(workspaceId, appId), {
