@@ -62,9 +62,15 @@ test("the sovereignty page is reachable and names its seams", async ({ page }) =
 
   await expect(page.getByRole("heading", { name: "Your data", level: 1 })).toBeVisible();
   await expect(page.getByText(/own Postgres/i).first()).toBeVisible();
+  // B72 — the claim, and immediately below it the one host that contradicts it.
+  // A page that keeps the boast and loses the exception is the failure worth
+  // catching: the exception is what makes the boast checkable.
+  await expect(page.getByText(/No analytics, no font CDN, no avatar service/i)).toBeVisible();
+
   // The honesty half: leaving is possible, not automated.
   await expect(page.getByRole("heading", { name: /Where the seams are/i })).toBeVisible();
   await expect(page.getByText(/not automated end to end/i)).toBeVisible();
+  await expect(page.getByText(/tiles come from openstreetmap\.org/i)).toBeVisible();
 });
 
 test("the comparison page keeps the rows we lose", async ({ page }) => {

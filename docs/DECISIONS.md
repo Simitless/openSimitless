@@ -2203,6 +2203,62 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B72 — Whose address was that to give? ✅ shipped (2026-09-06)
+
+_B71's console sweep listed every host the browser reached during a full run,
+and gravatar.com was on it. Nothing was broken. The question was what the
+request contained and who had agreed to it._
+
+**What it was.** B22 built the avatar as the legacy chain: an uploaded image,
+then Gravatar keyed by the SHA-256 of the address, then initials on a
+deterministic colour. Correct as a port, and it worked.
+
+**Why it goes.** Not because it failed, but because of *whose* address it sent.
+An avatar renders for every colleague on a screen — a member list, a presence
+stack, a comment thread — so a member opening a table handed gravatar.com a
+hash of a dozen addresses **that were not theirs to give**, together with their
+own IP and referrer. Nobody in that exchange had been asked, and the one person
+who could have consented was not the one making the request. A hash is not
+anonymity: addresses are enumerable, and these hashes are reversed against
+breach lists as a matter of routine.
+
+The deciding half is that it fired on a self-hosted deployment too. An operator
+who went to the trouble of holding their own data still had every member's
+browser phoning a third party once per colleague per screen, which is precisely
+the argument `/your-data` and `/how-to-compare` were written to make.
+
+**What it was worth.** Small, and measured rather than assumed: Gravatar
+coverage is thin enough that the overwhelming majority of these requests were a
+404 round-trip followed by the initials the component draws anyway. Uploaded
+avatars are unaffected. If it returns it returns as something a deployment
+switches on, with the trade written next to the switch.
+
+**The generalisation, which is the useful half.** One removed fetch is worth
+little on its own; knowing the whole list is worth a lot. `thirdParties.test.ts`
+scans the client bundle — `apps/web/src` plus the client half of every plugin —
+and fails on any third-party host not listed with a reason, recording for each
+whether the browser goes there *on its own* or only when somebody clicks. The
+answer after this change: **the only automatic third party left is
+openstreetmap.org, and only on a screen with a map.**
+
+- **Server-side calls are deliberately out of scope.** A connector reaching
+  Airtable is something an admin configured, with credentials they supplied;
+  that is a different question from a browser being made to fetch without
+  anybody choosing it.
+- **Links are listed too, marked as links.** Whether an `href` counts is a
+  judgement, and the point of a list like this is that the judgement is written
+  down once rather than re-made by whoever next reads a URL in a diff.
+- The scan found two hosts the survey missed, both `placeholder` text in form
+  inputs — which is the useful failure: `api.anthropic.com` is now recorded as
+  never being called by a browser at all, since the completion is the server's
+  with the deployment's key, and that is what makes the AI budget enforceable.
+
+**The page says both halves.** `/your-data` gains "Your browser talks to one
+host: this one", and immediately below it, among the limits, the map tiles that
+are the exception. The e2e asserts both — a page that keeps the boast and
+loses the exception is the regression worth failing on, because the exception
+is what makes the boast checkable.
+
 ## B68 — The save that did nothing ✅ shipped (2026-09-03)
 
 _Set out to replace an unhelpful error message and found there was no error
