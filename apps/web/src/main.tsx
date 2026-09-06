@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { applyCachedDisplayPrefs } from "./displayPrefs";
 import { I18nProvider } from "./i18n";
+import { loadMapTiles } from "./mapTiles";
 import { reportPageTiming } from "./pageTiming";
 import { registerServiceWorker } from "./registerServiceWorker";
 import { router } from "./router";
@@ -24,6 +25,13 @@ reportPageTiming();
  * corrects it if they ever disagree.
  */
 applyCachedDisplayPrefs();
+
+/**
+ * B73 — where this deployment's maps draw from, asked for before anything can
+ * need it. A map renders no tiles until the answer arrives, so starting the
+ * request here is what keeps that moment short.
+ */
+loadMapTiles();
 
 const queryClient = new QueryClient();
 

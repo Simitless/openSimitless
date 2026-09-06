@@ -59,8 +59,8 @@ const LIMITS: Promise_[] = [
     body: "The routing exists; there is no self-serve button for it yet. Today it is a conversation and a migration, not a toggle.",
   },
   {
-    title: "A map draws map tiles from OpenStreetMap",
-    body: "The one exception to the line above, and only on a screen with a map on it: the tiles come from openstreetmap.org, so that host learns an approximate location was looked at and from which address. A map that draws no map is not a feature, so this is named rather than avoided — and it is the only host in the client the browser goes to on its own.",
+    title: "A map draws its tiles from somewhere",
+    body: "The one exception to the line above, and only on a screen with a map on it. By default the tiles come from OpenStreetMap, so that host learns roughly where somebody looked and from which address. It is one setting — MAP_TILE_URL — so a deployment can point it at its own tile server and have nothing leave at all; until it does, the admin readiness screen reports it as a decision nobody has made rather than as a tick.",
   },
   {
     title: "Leaving is not automated end to end",

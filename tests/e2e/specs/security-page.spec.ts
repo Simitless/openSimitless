@@ -70,7 +70,7 @@ test("the sovereignty page is reachable and names its seams", async ({ page }) =
   // The honesty half: leaving is possible, not automated.
   await expect(page.getByRole("heading", { name: /Where the seams are/i })).toBeVisible();
   await expect(page.getByText(/not automated end to end/i)).toBeVisible();
-  await expect(page.getByText(/tiles come from openstreetmap\.org/i)).toBeVisible();
+  await expect(page.getByText(/tiles come from OpenStreetMap/i)).toBeVisible();
 });
 
 test("the comparison page keeps the rows we lose", async ({ page }) => {

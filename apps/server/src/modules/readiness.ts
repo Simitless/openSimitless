@@ -45,6 +45,8 @@ export interface ReadinessFacts {
   signupRatePerHour: number;
   workspaceRatePerHour: number;
   publicRatePerMinute: number;
+  /** B73 — the tile server maps draw from. */
+  mapTileUrl: string;
 }
 
 const set = (value: string): boolean => value.trim().length > 0;
@@ -119,6 +121,20 @@ export function readinessChecks(facts: ReadinessFacts): ReadinessCheck[] {
         set(facts.termsUrl) && set(facts.privacyUrl)
           ? "Both point at operator-published documents."
           : "The consent flow links to the built-in placeholder pages. Fine for a test box; not for somebody's business data.",
+      docs: "OPERATIONS.md",
+    },
+    {
+      id: "mapTiles",
+      title: "Map tiles come from somewhere you chose",
+      // B72 counted every host a member's browser reaches on its own and got
+      // down to one: the tile server. It cannot be zero — a map has to draw —
+      // so this is the third state by construction. Left at the default it is
+      // not *wrong*; it is a fact about where a member's approximate location
+      // goes, reported to the person who can decide whether that is fine.
+      state: facts.mapTileUrl.includes("openstreetmap.org") ? "decide" : "ready",
+      detail: facts.mapTileUrl.includes("openstreetmap.org")
+        ? "Tiles come from OpenStreetMap's public servers, so opening a map tells them roughly where a member is looking and from which address. Fine for many deployments and the only host in this position; MAP_TILE_URL points it at your own."
+        : `Tiles come from ${facts.mapTileUrl.replace(/\{[zxys]\}/g, "…")}, which is not a third party this platform chose for you.`,
       docs: "OPERATIONS.md",
     },
     {

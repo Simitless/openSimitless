@@ -12,9 +12,16 @@ import { describe, expect, it } from "vitest";
  * own address being sent — an avatar renders for every colleague on a screen,
  * so it was theirs.
  *
- * What is checked is the *client* bundle: `apps/web/src` and the client half
- * of every plugin. A server-side call to Airtable is a connector somebody
- * configured, which is a different thing entirely and is not in scope here.
+ * What is checked is the *client* bundle: `apps/web/src`, the client half of
+ * every plugin, and the plugin SDK, which every plugin's client imports. A
+ * server-side call to Airtable is a connector somebody configured, which is a
+ * different thing entirely and is not in scope here.
+ *
+ * The SDK was missing from that list until B73 moved the tile URL into it and
+ * this test reported the host as *stale* — the value had walked out of the
+ * scan's range while still being fetched. Worth recording: the failure that
+ * matters here is not only "a new host appeared", it is also "a host stopped
+ * being visible", and the second one looks like good news.
  *
  * A URL in the source is not by itself a fetch — most of these are `href`s a
  * person clicks, which take them off the site by their own choice. Both kinds
@@ -23,7 +30,9 @@ import { describe, expect, it } from "vitest";
  */
 
 const WEB_SRC = join(dirname(new URL(import.meta.url).pathname));
-const PLUGINS = join(WEB_SRC, "..", "..", "..", "plugins");
+const REPO = join(WEB_SRC, "..", "..", "..");
+const PLUGINS = join(REPO, "plugins");
+const SDK = join(REPO, "packages", "plugin-sdk", "src");
 
 /**
  * Every third-party host the browser may reach, with what it is for and
@@ -37,12 +46,12 @@ const ALLOWED: Record<string, { fetched: boolean; reason: string }> = {
   "tile.openstreetmap.org": {
     fetched: true,
     reason:
-      "map tiles for the map view and the geo field. The only host the browser goes to on its own, it happens only on a screen that has a map, and a map that draws no map is not a feature. Named on /your-data rather than left for somebody to discover",
+      "the DEFAULT map tile server, and the only host the browser goes to on its own. B73 made it MAP_TILE_URL, so a deployment can point it at its own and have nothing leave; the default is still this, so it is still listed. Only on a screen with a map, claimed and conceded on /your-data, and reported by the readiness check as a decision rather than a tick",
   },
   "www.openstreetmap.org": {
-    fetched: true,
+    fetched: false,
     reason:
-      "the geo field's preview is an OSM embed iframe, and the copyright link beside it is OSM's licence requirement",
+      "a 'view this point on OSM' link on the geo cell, and the copyright link OSM's licence requires. B73 removed the fetch that used to be here — an embed iframe per table cell, which was a whole third-party document and the one thing MAP_TILE_URL could never have redirected",
   },
   "www.gnu.org": { fetched: false, reason: "AGPL licence link" },
   "creativecommons.org": { fetched: false, reason: "template licence links (CC-BY)" },
@@ -104,7 +113,7 @@ function hostsIn(source: string): string[] {
 }
 
 describe("the third parties a browser is sent to (B72)", () => {
-  const files = [...sourceFiles(WEB_SRC), ...pluginClientFiles()];
+  const files = [...sourceFiles(WEB_SRC), ...pluginClientFiles(), ...sourceFiles(SDK)];
   const byHost = new Map<string, string[]>();
   for (const file of files) {
     for (const host of hostsIn(readFileSync(file, "utf8"))) {
@@ -135,7 +144,23 @@ describe("the third parties a browser is sent to (B72)", () => {
     // Gravatar was the counter-example and is why this line is here: it was
     // fetched on every screen with a colleague on it, for a feature almost
     // nobody had, sending addresses that were not the viewer's to send.
-    expect(automatic).toEqual(["tile.openstreetmap.org", "www.openstreetmap.org"]);
+    expect(automatic).toEqual(["tile.openstreetmap.org"]);
+  });
+
+  // B73 moved the tile URL into server configuration, and a value that lives
+  // only there is invisible to a scan of the client — the URL would leave this
+  // audit without the request leaving the browser. The SDK keeps the literal
+  // so the scan can still see it, and this is what stops the two drifting into
+  // disagreement, which would make the list above quietly wrong.
+  it("still sees the tile host now that the URL is a setting", () => {
+    const sdkDefault = readFileSync(join(REPO, "packages/plugin-sdk/src/mapTiles.ts"), "utf8");
+    const serverDefault = readFileSync(join(REPO, "apps/server/src/config.ts"), "utf8");
+    const url = sdkDefault.match(/url: "(https:\/\/[^"]+)"/)?.[1];
+    expect(url, "the SDK's stated default").toBeTruthy();
+    expect(serverDefault, "the server applies the default the SDK advertises").toContain(
+      `MAP_TILE_URL: z.string().default("${url}")`,
+    );
+    expect(byHost.has(new URL(url!.replace(/\{[zxys]\}/g, "0")).host)).toBe(true);
   });
 
   it("has no entry that has stopped matching, and none without a reason", () => {

@@ -5,7 +5,10 @@ import {
   defineClientPlugin,
   type FieldInputProps,
   type FieldTypeClientPlugin,
+  tileFor,
+  tileUrl,
   useAutofocusRef,
+  useMapTiles,
 } from "@simitless/plugin-sdk/client";
 import { asGeoShape, asLatLng, shapePoints, type GeoShape } from "./index";
 
@@ -177,31 +180,47 @@ function TextCell({ value }: { value: unknown }) {
   );
 }
 
-/** OSM embed preview; interactive Leaflet editing is a later enhancement. */
+/**
+ * One tile, and a dot where the point actually is.
+ *
+ * This used to be an `<iframe>` of openstreetmap.org's embed page, once per
+ * cell — a whole third-party document with its own scripts, in every row of a
+ * table of addresses, and the one thing `MAP_TILE_URL` could never have
+ * redirected. A single image from the configured tile server does the same job
+ * for a thumbnail this size, weighs a fraction of it, and honours the setting.
+ *
+ * The marker is placed at the point's exact fraction across the tile rather
+ * than centred: at zoom 15 a tile is a few hundred metres, so "in the middle"
+ * would put the dot on a different street.
+ */
 function MapCell({ value }: { value: unknown }) {
   const coords = asLatLng((value ?? null) as never);
+  const tiles = useMapTiles();
   if (!coords) return <span />;
-  const delta = 0.005;
-  const bbox = [
-    coords.lng - delta,
-    coords.lat - delta,
-    coords.lng + delta,
-    coords.lat + delta,
-  ].join(",");
+  const tile = tileFor(coords.lat, coords.lng, 15);
   return (
     <a
       href={`https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lng}#map=15/${coords.lat}/${coords.lng}`}
       target="_blank"
       rel="noreferrer"
-      className="block"
+      className="relative block h-24 w-40 overflow-hidden rounded border bg-gray-100 dark:bg-gray-800"
       title={`${coords.lat}, ${coords.lng}`}
     >
-      <iframe
-        className="pointer-events-none h-24 w-40 rounded border"
-        loading="lazy"
-        src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${coords.lat},${coords.lng}`}
-        title="map"
-      />
+      {tiles && (
+        <img
+          className="absolute h-64 w-64 max-w-none"
+          loading="lazy"
+          alt=""
+          src={tileUrl(tiles.url, tile.x, tile.y, tile.z)}
+          // The tile is 256px and the cell is smaller, so the tile is placed
+          // so that the point lands in the middle of what is visible.
+          style={{
+            left: `calc(50% - ${tile.offsetX * 256}px)`,
+            top: `calc(50% - ${tile.offsetY * 256}px)`,
+          }}
+        />
+      )}
+      <span className="-translate-x-1/2 -translate-y-1/2 absolute top-1/2 left-1/2 h-2.5 w-2.5 rounded-full border-2 border-white bg-blue-600 shadow" />
     </a>
   );
 }
@@ -273,6 +292,7 @@ function GeoshapeInput({ value, onChange }: FieldInputProps) {
         : { type: "LineString", coordinates: nextPoints };
     onChange(geometry as never);
   };
+  const tiles = useMapTiles();
 
   return (
     <div className="text-sm">
@@ -312,7 +332,8 @@ function GeoshapeInput({ value, onChange }: FieldInputProps) {
         zoom={points.length > 0 ? 13 : 4}
         style={{ height: 240, width: "100%", borderRadius: 8 }}
       >
-        <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        {/* B73 — the deployment's tile server, and nothing until it says. */}
+        {tiles && <TileLayer attribution={tiles.attribution} url={tiles.url} />}
         <ClickCollector onPoint={(lng, lat) => emit([...points, [lng, lat]])} />
         {points.length > 1 &&
           (mode === "Polygon" ? (

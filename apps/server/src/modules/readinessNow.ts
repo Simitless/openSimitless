@@ -33,6 +33,7 @@ export function readinessNow(): ReadinessCheck[] {
     signupRatePerHour: env.RATE_LIMIT_SIGNUP_PER_HOUR,
     workspaceRatePerHour: env.RATE_LIMIT_WORKSPACES_PER_HOUR,
     publicRatePerMinute: env.RATE_LIMIT_PUBLIC_PER_MINUTE,
+    mapTileUrl: env.MAP_TILE_URL,
   };
   return readinessChecks(facts);
 }

@@ -228,6 +228,24 @@ const envSchema = z.object({
    */
   PLUGIN_CATALOGUE_URL: z.string().default(""),
   /**
+   * B73 — where a map draws its tiles.
+   *
+   * The only host a member's browser reaches on its own (B72 established the
+   * rest of that list, and locks it). A tile request tells whoever serves it
+   * roughly where somebody is looking and from which address, so a deployment
+   * that went to the trouble of holding its own data can hold this too by
+   * pointing these at its own server. The default is OpenStreetMap's, which
+   * works out of the box and is what the readiness check reports as a decision
+   * nobody has made yet rather than as a green tick.
+   *
+   * `{z}`, `{x}`, `{y}` and an optional `{s}` are filled in by the client.
+   */
+  MAP_TILE_URL: z.string().default("https://tile.openstreetmap.org/{z}/{x}/{y}.png"),
+  /** Attribution HTML shown on the map. Most tile licences require one. */
+  MAP_TILE_ATTRIBUTION: z
+    .string()
+    .default('&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'),
+  /**
    * B32: where in-app and exit feedback is sent. Comma-separated. Falls back to
    * ADMIN_EMAILS when unset, so a server that has admins configured already has
    * somewhere for feedback to land.

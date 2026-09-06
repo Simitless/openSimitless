@@ -2203,6 +2203,74 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B73 — The one host left, made a setting ✅ shipped (2026-09-06)
+
+_B72 counted every third party a member's browser reaches on its own and got
+the list down to one: the tile server. This is that one, turned from a constant
+into a decision._
+
+**Why it is worth a setting.** A tile request tells whoever serves it roughly
+where somebody is looking and from which address. Everything else in the
+application is served by the deployment; this was the exception, and for the
+kind of operator who self-hosts *because* of questions like that, "a map, so
+of course it fetches from OpenStreetMap" is not an answer. `MAP_TILE_URL` and
+`MAP_TILE_ATTRIBUTION` point it anywhere — tileserver-gl, a Mapnik stack, a
+commercial provider — and then nothing leaves at all.
+
+**Default unchanged, and reported rather than hidden.** OSM stays the default,
+because a platform that ships with maps that do not draw is worse than one that
+tells you where its tiles come from. What makes it a *choice* rather than a
+hidden default is the readiness check: left alone it reports **`decide`**, the
+third state B64 added for exactly this — a fact handed back with the question
+still open, because the platform can see the setting and cannot see the
+judgement. Pointed at a server the operator runs, it goes green and there is
+nothing left to decide. (OSM also ask that heavy users run their own, which is
+the same conclusion from the other direction.)
+
+**The client never picks.** `useMapTiles()` returns `null` until the host has
+been told, and a map draws its controls with no tiles until then. A default
+baked into the client would be fetched in the moment before the configuration
+arrives — which is precisely the request an operator changed the setting to
+prevent. So the default belongs to the server, which is the thing that knows
+what this deployment decided; the host asks at boot, and falls back to the
+documented default only if that request fails, since breaking every map to
+protect a setting nobody has evidence was changed is the wrong trade.
+
+**The iframe that no setting could have redirected.** A geo *cell* rendered an
+`<iframe>` of openstreetmap.org's embed page — a whole third-party document,
+scripts included, once per row in a table of addresses, and the one thing
+`MAP_TILE_URL` could never have pointed elsewhere. It is now a single `<img>`:
+one tile from the configured server, with the marker placed at the point's
+exact fraction across the tile rather than centred, because at zoom 15 a tile
+is a few hundred metres and "roughly in the middle" puts the pin on a different
+street. Lighter than what it replaced, and it obeys the setting.
+
+**Two arithmetic errors, both caught by their own tests.** The projection's
+first version clamped *latitude* to a rounded `85.05112878` — one digit past
+the real Mercator limit of 85.0511287798066… — and returned tile `y = -1` at
+the pole, an image that would simply never load. Clamping the *output* into the
+grid cannot be off by a rounding error and copes with a `NaN` latitude besides.
+The second was in a test expectation written from memory rather than derived;
+the code was right and the assertion was wrong, which is the good direction for
+that mistake to run.
+
+**The audit found a hole in itself.** Moving the URL into configuration made
+`thirdParties.test.ts` report `tile.openstreetmap.org` as a **stale** entry —
+the value had walked out of the scan's range while still being fetched, because
+the scan read `apps/web/src` and the plugins but not the plugin SDK, which
+every plugin's client imports. Worth recording as the more general point: a
+list like that fails usefully in two directions, and *"a host stopped being
+visible"* is the direction that looks like good news. The SDK is now in range,
+it holds the literal so a scan can see it, and a test asserts the SDK's stated
+default and the server's actual default are the same string.
+
+**The suite runs against a tile server that is not OSM.** `playwright.config.ts`
+points the whole run at a reserved `.invalid` host, so `map-tiles.spec.ts`
+proves the setting reaches an `<img>` *and* no spec anywhere can quietly fetch
+a real tile if that plumbing ever breaks. The tile never loads, which is why
+that spec asserts the `src` rather than visibility: where the browser was told
+to go is the whole of what this setting controls.
+
 ## B72 — Whose address was that to give? ✅ shipped (2026-09-06)
 
 _B71's console sweep listed every host the browser reached during a full run,
