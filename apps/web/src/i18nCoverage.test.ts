@@ -1,0 +1,141 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Which screens are still English, on purpose or otherwise.
+ *
+ * `i18n.test.ts` proves the twelve dictionaries agree with each other. It
+ * cannot see the screens that never ask them anything, and that is where the
+ * gap was: 43 of the 78 substantial components go through `useT`, and the
+ * other 35 render English regardless of what the reader chose. Somebody
+ * switching to Français gets translated records and an English dashboard,
+ * workflow editor and settings panel.
+ *
+ * The docs said otherwise — FEATURES claimed "every maker screen" and the
+ * roadmap row for B48 was titled "all of them". Both were true of the surfaces
+ * that milestone touched and neither was true of the app. Corrected in the
+ * same commit as this file, because the fix for a claim that drifted is a
+ * check that fails when it drifts again.
+ *
+ * **This is a lock, not a target.** Being on the list is not automatically a
+ * bug: a public marketing page is written in one language on purpose, and
+ * `flowCanvasKit` is layout with almost no prose. What the lock prevents is a
+ * *new* English-only screen appearing without anybody deciding that. Translate
+ * one and this test fails until you delete its line, which is the pleasant
+ * direction to be failed in.
+ */
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Small files are excluded because the threshold is doing the same job a human
+ * reviewer would: a 40-line wrapper with one heading is not what "an English
+ * screen" means, and listing every one of them would bury the fifteen that
+ * matter.
+ */
+const SUBSTANTIAL_LINES = 60;
+
+/** Screens that do not go through the dictionaries today. Sorted, and exact. */
+const ENGLISH_ONLY = [
+  "components/AppSmtpPanel.tsx",
+  "components/BackupsPanel.tsx",
+  "components/DocTemplatesPanel.tsx",
+  "components/Dropdown.tsx",
+  "components/ExternalFieldWidget.tsx",
+  "components/ExternalViewFrame.tsx",
+  "components/FeedbackWidget.tsx",
+  "components/FilePreview.tsx",
+  "components/FilterBuilder.tsx",
+  "components/GroupRulesEditor.tsx",
+  "components/LicenceControls.tsx",
+  "components/LinkedFrom.tsx",
+  "components/PublishedPageBody.tsx",
+  "components/RecordRulesEditor.tsx",
+  "components/RolesPanel.tsx",
+  "components/SettingsSection.tsx",
+  "components/TemplateGallery.tsx",
+  "components/WizardFlowchart.tsx",
+  "components/WizardsSection.tsx",
+  "components/WorkflowConfigField.tsx",
+  "components/WorkflowFlowchart.tsx",
+  "components/dashboardRender.tsx",
+  "components/flowCanvasKit.tsx",
+  "pages/AdminPage.tsx",
+  "pages/DashboardsPage.tsx",
+  // The three public pages POSITION.md asked for are marketing prose, argued
+  // in one language on purpose — a machine-flavoured Gaelic security claim
+  // would be worse than an English one, and B52's rule was about the surfaces
+  // a *visitor to somebody's app* meets, not about ours.
+  "pages/HowWeComparePage.tsx",
+  "pages/InvitationsPage.tsx",
+  "pages/LegalPage.tsx",
+  "pages/MarketplaceListingPage.tsx",
+  "pages/MarketplacePage.tsx",
+  "pages/NotificationsPage.tsx",
+  "pages/SecurityPage.tsx",
+  "pages/TemplateDemoPage.tsx",
+  "pages/TemplatesPage.tsx",
+  "pages/WelcomePage.tsx",
+  "pages/YourDataPage.tsx",
+];
+
+function substantialScreens(): string[] {
+  const found: string[] = [];
+  for (const folder of ["pages", "components"]) {
+    for (const name of readdirSync(join(here, folder))) {
+      if (!name.endsWith(".tsx") || name.endsWith(".test.tsx")) continue;
+      const path = `${folder}/${name}`;
+      const source = readFileSync(join(here, path), "utf8");
+      if (source.split("\n").length < SUBSTANTIAL_LINES) continue;
+      found.push(path);
+    }
+  }
+  return found.sort();
+}
+
+const translated = (path: string): boolean =>
+  readFileSync(join(here, path), "utf8").includes('t("');
+
+describe("which screens speak the reader's language", () => {
+  it("finds the screens at all", () => {
+    // A source-level check whose search silently stops matching passes every
+    // assertion after it. This is the one that would notice.
+    const screens = substantialScreens();
+    expect(screens.length).toBeGreaterThan(60);
+    expect(screens).toContain("components/EntriesTable.tsx");
+  });
+
+  it("has no English-only screen that is not on the list", () => {
+    const surprises = substantialScreens().filter(
+      (path) => !translated(path) && !ENGLISH_ONLY.includes(path),
+    );
+    expect(
+      surprises,
+      "a new screen went out in English only. Translate it with the /i18n-key skill, or add it to ENGLISH_ONLY with a reason",
+    ).toEqual([]);
+  });
+
+  it("keeps no stale entry for a screen that has since been translated", () => {
+    // The pleasant failure: translating a screen fails this until its line is
+    // deleted, so the list cannot quietly overstate how much is left.
+    const stale = ENGLISH_ONLY.filter((path) => translated(path));
+    expect(stale, "these are translated now — delete them from ENGLISH_ONLY").toEqual([]);
+  });
+
+  it("keeps no entry for a file that no longer exists", () => {
+    const screens = substantialScreens();
+    const gone = ENGLISH_ONLY.filter((path) => !screens.includes(path));
+    expect(gone, "renamed or deleted — update ENGLISH_ONLY").toEqual([]);
+  });
+
+  it("reports how much of the app the reader actually gets", () => {
+    // Not an assertion so much as a number the docs have to match: FEATURES
+    // §16 quotes this ratio, and a claim of "every maker screen" was what
+    // this file was written to stop.
+    const screens = substantialScreens();
+    const done = screens.filter(translated).length;
+    expect(done + ENGLISH_ONLY.length).toBe(screens.length);
+  });
+});
