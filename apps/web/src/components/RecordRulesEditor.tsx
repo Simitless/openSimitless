@@ -93,7 +93,7 @@ export default function RecordRulesEditor({
 
   return (
     <div className="mt-3" data-testid="record-rules">
-      <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+      <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
         Record rules
         <HelpTip label="Help about record rules">
           A rule refuses a record that breaks it, whichever way it was written — the form, an
@@ -103,7 +103,9 @@ export default function RecordRulesEditor({
         </HelpTip>
       </span>
       {fields.length === 0 && (
-        <p className="mt-1 text-sm text-gray-400">Add a field first — a rule is about fields.</p>
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          Add a field first — a rule is about fields.
+        </p>
       )}
       <ul className="mt-2 flex flex-col gap-2">
         {draft.map((rule) => {
@@ -113,7 +115,7 @@ export default function RecordRulesEditor({
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <button
                   type="button"
-                  className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                  className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
                   title={open ? "Collapse" : "Expand"}
                   onClick={() => setOpenId(open ? null : rule.id)}
                 >
@@ -125,7 +127,7 @@ export default function RecordRulesEditor({
                   value={rule.name ?? ""}
                   onChange={(event) => patch(rule.id, { name: event.target.value })}
                 />
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-gray-500 dark:text-gray-400">
                   {isUnconditional(rule)
                     ? "every record"
                     : `if ${summarise(rule.when)} condition${summarise(rule.when) === 1 ? "" : "s"}`}
@@ -134,7 +136,7 @@ export default function RecordRulesEditor({
                 </span>
                 <button
                   type="button"
-                  className="text-gray-400 hover:text-red-500"
+                  className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
                   title="Remove this rule"
                   onClick={() => save(draft.filter((other) => other.id !== rule.id))}
                 >
@@ -144,7 +146,7 @@ export default function RecordRulesEditor({
               {open && (
                 <div className="mt-2 flex flex-col gap-3">
                   <div>
-                    <p className="mb-1 text-xs uppercase tracking-wide text-gray-400">
+                    <p className="mb-1 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                       If a record matches (leave empty for every record)
                     </p>
                     <FilterGroupBuilder
@@ -155,7 +157,7 @@ export default function RecordRulesEditor({
                     />
                   </div>
                   <div>
-                    <p className="mb-1 text-xs uppercase tracking-wide text-gray-400">
+                    <p className="mb-1 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                       it must also match
                     </p>
                     <FilterGroupBuilder

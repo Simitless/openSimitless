@@ -84,7 +84,7 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
         {(list.data ?? []).map((credential) => (
           <li key={credential.id} className="flex flex-wrap items-center gap-2 text-sm">
             <code className="rounded bg-gray-100 px-2 py-0.5">{credential.name}</code>
-            <span className="font-mono text-xs text-gray-400">
+            <span className="font-mono text-xs text-gray-500 dark:text-gray-400">
               ••••{credential.hint}
               {credential.extraHints.map((hint) => ` / ••••${hint}`).join("")}
             </span>
@@ -137,7 +137,7 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
                 </button>
                 <button
                   type="button"
-                  className="text-xs text-red-500 hover:underline"
+                  className="text-xs text-red-600 dark:text-red-400 hover:underline"
                   onClick={() => {
                     if (
                       window.confirm(
@@ -153,7 +153,9 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
             )}
           </li>
         ))}
-        {list.data?.length === 0 && <li className="text-sm text-gray-400">No credentials yet.</li>}
+        {list.data?.length === 0 && (
+          <li className="text-sm text-gray-500 dark:text-gray-400">No credentials yet.</li>
+        )}
       </ul>
 
       <form

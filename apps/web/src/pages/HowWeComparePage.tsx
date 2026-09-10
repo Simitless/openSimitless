@@ -85,7 +85,7 @@ export default function HowWeComparePage() {
   return (
     <main className="mx-auto max-w-3xl p-8 font-sans">
       <p className="mb-6 text-sm">
-        <Link className="text-gray-400 hover:text-blue-600" to="/welcome">
+        <Link className="text-gray-500 dark:text-gray-400 hover:text-blue-600" to="/welcome">
           ← Simitless
         </Link>
       </p>
@@ -106,7 +106,9 @@ export default function HowWeComparePage() {
             </h2>
             <p className="mt-1 text-gray-500 text-sm">{question.why}</p>
             <p className="mt-2 text-sm">
-              <span className="mr-1 font-semibold text-gray-400 text-xs uppercase">Here</span>
+              <span className="mr-1 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase">
+                Here
+              </span>
               {question.ours}
             </p>
             {question.fair && (

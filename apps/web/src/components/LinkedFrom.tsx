@@ -35,7 +35,7 @@ export default function LinkedFrom({
 
   return (
     <section className="mt-6 border-t pt-4" data-testid="linked-from">
-      <h3 className="mb-2 font-semibold text-gray-400 text-xs uppercase tracking-wide">
+      <h3 className="mb-2 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
         Linked from ({rows.length})
       </h3>
       <ul className="flex flex-col gap-1 text-sm">
@@ -60,7 +60,9 @@ export default function LinkedFrom({
                 {link.label}
               </Link>
             )}
-            {link.viaComment && <span className="ml-2 text-gray-400 text-xs">in a comment</span>}
+            {link.viaComment && (
+              <span className="ml-2 text-gray-500 dark:text-gray-400 text-xs">in a comment</span>
+            )}
           </li>
         ))}
       </ul>

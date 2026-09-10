@@ -30,7 +30,8 @@ export default function PublicPagePage() {
     language,
   );
 
-  if (page.isLoading) return <p className="p-8 text-gray-400">{t("share.loading")}</p>;
+  if (page.isLoading)
+    return <p className="p-8 text-gray-500 dark:text-gray-400">{t("share.loading")}</p>;
   if (page.isError || !page.data) return <PublicNotice>{t("share.pageGone")}</PublicNotice>;
 
   const { title, body, embeds } = page.data;

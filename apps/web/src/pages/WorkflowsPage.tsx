@@ -250,10 +250,14 @@ export default function WorkflowsPage() {
         {(workflows.data ?? []).map((workflow) => (
           <li key={workflow.id} className="flex items-center justify-between px-4 py-3">
             <div>
-              <span className={workflow.enabled ? "font-medium" : "font-medium text-gray-400"}>
+              <span
+                className={
+                  workflow.enabled ? "font-medium" : "font-medium text-gray-500 dark:text-gray-400"
+                }
+              >
                 {workflow.name}
               </span>
-              <span className="ml-2 text-sm text-gray-400">
+              <span className="ml-2 text-sm text-gray-500 dark:text-gray-400">
                 {triggerLabel(workflow.trigger.kind)} · {workflow.actions.length} step(s)
               </span>
             </div>
@@ -282,7 +286,7 @@ export default function WorkflowsPage() {
                 {workflow.enabled ? "Disable" : "Enable"}
               </button>
               <button
-                className="text-red-500 hover:underline"
+                className="text-red-600 dark:text-red-400 hover:underline"
                 type="button"
                 onClick={() => remove.mutate(workflow.id)}
               >
@@ -292,7 +296,7 @@ export default function WorkflowsPage() {
           </li>
         ))}
         {workflows.data?.length === 0 && (
-          <li className="px-4 py-3 text-gray-400">No workflows yet.</li>
+          <li className="px-4 py-3 text-gray-500 dark:text-gray-400">No workflows yet.</li>
         )}
       </ul>
 
@@ -324,7 +328,7 @@ export default function WorkflowsPage() {
               onChange={(event) => setName(event.target.value)}
             />
             <button
-              className="text-sm text-gray-400 hover:text-gray-600"
+              className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-600"
               type="button"
               onClick={() => setOpen(false)}
             >

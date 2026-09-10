@@ -56,7 +56,9 @@ export default function AppSmtpPanel({
         {open ? "▾" : "▸"} Email (SMTP)
       </button>
       {open && settings.isError && (
-        <p className="mt-2 text-sm text-gray-400">Only workspace admins can configure SMTP.</p>
+        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+          Only workspace admins can configure SMTP.
+        </p>
       )}
       {open && settings.data && (
         <div className="mt-3">

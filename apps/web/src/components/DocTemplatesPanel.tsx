@@ -93,7 +93,7 @@ export default function DocTemplatesPanel({
                   edit
                 </button>
                 <button
-                  className="text-red-500 hover:underline"
+                  className="text-red-600 dark:text-red-400 hover:underline"
                   type="button"
                   onClick={() => remove.mutate(template.id)}
                 >
@@ -102,7 +102,9 @@ export default function DocTemplatesPanel({
               </li>
             ))}
             {templates.data?.length === 0 && (
-              <li className="text-gray-400">No templates yet — create one below.</li>
+              <li className="text-gray-500 dark:text-gray-400">
+                No templates yet — create one below.
+              </li>
             )}
           </ul>
 
@@ -173,7 +175,7 @@ export default function DocTemplatesPanel({
             ))}
           </div>
           {(templates.data ?? []).length > 0 && (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
               template ids:{" "}
               {(templates.data ?? [])
                 .map((template) => `${template.name} = ${template.id}`)

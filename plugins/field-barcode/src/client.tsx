@@ -101,7 +101,7 @@ function ScanButton({ onScan }: { onScan: (text: string) => void }) {
       )}
       {/* biome-ignore lint/a11y/useMediaCaption: live camera viewfinder (getUserMedia), not pre-recorded content — no dialogue/audio track exists to caption */}
       <video ref={videoRef} className={scanning ? "h-24 rounded border" : "hidden"} />
-      {error && <span className="text-xs text-red-500">{error}</span>}
+      {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
     </span>
   );
 }

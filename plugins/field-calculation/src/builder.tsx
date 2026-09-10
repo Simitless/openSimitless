@@ -159,7 +159,7 @@ function NodePicker({
         />
         <button
           type="button"
-          className="text-xs text-gray-400 hover:text-gray-600"
+          className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-600"
           onClick={onClose}
         >
           ✕
@@ -186,7 +186,7 @@ function NodePicker({
 
       {matchingFields.length > 0 && (
         <div className="mb-2">
-          <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-gray-400">
+          <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Fields
           </p>
           <div className="flex flex-wrap gap-1">
@@ -206,7 +206,7 @@ function NodePicker({
       )}
 
       <div className="mb-2">
-        <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-gray-400">
+        <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           Operators
         </p>
         <div className="flex flex-wrap gap-1">
@@ -225,7 +225,7 @@ function NodePicker({
 
       {categories.map((category) => (
         <div key={category.key} className="mb-2">
-          <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-gray-400">
+          <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             {category.label}
           </p>
           <div className="flex flex-wrap gap-1">
@@ -300,7 +300,7 @@ function NodeView({
     return (
       // biome-ignore lint/a11y/useSemanticElements: nested clickable nodes can't be <button>s, see `selectOnKey` above
       <span
-        className={`${shared} ${isEmptySlot(node) ? "border-dashed text-gray-400" : "bg-gray-50"}`}
+        className={`${shared} ${isEmptySlot(node) ? "border-dashed text-gray-500 dark:text-gray-400" : "bg-gray-50"}`}
         onClick={select}
         onKeyDown={selectOnKey}
         role="button"
@@ -393,7 +393,7 @@ function NodeView({
       <span className="font-mono text-blue-800">{node.name}(</span>
       {node.args.map((arg, index) => (
         <span key={index} className="inline-flex items-center gap-1">
-          {index > 0 && <span className="text-gray-400">,</span>}
+          {index > 0 && <span className="text-gray-500 dark:text-gray-400">,</span>}
           <NodeView
             node={arg}
             path={[...path, index]}
@@ -655,7 +655,7 @@ export function CalculationConfigEditor({
             onChange={(event) => applyText(event.target.value)}
           />
           {textError !== null && <p className="mt-0.5 text-xs text-red-600">{textError}</p>}
-          <p className="mt-0.5 text-[0.6875rem] text-gray-400">
+          <p className="mt-0.5 text-[0.6875rem] text-gray-500 dark:text-gray-400">
             Reference fields as {"{{fieldId}}"}. The builder and this text edit the same formula.
           </p>
         </div>
@@ -704,7 +704,7 @@ export function CalculationConfigEditor({
               >
                 {typeof trace.value === "string" ? trace.value : JSON.stringify(trace.value)}
               </code>{" "}
-              <span className="text-gray-400">
+              <span className="text-gray-500 dark:text-gray-400">
                 {trace.sample.dummy ? "(sample values — no records yet)" : "(latest record)"}
               </span>
             </span>

@@ -16,7 +16,7 @@ export default defineClientPlugin({
                   ? stance === 1
                     ? "border-green-600 bg-green-50 text-green-700"
                     : "border-red-600 bg-red-50 text-red-700"
-                  : "text-gray-400 hover:bg-gray-50"
+                  : "text-gray-500 dark:text-gray-400 hover:bg-gray-50"
               }`}
               onClick={() => onChange(value === stance ? 0 : stance)}
             >

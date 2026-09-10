@@ -246,7 +246,9 @@ export default function EntryFormPanel({
               <label key={field.id} className="block text-sm">
                 <span className="text-gray-500">
                   {field.name}
-                  {field.config.required === true && <span className="text-red-500">*</span>}
+                  {field.config.required === true && (
+                    <span className="text-red-600 dark:text-red-400">*</span>
+                  )}
                 </span>
                 <div className="mt-1">
                   {field.config.readOnly === true && lockScope ? (
@@ -316,7 +318,9 @@ export default function EntryFormPanel({
                       );
                     })()
                   ) : (
-                    <span className="text-gray-400">unsupported: {field.kind}</span>
+                    <span className="text-gray-500 dark:text-gray-400">
+                      unsupported: {field.kind}
+                    </span>
                   )}
                 </div>
                 {fieldError ? (

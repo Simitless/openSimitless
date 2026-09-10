@@ -211,7 +211,7 @@ export default function DashboardsPage() {
               // not the Widget card it decorates. Same rule as dashboardRender.
               <div key={widget.id} className={`relative ${widgetSpanClass(widget)}`}>
                 <button
-                  className="absolute right-2 top-2 z-10 text-sm text-gray-300 hover:text-red-500"
+                  className="absolute right-2 top-2 z-10 text-sm text-gray-300 hover:text-red-600 dark:text-red-400"
                   type="button"
                   onClick={() =>
                     update.mutate(
@@ -225,12 +225,12 @@ export default function DashboardsPage() {
               </div>
             ))}
             {dashboard.widgets.length === 0 && (
-              <p className="text-gray-400">No widgets yet — add one above.</p>
+              <p className="text-gray-500 dark:text-gray-400">No widgets yet — add one above.</p>
             )}
           </div>
         </>
       ) : (
-        <p className="text-gray-400">Create a dashboard to get started.</p>
+        <p className="text-gray-500 dark:text-gray-400">Create a dashboard to get started.</p>
       )}
     </div>
   );

@@ -152,7 +152,7 @@ function StepRunner({
   const pending = advancePending || create.isPending || update.isPending;
   const error = advanceError ?? create.error ?? update.error;
 
-  if (!ready) return <p className="text-sm text-gray-400">Loading step data…</p>;
+  if (!ready) return <p className="text-sm text-gray-500 dark:text-gray-400">Loading step data…</p>;
   if (step.kind === "edit" && !targetEntryId)
     return (
       <p className="text-sm text-red-600">
@@ -164,13 +164,13 @@ function StepRunner({
     return error ? (
       <p className="text-sm text-red-600">Sending failed: {error.message}</p>
     ) : (
-      <p className="text-sm text-gray-400">Sending…</p>
+      <p className="text-sm text-gray-500 dark:text-gray-400">Sending…</p>
     );
   if (step.silent && step.kind === "create")
     return error ? (
       <p className="text-sm text-red-600">Automatic step failed: {error.message}</p>
     ) : (
-      <p className="text-sm text-gray-400">Running automatic step…</p>
+      <p className="text-sm text-gray-500 dark:text-gray-400">Running automatic step…</p>
     );
 
   const typeName = types.find((node) => node.id === step.typeId)?.name ?? "?";
@@ -339,9 +339,10 @@ function RunsList({
         ? "bg-green-50 text-green-700"
         : "bg-gray-100 text-gray-500";
 
-  if (runs.isPending) return <p className="mt-2 text-xs text-gray-400">Loading runs…</p>;
+  if (runs.isPending)
+    return <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Loading runs…</p>;
   if ((runs.data ?? []).length === 0)
-    return <p className="mt-2 text-xs text-gray-400">No runs yet.</p>;
+    return <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">No runs yet.</p>;
   return (
     <ul className="mt-2 w-full divide-y rounded border bg-white/60 text-xs">
       {(runs.data ?? []).map((run) => (
@@ -350,11 +351,11 @@ function RunsList({
           <span className="tabular-nums text-gray-500">
             step {Math.min(run.currentStep + 1, wizard.steps.length)}/{wizard.steps.length}
           </span>
-          <span className="text-gray-400">
+          <span className="text-gray-500 dark:text-gray-400">
             started {new Date(run.startedAt).toLocaleString()}
             {run.finishedAt ? ` · ended ${new Date(run.finishedAt).toLocaleString()}` : ""}
           </span>
-          <span className="tabular-nums text-gray-400">
+          <span className="tabular-nums text-gray-500 dark:text-gray-400">
             {run.execOrder.filter((line) => line.entryId).length} record(s)
           </span>
           {run.status !== "done" && wizard.enabled && (
@@ -593,7 +594,7 @@ export default function WizardsSection({
             className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
           >
             <span className="font-medium">{wizard.name}</span>
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
               {wizard.steps.length} step{wizard.steps.length === 1 ? "" : "s"}
             </span>
             <button
@@ -643,7 +644,9 @@ export default function WizardsSection({
             )}
           </li>
         ))}
-        {wizards.length === 0 && <li className="text-sm text-gray-400">No wizards yet.</li>}
+        {wizards.length === 0 && (
+          <li className="text-sm text-gray-500 dark:text-gray-400">No wizards yet.</li>
+        )}
       </ul>
       {start.isError && <p className="mt-2 text-sm text-red-600">{start.error.message}</p>}
 

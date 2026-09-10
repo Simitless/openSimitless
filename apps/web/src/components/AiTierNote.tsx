@@ -31,6 +31,7 @@ export default function AiTierNote({ tier, degraded }: { tier?: string; degraded
     return (
       <p className="mt-2 text-xs text-amber-700 dark:text-amber-500">{t("ai.tierDegraded")}</p>
     );
-  if (kind === "free") return <p className="mt-2 text-xs text-gray-400">{t("ai.tierFree")}</p>;
+  if (kind === "free")
+    return <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t("ai.tierFree")}</p>;
   return null;
 }

@@ -76,12 +76,20 @@ export function Avatar({
     );
   return (
     <span
-      className={`flex shrink-0 select-none items-center justify-center rounded-full font-medium text-white ${className}`}
+      className={`flex shrink-0 select-none items-center justify-center rounded-full font-medium text-gray-800 ${className}`}
       style={{
         width: remSize(size),
         height: remSize(size),
         fontSize: remSize(Math.max(9, Math.round(size * 0.4))),
-        backgroundColor: `hsl(${hueOf(email || name || "?")} 55% 45%)`,
+        // B75 — a pale tint with dark initials, where this was a mid-tone with
+        // white ones. White on `hsl(h 55% 45%)` measures 2.26:1 at its worst
+        // hue (yellow) against AA's 4.5, and no single lightness fixes it:
+        // choosing the text colour per hue still bottoms out at 3.84 around
+        // orange, because the crossover sits below the threshold either way.
+        // The other direction does fix it — dark text on `l=88%` is 9.77:1 at
+        // ITS worst hue. The hue is untouched, so a person keeps the colour
+        // they are recognised by; only the tint and the text change.
+        backgroundColor: `hsl(${hueOf(email || name || "?")} 55% 88%)`,
       }}
       title={name || email || undefined}
     >

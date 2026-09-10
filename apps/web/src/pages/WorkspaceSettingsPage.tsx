@@ -40,7 +40,7 @@ function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
           >
             <span>
               {joinRequest.name || joinRequest.email}
-              <span className="ml-2 text-gray-400">{joinRequest.email}</span>
+              <span className="ml-2 text-gray-500 dark:text-gray-400">{joinRequest.email}</span>
               {joinRequest.message && (
                 <span className="ml-2 text-gray-500">— “{joinRequest.message}”</span>
               )}
@@ -99,8 +99,8 @@ function ResearchSection({ workspaceId }: { workspaceId: string }) {
           />
           {t("research.workspaceConsent")}
         </label>
-        <p className="text-xs text-gray-400">{t("research.consentHint")}</p>
-        <p className="text-xs text-gray-400">{t("research.withdrawHint")}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">{t("research.consentHint")}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">{t("research.withdrawHint")}</p>
         {set.isError && <p className="text-sm text-red-600">{set.error.message}</p>}
       </div>
     </SettingsSection>
@@ -195,10 +195,10 @@ function PluginsSection({ workspaceId }: { workspaceId: string }) {
   const catalogue = catalogueQuery.data ?? [];
   return (
     <SettingsSection title={t("plugins.title")} testId="plugins-section">
-      <p className="mb-3 text-xs text-gray-400">{t("plugins.hint")}</p>
+      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">{t("plugins.hint")}</p>
       {catalogue.length > 0 && (
         <div className="mb-3" data-testid="plugin-catalogue">
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
             {t("plugins.catalogue")}
           </p>
           <ul className="flex flex-col gap-1 text-sm">
@@ -207,7 +207,9 @@ function PluginsSection({ workspaceId }: { workspaceId: string }) {
               return (
                 <li key={entry.name} className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{entry.displayName}</span>
-                  <span className="text-xs text-gray-400">{entry.description}</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {entry.description}
+                  </span>
                   {entry.homepage && (
                     <a
                       className="text-xs text-blue-600 hover:underline"
@@ -236,7 +238,9 @@ function PluginsSection({ workspaceId }: { workspaceId: string }) {
           </ul>
         </div>
       )}
-      {installed.length === 0 && <p className="text-sm text-gray-400">{t("plugins.empty")}</p>}
+      {installed.length === 0 && (
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t("plugins.empty")}</p>
+      )}
       <ul className="flex flex-col gap-2">
         {installed.map((plugin) => (
           <li
@@ -245,7 +249,7 @@ function PluginsSection({ workspaceId }: { workspaceId: string }) {
             data-testid="installed-plugin"
           >
             <span className="font-medium">{plugin.manifest.displayName}</span>
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
               {plugin.name} · v{plugin.manifest.version}
               {offeringsOf(plugin.manifest).map((offering) => ` · ${offering}`)}
             </span>
@@ -373,7 +377,8 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
   });
 
-  if (workspaces.isLoading) return <p className="text-gray-400">{t("shell.loading")}</p>;
+  if (workspaces.isLoading)
+    return <p className="text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>;
   if (!workspace) return <p className="text-red-600">{t("wsSettings.notFound")}</p>;
 
   return (
@@ -407,6 +412,7 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
           <div className="flex flex-wrap items-center gap-2">
             <input
               className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              aria-label={t("wsSettings.workspaceNameLabel")}
               value={name ?? workspace.name}
               disabled={!isAdmin}
               onChange={(event) => setName(event.target.value)}
@@ -425,7 +431,7 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
           </div>
           {/* Editable slug (legacy urlid): old slugs keep resolving via past_slugs. */}
           <label className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
-            <span className="text-gray-400">/</span>
+            <span className="text-gray-500 dark:text-gray-400">/</span>
             <input
               className="rounded-lg border px-3 py-1.5 text-sm lowercase disabled:bg-gray-50"
               value={slug ?? workspace.slug}
@@ -435,12 +441,12 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
                 setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
               }
             />
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
               URL name — lowercase, letters, numbers, dashes
             </span>
           </label>
         </form>
-        <p className="mt-2 text-xs text-gray-400">
+        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
           {t("wsSettings.yourRole")} <span className="font-medium">{myRole}</span>
         </p>
       </SettingsSection>

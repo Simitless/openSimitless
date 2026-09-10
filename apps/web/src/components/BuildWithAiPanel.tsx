@@ -14,16 +14,17 @@ function DefinitionPreview({ definition }: { definition: AppDefinition }) {
   const renderTable = (table: AppDefinition["types"][number], depth: number) => (
     <div key={table.id} className={depth > 0 ? "ml-4 mt-2" : "mt-2"}>
       <p className="font-medium">
-        {depth > 0 && <span className="text-gray-400">↳ </span>}
+        {depth > 0 && <span className="text-gray-500 dark:text-gray-400">↳ </span>}
         {table.name}
-        <span className="ml-2 text-xs text-gray-400">
+        <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
           {fieldsOf(table.id).length} {t("ai.fields")}
         </span>
       </p>
       <ul className="ml-4 list-disc text-sm text-gray-600 dark:text-gray-300">
         {fieldsOf(table.id).map((field) => (
           <li key={field.id}>
-            {field.name} <span className="text-xs text-gray-400">· {field.kind}</span>
+            {field.name}{" "}
+            <span className="text-xs text-gray-500 dark:text-gray-400">· {field.kind}</span>
           </li>
         ))}
       </ul>

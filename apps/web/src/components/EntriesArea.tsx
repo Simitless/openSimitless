@@ -75,7 +75,7 @@ function FieldCellRenderer({
   context?: FieldCellContext;
 }) {
   const fieldType = clientRegistry.getFieldType(field.kind);
-  if (!fieldType) return <span className="text-gray-400">({field.kind})</span>;
+  if (!fieldType) return <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>;
   const Cell = fieldType.Cell;
   return <Cell value={value} config={field.config} context={context} />;
 }
@@ -581,7 +581,7 @@ export default function EntriesArea({
           only loading (above) closes it. */}
       <button
         type="button"
-        className="px-1 text-gray-400 hover:text-amber-500"
+        className="px-1 text-gray-500 dark:text-gray-400 hover:text-amber-500"
         title={
           perspective.isDefault ? t("data.perspectiveDefault") : t("data.perspectiveMakeDefault")
         }
@@ -596,7 +596,7 @@ export default function EntriesArea({
         <>
           <button
             type="button"
-            className="px-1 text-gray-400 hover:text-emerald-600"
+            className="px-1 text-gray-500 dark:text-gray-400 hover:text-emerald-600"
             title={t("data.perspectiveSaveInto")}
             onClick={(event) => {
               event.stopPropagation();
@@ -608,7 +608,7 @@ export default function EntriesArea({
           </button>
           <button
             type="button"
-            className={`px-1 ${perspective.isShared ? "text-emerald-600" : "text-gray-400 hover:text-emerald-600"}`}
+            className={`px-1 ${perspective.isShared ? "text-emerald-600" : "text-gray-500 dark:text-gray-400 hover:text-emerald-600"}`}
             title={
               perspective.isShared
                 ? t("data.perspectiveSharedClickPrivate")
@@ -623,7 +623,7 @@ export default function EntriesArea({
           </button>
           <button
             type="button"
-            className="px-1 text-gray-400 hover:text-blue-500"
+            className="px-1 text-gray-500 dark:text-gray-400 hover:text-blue-500"
             title={t("data.perspectivePublicLink")}
             onClick={(event) => {
               event.stopPropagation();
@@ -634,7 +634,7 @@ export default function EntriesArea({
           </button>
           <button
             type="button"
-            className="px-1 text-gray-400 hover:text-red-500"
+            className="px-1 text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
             title={t("data.perspectiveDelete")}
             onClick={(event) => {
               event.stopPropagation();
@@ -774,11 +774,11 @@ export default function EntriesArea({
             }
           >
             <div className="min-w-64">
-              <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 {t("data.perspectivesYours")}
               </div>
               {myPerspectives.length === 0 && (
-                <div className="px-2 py-1 text-sm text-gray-400">
+                <div className="px-2 py-1 text-sm text-gray-500 dark:text-gray-400">
                   {t("data.perspectivesNoneYet")}
                 </div>
               )}
@@ -786,7 +786,7 @@ export default function EntriesArea({
               {sharedPerspectives.length > 0 && (
                 <>
                   <hr className="my-1 border-gray-100 dark:border-gray-800" />
-                  <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                     {t("data.perspectivesShared")}
                   </div>
                   {sharedPerspectives.map(perspectiveRow)}
@@ -838,7 +838,7 @@ export default function EntriesArea({
           {filterCount > 0 && (
             <button
               type="button"
-              className="text-sm text-gray-400 hover:text-red-500"
+              className="text-sm text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
               title={t("data.filterClear")}
               onClick={() => {
                 setFilterTree(EMPTY_TREE);
@@ -863,14 +863,14 @@ export default function EntriesArea({
               }
             >
               <div className="min-w-72 max-w-96">
-                <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                   {t("data.issuesHeading")}
                 </div>
                 {issues.data?.fields.map((field) => (
                   <div key={field.fieldId} className="px-2 py-1">
                     <div className="text-sm font-medium">
                       {field.name}{" "}
-                      <span className="text-xs font-normal text-gray-400">
+                      <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
                         · {t("data.issuesRecordCount", { count: String(field.count) })}
                       </span>
                     </div>
@@ -887,13 +887,14 @@ export default function EntriesArea({
                           })
                         }
                       >
-                        <span className="text-gray-400">{rule.count}×</span> {rule.error}
+                        <span className="text-gray-500 dark:text-gray-400">{rule.count}×</span>{" "}
+                        {rule.error}
                       </button>
                     ))}
                   </div>
                 ))}
                 {issues.data?.exact === false && (
-                  <div className="border-t border-gray-100 px-2 py-1 text-xs text-gray-400 dark:border-gray-800">
+                  <div className="border-t border-gray-100 px-2 py-1 text-xs text-gray-500 dark:text-gray-400 dark:border-gray-800">
                     {t("data.issuesPartial", { scanned: issues.data.scanned.toLocaleString() })}
                   </div>
                 )}
@@ -1054,7 +1055,7 @@ export default function EntriesArea({
             </button>
             <EmbedSnippet url={shareUrl} title={t("data.sharedView")} />
             <button
-              className="text-red-500 hover:underline"
+              className="text-red-600 dark:text-red-400 hover:underline"
               type="button"
               onClick={() => {
                 void api.revokePerspectiveShare(workspaceId, appId, activePerspectiveId!);
@@ -1104,7 +1105,7 @@ export default function EntriesArea({
                 )
                 .map(({ field, Stats }) => (
                   <div key={field.id} className="min-w-40">
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                       {field.name}
                     </p>
                     <Stats
@@ -1117,7 +1118,7 @@ export default function EntriesArea({
                   </div>
                 ))}
               {fields.every((field) => !clientRegistry.getFieldType(field.kind)?.Stats) && (
-                <p className="text-sm text-gray-400">{t("data.statsNone")}</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{t("data.statsNone")}</p>
               )}
             </div>
           </div>
@@ -1260,7 +1261,10 @@ export default function EntriesArea({
               />
             )}
             {!ViewComponent && !activeExternalView && isExternalViewKind(viewKind) && (
-              <p className="text-sm text-gray-400" data-testid="external-view-missing">
+              <p
+                className="text-sm text-gray-500 dark:text-gray-400"
+                data-testid="external-view-missing"
+              >
                 {t("plugins.viewMissing")}
               </p>
             )}

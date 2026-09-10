@@ -90,13 +90,18 @@ export default function MembersPanel({
                   title={online.has(member.userId) ? t("members.online") : t("members.offline")}
                 />
                 {member.name || member.email}
-                {self && <span className="text-xs text-gray-400">{t("members.you")}</span>}
-                <span className="text-gray-400">{member.email}</span>
+                {self && (
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {t("members.you")}
+                  </span>
+                )}
+                <span className="text-gray-500 dark:text-gray-400">{member.email}</span>
               </span>
               <span className="flex items-center gap-2">
                 {canManage ? (
                   <select
                     className="rounded-lg border px-2 py-1 text-sm"
+                    aria-label={t("members.roleForLabel")}
                     value={member.role}
                     onChange={(event) =>
                       setMemberRole.mutate({ userId: member.userId, role: event.target.value })
@@ -112,7 +117,7 @@ export default function MembersPanel({
                     )}
                   </select>
                 ) : (
-                  <span className="text-gray-400">{member.role}</span>
+                  <span className="text-gray-500 dark:text-gray-400">{member.role}</span>
                 )}
                 {canManage && (customRoles.data ?? []).length > 0 && (
                   <select
@@ -136,7 +141,7 @@ export default function MembersPanel({
                 )}
                 {(canManage || self) && (
                   <button
-                    className="text-red-500 hover:underline"
+                    className="text-red-600 dark:text-red-400 hover:underline"
                     type="button"
                     onClick={() => {
                       const label = self
@@ -162,7 +167,7 @@ export default function MembersPanel({
 
       {(invitations.data ?? []).length > 0 && (
         <>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             {t("members.pending")}
           </h4>
           <ul className="mb-4 divide-y text-sm">
@@ -170,11 +175,11 @@ export default function MembersPanel({
               <li key={invitation.id} className="flex justify-between py-2">
                 <span>
                   {invitation.email}
-                  <span className="ml-2 text-gray-400">{invitation.role}</span>
+                  <span className="ml-2 text-gray-500 dark:text-gray-400">{invitation.role}</span>
                 </span>
                 {isAdmin && (
                   <button
-                    className="text-red-500 hover:underline"
+                    className="text-red-600 dark:text-red-400 hover:underline"
                     type="button"
                     onClick={() => revoke.mutate(invitation.id)}
                   >
@@ -204,6 +209,7 @@ export default function MembersPanel({
           />
           <select
             className="rounded-lg border px-2 py-1.5 text-sm"
+            aria-label={t("members.roleForInviteLabel")}
             value={role}
             onChange={(event) => setRole(event.target.value)}
           >

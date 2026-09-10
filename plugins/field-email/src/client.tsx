@@ -31,7 +31,8 @@ export default defineClientPlugin({
           if (domain) domains.set(domain, (domains.get(domain) ?? 0) + 1);
         }
         const rows = [...domains.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-        if (rows.length === 0) return <span className="text-xs text-gray-400">no values</span>;
+        if (rows.length === 0)
+          return <span className="text-xs text-gray-500 dark:text-gray-400">no values</span>;
         return (
           <div className="text-xs">
             <p className="text-gray-600">

@@ -151,7 +151,7 @@ export default function OpenAppPage() {
     const { title, body, embeds, appName, appIcon, whiteLabel } = landing.data;
     return (
       <div className="mx-auto max-w-3xl px-6 py-10 font-sans" data-testid="app-landing">
-        <p className="mb-2 text-gray-400 text-sm">
+        <p className="mb-2 text-gray-500 dark:text-gray-400 text-sm">
           {appIcon && <span className="mr-1">{appIcon}</span>}
           {appName}
         </p>
@@ -208,7 +208,9 @@ export default function OpenAppPage() {
     return <p className="mx-auto mt-24 max-w-md text-center text-red-600">{app.error.message}</p>;
   if (!app.data)
     return (
-      <p className="mx-auto mt-24 max-w-md text-center text-gray-400">{t("openApp.loading")}</p>
+      <p className="mx-auto mt-24 max-w-md text-center text-gray-500 dark:text-gray-400">
+        {t("openApp.loading")}
+      </p>
     );
 
   // B15 guest capture interstitial (legacy openAccessIntersticial): shown
@@ -224,7 +226,9 @@ export default function OpenAppPage() {
         <label className="block text-sm">
           <span className="text-gray-500">
             {label}
-            {mode === "required" && <span className="ml-0.5 text-red-500">*</span>}
+            {mode === "required" && (
+              <span className="ml-0.5 text-red-600 dark:text-red-400">*</span>
+            )}
           </span>
           <input
             className="mt-1 w-full rounded-lg border px-3 py-2"
@@ -325,7 +329,10 @@ export default function OpenAppPage() {
 
       {contentLangs.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-1 text-sm">
-          <span className="mr-1 text-gray-400" title={t("openApp.contentLanguage")}>
+          <span
+            className="mr-1 text-gray-500 dark:text-gray-400"
+            title={t("openApp.contentLanguage")}
+          >
             🌐
           </span>
           <button
@@ -392,7 +399,7 @@ export default function OpenAppPage() {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
               {visibleFields.map((field) => (
                 <th key={field.id} className="px-3 py-2">
                   {field.name}
@@ -421,7 +428,10 @@ export default function OpenAppPage() {
             ))}
             {rows.data?.entries.length === 0 && (
               <tr>
-                <td className="px-3 py-3 text-gray-400" colSpan={visibleFields.length || 1}>
+                <td
+                  className="px-3 py-3 text-gray-500 dark:text-gray-400"
+                  colSpan={visibleFields.length || 1}
+                >
                   {t("openApp.noRecords")}
                 </td>
               </tr>
@@ -429,7 +439,7 @@ export default function OpenAppPage() {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-gray-400">
+      <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
         {t("openApp.footer")}{" "}
         <Link
           className="hover:underline"

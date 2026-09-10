@@ -115,7 +115,10 @@ export default function WhoIsWorkingPanel({
         <>
           <p className="mt-2 text-xs text-gray-500">{t("locks.hint")}</p>
           {rows.length === 0 ? (
-            <p className="mt-2 text-xs text-gray-400" data-testid="who-is-working-empty">
+            <p
+              className="mt-2 text-xs text-gray-500 dark:text-gray-400"
+              data-testid="who-is-working-empty"
+            >
               {t("locks.none")}
             </p>
           ) : (

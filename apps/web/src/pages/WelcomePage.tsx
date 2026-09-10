@@ -37,14 +37,14 @@ function TemplateShowcase() {
             />
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium">{template.name}</span>
-              <span className="block text-xs text-gray-400">
+              <span className="block text-xs text-gray-500 dark:text-gray-400">
                 {template.tables} data type{template.tables > 1 ? "s" : ""}
               </span>
             </span>
           </Link>
         ))}
       </div>
-      <p className="mt-4 text-center text-sm text-gray-400">
+      <p className="mt-4 text-center text-sm text-gray-500 dark:text-gray-400">
         <Link className="text-blue-600 hover:underline" to="/templates">
           Browse all {list.length} templates →
         </Link>
@@ -293,21 +293,21 @@ export default function WelcomePage() {
         </section>
 
         <section className="py-8">
-          <h2 className="mb-6 text-center text-sm font-semibold uppercase tracking-wide text-gray-400">
+          <h2 className="mb-6 text-center text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             What you can build
           </h2>
           <Carousel />
         </section>
 
         <section className="py-8">
-          <h2 className="mb-6 text-center text-sm font-semibold uppercase tracking-wide text-gray-400">
+          <h2 className="mb-6 text-center text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Ready-made templates
           </h2>
           <TemplateShowcase />
         </section>
 
         <section className="py-12">
-          <h2 className="mb-6 text-center text-sm font-semibold uppercase tracking-wide text-gray-400">
+          <h2 className="mb-6 text-center text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             How it works
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -337,7 +337,7 @@ export default function WelcomePage() {
         </section>
       </main>
 
-      <footer className="mx-auto max-w-5xl px-6 py-10 text-center text-gray-400 text-sm">
+      <footer className="mx-auto max-w-5xl px-6 py-10 text-center text-gray-500 dark:text-gray-400 text-sm">
         <Wordmark size={20} /> · Open-source no-code data platform (AGPL-3.0).
         {/*
           The security page is only a differentiator if a prospect can reach

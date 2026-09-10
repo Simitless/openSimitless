@@ -153,7 +153,7 @@ function makeGalleryView(options: {
             </div>
           );
         })}
-        {entries.length === 0 && <p className="text-gray-400">No entries.</p>}
+        {entries.length === 0 && <p className="text-gray-500 dark:text-gray-400">No entries.</p>}
       </div>
     );
   };

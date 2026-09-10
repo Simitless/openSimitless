@@ -84,7 +84,9 @@ export default function MarketplacePage() {
         </div>
       </section>
 
-      {listings.isLoading && <p className="pb-16 text-center text-gray-400">Loading…</p>}
+      {listings.isLoading && (
+        <p className="pb-16 text-center text-gray-500 dark:text-gray-400">Loading…</p>
+      )}
       {listings.isError && (
         <p className="pb-16 text-center text-red-600">{listings.error.message}</p>
       )}
@@ -108,14 +110,14 @@ export default function MarketplacePage() {
                 {listing.description}
               </p>
             )}
-            <p className="mt-2 text-xs text-gray-400">
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
               {listing.installCount} install{listing.installCount === 1 ? "" : "s"}
             </p>
           </Link>
         ))}
       </section>
       {!listings.isLoading && list.length === 0 && (
-        <p className="pb-16 text-center text-gray-400">
+        <p className="pb-16 text-center text-gray-500 dark:text-gray-400">
           {query || category ? "No app matches that search." : "Nothing published yet."}
         </p>
       )}

@@ -70,7 +70,11 @@ function MapView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const geoField = fields.find((field) => field.id === config.geoFieldId) ?? geoFields(fields)[0];
   const shapeFields = fields.filter((field) => field.kind === "geoshape");
   if (!geoField && shapeFields.length === 0) {
-    return <p className="text-sm text-gray-400">Add a coordinates field to use the map view.</p>;
+    return (
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Add a coordinates field to use the map view.
+      </p>
+    );
   }
   const titleField = fields.find((field) => field.id !== geoField?.id);
 

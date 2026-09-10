@@ -26,7 +26,8 @@ export default defineClientPlugin({
       // Server-managed: the input shows provenance, never an editor.
       Input: ({ value }) => {
         const enriched = asEnriched(value);
-        if (!enriched) return <span className="text-gray-400">(fetched after save)</span>;
+        if (!enriched)
+          return <span className="text-gray-500 dark:text-gray-400">(fetched after save)</span>;
         return (
           <span
             className={enriched.error ? "text-red-600" : "text-gray-600"}
@@ -41,7 +42,7 @@ export default defineClientPlugin({
         if (!enriched) return <span className="text-gray-300">—</span>;
         return (
           <span
-            className={enriched.error ? "text-red-500" : ""}
+            className={enriched.error ? "text-red-600 dark:text-red-400" : ""}
             title={`from ${enriched.source ?? "?"} at ${enriched.fetchedAt ?? "?"}`}
           >
             {enriched.error ? "⚠" : short(enriched.value)}
@@ -115,7 +116,7 @@ export default defineClientPlugin({
                     />
                     <button
                       type="button"
-                      className="text-xs text-red-500 hover:underline"
+                      className="text-xs text-red-600 dark:text-red-400 hover:underline"
                       onClick={() => {
                         const next = { ...named };
                         delete next[name];
@@ -191,7 +192,7 @@ export default defineClientPlugin({
                 onChange={(event) => onChange({ ...config, resultPath: event.target.value })}
               />
             </label>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
               Fetched after each save, only when the input changes. The response is stored with its
               source and time, and formulas can read it with{" "}
               <code>getfield({"{{thisField}}"}, "key")</code>.

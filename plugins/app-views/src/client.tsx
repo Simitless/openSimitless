@@ -144,16 +144,22 @@ function ListsView({ context }: AppViewProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
       <div>
-        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-400">Tables</h3>
+        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          Tables
+        </h3>
         <div className="grid gap-3 sm:grid-cols-2">
           {context.tables.map((table) => (
             <TableCard key={table.id} table={table} onClick={() => context.openTable(table.id)} />
           ))}
-          {context.tables.length === 0 && <p className="text-gray-400">No tables yet.</p>}
+          {context.tables.length === 0 && (
+            <p className="text-gray-500 dark:text-gray-400">No tables yet.</p>
+          )}
         </div>
       </div>
       <div className="rounded-lg border p-4">
-        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-400">App</h3>
+        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          App
+        </h3>
         <SectionLinks context={context} />
       </div>
     </div>
@@ -228,7 +234,7 @@ function MobileView({ context }: AppViewProps) {
 
 function SingleTableView({ config, context }: AppViewProps) {
   const typeId = resolveTypeId(config, context.tables);
-  if (!typeId) return <p className="text-gray-400">No table to show.</p>;
+  if (!typeId) return <p className="text-gray-500 dark:text-gray-400">No table to show.</p>;
   return <div>{context.renderTable(typeId)}</div>;
 }
 
@@ -236,7 +242,7 @@ function SingleTableView({ config, context }: AppViewProps) {
 
 function TypeView({ config, context }: AppViewProps) {
   const typeId = resolveTypeId(config, context.tables);
-  if (!typeId) return <p className="text-gray-400">No table to show.</p>;
+  if (!typeId) return <p className="text-gray-500 dark:text-gray-400">No table to show.</p>;
   const table = context.tables.find((entry) => entry.id === typeId);
   return (
     <div className="mx-auto max-w-4xl">
@@ -257,7 +263,7 @@ function DashView({ config, context }: AppViewProps) {
     (id && context.dashboards.some((d) => d.id === id) ? id : context.dashboards[0]?.id) ?? null;
   if (!dashboardId)
     return (
-      <div className="text-gray-400">
+      <div className="text-gray-500 dark:text-gray-400">
         No dashboard yet.{" "}
         <button
           className="text-blue-600 hover:underline"
@@ -338,7 +344,9 @@ function AccordionView({ config, context }: AppViewProps) {
               {table.icon && <span className="mr-1">{table.icon}</span>}
               {table.name}
             </span>
-            <span className="text-gray-400">{open === table.id ? "▾" : "▸"}</span>
+            <span className="text-gray-500 dark:text-gray-400">
+              {open === table.id ? "▾" : "▸"}
+            </span>
           </button>
           {open === table.id && <div className="border-t p-3">{context.renderTable(table.id)}</div>}
         </section>

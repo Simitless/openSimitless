@@ -36,7 +36,7 @@ export default function TemplateCard({ template }: { template: TemplateSummary }
       <span className="mt-2 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
         {template.description}
       </span>
-      <span className="mt-2 text-xs text-gray-400">
+      <span className="mt-2 text-xs text-gray-500 dark:text-gray-400">
         {template.tables} table{template.tables > 1 ? "s" : ""} · {template.fields} fields
       </span>
     </Link>

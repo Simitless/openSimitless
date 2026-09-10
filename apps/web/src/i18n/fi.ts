@@ -806,4 +806,21 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Ei vielä lähetetty — näytät olevan offline-tilassa. Lähetys tapahtuu, kun yhteys palaa; pidä tämä välilehti auki.",
+
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Valitse tämä tietue",
+  "data.selectAllRows": "Valitse kaikki tämän sivun tietueet",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Taulun nimi",
+  "schema.fieldKindLabel": "Kentän tyyppi",
+  "schema.connectorKindLabel": "Liittimen tyyppi",
+  "schema.mapToFieldLabel": "Kenttä, johon tämä avain viittaa",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Työtilan nimi",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Tämän jäsenen rooli",
+  "members.roleForInviteLabel": "Kutsuttavan henkilön rooli",
 };

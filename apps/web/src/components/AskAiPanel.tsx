@@ -67,7 +67,7 @@ export default function AskAiPanel({
       {ask.data && (
         <div className="mt-3 rounded-lg bg-gray-50 p-3 text-sm whitespace-pre-wrap dark:bg-gray-800">
           {ask.data.answer}
-          <p className="mt-2 text-xs text-gray-400">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
             {t("ai.askRecords", { count: String(ask.data.records) })}
           </p>
           <AiTierNote tier={ask.data.tier} degraded={ask.data.degraded} />

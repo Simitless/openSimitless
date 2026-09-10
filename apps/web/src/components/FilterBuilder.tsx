@@ -83,7 +83,7 @@ function ConditionRow({
         />
       )}
       <button
-        className="text-gray-400 hover:text-red-500"
+        className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
         type="button"
         title="Remove condition"
         onClick={onRemove}
@@ -155,7 +155,7 @@ export default function FilterGroupBuilder({
         {onRemove && (
           <button
             type="button"
-            className="ml-auto text-gray-400 hover:text-red-500"
+            className="ml-auto text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
             title="Remove this group"
             onClick={onRemove}
           >
@@ -165,7 +165,7 @@ export default function FilterGroupBuilder({
       </div>
       {group.conditions.map((node, index) => (
         <div key={index} className="flex items-start gap-2">
-          <span className="w-8 shrink-0 pt-1.5 text-right text-xs uppercase text-gray-400">
+          <span className="w-8 shrink-0 pt-1.5 text-right text-xs uppercase text-gray-500 dark:text-gray-400">
             {index === 0 ? "" : joinWord}
           </span>
           {isFilterGroup(node) ? (

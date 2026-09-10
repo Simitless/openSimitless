@@ -52,7 +52,7 @@ export default function ScimPanel({ workspaceId }: { workspaceId: string }) {
 
   return (
     <SettingsSection title={t("scim.title")} testId="scim-panel">
-      <p className="mb-3 text-xs text-gray-400">{t("scim.hint")}</p>
+      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">{t("scim.hint")}</p>
       <p className="mb-3 text-xs text-gray-500">
         {t("scim.endpoint")}{" "}
         <code className="rounded bg-gray-100 px-1 dark:bg-gray-800">{scimUrl}</code>
@@ -70,7 +70,9 @@ export default function ScimPanel({ workspaceId }: { workspaceId: string }) {
         </div>
       )}
 
-      {rows.length === 0 && <p className="text-sm text-gray-400">{t("scim.empty")}</p>}
+      {rows.length === 0 && (
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t("scim.empty")}</p>
+      )}
       <ul className="flex flex-col gap-2">
         {rows.map((connection) => (
           <li
@@ -79,7 +81,7 @@ export default function ScimPanel({ workspaceId }: { workspaceId: string }) {
             data-testid="scim-connection"
           >
             <span className="font-medium">{connection.name}</span>
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
               {t("scim.provisionsAs", { role: connection.defaultRole })} ·{" "}
               {connection.lastUsedAt
                 ? t("scim.lastUsed", { when: new Date(connection.lastUsedAt).toLocaleString() })

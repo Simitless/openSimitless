@@ -103,7 +103,7 @@ export default function PagesTree({
 
   return (
     <div>
-      <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+      <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
         {t("app.pages")}
       </p>
       <ul className="flex flex-col gap-0.5">
@@ -126,7 +126,7 @@ export default function PagesTree({
           </li>
         ))}
         {pageType && rows.length === 0 && (
-          <li className="px-3 text-xs text-gray-400">{t("app.noPages")}</li>
+          <li className="px-3 text-xs text-gray-500 dark:text-gray-400">{t("app.noPages")}</li>
         )}
       </ul>
       <form

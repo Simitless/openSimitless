@@ -808,4 +808,21 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Ainda não enviado: parece estar sem ligação. Será enviado quando a ligação voltar; mantenha este separador aberto.",
+
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Selecionar este registo",
+  "data.selectAllRows": "Selecionar todos os registos desta página",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Nome da tabela",
+  "schema.fieldKindLabel": "Tipo de campo",
+  "schema.connectorKindLabel": "Tipo de conector",
+  "schema.mapToFieldLabel": "Campo a que esta chave corresponde",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Nome do espaço de trabalho",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Função deste membro",
+  "members.roleForInviteLabel": "Função da pessoa que está a convidar",
 };

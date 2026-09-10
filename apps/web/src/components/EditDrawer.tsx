@@ -42,7 +42,7 @@ export default function EditDrawer({
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-semibold">{title}</h3>
           <button
-            className="rounded px-2 py-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800"
+            className="rounded px-2 py-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800"
             type="button"
             onClick={onClose}
           >

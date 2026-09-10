@@ -86,7 +86,7 @@ export default function EntryPopup({
               </Link>
             )}
             <button
-              className="text-lg leading-none text-gray-400 hover:text-gray-700"
+              className="text-lg leading-none text-gray-500 dark:text-gray-400 hover:text-gray-700"
               type="button"
               onClick={onClose}
               title={t("entry.close")}

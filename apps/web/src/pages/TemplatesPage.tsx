@@ -53,7 +53,9 @@ export default function TemplatesPage() {
         />
       </section>
 
-      {templates.isLoading && <p className="pb-16 text-center text-gray-400">Loading…</p>}
+      {templates.isLoading && (
+        <p className="pb-16 text-center text-gray-500 dark:text-gray-400">Loading…</p>
+      )}
       {templates.isError && (
         <p className="pb-16 text-center text-red-600">{templates.error.message}</p>
       )}
@@ -64,7 +66,7 @@ export default function TemplatesPage() {
         ))}
       </section>
       {!templates.isLoading && filtered.length === 0 && (
-        <p className="pb-16 text-center text-gray-400">
+        <p className="pb-16 text-center text-gray-500 dark:text-gray-400">
           No template matches “{query}”. Every app can also be built from scratch.
         </p>
       )}

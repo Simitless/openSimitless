@@ -43,7 +43,7 @@ export default defineClientPlugin({
         typeof value === "string" && value ? (
           <span>
             {value}
-            <span className="text-gray-400">{offsetLabel(value)}</span>
+            <span className="text-gray-500 dark:text-gray-400">{offsetLabel(value)}</span>
           </span>
         ) : (
           <span />

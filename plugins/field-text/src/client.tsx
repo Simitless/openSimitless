@@ -104,7 +104,7 @@ export default defineClientPlugin({
         />
       ),
       Cell: ({ value }) => (
-        <span className="tracking-widest text-gray-400">
+        <span className="tracking-widest text-gray-500 dark:text-gray-400">
           {typeof value === "string" && value !== "" ? "••••••" : ""}
         </span>
       ),

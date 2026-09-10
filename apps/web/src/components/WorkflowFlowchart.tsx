@@ -158,7 +158,7 @@ function ActionEditor({
        */}
       {conditionFields.length > 0 && (
         <div className="mt-2 border-t pt-2" data-testid="workflow-step-condition">
-          <p className="mb-1 text-xs uppercase tracking-wide text-gray-400">
+          <p className="mb-1 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Only when the record matches (leave empty to always run)
           </p>
           <FilterGroupBuilder
@@ -282,7 +282,7 @@ function HintNode({ id, data }: NodeProps<Node<HintNodeData, "hint">>) {
   return (
     <div ref={ref} style={{ width: NODE_WIDTH }} className="flex flex-col items-center">
       <div className="mx-auto h-4 w-px bg-gray-300 dark:bg-gray-600" />
-      <p className="text-xs text-gray-400">Click + to add the first step.</p>
+      <p className="text-xs text-gray-500 dark:text-gray-400">Click + to add the first step.</p>
     </div>
   );
 }

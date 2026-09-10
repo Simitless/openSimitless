@@ -80,7 +80,7 @@ export function NodeHeaderRow({
       >
         <span>{icon}</span>
         <span className="font-medium">{title}</span>
-        <span className="truncate text-gray-400">{summary}</span>
+        <span className="truncate text-gray-500 dark:text-gray-400">{summary}</span>
       </button>
       <span className="ml-auto flex items-center gap-1 text-gray-300">
         <button
@@ -99,7 +99,12 @@ export function NodeHeaderRow({
         >
           ↓
         </button>
-        <button type="button" className="px-1 hover:text-red-500" title="Remove" onClick={onRemove}>
+        <button
+          type="button"
+          className="px-1 hover:text-red-600 dark:text-red-400"
+          title="Remove"
+          onClick={onRemove}
+        >
           ✕
         </button>
         <span className="px-1">{expanded ? "▾" : "▸"}</span>

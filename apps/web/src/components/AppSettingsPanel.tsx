@@ -162,7 +162,9 @@ function ConfigHistorySection({
       </p>
       {open && (
         <div className="mt-2">
-          {versions.isPending && <p className="text-xs text-gray-400">Loading…</p>}
+          {versions.isPending && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">Loading…</p>
+          )}
           {versions.isError && <p className="text-xs text-red-600">{versions.error.message}</p>}
           <ul className="divide-y text-sm">
             {(versions.data ?? []).map((version, index) => (
@@ -173,7 +175,10 @@ function ConfigHistorySection({
                     {new Date(version.changedAt).toLocaleString()}
                   </span>
                   <br />
-                  <span className="font-mono text-[0.6875rem] text-gray-400" title={version.digest}>
+                  <span
+                    className="font-mono text-[0.6875rem] text-gray-500 dark:text-gray-400"
+                    title={version.digest}
+                  >
                     {version.digest.slice(0, 12)}…
                   </span>
                 </span>
@@ -195,7 +200,7 @@ function ConfigHistorySection({
             ))}
           </ul>
           {versions.data?.length === 0 && (
-            <p className="text-xs text-gray-400">No changes recorded yet.</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">No changes recorded yet.</p>
           )}
           {restore.isError && <p className="mt-1 text-xs text-red-600">{restore.error.message}</p>}
         </div>
@@ -251,7 +256,7 @@ function CertificationSection({
             )}
           </p>
           <p
-            className="break-all font-mono text-xs text-gray-400"
+            className="break-all font-mono text-xs text-gray-500 dark:text-gray-400"
             title="configuration fingerprint"
           >
             {state.lock.digest}
@@ -342,7 +347,7 @@ function GuestCaptureControls({
 
   return (
     <div className="ml-6 flex flex-col gap-2 border-l pl-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+      <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
         Ask visitors to introduce themselves
       </p>
       <div className="flex flex-wrap gap-4">
@@ -387,13 +392,15 @@ function GuestCaptureControls({
               <span className="font-medium">{lead.name || "—"}</span>
               <span className="text-gray-500">{lead.email || "—"}</span>
               <span className="text-gray-500">{lead.phone || "—"}</span>
-              <span className="ml-auto text-gray-400">
+              <span className="ml-auto text-gray-500 dark:text-gray-400">
                 {new Date(lead.createdAt).toLocaleString()}
               </span>
             </li>
           ))}
           {leads.data?.length === 0 && (
-            <li className="px-2 py-1.5 text-gray-400">No visitors captured yet.</li>
+            <li className="px-2 py-1.5 text-gray-500 dark:text-gray-400">
+              No visitors captured yet.
+            </li>
           )}
         </ul>
       )}
@@ -537,7 +544,7 @@ function MarketplaceSection({
               View listing
             </a>
           </p>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
             Republishing refreshes the listing from the app's current schema (tables, fields, views,
             dashboards, automations — no records).
           </p>
@@ -726,14 +733,16 @@ function LabelsSection({
             <button
               type="button"
               title="Remove label"
-              className="text-gray-400 hover:text-red-600"
+              className="text-gray-500 dark:text-gray-400 hover:text-red-600"
               onClick={() => save.mutate(labels.filter((other) => other !== label))}
             >
               ✕
             </button>
           </span>
         ))}
-        {labels.length === 0 && <span className="text-xs text-gray-400">No labels yet.</span>}
+        {labels.length === 0 && (
+          <span className="text-xs text-gray-500 dark:text-gray-400">No labels yet.</span>
+        )}
       </div>
       <div className="flex gap-2">
         <input
@@ -963,7 +972,7 @@ function DataLicenceSection({
               .join(", ")}
           </p>
         )}
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-gray-500 dark:text-gray-400">
           Shown on records and public pages. A data type can override this in its schema.
         </p>
         {save.isError && <p className="text-red-600">{save.error.message}</p>}
@@ -1082,7 +1091,7 @@ function PortalUsersList({ workspaceId, appId }: { workspaceId: string; appId: s
   if (!portalUsers.data || portalUsers.data.length === 0) return null;
   return (
     <div className="mt-3">
-      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">
+      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
         Portal users ({portalUsers.data.length})
       </p>
       <ul className="divide-y rounded-lg border text-xs">
@@ -1093,7 +1102,7 @@ function PortalUsersList({ workspaceId, appId }: { workspaceId: string; appId: s
           >
             <span>
               {portalUser.name || portalUser.email}
-              <span className="ml-2 text-gray-400">{portalUser.email}</span>
+              <span className="ml-2 text-gray-500 dark:text-gray-400">{portalUser.email}</span>
               {!portalUser.emailVerified && (
                 <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">
                   unverified
@@ -1138,7 +1147,7 @@ function PortalUsersList({ workspaceId, appId }: { workspaceId: string; appId: s
               </select>
               <button
                 type="button"
-                className="text-red-500 hover:underline"
+                className="text-red-600 dark:text-red-400 hover:underline"
                 onClick={() => {
                   if (window.confirm(`Revoke portal access for ${portalUser.email}?`))
                     revoke.mutate(portalUser.userId);
@@ -1212,7 +1221,7 @@ function CustomCssSection({
       >
         Save CSS
       </button>
-      <span className="ml-2 text-xs text-gray-400">
+      <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
         applied to this app's pages, including the public one
       </span>
       {save.isError && <p className="text-red-600">{save.error.message}</p>}
@@ -1262,7 +1271,7 @@ function CustomDomainsSection({
   return (
     <div className="rounded-lg border p-3">
       <p className="mb-1 font-medium">Custom domains</p>
-      <p className="mb-2 text-xs text-gray-400">
+      <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
         Serve this app from your own hostname. Add a domain, prove you control it (a DNS TXT record
         or a well-known HTTP file), then point it at this platform. TLS is handled by your reverse
         proxy — see the operations guide.
@@ -1304,7 +1313,7 @@ function CustomDomainsSection({
                 </button>
               )}
               <button
-                className="text-xs text-red-500 hover:underline"
+                className="text-xs text-red-600 dark:text-red-400 hover:underline"
                 type="button"
                 onClick={() => remove.mutate(entry.id)}
               >
@@ -1445,7 +1454,7 @@ export default function AppSettingsPanel({
             </div>
             {/* Editable slug (legacy urlid): old slugs keep resolving via past_slugs. */}
             <label className="flex flex-wrap items-center gap-2 text-gray-500">
-              <span className="text-gray-400">/</span>
+              <span className="text-gray-500 dark:text-gray-400">/</span>
               <input
                 className="rounded-lg border px-3 py-1.5 lowercase"
                 value={slug ?? application.slug}
@@ -1454,7 +1463,7 @@ export default function AppSettingsPanel({
                   setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
                 }
               />
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-500 dark:text-gray-400">
                 URL name — lowercase, letters, numbers, dashes
               </span>
             </label>
@@ -1485,7 +1494,7 @@ export default function AppSettingsPanel({
             >
               Export app definition (.json) ↓
             </a>
-            <span className="ml-2 text-gray-400">
+            <span className="ml-2 text-gray-500 dark:text-gray-400">
               schema, views, dashboards and workflows — no records
             </span>
           </p>

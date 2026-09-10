@@ -72,12 +72,14 @@ function makeMediaView(kind: "audio" | "video"): (props: ViewProps) => React.Rea
                   <video controls preload="metadata" className="h-24 rounded" src={url} />
                 )
               ) : (
-                <span className="text-sm text-gray-400">no {kind}</span>
+                <span className="text-sm text-gray-500 dark:text-gray-400">no {kind}</span>
               )}
             </li>
           );
         })}
-        {entries.length === 0 && <li className="px-3 py-3 text-gray-400">No entries.</li>}
+        {entries.length === 0 && (
+          <li className="px-3 py-3 text-gray-500 dark:text-gray-400">No entries.</li>
+        )}
       </ul>
     );
   };

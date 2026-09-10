@@ -215,11 +215,12 @@ export function DistributionStats({ values, total }: { values: unknown[]; total:
     }
   }
   const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  if (rows.length === 0) return <span className="text-xs text-gray-400">no values</span>;
+  if (rows.length === 0)
+    return <span className="text-xs text-gray-500 dark:text-gray-400">no values</span>;
   const peak = rows[0]![1];
   return (
     <div className="space-y-0.5 text-xs">
-      <p className="text-gray-400">
+      <p className="text-gray-500 dark:text-gray-400">
         {values.length}/{total} filled
       </p>
       {rows.map(([label, count]) => (

@@ -37,7 +37,9 @@ export default function CreateLinkPage() {
   if (meta.isError) return <PublicNotice>{t("createLink.gone")}</PublicNotice>;
   if (!meta.data)
     return (
-      <p className="mx-auto mt-24 max-w-md text-center text-gray-400">{t("createLink.loading")}</p>
+      <p className="mx-auto mt-24 max-w-md text-center text-gray-500 dark:text-gray-400">
+        {t("createLink.loading")}
+      </p>
     );
 
   return (

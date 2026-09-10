@@ -259,10 +259,10 @@ function ConnectorsSection({
 
   return (
     <div className="mt-4 border-t pt-3">
-      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
         {t("schema.dataConnectors")}
       </h4>
-      <p className="mb-2 text-xs text-gray-400">{t("schema.connectorsHint")}</p>
+      <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">{t("schema.connectorsHint")}</p>
       <ul className="mb-2 flex flex-col gap-1 text-sm">
         {(list.data ?? []).map((connector) => (
           <li
@@ -293,7 +293,7 @@ function ConnectorsSection({
               onChanged={invalidate}
             />
             {connector.lastSyncAt && (
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-500 dark:text-gray-400">
                 synced {new Date(connector.lastSyncAt).toLocaleString()}
               </span>
             )}
@@ -306,7 +306,7 @@ function ConnectorsSection({
               {t("schema.syncNow")}
             </button>
             <button
-              className="text-xs text-red-500 hover:underline"
+              className="text-xs text-red-600 dark:text-red-400 hover:underline"
               type="button"
               onClick={() => remove.mutate(connector.id)}
             >
@@ -325,6 +325,7 @@ function ConnectorsSection({
       >
         <select
           className="rounded-lg border px-2 py-1.5"
+          aria-label={t("schema.connectorKindLabel")}
           value={kind}
           onChange={(event) => {
             setKind(event.target.value);
@@ -489,10 +490,10 @@ function InboundHookSection({
 
   return (
     <div className="mt-4 border-t pt-3">
-      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
         {t("schema.inboundWebhook")}
       </h4>
-      <p className="mb-2 text-xs text-gray-400">{t("schema.webhookHint")}</p>
+      <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">{t("schema.webhookHint")}</p>
       {url && (
         <p className="mb-2 flex flex-wrap items-center gap-2 text-sm text-gray-500">
           <code className="max-w-72 truncate rounded bg-gray-100 px-2 py-0.5 text-xs">{url}</code>
@@ -518,7 +519,7 @@ function InboundHookSection({
             <code>{key}</code> → {fieldName(fieldId)}
             <button
               type="button"
-              className="text-gray-400 hover:text-red-500"
+              className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
               title={`stop mapping "${key}"`}
               onClick={() =>
                 setDraftMap(Object.fromEntries(Object.entries(map).filter(([k]) => k !== key)))
@@ -529,7 +530,7 @@ function InboundHookSection({
           </span>
         ))}
         {Object.keys(map).length === 0 && (
-          <span className="text-xs text-gray-400">No mapped keys yet.</span>
+          <span className="text-xs text-gray-500 dark:text-gray-400">No mapped keys yet.</span>
         )}
       </div>
       <form
@@ -547,9 +548,10 @@ function InboundHookSection({
           value={newKey}
           onChange={(event) => setNewKey(event.target.value)}
         />
-        <span className="text-gray-400">→</span>
+        <span className="text-gray-500 dark:text-gray-400">→</span>
         <select
           className="rounded-lg border px-2 py-1 text-xs"
+          aria-label={t("schema.mapToFieldLabel")}
           data-testid="inbound-hook-map-field"
           value={newFieldId}
           onChange={(event) => setNewFieldId(event.target.value)}
@@ -1075,7 +1077,7 @@ function PortalAccessEditor({
               )}
               <button
                 type="button"
-                className="text-xs text-red-500 hover:underline"
+                className="text-xs text-red-600 dark:text-red-400 hover:underline"
                 onClick={() => patch({ filters: filters.filter((_, i) => i !== index) })}
               >
                 {t("schema.remove")}
@@ -1099,7 +1101,7 @@ function PortalAccessEditor({
               {t("schema.addRule")}
             </button>
           </div>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
             {t("schema.portalRulesA")} <code>{"{{me.email}}"}</code>, <code>{"{{me.name}}"}</code>,{" "}
             <code>{"{{me.id}}"}</code>. {t("schema.portalRulesB")}{" "}
             <em>{t("schema.portalRulesEquals")}</em> <code>{"{{me.email}}"}</code>{" "}
@@ -1550,11 +1552,12 @@ export default function SchemaPanel({
           if ((renameValue ?? table.name).trim()) renameType.mutate();
         }}
       >
-        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           {t("schema.dataType")}
         </span>
         <input
           className="rounded-lg border px-3 py-1.5 text-sm font-medium"
+          aria-label={t("schema.tableNameLabel")}
           value={renameValue ?? table.name}
           onChange={(event) => setRenameValue(event.target.value)}
         />
@@ -1564,7 +1567,9 @@ export default function SchemaPanel({
         {renameType.isSuccess && <span className="text-xs text-green-700">Saved.</span>}
       </form>
 
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Fields</h3>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        Fields
+      </h3>
       <ul className="mb-3 flex flex-wrap gap-2">
         {fields.map((field) => (
           <li key={field.id}>
@@ -1577,8 +1582,10 @@ export default function SchemaPanel({
               onClick={() => startEditField(field)}
             >
               {field.name}
-              <span className="ml-1 text-gray-400">({field.kind})</span>
-              {field.config.required === true && <span className="ml-1 text-red-500">*</span>}
+              <span className="ml-1 text-gray-600 dark:text-gray-400">({field.kind})</span>
+              {field.config.required === true && (
+                <span className="ml-1 text-red-600 dark:text-red-400">*</span>
+              )}
               {field.config.unique === true && (
                 <span className="ml-1 text-blue-500" title={t("schema.uniqueValues")}>
                   ⭑
@@ -1586,7 +1593,7 @@ export default function SchemaPanel({
               )}
               {typeof field.config.pattern === "string" && field.config.pattern !== "" && (
                 <span
-                  className="ml-1 text-gray-400"
+                  className="ml-1 text-gray-600 dark:text-gray-400"
                   title={`pattern: ${String(field.config.pattern)}`}
                 >
                   ⁓
@@ -1606,7 +1613,9 @@ export default function SchemaPanel({
             </button>
           </li>
         ))}
-        {fields.length === 0 && <li className="text-sm text-gray-400">No fields yet.</li>}
+        {fields.length === 0 && (
+          <li className="text-sm text-gray-500 dark:text-gray-400">No fields yet.</li>
+        )}
       </ul>
 
       {editingFieldId &&
@@ -1620,7 +1629,7 @@ export default function SchemaPanel({
             >
               <p className="mb-2 text-sm font-medium text-gray-600">
                 Edit field <span className="font-semibold">{field.name}</span>{" "}
-                <span className="text-gray-400">({field.kind})</span>
+                <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>
               </p>
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <input
@@ -1860,7 +1869,7 @@ export default function SchemaPanel({
                   {t("schema.cancel")}
                 </button>
                 <button
-                  className="text-red-500 hover:underline"
+                  className="text-red-600 dark:text-red-400 hover:underline"
                   type="button"
                   onClick={() => {
                     if (
@@ -1931,6 +1940,7 @@ export default function SchemaPanel({
         />
         <select
           className="rounded-lg border px-2 py-1.5"
+          aria-label={t("schema.fieldKindLabel")}
           value={kind}
           onChange={(event) => {
             setKind(event.target.value);
@@ -2042,7 +2052,7 @@ export default function SchemaPanel({
       {addField.isError && <p className="mt-2 text-sm text-red-600">{addField.error.message}</p>}
 
       <div className="mt-4 border-t pt-3">
-        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           {t("schema.subTypes")}
         </h4>
         <ul className="mb-2 flex flex-wrap gap-2">
@@ -2055,7 +2065,7 @@ export default function SchemaPanel({
             </li>
           ))}
           {subTables.length === 0 && (
-            <li className="text-sm text-gray-400">{t("schema.noSubTypes")}</li>
+            <li className="text-sm text-gray-500 dark:text-gray-400">{t("schema.noSubTypes")}</li>
           )}
         </ul>
         <form
@@ -2078,7 +2088,7 @@ export default function SchemaPanel({
       </div>
 
       <div className="mt-4 border-t pt-3">
-        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           Type permissions &amp; display
         </h4>
         <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500">
@@ -2166,7 +2176,7 @@ export default function SchemaPanel({
           </label>
         </div>
         <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
-          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
+          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             {t("schema.hideDisplayOnly")}
           </span>
           {(
@@ -2195,7 +2205,7 @@ export default function SchemaPanel({
           ))}
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-4 text-sm text-gray-500">
-          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
+          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             {t("schema.recordOpening")}
           </span>
           <label className="flex items-center gap-1">
@@ -2244,7 +2254,7 @@ export default function SchemaPanel({
           </label>
         </div>
         <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
-          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
+          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             {t("schema.hideOnRecordView")}
           </span>
           {(
@@ -2330,13 +2340,13 @@ export default function SchemaPanel({
             onChange={(portalAccess) => patchTypeConfig.mutate({ portalAccess })}
           />
         )}
-        <p className="mt-1 text-xs text-gray-400">
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
           Overrides app-level access for this table's records; the colour tints its title.
           Own-records limits apply to members and viewers; admins always see everything.
         </p>
         {periodFields.length > 0 && (
           <div className="mt-3 text-sm text-gray-500" data-testid="period-lock">
-            <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
               {t("schema.closedPeriod")}
               <HelpTip label={t("schema.helpClosedPeriods")}>
                 {t("schema.proseClosedPeriods")}
@@ -2406,7 +2416,7 @@ export default function SchemaPanel({
         )}
         {table.parentId !== null && (
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-gray-500">
-            <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
+            <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
               {t("schema.recordsPerParent")}
             </span>
             {(
@@ -2439,7 +2449,9 @@ export default function SchemaPanel({
                 />
               </label>
             ))}
-            <span className="text-xs text-gray-400">{t("schema.childCountHint")}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {t("schema.childCountHint")}
+            </span>
           </div>
         )}
         <div className="mt-3">
@@ -2480,7 +2492,9 @@ export default function SchemaPanel({
                 );
               })}
           </div>
-          <p className="mt-1 text-xs text-gray-400">{t("schema.recordLabelHint")}</p>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {t("schema.recordLabelHint")}
+          </p>
         </div>
         {/* B15 `displc`: the label's sibling — which field gives each record its
             colour. Only colour fields can, so the picker offers only those and
@@ -2514,7 +2528,9 @@ export default function SchemaPanel({
             </select>
           </label>
           {colorSources.length === 0 && (
-            <p className="mt-1 text-xs text-gray-400">{t("schema.noColourSources")}</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {t("schema.noColourSources")}
+            </p>
           )}
         </div>
         <CreateLinkControl
@@ -2526,7 +2542,7 @@ export default function SchemaPanel({
       </div>
 
       <div className="mt-4 border-t pt-3">
-        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           {t("schema.dataLicence")}
         </h4>
         <label

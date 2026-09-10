@@ -82,7 +82,9 @@ export default function TemplateGallery({
       </div>
 
       {create.isError && <p className="mb-2 text-sm text-red-600">{create.error.message}</p>}
-      {templates.isLoading && <p className="text-sm text-gray-400">Loading templates…</p>}
+      {templates.isLoading && (
+        <p className="text-sm text-gray-500 dark:text-gray-400">Loading templates…</p>
+      )}
 
       <div className="grid max-h-96 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
         {filtered.map((template: TemplateSummary) => (
@@ -117,7 +119,7 @@ export default function TemplateGallery({
             <span className="mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">
               {template.description}
             </span>
-            <span className="mt-1 text-[0.6875rem] text-gray-400">
+            <span className="mt-1 text-[0.6875rem] text-gray-500 dark:text-gray-400">
               {template.tables} table{template.tables > 1 ? "s" : ""} · {template.fields} fields
             </span>
           </button>

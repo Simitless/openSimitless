@@ -50,7 +50,9 @@ function PortalPages({ workspaceId, appId }: { workspaceId: string; appId: strin
         >
           {t("portal.allPages")}
         </button>
-        {page.isLoading && <p className="text-gray-400">{t("portal.loading")}</p>}
+        {page.isLoading && (
+          <p className="text-gray-500 dark:text-gray-400">{t("portal.loading")}</p>
+        )}
         {page.data && (
           <>
             <h2 className="mb-4 font-bold text-xl">{page.data.title}</h2>
@@ -63,7 +65,7 @@ function PortalPages({ workspaceId, appId }: { workspaceId: string; appId: strin
 
   return (
     <section className="mb-8" data-testid="portal-pages">
-      <h2 className="mb-2 font-semibold text-gray-400 text-xs uppercase tracking-wide">
+      <h2 className="mb-2 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
         {t("portal.pages")}
       </h2>
       <ul className="flex flex-col gap-0.5">
@@ -187,7 +189,7 @@ function PortalAuth({
         {canSignUp && (
           <button
             type="button"
-            className={mode === "signup" ? "text-blue-600" : "text-gray-400"}
+            className={mode === "signup" ? "text-blue-600" : "text-gray-500 dark:text-gray-400"}
             onClick={() => setMode("signup")}
           >
             {t("portal.createAccount")}
@@ -195,7 +197,7 @@ function PortalAuth({
         )}
         <button
           type="button"
-          className={mode === "login" ? "text-blue-600" : "text-gray-400"}
+          className={mode === "login" ? "text-blue-600" : "text-gray-500 dark:text-gray-400"}
           onClick={() => setMode("login")}
         >
           {t("portal.logIn")}
@@ -290,7 +292,7 @@ function SocialButtons({
   const label: Record<string, string> = { google: "Google", github: "GitHub" };
   return (
     <div className="mt-4 border-t pt-4" data-testid="portal-social">
-      <p className="mb-2 text-center text-gray-400 text-xs">or continue with</p>
+      <p className="mb-2 text-center text-gray-500 dark:text-gray-400 text-xs">or continue with</p>
       <div className="flex justify-center gap-2">
         {providers.map((provider) => (
           <button
@@ -390,7 +392,7 @@ function PortalTable({
                 }
               />
             ) : (
-              <span className="text-gray-400">{field.kind}</span>
+              <span className="text-gray-500 dark:text-gray-400">{field.kind}</span>
             )}
           </div>
         </label>
@@ -519,7 +521,10 @@ function PortalTable({
             )}
             {(entries.data ?? []).length === 0 && (
               <tr>
-                <td className="px-3 py-4 text-gray-400" colSpan={table.fields.length + 1}>
+                <td
+                  className="px-3 py-4 text-gray-500 dark:text-gray-400"
+                  colSpan={table.fields.length + 1}
+                >
                   {table.access === "own" ? t("portal.emptyOwn") : t("portal.emptyAll")}
                 </td>
               </tr>
@@ -550,7 +555,7 @@ function PortalOrgPeople({ workspaceId, appId }: { workspaceId: string; appId: s
   if (!org.data) return null;
   return (
     <section className="mb-6 rounded-lg border p-3 text-sm" data-testid="portal-org">
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
         {t("portal.orgPeople", { org: org.data.org.name })}
       </h2>
       <ul className="divide-y">
@@ -558,7 +563,7 @@ function PortalOrgPeople({ workspaceId, appId }: { workspaceId: string; appId: s
           <li key={member.userId} className="flex items-center justify-between gap-2 py-1">
             <span>
               {member.name || member.email}
-              <span className="ml-2 text-gray-400">{member.email}</span>
+              <span className="ml-2 text-gray-500 dark:text-gray-400">{member.email}</span>
             </span>
             {member.role === "admin" && (
               <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">
@@ -615,7 +620,7 @@ export default function PortalPage() {
   }, [session.data, me.isError, claimAttempted, workspaceId, appId, queryClient]);
 
   if (session.isPending || meta.isLoading)
-    return <p className="p-8 text-gray-400">{t("portal.loading")}</p>;
+    return <p className="p-8 text-gray-500 dark:text-gray-400">{t("portal.loading")}</p>;
 
   // Not signed in, or signed in but without portal access → show the auth card.
   if (!session.data || me.isError) {
@@ -638,7 +643,8 @@ export default function PortalPage() {
       </div>
     );
   }
-  if (!me.data) return <p className="p-8 text-gray-400">{t("portal.loading")}</p>;
+  if (!me.data)
+    return <p className="p-8 text-gray-500 dark:text-gray-400">{t("portal.loading")}</p>;
 
   const brand = me.data.appConfig?.brandColor ?? null;
   return (
@@ -672,7 +678,10 @@ export default function PortalPage() {
           entries fetch — invalidating the queries is all a click needs. */}
       {me.data.contentLangs.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-1 text-sm">
-          <span className="mr-1 text-gray-400" title={t("openApp.contentLanguage")}>
+          <span
+            className="mr-1 text-gray-500 dark:text-gray-400"
+            title={t("openApp.contentLanguage")}
+          >
             🌐
           </span>
           <button
@@ -702,7 +711,7 @@ export default function PortalPage() {
           <p className="mt-1">{t("portal.verifyBody")}</p>
         </div>
       ) : me.data.tables.length === 0 ? (
-        <p className="text-gray-400">{t("portal.noTables")}</p>
+        <p className="text-gray-500 dark:text-gray-400">{t("portal.noTables")}</p>
       ) : (
         me.data.tables.map((table) => (
           <PortalTable key={table.id} workspaceId={workspaceId} appId={appId} table={table} />
@@ -713,7 +722,7 @@ export default function PortalPage() {
         relationship. Last on the page and quiet about it: it is a
         settings-shaped thing, not a call to action. */}
       <section className="mt-8 border-t pt-4 text-sm text-gray-500">
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           {t("portal.yourData")}
         </h2>
         <div className="flex flex-wrap items-center gap-4">

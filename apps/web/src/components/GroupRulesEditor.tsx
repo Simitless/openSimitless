@@ -99,7 +99,7 @@ export default function GroupRulesEditor({
 
   return (
     <div className="mt-3" data-testid="group-rules">
-      <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+      <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
         Group rules (sums across one parent's records)
         <HelpTip label="Help about group rules">
           A rule about all of a parent record's “{childName}” rows together — debits equal credits,
@@ -110,7 +110,7 @@ export default function GroupRulesEditor({
         </HelpTip>
       </span>
       {summable.length === 0 && (
-        <p className="mt-1 text-sm text-gray-400">
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           Add a numeric field first — a group rule compares sums.
         </p>
       )}
@@ -122,7 +122,7 @@ export default function GroupRulesEditor({
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <button
                   type="button"
-                  className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                  className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
                   title={open ? "Collapse" : "Expand"}
                   onClick={() => setOpenId(open ? null : rule.id)}
                 >
@@ -134,10 +134,10 @@ export default function GroupRulesEditor({
                   value={rule.name ?? ""}
                   onChange={(event) => patch(rule.id, { name: event.target.value })}
                 />
-                <span className="text-xs text-gray-400">{summarise(rule)}</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400">{summarise(rule)}</span>
                 <button
                   type="button"
-                  className="text-gray-400 hover:text-red-500"
+                  className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
                   title="Remove this rule"
                   onClick={() => save(draft.filter((other) => other.id !== rule.id))}
                 >
@@ -241,7 +241,7 @@ export default function GroupRulesEditor({
                     )}
                   </div>
                   <div>
-                    <p className="mb-1 text-xs uppercase tracking-wide text-gray-400">
+                    <p className="mb-1 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                       Only while the parent record matches (leave empty to always enforce)
                     </p>
                     <FilterGroupBuilder

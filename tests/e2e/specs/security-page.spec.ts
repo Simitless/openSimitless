@@ -28,6 +28,10 @@ test("a visitor can reach the security page from the landing page", async ({ pag
   // regression worth failing on.
   await expect(page.getByRole("heading", { name: /What we do not claim/i })).toBeVisible();
   await expect(page.getByText(/No SOC 2 report/i)).toBeVisible();
+  // B75 — the accessibility line is a *limit*, and the limit is the point:
+  // "passes every rule a machine can check" is worth saying only next to
+  // "which is about a third of what matters".
+  await expect(page.getByText(/not an audited conformance claim/i)).toBeVisible();
 });
 
 test("crawlers and link previews can see it", async ({ request }) => {

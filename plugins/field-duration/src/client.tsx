@@ -51,7 +51,8 @@ export default defineClientPlugin({
       // Legacy duration stats: total, average, min/max.
       Stats: ({ values, total }) => {
         const durations = values.filter((value): value is number => typeof value === "number");
-        if (durations.length === 0) return <span className="text-xs text-gray-400">no values</span>;
+        if (durations.length === 0)
+          return <span className="text-xs text-gray-500 dark:text-gray-400">no values</span>;
         const sum = durations.reduce((a, b) => a + b, 0);
         return (
           <div className="text-xs">

@@ -115,7 +115,7 @@ export default function PagePage() {
         ← {t("page.back")}
       </Link>
       {!entry ? (
-        <p className="text-gray-400">…</p>
+        <p className="text-gray-500 dark:text-gray-400">…</p>
       ) : (
         <>
           <h1 className="mb-4 text-2xl font-bold">{title}</h1>
@@ -133,7 +133,7 @@ export default function PagePage() {
           </EmbedHostProvider>
 
           <div className="mt-6 border-t pt-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
               {t("page.subpages")}
             </p>
             <ul className="mb-2 flex flex-col gap-0.5">
@@ -244,7 +244,9 @@ function PublishControl({
 
   return (
     <div className="mt-6 border-t pt-4" data-testid="page-publish">
-      <p className="mb-2 font-semibold text-gray-400 text-xs uppercase tracking-wide">Publish</p>
+      <p className="mb-2 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
+        Publish
+      </p>
       {!token ? (
         <>
           <button
@@ -255,7 +257,7 @@ function PublishControl({
           >
             Publish to a public link
           </button>
-          <p className="mt-1 text-gray-400 text-xs">
+          <p className="mt-1 text-gray-500 dark:text-gray-400 text-xs">
             Anyone with the link can read this page. Embedded views appear only if you have
             published them in their own right.
           </p>
@@ -372,7 +374,7 @@ function LandingControl({
         />
         <span>
           Use as this app's landing page
-          <span className="block text-gray-400 text-xs">
+          <span className="block text-gray-500 dark:text-gray-400 text-xs">
             Shown to anyone visiting{" "}
             <a className="underline" href={landingUrl} target="_blank" rel="noreferrer">
               {landingUrl}
@@ -456,7 +458,7 @@ function PortalControl({
         />
         <span>
           Show in this app's portal
-          <span className="block text-gray-400 text-xs">
+          <span className="block text-gray-500 dark:text-gray-400 text-xs">
             Readable by the end-users who have signed in to the portal — prose only, no records. An
             embedded view draws live data only if that view is published in its own right.
           </span>

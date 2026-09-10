@@ -60,7 +60,11 @@ function KanbanView({ entries, fields, config, renderCell, onEdit, onPatch }: Vi
   const [overColumn, setOverColumn] = useState<string | null>(null);
   const groupField = fields.find((field) => field.id === config.groupByFieldId);
   if (!groupField) {
-    return <p className="text-sm text-gray-400">Pick a “group by” field to use the kanban view.</p>;
+    return (
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Pick a “group by” field to use the kanban view.
+      </p>
+    );
   }
 
   const options = Array.isArray(groupField.config.options)
@@ -122,7 +126,9 @@ function KanbanView({ entries, fields, config, renderCell, onEdit, onPatch }: Vi
           >
             <h4 className="mb-2 px-1 text-sm font-semibold text-gray-600">
               {column.label}
-              <span className="ml-1 text-gray-400">({columnEntries.length})</span>
+              <span className="ml-1 text-gray-500 dark:text-gray-400">
+                ({columnEntries.length})
+              </span>
             </h4>
             <div className="space-y-2">
               {columnEntries.map((entry) => (
@@ -171,7 +177,9 @@ function KanbanListView({ entries, fields, config, renderCell, onEdit }: ViewPro
   const groupField = fields.find((field) => field.id === config.groupByFieldId);
   if (!groupField) {
     return (
-      <p className="text-sm text-gray-400">Pick a “group by” field to use the grouped list.</p>
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Pick a “group by” field to use the grouped list.
+      </p>
     );
   }
   const options = Array.isArray(groupField.config.options)
@@ -192,7 +200,7 @@ function KanbanListView({ entries, fields, config, renderCell, onEdit }: ViewPro
         if (groupEntries.length === 0) return null;
         return (
           <section key={group.key || "__none"}>
-            <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
               {group.label} ({groupEntries.length})
             </h4>
             <ul className="divide-y rounded-lg border">

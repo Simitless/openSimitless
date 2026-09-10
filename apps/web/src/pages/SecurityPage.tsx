@@ -102,7 +102,7 @@ export default function SecurityPage() {
   return (
     <main className="mx-auto max-w-3xl p-8 font-sans">
       <p className="mb-6 text-sm">
-        <Link className="text-gray-400 hover:text-blue-600" to="/welcome">
+        <Link className="text-gray-500 dark:text-gray-400 hover:text-blue-600" to="/welcome">
           ← Simitless
         </Link>
       </p>
@@ -144,6 +144,12 @@ export default function SecurityPage() {
         <li>
           <strong>Single sign-on is per deployment, not per workspace.</strong> Right for a company
           running its own instance; not yet the shape a multi-tenant host needs.
+        </li>
+        <li>
+          <strong>Accessibility: an automated floor, not an audited conformance claim.</strong>{" "}
+          Every screen we test passes WCAG 2 AA on every rule axe can check, and the build fails if
+          that stops being true. Automated rules catch roughly a third of what matters — nothing
+          here has been through an audit, or in front of somebody who uses a screen reader daily.
         </li>
       </ul>
 

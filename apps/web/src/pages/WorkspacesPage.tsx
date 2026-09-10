@@ -52,7 +52,7 @@ export default function WorkspacesPage() {
                 />
                 {workspace.name}
               </span>
-              <span className="text-sm text-gray-400">{workspace.role}</span>
+              <span className="text-sm text-gray-500 dark:text-gray-400">{workspace.role}</span>
             </Link>
           </li>
         ))}

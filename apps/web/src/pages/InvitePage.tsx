@@ -63,7 +63,9 @@ export default function InvitePage() {
   return (
     <div className="mx-auto mt-24 max-w-sm font-sans">
       <div className="rounded-xl border p-8 text-center" data-testid="invite-card">
-        {info.isLoading && <p className="text-gray-400">{t("invite.loading")}</p>}
+        {info.isLoading && (
+          <p className="text-gray-500 dark:text-gray-400">{t("invite.loading")}</p>
+        )}
         {info.isError && (
           <p className="text-gray-600" data-testid="invite-problem">
             {reasons[failure] ?? t("invite.unknown")}

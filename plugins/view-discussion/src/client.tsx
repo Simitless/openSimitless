@@ -176,7 +176,11 @@ function DiscussionView({ entries, fields, config, renderCell, onEdit, context }
   const bodyField =
     fields.find((field) => field.id === config.bodyFieldId) ?? textFields(fields)[0];
   if (!bodyField) {
-    return <p className="text-sm text-gray-400">Add a text field to use the discussion view.</p>;
+    return (
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Add a text field to use the discussion view.
+      </p>
+    );
   }
   const replyField = fields.find((field) => field.id === config.replyFieldId);
   // The body field could itself be a file field on an oddly-configured type;
@@ -210,7 +214,7 @@ function DiscussionView({ entries, fields, config, renderCell, onEdit, context }
         {memberLabel(entry.createdBy).slice(0, 2).toUpperCase()}
       </span>
       <div className="min-w-0 flex-1 rounded-lg border bg-gray-50/50 px-3 py-2">
-        <p className="mb-1 text-xs text-gray-400">
+        <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">
           <span className="font-semibold text-gray-600">{memberLabel(entry.createdBy)}</span> ·{" "}
           {relativeTime(entry.createdAt)} ·{" "}
           <button
@@ -245,7 +249,9 @@ function DiscussionView({ entries, fields, config, renderCell, onEdit, context }
   return (
     <ul className="space-y-3">
       {roots.map((entry) => renderThread(entry, 0))}
-      {ordered.length === 0 && <li className="text-gray-400">No messages yet.</li>}
+      {ordered.length === 0 && (
+        <li className="text-gray-500 dark:text-gray-400">No messages yet.</li>
+      )}
     </ul>
   );
 }

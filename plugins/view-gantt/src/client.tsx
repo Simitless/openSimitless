@@ -65,7 +65,9 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const endField = fields.find((field) => field.id === config.endFieldId);
   if (!startField || !endField) {
     return (
-      <p className="text-sm text-gray-400">Pick start and end date fields to use the gantt view.</p>
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Pick start and end date fields to use the gantt view.
+      </p>
     );
   }
   const titleField = fields.find((field) => field.id !== startField.id && field.id !== endField.id);
@@ -83,7 +85,7 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
     .sort((a, b) => a.start - b.start);
 
   if (spans.length === 0)
-    return <p className="text-gray-400">No entries with a valid date range.</p>;
+    return <p className="text-gray-500 dark:text-gray-400">No entries with a valid date range.</p>;
 
   const windowStart = Math.min(...spans.map((span) => span.start)) - DAY;
   const windowEnd = Math.max(...spans.map((span) => span.end)) + DAY;
@@ -92,7 +94,7 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
 
   return (
     <div className="rounded-lg border p-3">
-      <div className="mb-2 flex justify-between text-xs text-gray-400">
+      <div className="mb-2 flex justify-between text-xs text-gray-500 dark:text-gray-400">
         <span>{label(windowStart)}</span>
         <span>{label(windowEnd)}</span>
       </div>

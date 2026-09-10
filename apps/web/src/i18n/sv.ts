@@ -806,4 +806,21 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Inte skickat än — du verkar vara offline. Det skickas när anslutningen är tillbaka; låt den här fliken vara öppen.",
+
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Markera den här posten",
+  "data.selectAllRows": "Markera alla poster på den här sidan",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Tabellnamn",
+  "schema.fieldKindLabel": "Fälttyp",
+  "schema.connectorKindLabel": "Kopplingstyp",
+  "schema.mapToFieldLabel": "Fältet som den här nyckeln motsvarar",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Arbetsytans namn",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Roll för den här medlemmen",
+  "members.roleForInviteLabel": "Roll för personen du bjuder in",
 };

@@ -176,7 +176,9 @@ function makeListView(
             }
           />
         ))}
-        {rows.length === 0 && <li className="px-3 py-3 text-gray-400">No entries.</li>}
+        {rows.length === 0 && (
+          <li className="px-3 py-3 text-gray-500 dark:text-gray-400">No entries.</li>
+        )}
       </ul>
     );
   };
@@ -217,7 +219,7 @@ function ChecklistView({ entries, fields, config, renderCell, onEdit }: ViewProp
             <span className={done ? "text-green-600" : "text-gray-300"}>{done ? "☑" : "☐"}</span>
             <button
               type="button"
-              className={`text-left font-medium hover:underline ${done ? "text-gray-400 line-through" : ""}`}
+              className={`text-left font-medium hover:underline ${done ? "text-gray-500 dark:text-gray-400 line-through" : ""}`}
               onClick={() => onEdit(entry.id)}
             >
               {shown[0] ? renderCell(shown[0], entry.data[shown[0].id]) : entry.id.slice(0, 8)}
@@ -225,7 +227,9 @@ function ChecklistView({ entries, fields, config, renderCell, onEdit }: ViewProp
           </li>
         );
       })}
-      {entries.length === 0 && <li className="px-3 py-3 text-gray-400">No entries.</li>}
+      {entries.length === 0 && (
+        <li className="px-3 py-3 text-gray-500 dark:text-gray-400">No entries.</li>
+      )}
     </ul>
   );
 }
@@ -240,7 +244,9 @@ const views: ViewPlugin[] = [
     kind: "indexlist",
     name: "Indexed list",
     View: makeListView("indexlist", (index) => (
-      <span className="w-6 text-right text-sm tabular-nums text-gray-400">{index + 1}.</span>
+      <span className="w-6 text-right text-sm tabular-nums text-gray-500 dark:text-gray-400">
+        {index + 1}.
+      </span>
     )),
   },
   {
@@ -249,7 +255,9 @@ const views: ViewPlugin[] = [
     requires: [{ kinds: ["order"] }],
     name: "Ordered list",
     View: makeListView("orderlist", (index) => (
-      <span className="w-6 text-right text-sm tabular-nums text-gray-400">{index + 1}</span>
+      <span className="w-6 text-right text-sm tabular-nums text-gray-500 dark:text-gray-400">
+        {index + 1}
+      </span>
     )),
   },
   {

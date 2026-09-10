@@ -188,7 +188,7 @@ export default function CommentsPanel({
         {comment.resolvedAt && <span className="text-green-700">resolved</span>}
       </div>
       <p className="whitespace-pre-wrap text-sm">{renderBody(comment.body)}</p>
-      <div className="mb-2 flex gap-3 text-xs text-gray-400">
+      <div className="mb-2 flex gap-3 text-xs text-gray-500 dark:text-gray-400">
         {!isReply && (
           <button type="button" className="hover:underline" onClick={() => setReplyTo(comment.id)}>
             Reply
@@ -206,7 +206,7 @@ export default function CommentsPanel({
         {(mine(comment) || isAdmin) && (
           <button
             type="button"
-            className="hover:text-red-500 hover:underline"
+            className="hover:text-red-600 dark:text-red-400 hover:underline"
             onClick={() => remove.mutate(comment.id)}
           >
             Delete
@@ -229,12 +229,12 @@ export default function CommentsPanel({
 
   return (
     <section className="mt-6 border-t pt-4" data-testid="comments">
-      <h3 className="mb-2 font-semibold text-gray-400 text-xs uppercase tracking-wide">
+      <h3 className="mb-2 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
         Comments{all.length > 0 ? ` (${all.length})` : ""}
       </h3>
-      {thread.isLoading && <p className="text-gray-400 text-sm">Loading…</p>}
+      {thread.isLoading && <p className="text-gray-500 dark:text-gray-400 text-sm">Loading…</p>}
       {!thread.isLoading && roots.length === 0 && (
-        <p className="text-gray-400 text-sm">
+        <p className="text-gray-500 dark:text-gray-400 text-sm">
           Nothing yet. Type <code>@</code> to mention somebody.
         </p>
       )}

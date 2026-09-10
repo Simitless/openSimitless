@@ -43,7 +43,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-6">{children}</main>
-      <footer className="mx-auto max-w-5xl px-6 py-10 text-center text-sm text-gray-400">
+      <footer className="mx-auto max-w-5xl px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
         <Link to="/welcome">
           <Wordmark size={20} />
         </Link>{" "}

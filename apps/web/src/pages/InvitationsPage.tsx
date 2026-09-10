@@ -52,7 +52,7 @@ export default function InvitationsPage() {
         Workspaces you have been invited to join, sent to any address you have confirmed.
       </p>
 
-      {invitations.isLoading && <p className="text-gray-400">Loading…</p>}
+      {invitations.isLoading && <p className="text-gray-500 dark:text-gray-400">Loading…</p>}
       {invitations.isError && <p className="text-red-600">{invitations.error.message}</p>}
 
       {invitations.isSuccess && rows.length === 0 && (
@@ -76,7 +76,7 @@ export default function InvitationsPage() {
                   <> · invited by {invitation.invitedByName || invitation.invitedByEmail}</>
                 ) : null}
               </p>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 to {invitation.email} · expires{" "}
                 {formatDate(new Date(invitation.expiresAt), dateFormat)}
               </p>

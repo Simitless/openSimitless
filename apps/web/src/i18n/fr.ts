@@ -835,4 +835,21 @@ export const fr: Record<TranslationKey, string> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Pas encore envoyé : vous semblez hors ligne. L'envoi se fera au retour de la connexion ; gardez cet onglet ouvert.",
+
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Sélectionner cet enregistrement",
+  "data.selectAllRows": "Sélectionner tous les enregistrements de cette page",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Nom de la table",
+  "schema.fieldKindLabel": "Type de champ",
+  "schema.connectorKindLabel": "Type de connecteur",
+  "schema.mapToFieldLabel": "Champ auquel cette clé correspond",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Nom de l'espace de travail",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Rôle de ce membre",
+  "members.roleForInviteLabel": "Rôle de la personne que vous invitez",
 };

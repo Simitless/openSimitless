@@ -97,7 +97,7 @@ export default function TemplateDemoPage() {
   if (preview.isLoading) {
     return (
       <PublicShell>
-        <p className="py-16 text-center text-gray-400">Loading…</p>
+        <p className="py-16 text-center text-gray-500 dark:text-gray-400">Loading…</p>
       </PublicShell>
     );
   }
@@ -193,7 +193,7 @@ export default function TemplateDemoPage() {
             {cta}
           </button>
           {!launcher.signedIn && (
-            <p className="mt-2 max-w-48 text-xs text-gray-400">
+            <p className="mt-2 max-w-48 text-xs text-gray-500 dark:text-gray-400">
               No account needed — claim it later and keep everything.
             </p>
           )}
@@ -205,7 +205,7 @@ export default function TemplateDemoPage() {
 
       {template.tables.length > 0 && table && (
         <section className="pb-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-400">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             What’s inside
           </h2>
           <div className="mb-3 flex flex-wrap gap-2">
@@ -221,7 +221,9 @@ export default function TemplateDemoPage() {
                 onClick={() => setActiveTable(index)}
               >
                 🗂 {candidate.name}
-                <span className="ml-1.5 text-xs text-gray-400">{candidate.fields.length}</span>
+                <span className="ml-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {candidate.fields.length}
+                </span>
               </button>
             ))}
           </div>
@@ -240,13 +242,15 @@ export default function TemplateDemoPage() {
                     </th>
                   ))}
                   {table.fields.length === 0 && (
-                    <th className="px-3 py-2 font-medium text-gray-400">No fields</th>
+                    <th className="px-3 py-2 font-medium text-gray-500 dark:text-gray-400">
+                      No fields
+                    </th>
                   )}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {[0, 1, 2].map((row) => (
-                  <tr key={row} className="text-gray-400">
+                  <tr key={row} className="text-gray-500 dark:text-gray-400">
                     {table.fields.map((field) => (
                       <td key={field.name} className="whitespace-nowrap px-3 py-2">
                         {sampleFor(field.kind)}
@@ -258,7 +262,7 @@ export default function TemplateDemoPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-gray-400">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
             Columns are the template’s real fields; the rows are placeholders — templates ship the
             structure, you bring the data.
           </p>
@@ -270,7 +274,9 @@ export default function TemplateDemoPage() {
                 <span key={sub.name}>
                   {index > 0 && ", "}
                   <span className="font-medium">{sub.name}</span>{" "}
-                  <span className="text-gray-400">({sub.fieldCount} fields)</span>
+                  <span className="text-gray-500 dark:text-gray-400">
+                    ({sub.fieldCount} fields)
+                  </span>
                 </span>
               ))}
               .
