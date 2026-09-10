@@ -132,6 +132,43 @@ describe("the self-host bootstrap", () => {
     expect(Object.keys(written).filter((key) => key === "POSTGRES_PASSWORD")).toHaveLength(1);
   });
 
+  /**
+   * B74 — the notice a self-hoster reads at the one moment they are certainly
+   * paying attention.
+   *
+   * Two assertions, and the second is the one that keeps it true: a notice
+   * that names a setting which no longer exists is worse than no notice, and
+   * a rename somewhere in `config.ts` is exactly how that happens quietly.
+   */
+  it("says what leaves the machine, naming settings that actually exist", () => {
+    const { run } = sandbox();
+    const output = run("--domain", "apps.example.com", "--admin", "ops@example.com");
+
+    // The two that are on by default are the point of the notice; the claim
+    // that nothing reports back to us is the one a reader will most want to
+    // be able to check.
+    expect(output).toMatch(/MAP_TILE_URL/);
+    expect(output).toMatch(/GEOCODER_URL/);
+    expect(output).toMatch(/no usage telemetry, no analytics and no licence check/i);
+
+    // Checked against `.env.example` rather than `config.ts`, because that is
+    // the file that covers ALL of them — `POSTGRES_PASSWORD` belongs to the
+    // compose stack rather than to the server's schema — and `config.test.ts`
+    // already guarantees it is complete.
+    const documented = readFileSync(join(repo, ".env.example"), "utf8");
+    const notice = output.slice(output.indexOf("what leaves this machine"));
+    const named = [...notice.matchAll(/\b([A-Z][A-Z0-9_]{4,})(?!\.md)\b/g)].map(
+      (match) => match[1]!,
+    );
+    const unknown = [...new Set(named)].filter(
+      (key) =>
+        // Prose, and a family named with a wildcard rather than one key.
+        !["YOUR", "OPERATIONS"].includes(key) &&
+        !new RegExp(`\\b${key.replace("*", "")}[A-Z0-9_]*=`, "m").test(documented),
+    );
+    expect(unknown, "settings named in the notice but not in .env.example").toEqual([]);
+  });
+
   it("moves the domain when asked, because that is not a secret", () => {
     const { run, settings } = sandbox();
     run();

@@ -68,3 +68,28 @@ test("a geo cell's thumbnail is one tile from that server, not an OSM embed", as
   // row, was a whole third-party document that no setting could redirect.
   await expect(page.locator("iframe[src*='openstreetmap.org']")).toHaveCount(0);
 });
+
+/**
+ * B74 — the geocoder, which is the heavier sibling of the tile server: a tile
+ * says roughly where somebody looked, this sends the address they typed.
+ *
+ * The suite runs with `GEOCODER_URL` unset to empty (see
+ * `playwright.config.ts`), which is the setting a deployment uses when it
+ * wants nothing to leave — so this proves the *off* case, and means no spec
+ * here can send a made-up address to OpenStreetMap's public Nominatim.
+ */
+test("address search says it is switched off rather than pretending to fail", async () => {
+  const { api } = await freshApp();
+  const answer = await api.get("/api/geocode?q=10%20Rue%20de%20Rivoli");
+
+  // 501, not 502: nothing is broken. This deployment has chosen not to send
+  // the addresses its members type to anybody, and reporting a decision as a
+  // fault would send an operator hunting for an outage that does not exist.
+  expect(answer.status()).toBe(501);
+  expect(await answer.text()).toContain("GEOCODER_URL");
+
+  // The guard below it still comes first: a two-character query is a bad
+  // request whatever the geocoder situation is.
+  const tooShort = await api.get("/api/geocode?q=ab");
+  expect(tooShort.status()).toBe(400);
+});

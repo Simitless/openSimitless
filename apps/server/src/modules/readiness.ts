@@ -47,9 +47,22 @@ export interface ReadinessFacts {
   publicRatePerMinute: number;
   /** B73 — the tile server maps draw from. */
   mapTileUrl: string;
+  /** B74 — the geocoder addresses are sent to, empty when there is none. */
+  geocoderUrl: string;
 }
 
 const set = (value: string): boolean => value.trim().length > 0;
+
+/** A configured URL's host, for reading back to an operator. */
+const hostOf = (value: string): string => {
+  try {
+    return new URL(value.replace(/\{[a-z]+\}/g, "x")).host;
+  } catch {
+    // A malformed URL is worth showing verbatim: what an operator needs to
+    // see is the thing they actually typed.
+    return value;
+  }
+};
 
 export function readinessChecks(facts: ReadinessFacts): ReadinessCheck[] {
   return [
@@ -135,6 +148,21 @@ export function readinessChecks(facts: ReadinessFacts): ReadinessCheck[] {
       detail: facts.mapTileUrl.includes("openstreetmap.org")
         ? "Tiles come from OpenStreetMap's public servers, so opening a map tells them roughly where a member is looking and from which address. Fine for many deployments and the only host in this position; MAP_TILE_URL points it at your own."
         : `Tiles come from ${facts.mapTileUrl.replace(/\{[zxys]\}/g, "…")}, which is not a third party this platform chose for you.`,
+      docs: "OPERATIONS.md",
+    },
+    {
+      id: "geocoder",
+      title: "Typed addresses go somewhere you chose",
+      // Heavier than the tile server above it: a tile says roughly where
+      // somebody looked, this sends the address they typed, in full. Empty is
+      // a real answer and reads as ready — nothing leaves is a decision made,
+      // not a decision missing.
+      state: facts.geocoderUrl.includes("nominatim.openstreetmap.org") ? "decide" : "ready",
+      detail: facts.geocoderUrl.includes("nominatim.openstreetmap.org")
+        ? "Address search goes to OpenStreetMap's public Nominatim, so every address a member types is sent there. GEOCODER_URL points it at your own Nominatim, or empty turns address search off entirely."
+        : set(facts.geocoderUrl)
+          ? `Address search goes to ${hostOf(facts.geocoderUrl)}, which is not a service this platform chose for you.`
+          : "Address search is turned off, so no address a member types leaves this deployment.",
       docs: "OPERATIONS.md",
     },
     {

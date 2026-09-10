@@ -210,6 +210,10 @@ export default defineConfig({
         // here can quietly fetch a real tile if that plumbing ever breaks.
         MAP_TILE_URL: "https://tiles.simitless.invalid/{z}/{x}/{y}.png",
         MAP_TILE_ATTRIBUTION: "Test tiles",
+        // B74 — empty is the setting for "send no addresses anywhere", and
+        // running the whole suite that way proves the off path AND means no
+        // spec can put a made-up address into OSM's public Nominatim.
+        GEOCODER_URL: "",
       },
     },
     {

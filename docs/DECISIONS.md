@@ -2203,6 +2203,72 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B74 — What leaves this machine, said at the door ✅ shipped (2026-09-10)
+
+_The question was whether the setup script should warn a self-hoster about
+telemetry. Answering it honestly meant first checking what actually leaves,
+which turned up something nobody had named._
+
+**The find: `nominatim.openstreetmap.org`, hard-coded.** B72 audited what the
+*browser* fetches and B73 made the survivor a setting, but that audit
+deliberately excludes server-side calls — a connector reaching Airtable is
+something an admin configured. A sweep of every outbound host in the server
+found one call that was neither configured nor configurable: address search,
+written straight into the route.
+
+It carries more than the tile server it sits beside. A tile request says
+roughly where somebody looked; **a geocode request sends the address they
+typed, in full, in the query string.** It is now `GEOCODER_URL`, and **empty
+means off** — the route answers `501` naming the key, rather than pretending to
+be broken, and there is deliberately no fallback to the public service. A
+deployment that asked for nothing to leave has to actually get nothing leaving;
+falling back would send the address to the service the operator just switched
+off. `/admin` reports the default as a decision nobody has made, and *off* as
+ready, because nothing-leaves is an answer rather than a gap.
+
+The response shape stays Nominatim's, so "point it anywhere" means anywhere
+Nominatim-compatible. That is said plainly in the docs rather than implying a
+generality this does not have — and it is the same conclusion OSM's own usage
+policy reaches from the other direction, since any real volume is expected to
+run its own.
+
+**The notice, and where it goes.** `scripts/self-host.sh` now prints what
+leaves the machine, at the end of the run that just brought the stack up. That
+placement is the point: it is the one moment somebody is certainly reading, and
+the person who just chose to run this on their own hardware is exactly the
+person who would want to know. "It was in the documentation" is not how they
+should find out.
+
+It names the two that are on by default first, with the setting that changes
+each, then the ones that are off until configured and then go where the
+operator chose. And it says the thing a reader most wants to be able to check:
+**there is no usage telemetry, no analytics and no licence check, and there is
+no switch for that because there is nothing to switch off.** `SCHEMA_TELEMETRY`
+is named explicitly so it cannot be mistaken for one — it is off by default
+and, when on, writes into the deployment's own database for its own `/admin`
+screens.
+
+**A notice that names a setting which no longer exists is worse than none**,
+because it reads as though somebody checked. So the test runs the script and
+requires every `SETTING_NAME` in the printed notice to appear in
+`.env.example` — chosen over `config.ts` because it is the file that covers
+*all* of them (`POSTGRES_PASSWORD` belongs to the compose stack, not the
+server's schema) and `config.test.ts` already guarantees it is complete. It
+immediately caught `GEOCODER_URL`, which this same change had added to the
+schema and not to `.env.example`.
+
+**Turborepo, deliberately not silenced.** The build tool reports anonymous
+usage to Vercel, which is a contributor's machine rather than a deployment, so
+it belongs in the README with the command to turn it off — not forced through
+every script in `package.json`, which would put a decision about somebody
+else's machine into a file they did not choose to run. Turborepo has no
+`turbo.json` setting for it, so there is no third option.
+
+**The suite now runs with address search off** (`GEOCODER_URL: ""` in
+`playwright.config.ts`), which proves the *off* path and means no spec can put
+a made-up address into OSM's public Nominatim — the same trick B73 used with a
+reserved `.invalid` tile host.
+
 ## B73 — The one host left, made a setting ✅ shipped (2026-09-06)
 
 _B72 counted every third party a member's browser reaches on its own and got

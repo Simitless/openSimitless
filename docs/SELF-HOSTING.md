@@ -56,6 +56,7 @@ and restart the server container. Then `/admin` opens.
 | `ADMIN_EMAILS` | `/admin`, and where security notices go. |
 | `MAX_ENTRIES_PER_WORKSPACE`, `MAX_STORAGE_MB_PER_WORKSPACE` | Unset means unbounded. Fine for a team, not for anything with sign-up open. |
 | `S3_*` | Only if you would rather not keep uploads on the box's disk. Local disk is a supported answer, not a fallback. |
+| `GEOCODER_URL` | The other thing that leaves by default, and the heavier of the two: address search sends what a member typed to OpenStreetMap's Nominatim. Point it at your own, or set it empty to turn address search off entirely. |
 | `MAP_TILE_URL` | The one thing a member's browser fetches from outside this deployment, and only on a screen with a map. Left alone, tiles come from OpenStreetMap's public servers, which learn roughly where somebody is looking and from which address. If you self-host *because* of that kind of question, point this at your own tile server. `/admin` reports it as an open decision until you do. |
 
 Everything else has a working default, and `.env.example` documents every key —

@@ -34,6 +34,7 @@ export function readinessNow(): ReadinessCheck[] {
     workspaceRatePerHour: env.RATE_LIMIT_WORKSPACES_PER_HOUR,
     publicRatePerMinute: env.RATE_LIMIT_PUBLIC_PER_MINUTE,
     mapTileUrl: env.MAP_TILE_URL,
+    geocoderUrl: env.GEOCODER_URL,
   };
   return readinessChecks(facts);
 }

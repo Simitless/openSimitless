@@ -131,8 +131,48 @@ DOMAIN=$(grep -E '^DOMAIN=' "$ENV_FILE" | head -1 | cut -d= -f2-)
 # other half — a world-readable file on a shared host.
 chmod 600 "$ENV_FILE" 2>/dev/null || true
 
+# What leaves this machine, and how to stop each one.
+#
+# B74. Printed here rather than buried in docs/OPERATIONS.md because this is
+# the one moment somebody is certainly reading: the person who just chose to
+# run this on their own hardware is exactly the person who would want to know,
+# and "it was in the documentation" is not how they should find out.
+#
+# The list is short on purpose, and everything on it is off, local, or theirs
+# already — except the two that are on by default, which are named first.
+outgoing_notice() {
+  cat <<'NOTICE'
+
+self-host: what leaves this machine
+  Two things reach the public internet unless you say otherwise:
+    - Map tiles, from OpenStreetMap, when somebody opens a screen with a map.
+      That host learns roughly where they looked, and from which address.
+        MAP_TILE_URL=https://your-tile-server/{z}/{x}/{y}.png
+    - Address search, to OpenStreetMap's Nominatim, sending the address a
+      member typed, in full.
+        GEOCODER_URL=https://your-nominatim/search?format=json&q={q}
+        GEOCODER_URL=            # empty turns address search off entirely
+
+  Everything else is off until you configure it, and then it goes where you
+  chose: email (SMTP_URL), AI (AI_PROVIDER and a key), object storage (S3_*),
+  IP geolocation (GEOIP_PROVIDER — "maxmind" reads a local file and makes no
+  network call at all), traces (OTEL_EXPORTER_OTLP_ENDPOINT), the plugin
+  catalogue (PLUGIN_CATALOGUE_URL), and any connector a workspace sets up.
+
+  There is no usage telemetry, no analytics and no licence check. Nothing in
+  this platform reports back to us, and there is no switch for that because
+  there is nothing to switch off. SCHEMA_TELEMETRY is off by default and, when
+  on, records into YOUR database for YOUR /admin screens — it is not a channel
+  to anywhere.
+
+  /admin reports each of these back to you, and says which are still a
+  decision nobody has made. Full detail: docs/OPERATIONS.md.
+NOTICE
+}
+
 if [ "$START" = no ]; then
   echo "self-host: --no-start given, not starting anything."
+  outgoing_notice
   exit 0
 fi
 
@@ -152,6 +192,7 @@ while [ "$i" -lt 90 ]; do
   if curl -fsS -k "$url/api/health" >/dev/null 2>&1; then
     echo "self-host: up — open $url"
     echo "self-host: the first account you create is an ordinary account; put its address in ADMIN_EMAILS and restart to make it a platform admin."
+    outgoing_notice
     exit 0
   fi
   i=$((i + 1))
