@@ -90,10 +90,6 @@ export async function putCapture(userId: string, capture: Capture): Promise<void
   await withStore(userId, "readwrite", (store) => store.put(capture));
 }
 
-export async function deleteCapture(userId: string, id: string): Promise<void> {
-  await withStore(userId, "readwrite", (store) => store.delete(id));
-}
-
 /**
  * Write the whole list back.
  *

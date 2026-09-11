@@ -835,4 +835,16 @@ export const fr: Record<TranslationKey, string> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Pas encore envoyé : vous semblez hors ligne. L'envoi se fera au retour de la connexion ; gardez cet onglet ouvert.",
+
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Conservé sur cet appareil",
+  "capture.notRecordsYet":
+    "Saisi sans connexion. Ce ne sont pas des enregistrements tant que le serveur ne les a pas acceptés.",
+  "capture.waiting": "{count} en attente d'envoi.",
+  "capture.refused": "{count} n'ont pas été acceptés",
+  "capture.retry": "Réessayer",
+  "capture.discard": "Supprimer",
+  "capture.taken": "Conservé sur cet appareil — l'envoi se fera au retour de la connexion.",
+  "capture.unavailable":
+    "Ce navigateur ne peut rien conserver hors ligne : l'enregistrement nécessite une connexion.",
 };

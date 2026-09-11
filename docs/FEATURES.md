@@ -402,6 +402,7 @@ live-verified):
 | Minor backlog (custom CSS, icons, storage quota, stats history, …) | M27 | ✅ #32 |
 | Map shapes (leaflet-draw equivalent, `geoshape` kind) | M28 | ✅ #33 |
 | Ops follow-ups (Playwright e2e, OTel, scheduler dedup) | M20b | ✅ #34 |
+| **Offline capture**: a new record made with no connection is held on the device (IndexedDB, per account), survives the tab closing, and is sent when the connection returns. A replay the server refuses is **held with the server's own reason**, to edit and retry or discard; a transport failure just waits. Creation only — a queued edit would undo the per-field merge two people editing one record depend on | B77 | ✅ Unit `capture/queue.test.ts` · e2e `offline-capture.spec.ts` |
 | 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
 | Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
 | Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |

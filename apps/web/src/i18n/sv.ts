@@ -806,4 +806,16 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Inte skickat än — du verkar vara offline. Det skickas när anslutningen är tillbaka; låt den här fliken vara öppen.",
+
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Sparat på den här enheten",
+  "capture.notRecordsYet":
+    "Registrerat utan anslutning. Det här blir poster först när servern tar emot dem.",
+  "capture.waiting": "{count} väntar på att skickas.",
+  "capture.refused": "{count} togs inte emot",
+  "capture.retry": "Försök igen",
+  "capture.discard": "Kasta",
+  "capture.taken": "Sparat på den här enheten – det skickas när du är uppkopplad igen.",
+  "capture.unavailable":
+    "Den här webbläsaren kan inte spara något offline, så det krävs en anslutning.",
 };

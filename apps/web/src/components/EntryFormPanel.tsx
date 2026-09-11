@@ -35,6 +35,7 @@ export default function EntryFormPanel({
   initial,
   pending,
   paused = false,
+  notice,
   error,
   onSave,
   onCancel,
@@ -51,6 +52,14 @@ export default function EntryFormPanel({
    * happen. See `EntriesTable`'s row editor for the longer note.
    */
   paused?: boolean;
+  /**
+   * B77 — a sentence the surface above wants shown beside the buttons, for the
+   * one case that is neither pending, paused nor failed: the record was taken
+   * and held on this device. A prop rather than another boolean, because the
+   * caller knows which of two sentences applies and this component would only
+   * be re-deriving it.
+   */
+  notice?: string | null;
   error: Error | null;
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
@@ -348,6 +357,11 @@ export default function EntryFormPanel({
           Cancel
         </button>
         {paused && <span className="text-amber-700 text-sm">{t("save.queued")}</span>}
+        {notice && (
+          <span className="text-amber-700 text-sm" data-testid="capture-notice">
+            {notice}
+          </span>
+        )}
         {!paused && error && fieldErrors.length === 0 && (
           <span className="text-red-600 text-sm">{saveError(error)}</span>
         )}

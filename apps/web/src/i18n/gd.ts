@@ -830,4 +830,17 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Cha deach a chur fhathast — tha coltas gu bheil thu far loidhne. Thèid a chur nuair a thilleas an ceangal; cùm an taba seo fosgailte.",
+
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Ga chumail air an uidheam seo",
+  "capture.notRecordsYet":
+    "Air an clàradh gun cheangal. Chan e clàran a th' annta gus an gabh am frithealaiche riutha.",
+  "capture.waiting": "{count} a' feitheamh ri bhith air an cur.",
+  "capture.refused": "Cha do ghabhadh ri {count}",
+  "capture.retry": "Feuch a-rithist",
+  "capture.discard": "Tilg air falbh",
+  "capture.taken":
+    "Ga chumail air an uidheam seo — thèid a chur nuair a bhios ceangal agad a-rithist.",
+  "capture.unavailable":
+    "Chan urrainn don bhrabhsair seo dad a chumail far loidhne, mar sin feumar ceangal gus sàbhaladh.",
 };

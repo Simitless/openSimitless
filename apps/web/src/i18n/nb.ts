@@ -807,4 +807,16 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Ikke sendt ennå — du ser ut til å være frakoblet. Det sendes når tilkoblingen er tilbake; la denne fanen stå åpen.",
+
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Oppbevart på denne enheten",
+  "capture.notRecordsYet":
+    "Registrert uten forbindelse. Dette blir ikke poster før serveren tar imot dem.",
+  "capture.waiting": "{count} venter på å bli sendt.",
+  "capture.refused": "{count} ble ikke tatt imot",
+  "capture.retry": "Prøv igjen",
+  "capture.discard": "Forkast",
+  "capture.taken": "Oppbevart på denne enheten – det sendes når du er tilkoblet igjen.",
+  "capture.unavailable":
+    "Denne nettleseren kan ikke oppbevare noe frakoblet, så lagring krever forbindelse.",
 };
