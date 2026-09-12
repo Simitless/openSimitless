@@ -270,14 +270,19 @@ Live #21 · Unit `configHistory.test.ts`, `certify.test.ts` · e2e
 `config-history.spec.ts`.
 
 ## 16. Polish (M19, M29) — i18n in **12 locales** (en, fr, de, es, pt, sco, gd,
-cy, hu, sv, nb, fi; ~585 typed keys covering every maker screen — the records
-table and its toolbar (B48 P1) and the schema editor including its HelpTip
-prose (B48 P2) — **and every screen a visitor sees**: the app portal, a shared
-view, a published page, the public create form, an open app with its
-auto-composed terms, and the invitation link (B52), which the browser's own
-language selects with no session anywhere — full-dictionary lock tests,
-auto-detect, switcher, account-locale sync — Unit `i18n.test.ts` · e2e
-`public-locale.spec.ts`), dark theme
+cy, hu, sv, nb, fi; ~587 typed keys). **Every screen a visitor sees** is
+translated: the app portal, a shared view, a published page, the public create
+form, an open app with its auto-composed terms, and the invitation link (B52),
+which the browser's own language selects with no session anywhere. On the
+*maker's* side the data surface is: the records table and its toolbar (B48 P1)
+and the schema editor including its HelpTip prose (B48 P2). **43 of 78
+substantial screens go through the dictionaries; the other 35 render English
+whatever the reader chose** — dashboards, the workflow and wizard editors,
+roles, backups, doc templates, notifications and `/admin` among them. That set
+is locked by `i18nCoverage.test.ts` so it cannot grow without somebody deciding
+it should, and B69 tracks closing it. Full-dictionary lock tests, auto-detect,
+switcher, account-locale sync — Unit `i18n.test.ts`, `i18nCoverage.test.ts` ·
+e2e `public-locale.spec.ts`), dark theme
 (light/dark/system), onboarding welcome + quick tour, a global nav drawer
 below `sm` (M43 item 7 — the phone header is one row; the notification bell
 stays outside it, since a badge nobody sees is not a badge),

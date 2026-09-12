@@ -2292,6 +2292,49 @@ gravatar.com and the plugin catalogue. Both are named in `ALLOWED` with that
 reason rather than quietly filtered, so a later reader can tell a decision from
 an accident.
 
+## B69 — How much of the app speaks the reader's language ✅ counted (2026-09-05)
+
+_A documentation-versus-code check that turned into a correction. FEATURES §16
+claimed "~585 typed keys covering **every maker screen**" and the roadmap row
+for B48 was titled "**all of them**". Both were true of the surfaces those
+milestones touched, and neither was true of the application._
+
+**43 of 78 substantial screens go through the dictionaries.** The other 35
+render English whatever the reader chose: dashboards, the workflow and wizard
+editors, roles, backups, doc templates, notifications, `/admin`, and the filter
+and rules builders. Somebody who switches to Français gets a translated records
+table and an English everything-else — which is a worse experience than an
+honestly monolingual product, because the switch implies a promise the app then
+breaks halfway down the page.
+
+`i18n.test.ts` could never have caught this. It proves the twelve dictionaries
+agree with each other, and is silent about the screens that never ask them
+anything — which is exactly where the gap was. A guard that passes because the
+thing it guards is absent is the failure mode this repository keeps meeting,
+and it is why the new check counts *screens* rather than keys.
+
+**The list is a lock, not a target.** Being on it is not automatically a bug:
+the three public pages POSITION.md asked for are marketing prose argued in one
+language on purpose, and a machine-flavoured Gaelic security claim would be
+worse than an English one — B52's rule was about the surfaces a visitor to
+*somebody's app* meets, not about ours. What the lock prevents is a new
+English-only screen arriving without anybody deciding that, and translating one
+fails the test until its line is deleted, which is the pleasant direction to be
+failed in.
+
+**The threshold is doing a reviewer's job.** Sixty lines, because a short
+wrapper with one heading is not what "an English screen" means and listing
+every one of them would bury the fifteen that matter. The boundary caught its
+own off-by-one immediately: the shell that produced the initial list counted
+newlines and the test counts lines, so `Dropdown.tsx` was missing and the first
+run said so.
+
+**Not translated here, and that is the point of writing it down.** Thirty-five
+screens across twelve locales is a large piece of work that LAUNCH.md's month
+explicitly says not to start before ten people have used the product. What this
+commit buys is that the number is now true, checked, and cannot drift back into
+"all of them" without a test failing.
+
 ## B68 — The save that did nothing ✅ shipped (2026-09-03)
 
 _Set out to replace an unhelpful error message and found there was no error
