@@ -835,4 +835,8 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "capture.taken": "Oppbevart på denne enheten – det sendes når du er tilkoblet igjen.",
   "capture.unavailable":
     "Denne nettleseren kan ikke oppbevare noe frakoblet, så lagring krever forbindelse.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Hvor du er",
+  "app.tablesNav": "Datatyper i denne applikasjonen",
 };

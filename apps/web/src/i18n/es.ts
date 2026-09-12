@@ -840,4 +840,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "capture.taken": "Guardado en este dispositivo: se enviará cuando vuelva a tener conexión.",
   "capture.unavailable":
     "Este navegador no puede guardar nada sin conexión, así que guardar requiere conexión.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Dónde se encuentra",
+  "app.tablesNav": "Tipos de datos de esta aplicación",
 };

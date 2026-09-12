@@ -80,7 +80,7 @@ export default function BuildWithAiPanel({
 
   return (
     <section className="mt-6 rounded-lg border p-4">
-      <h3 className="mb-2 font-semibold">✨ {t("ai.buildTitle")}</h3>
+      <h2 className="mb-2 font-semibold">✨ {t("ai.buildTitle")}</h2>
       {status.data && !status.data.configured ? (
         <p className="text-sm text-gray-500">
           {t("ai.notConfigured")}{" "}

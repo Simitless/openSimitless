@@ -838,4 +838,8 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "capture.discard": "Taflu",
   "capture.taken": "Yn cael ei gadw ar y ddyfais hon — caiff ei anfon pan fyddwch chi ar-lein eto.",
   "capture.unavailable": "Ni all y porwr hwn gadw dim all-lein, felly mae angen cysylltiad i gadw.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Lle rydych chi",
+  "app.tablesNav": "Mathau data yn y rhaglen hon",
 };

@@ -390,7 +390,7 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
       >
         ← {workspace.name}
       </Link>
-      <h2 className="mb-6 text-xl font-semibold">{t("wsSettings.title")}</h2>
+      <h1 className="mb-6 text-xl font-semibold">{t("wsSettings.title")}</h1>
 
       {isAdmin && <JoinRequestsPanel workspaceId={workspaceId} />}
 

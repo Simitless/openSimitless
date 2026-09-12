@@ -839,4 +839,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "capture.discard": "Elvetés",
   "capture.taken": "Ezen az eszközön tárolva — elküldjük, amint újra online lesz.",
   "capture.unavailable": "Ez a böngésző nem tud offline tárolni, ezért a mentéshez kapcsolat kell.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Hol jár",
+  "app.tablesNav": "Az alkalmazás adattípusai",
 };

@@ -834,4 +834,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "capture.taken": "Sparat på den här enheten – det skickas när du är uppkopplad igen.",
   "capture.unavailable":
     "Den här webbläsaren kan inte spara något offline, så det krävs en anslutning.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Var du är",
+  "app.tablesNav": "Datatyper i den här applikationen",
 };

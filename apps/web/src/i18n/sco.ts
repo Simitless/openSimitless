@@ -833,4 +833,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "capture.discard": "Cowp it",
   "capture.taken": "Hauden on this device — it'll be sent whan ye're back online.",
   "capture.unavailable": "This brouser canna haud onythin aff-line, sae savin needs a connection.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Whaur ye are",
+  "app.tablesNav": "Data types in this application",
 };

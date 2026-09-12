@@ -835,4 +835,8 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "capture.taken": "Guardado neste dispositivo — será enviado quando voltar a ter ligação.",
   "capture.unavailable":
     "Este navegador não consegue guardar nada offline, por isso guardar exige ligação.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Onde você está",
+  "app.tablesNav": "Tipos de dados desta aplicação",
 };

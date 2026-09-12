@@ -2203,6 +2203,86 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B76 — A heading and a landmark on every app screen ✅ shipped (2026-09-12)
+
+_B75 left six best-practice rules baselined and said four of them were one
+question needing a design change. They needed no design change, and the
+interesting part is what taking them out of the baseline found._
+
+**The screens already had their heading.** Every app screen opens on exactly
+one line naming it — the workspace list, the workspace and its apps, the
+application and table, workspace settings, the account — written `<h2>`, with
+nothing above it. There was no missing heading to invent and no layout to move.
+The reason it was written a level down is that the header's **Simitless**
+wordmark was doing an `<h1>`'s job without being one.
+
+Which makes the obvious fix the wrong one. Marking the wordmark up as the
+`<h1>` satisfies `page-has-heading-one` on every screen at once, in one line,
+and leaves a screen reader being told "Simitless" on all seven — the same
+answer everywhere, which is no answer. Promoting each screen's own title is the
+difference between passing the rule and the rule being worth passing. That then
+required shifting the section headings below each title up a level, so nothing
+skips one; the classes carry the styling, so not a pixel moved.
+
+**The landmark was one line in the router, and deliberately not in the
+component.** `AuthForm` is the whole page at the front door and one panel among
+others on an invitation or a claim — where the page already has a `<main>`.
+A component declaring its own would have been a second `<main>` there, which is
+the violation rather than the fix, so the signed-out branch of `RootShell` owns
+it.
+
+**The two `<nav>`s got names**, because a screen reader offering "navigation,
+navigation" has said nothing. They say what each is for rather than what it is
+called: *breadcrumb* is a developer's word.
+
+### Taking a rule out of the baseline is what found the gaps
+
+`region` was recorded as "the sign-in card's content sits outside any
+landmark". That was the whole of it only because two screens had never been
+scanned. **Neither overlay was a dialog.** The record popup carried a
+`biome-ignore` comment asserting "the dialog itself is a real dialog with a
+real close button" — a claim the markup had never made. Both overlays put
+everything inside them outside every landmark, and both are announced as more
+of the page underneath. `role="dialog"`, `aria-modal`, and a name from the
+title already on screen.
+
+**And opening the drawer to check found two WCAG A failures**, which matters
+more than the four best-practice rules this was about. The **application's own
+name box** had no accessible name, and neither did the marketplace category
+picker. B75 named the table's name box and the workspace's; the application's
+was missed for one reason — nothing scanned the drawer it lives in.
+
+So the headline B75 earned, *0 A/AA failures*, was true of the screens the list
+contained, which is a different claim from the one it reads as. The remedy is
+not a rule, it is screens: `a11y.spec.ts` now scans **fifteen** rather than
+twelve, and the three added are the two overlays and the workspace page — one
+of which had no `<h1>` either, so a rule the spec had baselined was open on a
+surface the spec could not have failed on.
+
+### A number moved that this work had no business touching, and had to
+
+Explaining the dialog role put `EditDrawer.tsx` over `i18nCoverage.test.ts`'s
+sixty-line bar, and it was reported as a new screen that had gone out in
+English. It has no prose of its own — its one heading comes from a prop — so
+putting it on the English-only list would have stated something false, and
+trimming the comment to get under the bar would have let a test set the
+comment density `CLAUDE.md` asks for.
+
+So the threshold now counts **code lines**. Six wrappers were over the bar only
+on the strength of their comments, and the published ratio moves with them:
+**42 of 74**, from 43 of 78. The measure means what it says now — B69's
+sentence was always "a 40-line wrapper with one heading is not what an English
+screen means" — but it is a shipped number changed by an unrelated commit, and
+worth knowing was changed rather than re-measured.
+
+### What stays baselined, and why it is still two
+
+`empty-table-header` and `label-title-only`, exactly as B75 left them. A `<th>`
+needs a visually-hidden-text idiom this codebase does not have, and naming the
+compact toolbar selects visibly means finding room in the densest rows of the
+product. Both are best practice rather than conformance, and neither is a
+layout question that this work answered.
+
 ## B77 — Offline capture, on the one decision the rest falls out of ✅ shipped (2026-09-11)
 
 _B67 named four questions that had to be answered before any code. Three of

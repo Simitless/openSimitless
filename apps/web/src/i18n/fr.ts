@@ -863,4 +863,8 @@ export const fr: Record<TranslationKey, string> = {
   "capture.taken": "Conservé sur cet appareil — l'envoi se fera au retour de la connexion.",
   "capture.unavailable":
     "Ce navigateur ne peut rien conserver hors ligne : l'enregistrement nécessite une connexion.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Où vous êtes",
+  "app.tablesNav": "Types de données de cette application",
 };

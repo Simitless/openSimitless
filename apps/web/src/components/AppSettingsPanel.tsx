@@ -595,6 +595,7 @@ function MarketplaceSection({
           />
           <select
             className="rounded-lg border px-3 py-1.5"
+            aria-label="Marketplace category"
             value={category}
             onChange={(event) => setCategory(event.target.value)}
           >
@@ -1441,6 +1442,11 @@ export default function AppSettingsPanel({
             <div className="flex flex-wrap items-center gap-2">
               <input
                 className="rounded-lg border px-3 py-1.5"
+                // B76 — only the Save button beside it says what this is, and
+                // a screen reader reaches an unnamed box. The table's name box
+                // and the workspace's were named in B75; this one lives in a
+                // drawer nothing scanned. English, like the rest of this panel.
+                aria-label="Application name"
                 value={name ?? application.name}
                 onChange={(event) => setName(event.target.value)}
               />
