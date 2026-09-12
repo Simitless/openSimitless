@@ -28,8 +28,8 @@ alike. It looks exactly like a catastrophic failure and is nothing of the kind.
 A red ✗ on a PR means only that, so do not go hunting for a code cause — check
 whether `main` is failing the same way first.
 
-That makes **a local full run the gate**. Two things about it will cost you an
-afternoon if you meet them without warning:
+That makes **a local full run the gate**. Four things about it will cost you
+an afternoon if you meet them without warning:
 
 1. **Reset the database before every full run, including a re-run of one you
    just did.** Each spec leaves a workspace schema behind and nothing collects
@@ -43,6 +43,18 @@ afternoon if you meet them without warning:
    so a running `pnpm dev` gets used instead of the one `playwright.config.ts`
    configures — and yours has none of the environment the suite needs. Every
    spec that signs up an account then fails at the door.
+3. **A wall clock compared against a number from earlier in the day is not a
+   measurement.** The sandbox's throughput moves on its own: the same suite,
+   same commit, ran 8.7 minutes one morning and 12.6 the same afternoon. That
+   is the *identical* tell as a bloated database above and has no remedy at
+   all, so before concluding that a change slowed the gate down, re-run the
+   base you are comparing against. Two runs were spent optimising a listener
+   that had never cost anything.
+4. **`pnpm install` after changing branch.** The session hook installs once, at
+   the branch it starts on; a branch that adds a dependency then has none, and
+   the suite dies at *import* with `Cannot find package` — after the fifteen
+   minutes it took to reach the spec that needs it. Reads as a broken spec and
+   is a missing `node_modules`.
 
 The `/ship` skill runs the whole gate in order. Use it rather than reassembling
 the sequence by hand.

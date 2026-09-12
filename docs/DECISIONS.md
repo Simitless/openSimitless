@@ -2203,48 +2203,148 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
-## B69 — How much of the app speaks the reader's language ✅ counted (2026-09-05)
+## B77 — Offline capture, on the one decision the rest falls out of ✅ shipped (2026-09-11)
 
-_A documentation-versus-code check that turned into a correction. FEATURES §16
-claimed "~585 typed keys covering **every maker screen**" and the roadmap row
-for B48 was titled "**all of them**". Both were true of the surfaces those
-milestones touched, and neither was true of the application._
+_B67 named four questions that had to be answered before any code. Three of
+them answer themselves once the first one is settled properly, and the fourth
+is the only one that needed a design._
 
-**43 of 78 substantial screens go through the dictionaries.** The other 35
-render English whatever the reader chose: dashboards, the workflow and wizard
-editors, roles, backups, doc templates, notifications, `/admin`, and the filter
-and rules builders. Somebody who switches to Français gets a translated records
-table and an English everything-else — which is a worse experience than an
-honestly monolingual product, because the switch implies a promise the app then
-breaks halfway down the page.
+**The decision: the phone validates nothing and promises nothing.** It cannot
+evaluate cross-field constraints, aggregate invariants, period locks, quotas,
+unique checks or sequences, and a copy of that pipeline in the client would be
+a second implementation to keep in step with the first, forever. The server
+stays the only authority on whether a record is acceptable.
 
-`i18n.test.ts` could never have caught this. It proves the twelve dictionaries
-agree with each other, and is silent about the screens that never ask them
-anything — which is exactly where the gap was. A guard that passes because the
-thing it guards is absent is the failure mode this repository keeps meeting,
-and it is why the new check counts *screens* rather than keys.
+So the word on screen is **captured**, never *saved*. A capture is a note this
+device is holding, not a row in a table — and that one sentence disposes of
+three of B67's four:
 
-**The list is a lock, not a target.** Being on it is not automatically a bug:
-the three public pages POSITION.md asked for are marketing prose argued in one
-language on purpose, and a machine-flavoured Gaelic security claim would be
-worse than an English one — B52's rule was about the surfaces a visitor to
-*somebody's app* meets, not about ours. What the lock prevents is a new
-English-only screen arriving without anybody deciding that, and translating one
-fails the test until its line is deleted, which is the pleasant direction to be
-failed in.
+- **Sequences allocate on sync.** A phone cannot reserve a number without
+  coordinating with every other phone, and reserving in advance puts gaps in a
+  sequence people read as complete. The number is not known at capture time,
+  which is honest, and nothing offline pretends to show one.
+- **A period lock that closes between capture and sync refuses the replay**,
+  and that is correct rather than unfortunate. The lock exists to say the month
+  is settled; special-casing a capture around it would make it a suggestion.
+- **Aggregate rules cannot be evaluated for one queued line at all**, being
+  checked over a whole group. They are checked on replay like everything else.
 
-**The threshold is doing a reviewer's job.** Sixty lines, because a short
-wrapper with one heading is not what "an English screen" means and listing
-every one of them would bury the fifteen that matter. The boundary caught its
-own off-by-one immediately: the shell that produced the initial list counted
-newlines and the test counts lines, so `Dropdown.tsx` was missing and the first
-run said so.
+**The fourth needed an actual answer: a refused replay is held**, with the
+server's own sentence attached, for a person to edit and retry or throw away.
+Discarding silently would lose exactly the work this exists to keep. The
+server's words are shown rather than ours, because a validation message names
+a field and a rule and our own sentence in front of it would hide the only
+thing that says what to change.
 
-**Not translated here, and that is the point of writing it down.** Thirty-five
-screens across twelve locales is a large piece of work that LAUNCH.md's month
-explicitly says not to start before ten people have used the product. What this
-commit buys is that the number is now true, checked, and cannot drift back into
-"all of them" without a test failing.
+### Refusal and failure are not the same thing
+
+The distinction the whole module turns on. A **4xx** is the server's answer
+about this record and will not change, so the capture holds. **No answer at
+all, a 5xx, or a 401** leaves it queued — 401 because "you are not signed in"
+is a state that changes without anybody editing anything, and presenting it as
+a refusal would hand somebody a list of things they cannot act on.
+
+Getting that backwards is bad in a different way each direction: hold on a
+transport failure and a lift journey becomes homework; retry a refusal and the
+queue never drains. A drain therefore **carries on past a refusal** (the next
+capture may be fine) and **stops at an outage** (forty more attempts are forty
+more failures a metered connection pays for).
+
+### Three things that had to be got right
+
+**One queue, in a provider.** Two `useCaptures` instances would each hold their
+own copy of the list and each write the *whole* list back to IndexedDB, so
+whichever rendered last would erase the other's captures. The records area
+shows the panel and the table takes the captures — two components, necessarily
+one queue.
+
+**`networkMode: "always"` on the create mutation.** B68's finding was that
+React Query *pauses* a mutation when the browser reports itself offline:
+`mutationFn` is never called. That default is right for a write that must reach
+the server and wrong for one that knows what to do without it — the first
+version of this branched inside `mutationFn` and the branch simply never ran.
+
+**Stored before the list is updated.** A crash between the two then loses the
+badge rather than the record. The other order loses the record.
+
+### What is deliberately not here
+
+**Creation only.** An edit sends the subset of fields this session touched,
+which is what lets two people edit one record at once (B44); a queued edit
+replayed later would carry a snapshot of values that have since moved on, and
+a whole-object write is exactly what that merge exists to prevent. An edit
+still needs a connection and says so through B68's held-write message —
+`offline-save.spec.ts` was rewritten around the edit for exactly that reason,
+because it had been asserting B68's message at a door that is now the capture
+queue's, and would have gone on passing for the wrong half.
+
+**No offline reload.** The service worker registers only in a production build,
+so the app shell is not available to the dev server the suite runs against.
+That is why `offline-capture.spec.ts` proves durability with a **fresh page**
+rather than a reload: the first page is closed, a second one opens with the
+replay blocked so it cannot drain before the assertion sees it, and the panel
+it shows came off disk. A reload would have proved the same thing in
+production and nothing at all here.
+
+### Two test bugs worth recording, because both looked like product bugs
+
+The list endpoint returns a bare array, and the assertion read `rows.entries` —
+which is `Array.prototype.entries`, a function. `toHaveLength(1)` on a function
+checks its arity, so it reported "length 0" and read exactly like a record that
+had failed to save. The second was `getByRole("textbox").first()`, which found
+a search box rather than the new row's field: the record landed with `{}` in
+it, which read like the capture losing its data. Neither was the feature.
+
+### What B67 left open, as it stood before this
+
+_Moved from ROADMAP.md when B77 shipped, unedited, because the four questions below are what the design above is an answer to and a reader deserves to see them as they were asked._
+
+_Raised 2026-09-03, when `/how-to-compare` had to concede it. Deliberately not
+started: LAUNCH.md's month says build nothing until ten people have used this,
+and nobody has yet asked for it. Written down now so the next person does not
+have to rediscover why it is harder here than it looks._
+
+**What exists.** Every screen is laid out for a 390px phone and
+`mobile-fit.spec.ts` fails the build if any page scrolls sideways. The PWA
+installs with an offline shell and a read cache. `useOnlineStatus` shows a
+banner. So *reading* on a phone with no signal already works.
+
+**What does not.** The service worker returns early on anything that is not a
+`GET`, so a write with no network simply fails. An inspector underground can
+look and cannot record — which is the whole of the field-work use case
+(inspections, stock counts, site visits).
+
+**Why the obvious implementation is a trap.** "Queue the POST and replay it" is
+a fortnight of work in most products. Here every write goes through a
+server-side pipeline that a phone cannot evaluate: cross-field constraints,
+aggregate invariants over a whole group, period locks, entry and storage
+quotas, unique checks, and sequence allocation. A queued write is therefore
+*accepted on the phone and possibly refused on sync* — and the person is then
+holding data the platform will not take, in the one situation where they cannot
+go back and look at the thing they were recording.
+
+Four decisions that need making before any code:
+
+1. **What a refused replay does.** Discard, or keep as a draft the maker has to
+   resolve? The second is the only humane answer and it needs a screen that
+   does not exist.
+2. **Sequences.** They allocate at write time. Two inspectors offline both
+   "get" number 41. Either the identifier is allocated on sync (and the number
+   on the paper form is wrong) or it is reserved in advance (and gaps appear).
+3. **Period locks.** A month can close between capture and sync, which turns a
+   valid capture into a refused one through nobody's fault.
+4. **Aggregate rules** are evaluated over a group, so a queued line cannot be
+   checked at all until its siblings are known.
+
+**The cheaper piece is done (B68, 2026-09-03), and it found something worse
+than the missing message.** An offline write did not fail with an unhelpful
+error — it did not fail at all. React Query's default `networkMode: "online"`
+*pauses* a mutation rather than attempting it, so there was no request, no
+error and nothing on screen: pressing Save did nothing observable. A held write
+now says so and is sent when the connection returns, which react-query does by
+itself once the state is surfaced. That is not offline capture — it lives in
+memory and a reload loses it, which is why the message says to keep the tab
+open — but it covers the tunnel-and-lift case that was silently losing work.
 
 ## B75 — Nobody had ever checked whether anyone could read it ✅ shipped (2026-09-10)
 
@@ -2316,6 +2416,416 @@ distinguish themselves, two empty `<th>`s, and eleven controls named by a
 question — the app screens open on a breadcrumb and a toolbar where a heading
 and a `<main>` should be — and that is a design change rather than an
 attribute, so it is B76 rather than something bolted on here.
+
+## B74 — What leaves this machine, said at the door ✅ shipped (2026-09-10)
+
+_The question was whether the setup script should warn a self-hoster about
+telemetry. Answering it honestly meant first checking what actually leaves,
+which turned up something nobody had named._
+
+**The find: `nominatim.openstreetmap.org`, hard-coded.** B72 audited what the
+*browser* fetches and B73 made the survivor a setting, but that audit
+deliberately excludes server-side calls — a connector reaching Airtable is
+something an admin configured. A sweep of every outbound host in the server
+found one call that was neither configured nor configurable: address search,
+written straight into the route.
+
+It carries more than the tile server it sits beside. A tile request says
+roughly where somebody looked; **a geocode request sends the address they
+typed, in full, in the query string.** It is now `GEOCODER_URL`, and **empty
+means off** — the route answers `501` naming the key, rather than pretending to
+be broken, and there is deliberately no fallback to the public service. A
+deployment that asked for nothing to leave has to actually get nothing leaving;
+falling back would send the address to the service the operator just switched
+off. `/admin` reports the default as a decision nobody has made, and *off* as
+ready, because nothing-leaves is an answer rather than a gap.
+
+The response shape stays Nominatim's, so "point it anywhere" means anywhere
+Nominatim-compatible. That is said plainly in the docs rather than implying a
+generality this does not have — and it is the same conclusion OSM's own usage
+policy reaches from the other direction, since any real volume is expected to
+run its own.
+
+**The notice, and where it goes.** `scripts/self-host.sh` now prints what
+leaves the machine, at the end of the run that just brought the stack up. That
+placement is the point: it is the one moment somebody is certainly reading, and
+the person who just chose to run this on their own hardware is exactly the
+person who would want to know. "It was in the documentation" is not how they
+should find out.
+
+It names the two that are on by default first, with the setting that changes
+each, then the ones that are off until configured and then go where the
+operator chose. And it says the thing a reader most wants to be able to check:
+**there is no usage telemetry, no analytics and no licence check, and there is
+no switch for that because there is nothing to switch off.** `SCHEMA_TELEMETRY`
+is named explicitly so it cannot be mistaken for one — it is off by default
+and, when on, writes into the deployment's own database for its own `/admin`
+screens.
+
+**A notice that names a setting which no longer exists is worse than none**,
+because it reads as though somebody checked. So the test runs the script and
+requires every `SETTING_NAME` in the printed notice to appear in
+`.env.example` — chosen over `config.ts` because it is the file that covers
+*all* of them (`POSTGRES_PASSWORD` belongs to the compose stack, not the
+server's schema) and `config.test.ts` already guarantees it is complete. It
+immediately caught `GEOCODER_URL`, which this same change had added to the
+schema and not to `.env.example`.
+
+**Turborepo, deliberately not silenced.** The build tool reports anonymous
+usage to Vercel, which is a contributor's machine rather than a deployment, so
+it belongs in the README with the command to turn it off — not forced through
+every script in `package.json`, which would put a decision about somebody
+else's machine into a file they did not choose to run. Turborepo has no
+`turbo.json` setting for it, so there is no third option.
+
+**The suite now runs with address search off** (`GEOCODER_URL: ""` in
+`playwright.config.ts`), which proves the *off* path and means no spec can put
+a made-up address into OSM's public Nominatim — the same trick B73 used with a
+reserved `.invalid` tile host.
+
+## B73 — The one host left, made a setting ✅ shipped (2026-09-06)
+
+_B72 counted every third party a member's browser reaches on its own and got
+the list down to one: the tile server. This is that one, turned from a constant
+into a decision._
+
+**Why it is worth a setting.** A tile request tells whoever serves it roughly
+where somebody is looking and from which address. Everything else in the
+application is served by the deployment; this was the exception, and for the
+kind of operator who self-hosts *because* of questions like that, "a map, so
+of course it fetches from OpenStreetMap" is not an answer. `MAP_TILE_URL` and
+`MAP_TILE_ATTRIBUTION` point it anywhere — tileserver-gl, a Mapnik stack, a
+commercial provider — and then nothing leaves at all.
+
+**Default unchanged, and reported rather than hidden.** OSM stays the default,
+because a platform that ships with maps that do not draw is worse than one that
+tells you where its tiles come from. What makes it a *choice* rather than a
+hidden default is the readiness check: left alone it reports **`decide`**, the
+third state B64 added for exactly this — a fact handed back with the question
+still open, because the platform can see the setting and cannot see the
+judgement. Pointed at a server the operator runs, it goes green and there is
+nothing left to decide. (OSM also ask that heavy users run their own, which is
+the same conclusion from the other direction.)
+
+**The client never picks.** `useMapTiles()` returns `null` until the host has
+been told, and a map draws its controls with no tiles until then. A default
+baked into the client would be fetched in the moment before the configuration
+arrives — which is precisely the request an operator changed the setting to
+prevent. So the default belongs to the server, which is the thing that knows
+what this deployment decided; the host asks at boot, and falls back to the
+documented default only if that request fails, since breaking every map to
+protect a setting nobody has evidence was changed is the wrong trade.
+
+**The iframe that no setting could have redirected.** A geo *cell* rendered an
+`<iframe>` of openstreetmap.org's embed page — a whole third-party document,
+scripts included, once per row in a table of addresses, and the one thing
+`MAP_TILE_URL` could never have pointed elsewhere. It is now a single `<img>`:
+one tile from the configured server, with the marker placed at the point's
+exact fraction across the tile rather than centred, because at zoom 15 a tile
+is a few hundred metres and "roughly in the middle" puts the pin on a different
+street. Lighter than what it replaced, and it obeys the setting.
+
+**Two arithmetic errors, both caught by their own tests.** The projection's
+first version clamped *latitude* to a rounded `85.05112878` — one digit past
+the real Mercator limit of 85.0511287798066… — and returned tile `y = -1` at
+the pole, an image that would simply never load. Clamping the *output* into the
+grid cannot be off by a rounding error and copes with a `NaN` latitude besides.
+The second was in a test expectation written from memory rather than derived;
+the code was right and the assertion was wrong, which is the good direction for
+that mistake to run.
+
+**The audit found a hole in itself.** Moving the URL into configuration made
+`thirdParties.test.ts` report `tile.openstreetmap.org` as a **stale** entry —
+the value had walked out of the scan's range while still being fetched, because
+the scan read `apps/web/src` and the plugins but not the plugin SDK, which
+every plugin's client imports. Worth recording as the more general point: a
+list like that fails usefully in two directions, and *"a host stopped being
+visible"* is the direction that looks like good news. The SDK is now in range,
+it holds the literal so a scan can see it, and a test asserts the SDK's stated
+default and the server's actual default are the same string.
+
+**The suite runs against a tile server that is not OSM.** `playwright.config.ts`
+points the whole run at a reserved `.invalid` host, so `map-tiles.spec.ts`
+proves the setting reaches an `<img>` *and* no spec anywhere can quietly fetch
+a real tile if that plumbing ever breaks. The tile never loads, which is why
+that spec asserts the `src` rather than visibility: where the browser was told
+to go is the whole of what this setting controls.
+
+## B72 — Whose address was that to give? ✅ shipped (2026-09-06)
+
+_B71's console sweep listed every host the browser reached during a full run,
+and gravatar.com was on it. Nothing was broken. The question was what the
+request contained and who had agreed to it._
+
+**What it was.** B22 built the avatar as the legacy chain: an uploaded image,
+then Gravatar keyed by the SHA-256 of the address, then initials on a
+deterministic colour. Correct as a port, and it worked.
+
+**Why it goes.** Not because it failed, but because of *whose* address it sent.
+An avatar renders for every colleague on a screen — a member list, a presence
+stack, a comment thread — so a member opening a table handed gravatar.com a
+hash of a dozen addresses **that were not theirs to give**, together with their
+own IP and referrer. Nobody in that exchange had been asked, and the one person
+who could have consented was not the one making the request. A hash is not
+anonymity: addresses are enumerable, and these hashes are reversed against
+breach lists as a matter of routine.
+
+The deciding half is that it fired on a self-hosted deployment too. An operator
+who went to the trouble of holding their own data still had every member's
+browser phoning a third party once per colleague per screen, which is precisely
+the argument `/your-data` and `/how-to-compare` were written to make.
+
+**What it was worth.** Small, and measured rather than assumed: Gravatar
+coverage is thin enough that the overwhelming majority of these requests were a
+404 round-trip followed by the initials the component draws anyway. Uploaded
+avatars are unaffected. If it returns it returns as something a deployment
+switches on, with the trade written next to the switch.
+
+**The generalisation, which is the useful half.** One removed fetch is worth
+little on its own; knowing the whole list is worth a lot. `thirdParties.test.ts`
+scans the client bundle — `apps/web/src` plus the client half of every plugin —
+and fails on any third-party host not listed with a reason, recording for each
+whether the browser goes there *on its own* or only when somebody clicks. The
+answer after this change: **the only automatic third party left is
+openstreetmap.org, and only on a screen with a map.**
+
+- **Server-side calls are deliberately out of scope.** A connector reaching
+  Airtable is something an admin configured, with credentials they supplied;
+  that is a different question from a browser being made to fetch without
+  anybody choosing it.
+- **Links are listed too, marked as links.** Whether an `href` counts is a
+  judgement, and the point of a list like this is that the judgement is written
+  down once rather than re-made by whoever next reads a URL in a diff.
+- The scan found two hosts the survey missed, both `placeholder` text in form
+  inputs — which is the useful failure: `api.anthropic.com` is now recorded as
+  never being called by a browser at all, since the completion is the server's
+  with the deployment's key, and that is what makes the AI budget enforceable.
+
+**The page says both halves.** `/your-data` gains "Your browser talks to one
+host: this one", and immediately below it, among the limits, the map tiles that
+are the exception. The e2e asserts both — a page that keeps the boast and
+loses the exception is the regression worth failing on, because the exception
+is what makes the boast checkable.
+
+## B71 — What the browser said, and what the app asked for ✅ shipped (2026-09-05)
+
+_The suite drives the whole product through a real browser several hundred
+times and had never once asked the browser whether it complained. Every spec
+asserts that the thing it came for is on screen; none of them noticed a React
+error, a library refusing a value, or a request the app should never have made
+— because a page can be perfectly usable while saying all three._
+
+**This is the instrument the last two finds came out of.** Wiring it up is what
+printed the `sanitize-html` warning that led to B70's three injections. It is
+worth writing down that the *measurement* was the valuable part, not the guard:
+the guard only stops the same things coming back.
+
+**What it found in the application.**
+
+- **y-prosemirror rejected the collaboration caret colour**, 63 times. It
+  accepts `#rrggbb` only, and it builds a peer's *selection* highlight by
+  appending an alpha byte to whatever string it was handed — so
+  `hsl(210 70% 45%)70` was not a colour and the highlight rendered as nothing,
+  while the caret border, which is plain CSS with no concatenation, looked
+  exactly right. A feature half-working in a way no screenshot would catch.
+- **`GET /api/workspaces//members`, on every new-record form.** The locks query
+  in `useEntryFieldLocks` has `enabled: Boolean(entryId)`; the members query
+  directly beside it had no guard at all, so a form with no lock scope passed
+  `""` and asked the server for the members of a workspace with no id. A 401 or
+  403 nobody saw, because nothing renders a members failure and the name it
+  resolves is only ever a fallback.
+
+**Three checks, deliberately different in kind.**
+
+1. **An uncaught exception fails, with no allowlist.** A page that threw did not
+   do what the spec below it just asserted; it only looked like it.
+2. **A console error or warning fails unless a cause is named.** `ALLOWED` is a
+   list of *causes*, not a threshold — the browser's own resource reporting,
+   Vite's hot-reload socket, a socket caught mid-handshake by a closing page,
+   and TipTap's `flushSync`, which is the library's call and goes away with an
+   upgrade rather than with a change at any call site we own.
+3. **A request whose URL has an empty, `undefined` or `null` path segment
+   fails.** This is the one that generalises. An empty segment is what "the app
+   asked for something before it knew what" looks like from outside, and it is
+   the same bug wherever it happens — which was the question worth asking after
+   finding the first one: *if it happened here, where else?* The answer, across
+   the whole suite, was nowhere else. That is a far better thing to know than a
+   fixed instance.
+
+**A wrong measurement, and what it cost to find out.** The gate came back at
+12.3 minutes against 8.7 for the same suite that morning, and the obvious
+suspect was the `request` listener — Playwright sends an event to the test
+process for every request the suite makes, and this was the only new thing
+doing that. So the check was rewritten to read the URL out of the browser's own
+"Failed to load resource" line instead, which is free. **It made no
+difference: 12.4 minutes.** Running the *unmodified* branch again on the same
+machine settled it — **12.6 minutes**, with no fixture at all. The sandbox had
+lost about 40% of its throughput over the afternoon and nothing in this change
+had ever cost anything.
+
+Two things worth keeping from that. The check went back to watching requests,
+because with the cost shown to be nil the more thorough version is simply
+better: it does not depend on the server happening to refuse the request, and a
+route that quietly accepts a URL with a hole in it is exactly where the cheaper
+version would go silent. And **a wall clock compared against a number from
+earlier in the day is not a measurement.** CLAUDE.md already warns that roughly
+double the usual time means a bloated database; this is a second cause of the
+same symptom with no remedy at all, and the way to tell them apart is to re-run
+the base you are comparing against rather than to trust a number from a
+different hour.
+
+**A deliberate complaint belongs in the spec, not in the global list.** Two
+specs assert that a stranger is refused the collaboration room, and the
+browser reporting that websocket 403 *is* the assertion passing. Allowing it in
+`ALLOWED` would have retired the check everywhere else, where the same message
+means the socket has broken — so `expectComplaint(pattern, reason)` declares it
+for one test and no longer. The same principle as `writePaths.test.ts`'s
+exemptions: the excuse lives where the reason does.
+
+**Watching the context, not the page.** Sixty-eight of the 146 spec files build
+their own contexts with `browser.newContext()` — every two-person collaboration
+test — so overriding the `page` fixture would have covered less than half the
+suite's real browsing, and the first measurement pass did exactly that and
+under-reported by a factor of twenty. The browser's `newContext` is wrapped as
+well, and listeners go on the *context*, which also covers pages it opens later.
+
+**What is not a bug, having been checked.** The favicon 404s come from the SAML
+IdP double and the API origin, not from the web app, which has its icons. The
+`ERR_TUNNEL_CONNECTION_FAILED` lines are this sandbox's proxy refusing
+gravatar.com and the plugin catalogue. Both are named in `ALLOWED` with that
+reason rather than quietly filtered, so a later reader can tell a decision from
+an accident.
+
+## B70 — The HTML the server writes itself ✅ shipped (2026-09-05)
+
+_Started as an instrument, not an audit: 534 end-to-end tests drive the whole
+product through a real browser and none of them had ever asked the browser
+whether it complained. Wiring that up printed a `sanitize-html` warning that
+had been going into the server log on every boot since M25, and pulling on it
+found three injections._
+
+**The shape, for the third time this month.** The write-path audit found a rule
+enforced at ten doors and not the eleventh. The i18n count found dictionaries
+that agreed with each other while thirty-five screens never consulted them.
+This is the same: **a guard that passes because the thing it guards is
+absent.** Every one of these three was invisible to the test that looked like
+it covered the area, because each test asserted the half that was already
+right.
+
+**What was wrong.**
+
+- **`metaPage` escaped its title four times and handed it to `JSON.stringify`
+  the fifth.** `JSON.stringify` is not HTML-safe: it leaves `</script>`
+  exactly as it found it, and the HTML parser ends the element there whatever
+  the JSON meant. So an application's, a view's or a table's **name** became
+  live markup on the crawler page — and that page is served to anonymous
+  visitors on the public site origin. Every other interpolation in the same
+  function was escaped, which is precisely why nobody looked at this one.
+- **A document template's `<title>` was never escaped at all**, in both the
+  single render and the bulk print. A template name is chosen by a member with
+  config rights; the page is served as `text/html` from the API origin, where
+  the session cookie lives.
+- **An email's body was escaped and the heading built from its subject was
+  not.** `emailTemplates.ts` escapes every parameter it puts in a body — and
+  has a test proving it — then `layout()` drops `rendered.subject` into an
+  `<h2>` raw. The invitation subject is built from the inviter's display name,
+  and an invitation goes to an address its sender chooses. That is a
+  Simitless-branded, correctly-signed email containing a link the sender wrote.
+- **A client-supplied ETag went raw into the XML the server sends to S3.** The
+  schema accepted `z.string().max(200)`.
+
+**Why an audit of the interpolations rather than of the escapes.** Reading the
+escapes finds nothing: they all look diligent, because they are. The bugs are
+all in the places where an escape is *absent* and the surrounding code is
+careful, which reads as a place already handled. So `serverHtml.test.ts` scans
+the server source for template literals that contain markup and requires every
+`${}` in one to be escaped or to carry a written reason — the shape
+`writePaths.test.ts` established, where an exemption that stops matching fails
+as loudly as a missing escape.
+
+- **A hand-written scanner, not a regex.** The interesting cases nest —
+  `escapeHtml(`${origin}${path}`)` inside an outer literal — and a regex that
+  stops at the first backtick reports the outer literal as ending in the middle
+  of itself, which is how an audit misses the exact line it was written for.
+- **Expressions are normalised to one line before matching**, because
+  otherwise running the formatter over a file silently retires every exemption
+  in it.
+- **It asserts it found something.** A scanner that gives up looks exactly like
+  a codebase with nothing wrong, so the file list it must reach is written down.
+
+**Three escapers became one.** There were three implementations of
+`escapeHtml`, and they disagreed: `seo.ts` escaped the apostrophe,
+`docTemplates.ts` did not, and `emailTemplates.ts`'s `esc` escaped neither
+quote — while being used inside `href="…"`. None of those differences was a
+decision. `modules/html.ts` is now the only one, and it carries `scriptJson`
+beside it for the case `JSON.stringify` gets wrong.
+
+**The warning that started it, answered rather than silenced.**
+`sanitize-html` prints a warning on every boot because doc templates allow
+`<style>`, and asks to be answered. The answer is `allowVulnerableTags: true`
+with the reasoning written next to it: a print layout is the point of the
+feature — `@media print`, page breaks, column widths — and none of it can be
+said in the inline `style` attribute alone; what the warning is really about
+is CSS that executes, which no supported browser has. What stays true is that
+a template is authored HTML trusted inside its workspace, and its author could
+already point an `<img>` at their own server. That limit is now a line on the
+public security page rather than a warning in a log nobody reads.
+
+**A dead unescaped twin, removed.** `email.ts`'s `invitationEmail` built the
+same mail with no escaping anywhere. It has no callers — the localized
+`emailTemplates.ts` superseded it — so it is gone rather than fixed: a
+correct-looking function one import away from being live is a worse thing to
+leave behind than a bug with a test on it.
+
+**What is proved, and by what.** `serverHtml.test.ts` proves the shape of the
+source. `seo.test.ts` and `emailTemplates.test.ts` prove the assembled
+document, which is the level the subject-line bug lived at — the body test
+beside it stayed green throughout. `html-injection.spec.ts` proves it through
+real HTTP, with the two sequences that actually end an element rather than a
+"does it contain a `<`" assertion that both bugs would have passed.
+
+## B69 — How much of the app speaks the reader's language ✅ counted (2026-09-05)
+
+_A documentation-versus-code check that turned into a correction. FEATURES §16
+claimed "~585 typed keys covering **every maker screen**" and the roadmap row
+for B48 was titled "**all of them**". Both were true of the surfaces those
+milestones touched, and neither was true of the application._
+
+**43 of 78 substantial screens go through the dictionaries.** The other 35
+render English whatever the reader chose: dashboards, the workflow and wizard
+editors, roles, backups, doc templates, notifications, `/admin`, and the filter
+and rules builders. Somebody who switches to Français gets a translated records
+table and an English everything-else — which is a worse experience than an
+honestly monolingual product, because the switch implies a promise the app then
+breaks halfway down the page.
+
+`i18n.test.ts` could never have caught this. It proves the twelve dictionaries
+agree with each other, and is silent about the screens that never ask them
+anything — which is exactly where the gap was. A guard that passes because the
+thing it guards is absent is the failure mode this repository keeps meeting,
+and it is why the new check counts *screens* rather than keys.
+
+**The list is a lock, not a target.** Being on it is not automatically a bug:
+the three public pages POSITION.md asked for are marketing prose argued in one
+language on purpose, and a machine-flavoured Gaelic security claim would be
+worse than an English one — B52's rule was about the surfaces a visitor to
+*somebody's app* meets, not about ours. What the lock prevents is a new
+English-only screen arriving without anybody deciding that, and translating one
+fails the test until its line is deleted, which is the pleasant direction to be
+failed in.
+
+**The threshold is doing a reviewer's job.** Sixty lines, because a short
+wrapper with one heading is not what "an English screen" means and listing
+every one of them would bury the fifteen that matter. The boundary caught its
+own off-by-one immediately: the shell that produced the initial list counted
+newlines and the test counts lines, so `Dropdown.tsx` was missing and the first
+run said so.
+
+**Not translated here, and that is the point of writing it down.** Thirty-five
+screens across twelve locales is a large piece of work that LAUNCH.md's month
+explicitly says not to start before ten people have used the product. What this
+commit buys is that the number is now true, checked, and cannot drift back into
+"all of them" without a test failing.
 
 ## B68 — The save that did nothing ✅ shipped (2026-09-03)
 

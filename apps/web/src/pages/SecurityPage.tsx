@@ -151,6 +151,12 @@ export default function SecurityPage() {
           that stops being true. Automated rules catch roughly a third of what matters — nothing
           here has been through an audit, or in front of somebody who uses a screen reader daily.
         </li>
+        <li>
+          <strong>A document template is authored HTML, trusted inside its workspace.</strong>{" "}
+          Scripts and event handlers are stripped, but layout markup — including a stylesheet and an
+          image from an address the author chose — is the feature. Whoever can edit templates in a
+          workspace can put a remote image in a document its readers print.
+        </li>
       </ul>
 
       <p className="text-gray-500 text-sm">

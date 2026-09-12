@@ -829,4 +829,15 @@ export const es: Partial<Record<TranslationKey, string>> = {
   // B75 — names for the two role pickers, which read as bare listboxes without them
   "members.roleForLabel": "Rol de este miembro",
   "members.roleForInviteLabel": "Rol de la persona a la que invita",
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Guardado en este dispositivo",
+  "capture.notRecordsYet":
+    "Registrado sin conexión. No son registros hasta que el servidor los acepte.",
+  "capture.waiting": "{count} esperando a enviarse.",
+  "capture.refused": "{count} no se aceptaron",
+  "capture.retry": "Volver a intentarlo",
+  "capture.discard": "Descartar",
+  "capture.taken": "Guardado en este dispositivo: se enviará cuando vuelva a tener conexión.",
+  "capture.unavailable":
+    "Este navegador no puede guardar nada sin conexión, así que guardar requiere conexión.",
 };

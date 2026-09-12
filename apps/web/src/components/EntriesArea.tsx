@@ -17,7 +17,10 @@ import {
   setRequestZone,
   type TypeNode,
 } from "../api";
+import { CapturesPanel } from "../capture/CapturesPanel";
+import { useCaptureApi } from "../capture/context";
 import { useT } from "../i18n";
+import { useOnlineStatus } from "../useOnlineStatus";
 import { useStepUpGate } from "./StepUpGate";
 import { usePlacePresence } from "../usePlacePresence";
 import { buildCellContext, buildInputContext } from "../fieldContext";
@@ -158,6 +161,15 @@ export default function EntriesArea({
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  /**
+   * B77 — records made with no connection, held on this device until the
+   * server takes them. Scoped to the account: a shared phone must not show one
+   * inspector's captures to the next.
+   */
+  const captures = useCaptureApi();
+  const online = useOnlineStatus();
+  /** What the new-record form should say about a capture, if anything. */
+  const [captureNotice, setCaptureNotice] = useState<string | null>(null);
   const [importingKind, setImportingKind] = useState<string | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   /**
@@ -1140,6 +1152,16 @@ export default function EntriesArea({
           />
         )}
 
+        {captures && (
+          <CapturesPanel
+            captures={captures.captures}
+            queued={captures.queued}
+            held={captures.held}
+            onRetry={(id) => void captures.retry(id)}
+            onDiscard={(id) => void captures.discard(id)}
+          />
+        )}
+
         {viewKind === "table" ? (
           <EntriesTable
             // Re-mount when a perspective is applied so the saved view state
@@ -1185,7 +1207,36 @@ export default function EntriesArea({
                 pending={createEntry.isPending}
                 paused={createEntry.isPaused}
                 error={createEntry.error}
-                onSave={(data) => createEntry.mutate(data)}
+                notice={captureNotice}
+                /**
+                 * B77 — with no connection this is a *capture*, not a save.
+                 * Nothing is validated here and nothing is promised: the form
+                 * closes, the record joins the queue above, and the server
+                 * decides when it can be reached.
+                 *
+                 * Only creation. Editing an existing record offline would have
+                 * to send a whole object, and the per-field merge that lets two
+                 * people edit different fields of one record (B44) is exactly
+                 * what a whole-object write undoes — so an edit still needs a
+                 * connection, and says so through B68's held-write message.
+                 */
+                onSave={(data) => {
+                  if (online) {
+                    createEntry.mutate(data);
+                    return;
+                  }
+                  if (!captures?.available) {
+                    setCaptureNotice(t("capture.unavailable"));
+                    return;
+                  }
+                  void captures
+                    .capture({ workspaceId, appId, typeId: table.id, data })
+                    .then(() => {
+                      setCaptureNotice(t("capture.taken"));
+                      setAdding(false);
+                    })
+                    .catch(() => setCaptureNotice(t("capture.unavailable")));
+                }}
                 onCancel={() => setAdding(false)}
               />
             )}

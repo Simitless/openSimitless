@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Browser, type Page, test } from "@playwright/test";
+import { expect, type APIRequestContext, type Browser, type Page, test } from "./fixtures";
 import { createField, entryPath, freshApp } from "./helpers";
 
 /**

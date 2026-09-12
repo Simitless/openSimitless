@@ -841,4 +841,15 @@ export const de: Partial<Record<TranslationKey, string>> = {
   // B75 — names for the two role pickers, which read as bare listboxes without them
   "members.roleForLabel": "Rolle dieses Mitglieds",
   "members.roleForInviteLabel": "Rolle der Person, die Sie einladen",
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Auf diesem Gerät zwischengespeichert",
+  "capture.notRecordsYet":
+    "Ohne Verbindung erfasst. Das sind erst dann Datensätze, wenn der Server sie annimmt.",
+  "capture.waiting": "{count} warten auf das Senden.",
+  "capture.refused": "{count} wurden nicht angenommen",
+  "capture.retry": "Erneut versuchen",
+  "capture.discard": "Verwerfen",
+  "capture.taken": "Auf diesem Gerät gespeichert — wird gesendet, sobald Sie wieder online sind.",
+  "capture.unavailable":
+    "Dieser Browser kann offline nichts aufbewahren — zum Speichern ist eine Verbindung nötig.",
 };

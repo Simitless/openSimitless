@@ -7,6 +7,7 @@ import sanitizeHtml from "sanitize-html";
 import type { DataDb } from "../db/routing";
 import { RELATION_KINDS, targetTypeIdOf } from "./entries/display";
 import { entryTableFor } from "./entries/entryTable";
+import { escapeHtml } from "./html";
 import { type Reader, readAccessOfType } from "./entries/read";
 import { fromStorage } from "./entries/storageEncoding";
 import type { FieldRow } from "./entries/validate";
@@ -48,6 +49,20 @@ const TEMPLATE_SANITIZE: sanitizeHtml.IOptions = {
     th: ["colspan", "rowspan", "style", "class"],
   },
   allowedSchemes: ["http", "https", "data"],
+  // sanitize-html prints a warning on every boot for `style` being in
+  // `allowedTags`, and asks to be answered rather than ignored. The answer:
+  // a print layout is the whole point of this feature — `@media print`, page
+  // breaks, column widths — and none of it can be said in the inline `style`
+  // attribute alone. What the warning is really about is CSS that executes
+  // (IE's `expression()`), which no browser this platform supports has.
+  //
+  // What stays true, and is the reason this is an acknowledgement rather than
+  // a shrug: a template is authored HTML, written by a member with config
+  // rights and read by anybody who can read the records. Such an author can
+  // already point an `<img>` at their own server, so `<style>` adds no channel
+  // that was not already open by design. Scripts and event handlers are still
+  // stripped, which is the line that matters.
+  allowVulnerableTags: true,
 };
 
 export function sanitizeTemplateBody(body: string): string {
@@ -74,14 +89,6 @@ export function barcodeSvg(value: string): string | null {
   } catch {
     return null;
   }
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 }
 
 /** HTML for one field value; escaped unless the kind produces trusted markup. */

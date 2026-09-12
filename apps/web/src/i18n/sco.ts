@@ -823,4 +823,14 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // B75 — names for the two role pickers, which read as bare listboxes without them
   "members.roleForLabel": "Role for this member",
   "members.roleForInviteLabel": "Role for the body ye're inbyin",
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Hauden on this device",
+  "capture.notRecordsYet":
+    "Set doun wi nae connection. Thir arenae records till the server taks thaim.",
+  "capture.waiting": "{count} waitin tae be sent.",
+  "capture.refused": "{count} wisnae taken",
+  "capture.retry": "Try again",
+  "capture.discard": "Cowp it",
+  "capture.taken": "Hauden on this device — it'll be sent whan ye're back online.",
+  "capture.unavailable": "This brouser canna haud onythin aff-line, sae savin needs a connection.",
 };

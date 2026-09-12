@@ -55,6 +55,21 @@ export function useAutofocusRef<T extends HTMLElement>(enabled = false) {
 export { default as HelpTip } from "./HelpTip.js";
 
 /**
+ * B73 — the deployment's tile server, and the projection a geo cell needs to
+ * show one tile without a map library. Re-exported here because a map is drawn
+ * by plugins, and this is the surface they have.
+ */
+export {
+  type MapTiles,
+  OPENSTREETMAP,
+  resetMapTiles,
+  setMapTiles,
+  tileFor,
+  tileUrl,
+  useMapTiles,
+} from "./mapTiles.js";
+
+/**
  * B35 — the view's display zone, and the precedence that resolves it against
  * a field's pinned zone. See DisplayZone.tsx for why this is a context.
  */

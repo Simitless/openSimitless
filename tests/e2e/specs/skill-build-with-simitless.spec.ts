@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { type APIRequestContext, expect, request as pwRequest, test } from "@playwright/test";
+import { type APIRequestContext, expect, request as pwRequest, test } from "./fixtures";
 import { parse as parseYaml } from "yaml";
 import { API_BASE, dataOf, signUp } from "./helpers";
 

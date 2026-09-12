@@ -847,4 +847,16 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   // B75 — names for the two role pickers, which read as bare listboxes without them
   "members.roleForLabel": "Dreuchd a' bhall seo",
   "members.roleForInviteLabel": "Dreuchd an neach a tha thu a' cuireadh",
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Ga chumail air an uidheam seo",
+  "capture.notRecordsYet":
+    "Air an clàradh gun cheangal. Chan e clàran a th' annta gus an gabh am frithealaiche riutha.",
+  "capture.waiting": "{count} a' feitheamh ri bhith air an cur.",
+  "capture.refused": "Cha do ghabhadh ri {count}",
+  "capture.retry": "Feuch a-rithist",
+  "capture.discard": "Tilg air falbh",
+  "capture.taken":
+    "Ga chumail air an uidheam seo — thèid a chur nuair a bhios ceangal agad a-rithist.",
+  "capture.unavailable":
+    "Chan urrainn don bhrabhsair seo dad a chumail far loidhne, mar sin feumar ceangal gus sàbhaladh.",
 };

@@ -34,7 +34,7 @@ Rules of maintenance:
 | M32 | Platform landing page w/ template demos | ✅ | landing + public `/templates` catalogue and per-template demo pages, one-click launch, sitemap/meta per template |
 | M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |
 | M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
-| B67 | **Offline capture** (queued writes on a phone) | ⬜ | section below — the one row `/how-to-compare` concedes that is fixable. Not started on purpose: nobody has asked, and the server-side write pipeline (sequences, period locks, aggregate rules) makes "queue the POST" a design project rather than plumbing |
+| B67 / B77 | **Offline capture** (queued writes on a phone) | ✅ | [DECISIONS.md](DECISIONS.md) — shipped on one decision: the phone validates nothing and promises nothing, so the word is *captured*, never saved. That disposes of three of the four questions this row was raised with (sequences allocate on sync; a period lock that closes between capture and sync correctly refuses; aggregate rules are checked on replay), and the fourth got a real answer — a refusal is **held** with the server's own sentence, to edit and retry or throw away. Creation only: a queued *edit* would undo B44's per-field merge |
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
 | M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1+P2+P3 | [DECISIONS.md](DECISIONS.md) — http-json + csv-url, scheduled sync, upsert-by-key, credentialed sources (Airtable + Notion, `{secret:NAME}` resolution) and a generic per-kind config UI all shipped |
@@ -58,9 +58,14 @@ Rules of maintenance:
 | — | Component-audit backlog (the fourteen numbered items) | ✅ | [DECISIONS.md](DECISIONS.md) — all fourteen shipped |
 | — | Legacy-review backlog B13–B28 | ✅ | [DECISIONS.md](DECISIONS.md) — all closed; sourced from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 | B63 | **The first five minutes of self-hosting** (one command, an upgrade, a backup drill) | ✅ | [DECISIONS.md](DECISIONS.md) — the prod compose stack was runnable and asked for three invented secrets before it would start. `scripts/self-host.sh` generates them in POSIX sh, because a self-hoster's first command should need Docker and nothing else; never overwriting an existing value is a correctness property, not politeness. A published image is what is left |
-| B69 | **The rest of the app, in twelve languages** | 🟡 counted | [DECISIONS.md](DECISIONS.md) — 43 of 78 substantial screens go through the dictionaries; 35 render English whatever the reader chose, and the docs said "every maker screen". The count is now checked by `i18nCoverage.test.ts` and the claims are corrected. Translating the remainder is deliberately not started — LAUNCH.md's month says build nothing until ten people have used this |
 | B75 | **Nobody had ever checked whether anyone could read it** (WCAG A/AA) | ✅ | [DECISIONS.md](DECISIONS.md) — 183 A/AA violations across 12 screens, now zero. 168 of them were one Tailwind class: `text-gray-400` on white is 2.54:1 against AA's 4.5, and the correct pairing was already here at twelve sites and missing from 448. Dark mode was failing in the *other* direction, so every colour fix is a pair. `a11y.spec.ts` holds the floor and baselines six best-practice rules with reasons; a WCAG rule may never be baselined, and a test says so |
 | B76 | **A heading and a landmark on every app screen** | ⬜ | the four best-practice rules B75 left open are one question: the app screens open on a breadcrumb and a toolbar where an `<h1>` and a `<main>` should be, so a screen reader has nothing to skip to. A layout change rather than an attribute, which is why B75 recorded it instead of bolting it on |
+| B74 | **What leaves this machine, said at the door** (`GEOCODER_URL`, and the notice) | ✅ | [DECISIONS.md](DECISIONS.md) — asked whether the setup script should warn about telemetry; answering honestly meant checking what actually leaves, which found `nominatim.openstreetmap.org` hard-coded into the address-search route. Heavier than a tile: it sends the address a member **typed**, in full. Now a setting, where empty means off and answers 501 rather than falling back. `scripts/self-host.sh` prints what leaves and how to stop each one — with a test requiring every setting it names to exist, which caught this change's own missing `.env.example` line |
+| B73 | **The one host left, made a setting** (`MAP_TILE_URL`) | ✅ | [DECISIONS.md](DECISIONS.md) — B72 got the browser's third-party list down to one, the tile server; this makes that one a deployment setting, with OSM still the default and the readiness check reporting it as a decision nobody has made rather than as a tick. The client never picks: a map draws no tiles until the server says which, because a baked-in default would be fetched in the moment before the configuration arrived. Also replaced the geo cell's OSM embed iframe — a third-party document per table row, and the one thing no setting could have redirected — with one tile from the configured server |
+| B72 | **Whose address was that to give?** (Gravatar out, and the list locked) | ✅ | [DECISIONS.md](DECISIONS.md) — an avatar renders for every colleague on a screen, so a browser was handing gravatar.com a hash of a dozen addresses that were not its owner's to give, on self-hosted deployments too. Removed, and generalised: `thirdParties.test.ts` locks every third-party host in the client with a reason and whether the browser goes there on its own. The only automatic one left is openstreetmap.org, on a screen with a map — which `/your-data` now claims *and* concedes, with the e2e holding it to both |
+| B71 | **What the browser said** (the console the suite never read) | ✅ | [DECISIONS.md](DECISIONS.md) — 534 tests drive the product through a real browser and none had ever asked it whether it complained. Wiring that up is what surfaced B70's injections, and in the app itself found the collaboration caret colour being refused by y-prosemirror (a peer's selection highlight rendered as nothing while the caret border looked right) and `GET /api/workspaces//members` on every new-record form — one query guarded, its sibling not. An uncaught exception now fails with no allowlist; a console message fails unless a *cause* is named; and a request URL with a hole in it fails. Also cost two gate runs to a wrong measurement: the suite ran 40% slower than the morning's number and the new listener was blamed, when re-running the untouched branch showed the sandbox itself had slowed — a wall clock compared against a different hour is not a measurement |
+| B70 | **The HTML the server writes itself** (a name is not markup) | ✅ | [DECISIONS.md](DECISIONS.md) — 534 browser tests had never once asked the browser whether it complained; wiring that up surfaced a `sanitize-html` warning that had been in the boot log since M25, and pulling on it found three injections. `metaPage` escaped its title four times and handed it to `JSON.stringify` the fifth, which leaves `</script>` alone — so an app's own name was live markup on a page anonymous visitors read. A document's `<title>` was never escaped; an email's body was escaped and the `<h2>` built from its subject was not. Three disagreeing escapers became one, and the audit now reads the *interpolations* rather than the escapes, because the escapes all look diligent |
+| B69 | **The rest of the app, in twelve languages** | 🟡 counted | [DECISIONS.md](DECISIONS.md) — 43 of 78 substantial screens go through the dictionaries; 35 render English whatever the reader chose, and the docs said "every maker screen". The count is now checked by `i18nCoverage.test.ts` and the claims are corrected. Translating the remainder is deliberately not started — LAUNCH.md's month says build nothing until ten people have used this |
 | B68 | **The save that did nothing** (a held write says so, and lands later) | ✅ | [DECISIONS.md](DECISIONS.md) — set out to replace an unhelpful message and found there was none: react-query *pauses* a mutation when the browser is offline, so Save produced no request, no error and nothing on screen. A held write is now announced and sent on reconnect; a transport failure that does fire says the change was not saved, in 12 locales |
 | B66 | **Whose failure was it?** (upstream errors stop being ours) | ✅ | [DECISIONS.md](DECISIONS.md) — a green suite left four unexpected 500s in `error_log`: an unreachable AI provider and a stale upload id, both reported as internal faults. The handler was dropping a `statusCode: 502` that had been set all along. Upstream now answers 502/504, a stale upload 409, and neither pollutes the log an operator reads. Includes the mobile row correction — the screens *are* phone-laid-out and tested; offline capture is the actual gap |
 | B65 | **The position pages** (`/your-data`, `/how-to-compare`) | ✅ | [DECISIONS.md](DECISIONS.md) — the sovereignty argument said as mechanisms rather than a promise, and a comparison page written as eight questions rather than a competitor table, because a table asserts facts about other people's pricing that we cannot verify. Two questions conceded outright; both pages carry a limits section the e2e refuses to let vanish |
@@ -95,55 +100,6 @@ Rules of maintenance:
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | [DECISIONS.md](DECISIONS.md) — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
 
 ---
-
-## B67 — Offline capture (queued writes on a phone) ⬜ open
-
-_Raised 2026-09-03, when `/how-to-compare` had to concede it. Deliberately not
-started: LAUNCH.md's month says build nothing until ten people have used this,
-and nobody has yet asked for it. Written down now so the next person does not
-have to rediscover why it is harder here than it looks._
-
-**What exists.** Every screen is laid out for a 390px phone and
-`mobile-fit.spec.ts` fails the build if any page scrolls sideways. The PWA
-installs with an offline shell and a read cache. `useOnlineStatus` shows a
-banner. So *reading* on a phone with no signal already works.
-
-**What does not.** The service worker returns early on anything that is not a
-`GET`, so a write with no network simply fails. An inspector underground can
-look and cannot record — which is the whole of the field-work use case
-(inspections, stock counts, site visits).
-
-**Why the obvious implementation is a trap.** "Queue the POST and replay it" is
-a fortnight of work in most products. Here every write goes through a
-server-side pipeline that a phone cannot evaluate: cross-field constraints,
-aggregate invariants over a whole group, period locks, entry and storage
-quotas, unique checks, and sequence allocation. A queued write is therefore
-*accepted on the phone and possibly refused on sync* — and the person is then
-holding data the platform will not take, in the one situation where they cannot
-go back and look at the thing they were recording.
-
-Four decisions that need making before any code:
-
-1. **What a refused replay does.** Discard, or keep as a draft the maker has to
-   resolve? The second is the only humane answer and it needs a screen that
-   does not exist.
-2. **Sequences.** They allocate at write time. Two inspectors offline both
-   "get" number 41. Either the identifier is allocated on sync (and the number
-   on the paper form is wrong) or it is reserved in advance (and gaps appear).
-3. **Period locks.** A month can close between capture and sync, which turns a
-   valid capture into a refused one through nobody's fault.
-4. **Aggregate rules** are evaluated over a group, so a queued line cannot be
-   checked at all until its siblings are known.
-
-**The cheaper piece is done (B68, 2026-09-03), and it found something worse
-than the missing message.** An offline write did not fail with an unhelpful
-error — it did not fail at all. React Query's default `networkMode: "online"`
-*pauses* a mutation rather than attempting it, so there was no request, no
-error and nothing on screen: pressing Save did nothing observable. A held write
-now says so and is sent when the connection returns, which react-query does by
-itself once the state is surfaced. That is not offline capture — it lives in
-memory and a reload loses it, which is why the message says to keep the tab
-open — but it covers the tunnel-and-lift case that was silently losing work.
 
 ## M37 — The learning app-builder (NN / Bayesian)
 

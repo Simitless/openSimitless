@@ -829,4 +829,14 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // B75 — names for the two role pickers, which read as bare listboxes without them
   "members.roleForLabel": "Ennek a tagnak a szerepköre",
   "members.roleForInviteLabel": "A meghívott személy szerepköre",
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Ezen az eszközön tárolva",
+  "capture.notRecordsYet":
+    "Kapcsolat nélkül rögzítve. Ezek addig nem rekordok, amíg a kiszolgáló el nem fogadja őket.",
+  "capture.waiting": "{count} vár elküldésre.",
+  "capture.refused": "{count} nem lett elfogadva",
+  "capture.retry": "Újrapróbálkozás",
+  "capture.discard": "Elvetés",
+  "capture.taken": "Ezen az eszközön tárolva — elküldjük, amint újra online lesz.",
+  "capture.unavailable": "Ez a böngésző nem tud offline tárolni, ezért a mentéshez kapcsolat kell.",
 };

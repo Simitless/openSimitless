@@ -2,11 +2,27 @@ import { useEffect, useState } from "react";
 import { remSize } from "../units";
 
 /**
- * User avatar (B22), the legacy `{{> avatar}}` chain: uploaded image →
- * Gravatar (`d=404`, so a missing Gravatar 404s and the img hides itself) →
- * initials on a deterministic colour. Gravatar hashes are SHA-256 of the
- * lowercased trimmed email (supported alongside md5 since 2023), which Web
- * Crypto can compute — no md5 vendoring.
+ * User avatar (B22): an uploaded image, or initials on a deterministic colour.
+ *
+ * The legacy `{{> avatar}}` chain had a third link between those two —
+ * Gravatar, keyed by a hash of the address — and B72 removed it. Not because
+ * it did not work, but because of *whose* address it sent. A member opening a
+ * table renders an avatar for every colleague on it, so their browser handed
+ * gravatar.com the SHA-256 of a dozen addresses that were not theirs to give,
+ * along with their own IP and referrer. Nobody in that exchange had been
+ * asked, and the one person who could have consented was not the one making
+ * the request. A hash is not anonymity either: addresses are enumerable, and
+ * these hashes get reversed against breach lists as a matter of routine.
+ *
+ * That it also fired on a self-hosted deployment — an operator who chose to
+ * hold their own data, still phoning a third party once per colleague per
+ * screen — is what settled it against the argument /your-data makes.
+ *
+ * What was lost is small and was measured before it was dropped: Gravatar
+ * coverage is thin enough that the overwhelmingly common outcome was a 404
+ * round-trip followed by the initials this draws anyway. If it ever comes
+ * back it comes back as something a deployment turns on, with the trade
+ * written down.
  */
 
 export function initialsOf(name?: string | null, email?: string | null): string {
@@ -25,13 +41,6 @@ export function hueOf(seed: string): number {
   return ((hash % 360) + 360) % 360;
 }
 
-export async function gravatarUrl(email: string, size: number): Promise<string> {
-  const bytes = new TextEncoder().encode(email.trim().toLowerCase());
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `https://www.gravatar.com/avatar/${hex}?d=404&s=${size}`;
-}
-
 export function Avatar({
   name,
   email,
@@ -45,31 +54,21 @@ export function Avatar({
   size?: number;
   className?: string;
 }) {
-  const [gravatar, setGravatar] = useState<string | null>(null);
+  // An uploaded image can still 404 — the file was deleted, the URL expired —
+  // and the initials are the fallback for that as well as for having none.
   const [failed, setFailed] = useState(false);
-  const source = image || gravatar;
+  // A new URL deserves a fresh attempt: the same component instance is reused
+  // for whoever the row now holds, and without this one broken image would
+  // keep the next person's from ever being tried.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resetting *on* the image changing is the point
+  useEffect(() => setFailed(false), [image]);
 
-  useEffect(() => {
-    setFailed(false);
-    if (image || !email) {
-      setGravatar(null);
-      return;
-    }
-    let cancelled = false;
-    void gravatarUrl(email, Math.max(64, size * 2)).then((url) => {
-      if (!cancelled) setGravatar(url);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [image, email, size]);
-
-  if (source && !failed)
+  if (image && !failed)
     return (
       <img
         className={`shrink-0 rounded-full object-cover ${className}`}
         style={{ width: remSize(size), height: remSize(size) }}
-        src={source}
+        src={image}
         alt={name || email || "avatar"}
         onError={() => setFailed(true)}
       />

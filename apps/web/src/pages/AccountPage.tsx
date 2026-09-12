@@ -1085,7 +1085,9 @@ export default function AccountPage() {
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
           {t("account.profile")}
         </h3>
-        {/* Avatar (B22): upload → Gravatar → initials, the legacy chain. */}
+        {/* Avatar (B22, B72): an upload, or initials. The legacy chain had
+            Gravatar between the two; it sent colleagues' addresses to a third
+            party and was removed. */}
         <div className="mb-4 flex items-center gap-3">
           <Avatar name={user.name} email={user.email} image={user.image} size={64} />
           <div className="flex flex-col gap-0.5 text-sm">
@@ -1103,7 +1105,7 @@ export default function AccountPage() {
               </button>
             )}
             <span className="text-xs text-gray-500 dark:text-gray-400">
-              Without a photo, your Gravatar (or your initials) is shown.
+              Without a photo, your initials are shown.
             </span>
             {avatarNotice && <span className="text-xs text-gray-500">{avatarNotice}</span>}
           </div>

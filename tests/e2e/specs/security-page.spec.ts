@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { API_BASE } from "./helpers";
 
 /**
@@ -32,6 +32,10 @@ test("a visitor can reach the security page from the landing page", async ({ pag
   // "passes every rule a machine can check" is worth saying only next to
   // "which is about a third of what matters".
   await expect(page.getByText(/not an audited conformance claim/i)).toBeVisible();
+  // B70's limit arrived with no assertion of its own, which this file exists
+  // to prevent: every other line here is guarded, and an unguarded one is the
+  // next to go quiet.
+  await expect(page.getByText(/trusted inside its workspace/i)).toBeVisible();
 });
 
 test("crawlers and link previews can see it", async ({ request }) => {
@@ -66,9 +70,15 @@ test("the sovereignty page is reachable and names its seams", async ({ page }) =
 
   await expect(page.getByRole("heading", { name: "Your data", level: 1 })).toBeVisible();
   await expect(page.getByText(/own Postgres/i).first()).toBeVisible();
+  // B72 — the claim, and immediately below it the one host that contradicts it.
+  // A page that keeps the boast and loses the exception is the failure worth
+  // catching: the exception is what makes the boast checkable.
+  await expect(page.getByText(/No analytics, no font CDN, no avatar service/i)).toBeVisible();
+
   // The honesty half: leaving is possible, not automated.
   await expect(page.getByRole("heading", { name: /Where the seams are/i })).toBeVisible();
   await expect(page.getByText(/not automated end to end/i)).toBeVisible();
+  await expect(page.getByText(/tiles come from OpenStreetMap/i)).toBeVisible();
 });
 
 test("the comparison page keeps the rows we lose", async ({ page }) => {
@@ -81,7 +91,12 @@ test("the comparison page keeps the rows we lose", async ({ page }) => {
   // The concessions. A comparison that wins every row is one nobody believes,
   // so their absence is the regression worth failing on.
   await expect(page.getByText(/this is the row where the established tools win/i)).toBeVisible();
-  await expect(page.getByText(/offline capture is the thing to ask about/i)).toBeVisible();
+  // B77 shipped capture, so the concession moved rather than disappearing:
+  // what is still true is that an *edit* needs a connection. A row that stops
+  // conceding anything is the regression, not a row whose concession changed.
+  await expect(
+    page.getByText(/Editing an existing record still needs a connection/i),
+  ).toBeVisible();
 
   // And the claim that is *not* a concession, because the product earns it:
   // the screens are laid out for a phone and `mobile-fit.spec.ts` guards it.

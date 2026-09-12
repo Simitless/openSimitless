@@ -20,7 +20,13 @@ failure early saves the expensive step.
 su postgres -c "psql -p 5433 -c 'DROP DATABASE simitless_data' -c 'DROP DATABASE simitless_control' \
   -c 'CREATE DATABASE simitless_control OWNER simitless' -c 'CREATE DATABASE simitless_data OWNER simitless'"
 pnpm db:migrate
+pnpm install --frozen-lockfile
 ```
+
+`pnpm install` because the session's own install happened at whatever branch it
+started on. A branch that adds a dependency has none of it, and the suite then
+dies at *import* — `Cannot find package '@axe-core/playwright'` — fifteen
+minutes in, at the first spec that needs it, reading exactly like a broken spec.
 
 **Do this even if you reset an hour ago, and even for a re-run of a suite you
 just ran.** Every spec leaves a workspace schema behind and nothing collects

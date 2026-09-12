@@ -852,4 +852,15 @@ export const fr: Record<TranslationKey, string> = {
   // B75 — names for the two role pickers, which read as bare listboxes without them
   "members.roleForLabel": "Rôle de ce membre",
   "members.roleForInviteLabel": "Rôle de la personne que vous invitez",
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Conservé sur cet appareil",
+  "capture.notRecordsYet":
+    "Saisi sans connexion. Ce ne sont pas des enregistrements tant que le serveur ne les a pas acceptés.",
+  "capture.waiting": "{count} en attente d'envoi.",
+  "capture.refused": "{count} n'ont pas été acceptés",
+  "capture.retry": "Réessayer",
+  "capture.discard": "Supprimer",
+  "capture.taken": "Conservé sur cet appareil — l'envoi se fera au retour de la connexion.",
+  "capture.unavailable":
+    "Ce navigateur ne peut rien conserver hors ligne : l'enregistrement nécessite une connexion.",
 };

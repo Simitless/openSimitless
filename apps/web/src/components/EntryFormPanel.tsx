@@ -6,16 +6,10 @@ import { draftValueErrors, type LocalFieldError, missingRequired } from "../fiel
 import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { useSaveError } from "../saveError";
+import { colorForUser } from "../userColor";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import { ExternalWidgetFrame, useExternalWidgets } from "./ExternalFieldWidget";
 import LockableField from "./LockableField";
-
-/** Stable pleasant colour from a user id (for the collaboration cursor). */
-function colorFor(userId: string): string {
-  let hash = 0;
-  for (let i = 0; i < userId.length; i++) hash = (hash * 31 + userId.charCodeAt(i)) | 0;
-  return `hsl(${Math.abs(hash) % 360} 70% 45%)`;
-}
 
 /** 64-bit-ish hex digest of a string (two independent 32-bit hashes). */
 function hash64(input: string): string {
@@ -35,6 +29,7 @@ export default function EntryFormPanel({
   initial,
   pending,
   paused = false,
+  notice,
   error,
   onSave,
   onCancel,
@@ -51,6 +46,14 @@ export default function EntryFormPanel({
    * happen. See `EntriesTable`'s row editor for the longer note.
    */
   paused?: boolean;
+  /**
+   * B77 — a sentence the surface above wants shown beside the buttons, for the
+   * one case that is neither pending, paused nor failed: the record was taken
+   * and held on this device. A prop rather than another boolean, because the
+   * caller knows which of two sentences applies and this component would only
+   * be re-deriving it.
+   */
+  notice?: string | null;
   error: Error | null;
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
@@ -178,7 +181,7 @@ export default function EntryFormPanel({
         collab: {
           room: `${lockScope.workspaceId}.${hash64(`${lockScope.entryId}:${field.id}`)}`,
           wsUrl,
-          user: { name: me.name || me.email || "Someone", color: colorFor(me.id) },
+          user: { name: me.name || me.email || "Someone", color: colorForUser(me.id) },
           // The server authorises the join against these ids and derives the doc
           // room from them (it never trusts the room path above).
           params: {
@@ -352,6 +355,11 @@ export default function EntryFormPanel({
           Cancel
         </button>
         {paused && <span className="text-amber-700 text-sm">{t("save.queued")}</span>}
+        {notice && (
+          <span className="text-amber-700 text-sm" data-testid="capture-notice">
+            {notice}
+          </span>
+        )}
         {!paused && error && fieldErrors.length === 0 && (
           <span className="text-red-600 text-sm">{saveError(error)}</span>
         )}

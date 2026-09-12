@@ -823,4 +823,15 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // B75 — names for the two role pickers, which read as bare listboxes without them
   "members.roleForLabel": "Tämän jäsenen rooli",
   "members.roleForInviteLabel": "Kutsuttavan henkilön rooli",
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Säilytetään tällä laitteella",
+  "capture.notRecordsYet":
+    "Tallennettu ilman yhteyttä. Näistä tulee tietueita vasta, kun palvelin hyväksyy ne.",
+  "capture.waiting": "{count} odottaa lähettämistä.",
+  "capture.refused": "{count} ei hyväksytty",
+  "capture.retry": "Yritä uudelleen",
+  "capture.discard": "Hylkää",
+  "capture.taken": "Säilytetään tällä laitteella — lähetetään, kun yhteys palaa.",
+  "capture.unavailable":
+    "Tämä selain ei voi säilyttää mitään offline-tilassa, joten tallentaminen vaatii yhteyden.",
 };
