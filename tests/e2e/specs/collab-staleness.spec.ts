@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, expectComplaint, type Page, test } from "./fixtures";
 import { createField, entryPath, freshApp, oneEntryPath, signUp } from "./helpers";
 
 /**
@@ -117,6 +117,12 @@ test("two clients editing one field still see each other", async ({ browser }) =
  * buys an attacker nothing. What matters is the ids in the query.
  */
 test("a stranger cannot join the room for someone else's field", async ({ browser }) => {
+  // See collab.spec.ts: the refused handshake is what this test asserts, so
+  // the browser reporting it is the pass rather than a complaint.
+  expectComplaint(
+    /ws\/collab\/.*Unexpected response code: 403/,
+    "this test's whole point is that the room refuses a stranger",
+  );
   const owner = await freshApp();
   const notes = await createField(
     owner.api,

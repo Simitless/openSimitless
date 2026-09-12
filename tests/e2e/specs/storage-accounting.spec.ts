@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, request as pwRequest, test } from "@playwright/test";
+import { type APIRequestContext, expect, request as pwRequest, test } from "./fixtures";
 import postgres from "postgres";
 import { API_BASE_S3, createField, entryPath, freshApp, signInAsPlatformAdmin } from "./helpers";
 

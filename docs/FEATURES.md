@@ -236,7 +236,10 @@ WS invalidation bus scoped to memberships, presence dots, edit-lock banner,
 bulk bar (Live #20). **Field-level edit locks** per entry×field, in-memory or
 Redis-shared (Unit `fieldLocks.test.ts`). **Rich-text co-editing** with live
 multi-cursors over Yjs, authorised per document (e2e `collab.spec.ts`, see
-[COLLAB-EDITING.md](COLLAB-EDITING.md)).
+[COLLAB-EDITING.md](COLLAB-EDITING.md)). A peer's caret and selection carry a
+colour derived from their user id, in the six-digit hex the collaboration layer
+requires — `hsl()` passed the caret and silently emptied the selection
+highlight (Unit `userColor.test.ts`).
 
 ## 12. Email (M7, M16, M17, M22 — remainder tracked as M23)
 
@@ -402,6 +405,7 @@ live-verified):
 | Minor backlog (custom CSS, icons, storage quota, stats history, …) | M27 | ✅ #32 |
 | Map shapes (leaflet-draw equivalent, `geoshape` kind) | M28 | ✅ #33 |
 | Ops follow-ups (Playwright e2e, OTel, scheduler dedup) | M20b | ✅ #34 |
+| Every e2e test also asserts the **browser had nothing to say**: an uncaught exception fails with no allowlist, a console error or warning fails unless a named cause covers it, and a request URL with an empty, `undefined` or `null` path segment fails | B71 | ✅ `tests/e2e/specs/fixtures.ts` |
 | 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
 | Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
 | Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |
