@@ -46,12 +46,12 @@ export default function SettingsSection({
         aria-expanded={open}
         onClick={() => setOpen((previous) => !previous)}
       >
-        <span className={`text-xs ${danger ? "text-red-400" : "text-gray-400"}`}>
+        <span className={`text-xs ${danger ? "text-red-400" : "text-gray-500 dark:text-gray-400"}`}>
           {open ? "▾" : "▸"}
         </span>
         <h3
           className={`text-sm font-semibold uppercase tracking-wide ${
-            danger ? "text-red-500" : "text-gray-500"
+            danger ? "text-red-600 dark:text-red-400" : "text-gray-500"
           }`}
         >
           {title}

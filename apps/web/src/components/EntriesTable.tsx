@@ -61,7 +61,7 @@ function FieldCell({
   context?: FieldCellContext;
 }) {
   const fieldType = clientRegistry.getFieldType(field.kind);
-  if (!fieldType) return <span className="text-gray-400">({field.kind})</span>;
+  if (!fieldType) return <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>;
   const Cell = fieldType.Cell;
   return <Cell value={value} config={field.config} context={context} />;
 }
@@ -84,7 +84,8 @@ function FieldInput({
   // only the control the member touches is different.
   const widget = useExternalWidget(context?.workspaceId, field);
   const fieldType = clientRegistry.getFieldType(field.kind);
-  if (!fieldType) return <span className="text-gray-400">unsupported: {field.kind}</span>;
+  if (!fieldType)
+    return <span className="text-gray-500 dark:text-gray-400">unsupported: {field.kind}</span>;
   if (widget)
     return (
       <ExternalWidgetFrame
@@ -628,8 +629,10 @@ function ColumnMenu({
         title={t("data.columnOptions")}
       >
         {field.name}
-        {field.config.required === true && <span className="text-red-500">*</span>}
-        <span className="text-xs text-gray-400">
+        {field.config.required === true && (
+          <span className="text-red-600 dark:text-red-400">*</span>
+        )}
+        <span className="text-xs text-gray-500 dark:text-gray-400">
           {sortDir === 1 ? "↑" : sortDir === -1 ? "↓" : "▾"}
         </span>
       </button>
@@ -742,7 +745,7 @@ function Pagination({
                 ? t("data.countRecord")
                 : t("data.countRecords")}
             {total > 0 && (
-              <span className="text-gray-400">
+              <span className="text-gray-500 dark:text-gray-400">
                 {" · "}
                 {firstRow.toLocaleString()}–{lastRow.toLocaleString()}
               </span>
@@ -1145,7 +1148,7 @@ export default function EntriesTable({
             🛠 {t("data.addFirstField")}
           </button>
         ) : (
-          <p className="text-sm text-gray-400">{t("data.needsSchemaAccess")}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t("data.needsSchemaAccess")}</p>
         )}
       </div>
     );
@@ -1287,7 +1290,7 @@ export default function EntriesTable({
               {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
               <div className="min-w-56" onClick={(event) => event.stopPropagation()}>
                 <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                     {t("data.columnsData")}
                   </span>
                   <span className="flex gap-2 text-xs">
@@ -1325,7 +1328,7 @@ export default function EntriesTable({
                 ))}
                 <hr className="my-1 border-gray-100 dark:border-gray-800" />
                 <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                     {t("data.columnsMetadata")}
                   </span>
                   <span className="flex gap-2 text-xs">
@@ -1411,7 +1414,7 @@ export default function EntriesTable({
                 </button>
                 <button
                   type="button"
-                  className="border-l px-1.5 py-0.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  className="border-l px-1.5 py-0.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
                   title={t("data.sortRemove")}
                   onClick={() => setFieldSort(key.fieldId, null)}
                 >
@@ -1440,7 +1443,7 @@ export default function EntriesTable({
           {sort.length > 1 && (
             <button
               type="button"
-              className="text-gray-400 hover:underline"
+              className="text-gray-500 dark:text-gray-400 hover:underline"
               onClick={() => setSort([])}
             >
               {t("data.sortClearAll")}
@@ -1470,6 +1473,10 @@ export default function EntriesTable({
                 <th className="w-8 px-3 py-2">
                   <input
                     type="checkbox"
+                    // A checkbox in a bare header cell has nothing to read out:
+                    // an accessible name is the whole of what a screen reader
+                    // has to go on, and there is no visible label to reuse.
+                    aria-label={t("data.selectAllRows")}
                     checked={wholePageSelected}
                     onChange={(event) =>
                       setSelected(event.target.checked ? (entries.data ?? []).map((e) => e.id) : [])
@@ -1493,7 +1500,7 @@ export default function EntriesTable({
               {shownMeta.map((meta) => (
                 <th
                   key={meta.key}
-                  className="px-3 py-2 font-medium text-gray-400"
+                  className="px-3 py-2 font-medium text-gray-500 dark:text-gray-400"
                   title={t("data.systemColumn")}
                 >
                   {t(meta.labelKey)}
@@ -1549,6 +1556,7 @@ export default function EntriesTable({
                       <td className="px-3 py-2">
                         <input
                           type="checkbox"
+                          aria-label={t("data.selectRow")}
                           checked={selected.includes(entry.id)}
                           onChange={(event) =>
                             setSelected((previous) =>
@@ -1583,7 +1591,7 @@ export default function EntriesTable({
                     {shownMeta.map((meta) => (
                       <td
                         key={meta.key}
-                        className="whitespace-nowrap px-3 py-2 text-xs text-gray-400"
+                        className="whitespace-nowrap px-3 py-2 text-xs text-gray-500 dark:text-gray-400"
                       >
                         {meta.render(entry, formatMetaDate, metaZone)}
                       </td>
@@ -1660,7 +1668,7 @@ export default function EntriesTable({
                         {expandedId === entry.id ? "▴" : "▾"} {t("data.formAccordion")}
                       </button>
                       <button
-                        className="text-sm text-red-500 hover:underline"
+                        className="text-sm text-red-600 dark:text-red-400 hover:underline"
                         type="button"
                         onClick={() => remove.mutate(entry.id)}
                       >
@@ -1698,7 +1706,7 @@ export default function EntriesTable({
             ))}
             {entries.data?.length === 0 && !adding && (
               <tr>
-                <td className="px-3 py-4 text-gray-400" colSpan={colSpan}>
+                <td className="px-3 py-4 text-gray-500 dark:text-gray-400" colSpan={colSpan}>
                   {query ? t("data.noResultsFor", { query }) : t("data.noEntriesYet")}
                 </td>
               </tr>

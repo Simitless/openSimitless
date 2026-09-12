@@ -28,7 +28,7 @@ alike. It looks exactly like a catastrophic failure and is nothing of the kind.
 A red ✗ on a PR means only that, so do not go hunting for a code cause — check
 whether `main` is failing the same way first.
 
-That makes **a local full run the gate**. Three things about it will cost you
+That makes **a local full run the gate**. Four things about it will cost you
 an afternoon if you meet them without warning:
 
 1. **Reset the database before every full run, including a re-run of one you
@@ -50,6 +50,11 @@ an afternoon if you meet them without warning:
    all, so before concluding that a change slowed the gate down, re-run the
    base you are comparing against. Two runs were spent optimising a listener
    that had never cost anything.
+4. **`pnpm install` after changing branch.** The session hook installs once, at
+   the branch it starts on; a branch that adds a dependency then has none, and
+   the suite dies at *import* with `Cannot find package` — after the fifteen
+   minutes it took to reach the spec that needs it. Reads as a broken spec and
+   is a missing `node_modules`.
 
 The `/ship` skill runs the whole gate in order. Use it rather than reassembling
 the sequence by hand.

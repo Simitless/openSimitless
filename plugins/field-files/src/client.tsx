@@ -19,7 +19,7 @@ function FileInput({ value, onChange, context, accept }: FieldInputProps & { acc
   const meta = asFileMeta(value ?? null);
 
   if (!context?.uploadFile) {
-    return <span className="text-sm text-gray-400">uploads unavailable</span>;
+    return <span className="text-sm text-gray-500 dark:text-gray-400">uploads unavailable</span>;
   }
   const upload = context.uploadFile;
 
@@ -36,7 +36,7 @@ function FileInput({ value, onChange, context, accept }: FieldInputProps & { acc
             {meta.name}
           </a>
           <button
-            className="text-gray-400 hover:text-red-500"
+            className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
             type="button"
             onClick={() => onChange(null)}
           >
@@ -62,8 +62,8 @@ function FileInput({ value, onChange, context, accept }: FieldInputProps & { acc
             .finally(() => setUploading(false));
         }}
       />
-      {uploading && <span className="text-gray-400">uploading…</span>}
-      {error && <span className="text-red-500">{error}</span>}
+      {uploading && <span className="text-gray-500 dark:text-gray-400">uploading…</span>}
+      {error && <span className="text-red-600 dark:text-red-400">{error}</span>}
     </span>
   );
 }
@@ -136,7 +136,8 @@ function fileCell(kind: string) {
         rel="noreferrer"
         onClick={(event) => requestPreview(event, meta)}
       >
-        {meta.name} <span className="text-gray-400">({formatSize(meta.size)})</span>
+        {meta.name}{" "}
+        <span className="text-gray-500 dark:text-gray-400">({formatSize(meta.size)})</span>
       </a>
     );
   };

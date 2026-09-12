@@ -304,7 +304,9 @@ function CollabEditor({
     <div className="w-full min-w-64">
       {editor && <Toolbar editor={editor} />}
       <EditorContent editor={editor} />
-      <p className="mt-0.5 text-xs text-gray-400">✍️ live collaborative editing</p>
+      <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+        ✍️ live collaborative editing
+      </p>
     </div>
   );
 }
@@ -428,12 +430,16 @@ function RecordPicker({
                 onClick={() => insert(option)}
               >
                 <span>{option.label}</span>
-                {option.group && <span className="text-gray-400 text-xs">{option.group}</span>}
+                {option.group && (
+                  <span className="text-gray-500 dark:text-gray-400 text-xs">{option.group}</span>
+                )}
               </button>
             </li>
           ))}
           {results.length === 0 && (
-            <li className="px-2 py-1 text-gray-400">{busy ? "Searching…" : "No records found."}</li>
+            <li className="px-2 py-1 text-gray-500 dark:text-gray-400">
+              {busy ? "Searching…" : "No records found."}
+            </li>
           )}
         </ul>
       )}

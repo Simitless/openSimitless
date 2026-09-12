@@ -47,7 +47,9 @@ export default function ClaimPage() {
   return (
     <div className="mx-auto mt-24 max-w-sm">
       <div className="rounded-xl border p-8 text-center">
-        {offer.isLoading && <p className="text-gray-400">{t("shell.loading")}</p>}
+        {offer.isLoading && (
+          <p className="text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>
+        )}
         {offer.isError && <p className="text-red-600">{offer.error.message}</p>}
         {offer.data && (
           <>
@@ -57,7 +59,7 @@ export default function ClaimPage() {
                 <li key={workspace.id}>{workspace.name}</li>
               ))}
             </ul>
-            <p className="mb-6 text-xs text-gray-400">{t("claim.explainer")}</p>
+            <p className="mb-6 text-xs text-gray-500 dark:text-gray-400">{t("claim.explainer")}</p>
             {ready ? (
               <button
                 className="rounded-lg bg-blue-600 px-6 py-2 text-white disabled:opacity-50"

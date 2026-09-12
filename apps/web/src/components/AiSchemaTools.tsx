@@ -99,7 +99,8 @@ export default function AiSchemaTools({
           {suggestions.map((field, index) => (
             <li key={index} className="flex items-center gap-1 rounded-lg border px-2 py-1 text-sm">
               <span>
-                {field.name} <span className="text-xs text-gray-400">· {field.kind}</span>
+                {field.name}{" "}
+                <span className="text-xs text-gray-500 dark:text-gray-400">· {field.kind}</span>
               </span>
               <button
                 className="text-blue-600 hover:underline disabled:opacity-50"
@@ -112,7 +113,7 @@ export default function AiSchemaTools({
             </li>
           ))}
           {suggestions.length === 0 && (
-            <li className="text-sm text-gray-400">{t("ai.suggestNone")}</li>
+            <li className="text-sm text-gray-500 dark:text-gray-400">{t("ai.suggestNone")}</li>
           )}
         </ul>
       )}

@@ -813,6 +813,22 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "save.queued":
     "Aún no se ha enviado: parece que no tienes conexión. Se enviará cuando vuelva; deja esta pestaña abierta.",
 
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Seleccionar este registro",
+  "data.selectAllRows": "Seleccionar todos los registros de esta página",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Nombre de la tabla",
+  "schema.fieldKindLabel": "Tipo de campo",
+  "schema.connectorKindLabel": "Tipo de conector",
+  "schema.mapToFieldLabel": "Campo al que corresponde esta clave",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Nombre del espacio de trabajo",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Rol de este miembro",
+  "members.roleForInviteLabel": "Rol de la persona a la que invita",
   // B77 — records captured on a device with no connection, and the two ways that ends
   "capture.heading": "Guardado en este dispositivo",
   "capture.notRecordsYet":

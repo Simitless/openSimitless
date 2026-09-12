@@ -30,7 +30,8 @@ function TemporalStats({ values, total }: { values: unknown[]; total: number }) 
     months.set(month, (months.get(month) ?? 0) + 1);
   }
   const rows = [...months.entries()].sort().slice(-8);
-  if (rows.length === 0) return <span className="text-xs text-gray-400">no values</span>;
+  if (rows.length === 0)
+    return <span className="text-xs text-gray-500 dark:text-gray-400">no values</span>;
   const peak = Math.max(...rows.map(([, count]) => count));
   return (
     <div className="text-xs">

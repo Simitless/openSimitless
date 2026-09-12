@@ -82,16 +82,20 @@ function PivotView({ fields, config, context }: ViewProps) {
     fields.find((field) => field.id === fieldId)?.name ?? "?";
 
   if (!aggregate)
-    return <p className="text-sm text-gray-400">This view needs the app context to run.</p>;
+    return (
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        This view needs the app context to run.
+      </p>
+    );
   if (pivot.rows.length === 0)
     return (
-      <p className="text-sm text-gray-400">
+      <p className="text-sm text-gray-500 dark:text-gray-400">
         Pick at least a row field in the view's settings — a pivot groups records before it counts
         them.
       </p>
     );
   if (error) return <p className="text-sm text-red-600">{error}</p>;
-  if (!table) return <p className="text-sm text-gray-400">Summing…</p>;
+  if (!table) return <p className="text-sm text-gray-500 dark:text-gray-400">Summing…</p>;
 
   const measureKeys = ["count", ...pivot.measures.map((m) => `${m.fieldId}:${m.fn}`)];
   const measureLabel = (key: string): string => {
@@ -126,7 +130,9 @@ function PivotView({ fields, config, context }: ViewProps) {
                   title={showColumns ? `${columnLabel(column)} — ${measureLabel(key)}` : undefined}
                 >
                   {showColumns ? (
-                    <span className="block text-xs text-gray-400">{columnLabel(column)}</span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                      {columnLabel(column)}
+                    </span>
                   ) : null}
                   {measureLabel(key)}
                 </th>
@@ -323,7 +329,7 @@ function PivotConfigEditor({ config, onChange, fields }: ViewConfigEditorProps) 
             </select>
             <button
               type="button"
-              className="text-gray-400 hover:text-red-500"
+              className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
               title="Remove this value"
               onClick={() =>
                 save({

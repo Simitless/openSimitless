@@ -831,6 +831,22 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "save.queued":
     "Cha deach a chur fhathast — tha coltas gu bheil thu far loidhne. Thèid a chur nuair a thilleas an ceangal; cùm an taba seo fosgailte.",
 
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Tagh an clàr seo",
+  "data.selectAllRows": "Tagh gach clàr air an duilleag seo",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Ainm a' chlàir",
+  "schema.fieldKindLabel": "Seòrsa an raoin",
+  "schema.connectorKindLabel": "Seòrsa a' cheangladair",
+  "schema.mapToFieldLabel": "An raon ris a bheil an iuchair seo a' freagairt",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Ainm an raoin-obrach",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Dreuchd a' bhall seo",
+  "members.roleForInviteLabel": "Dreuchd an neach a tha thu a' cuireadh",
   // B77 — records captured on a device with no connection, and the two ways that ends
   "capture.heading": "Ga chumail air an uidheam seo",
   "capture.notRecordsYet":

@@ -807,6 +807,22 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "save.queued":
     "No sent yet — ye seem tae be aff the wab. It'll gang when the connection's back; haud this tab open.",
 
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Wale this record",
+  "data.selectAllRows": "Wale ilka record on this page",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Table name",
+  "schema.fieldKindLabel": "Field kind",
+  "schema.connectorKindLabel": "Connector kind",
+  "schema.mapToFieldLabel": "Field this key maps tae",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Warkspace name",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Role for this member",
+  "members.roleForInviteLabel": "Role for the body ye're inbyin",
   // B77 — records captured on a device with no connection, and the two ways that ends
   "capture.heading": "Hauden on this device",
   "capture.notRecordsYet":

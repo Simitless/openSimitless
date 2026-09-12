@@ -38,7 +38,7 @@ export default function Dropdown({
         onClick={() => setOpen((previous) => !previous)}
       >
         <span className="inline-flex items-center gap-1.5">{label}</span>
-        <span className="text-xs text-gray-400">▾</span>
+        <span className="text-xs text-gray-500 dark:text-gray-400">▾</span>
       </button>
       {open && (
         // biome-ignore lint/a11y/noStaticElementInteractions: closes the menu on any click inside; the menu's own items are real buttons already reachable/activatable by keyboard, which bubbles here too

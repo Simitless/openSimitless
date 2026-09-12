@@ -72,7 +72,7 @@ export default defineClientPlugin({
       kind: "button",
       ConfigEditor: ButtonConfigEditor,
       Input: ({ config }) => (
-        <span className="text-sm text-gray-400">
+        <span className="text-sm text-gray-500 dark:text-gray-400">
           (button “{typeof config.label === "string" ? config.label : "…"}” — nothing to enter)
         </span>
       ),
@@ -89,7 +89,7 @@ export default defineClientPlugin({
             {label}
           </a>
         ) : (
-          <span className="text-gray-400">{label}</span>
+          <span className="text-gray-500 dark:text-gray-400">{label}</span>
         );
       },
     },

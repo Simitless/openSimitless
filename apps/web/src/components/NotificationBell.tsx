@@ -64,7 +64,7 @@ export default function NotificationBell() {
                 <button
                   type="button"
                   className={`block w-full border-l-2 px-3 py-2 text-left hover:bg-gray-50 ${
-                    notification.readAt ? "text-gray-400" : ""
+                    notification.readAt ? "text-gray-500 dark:text-gray-400" : ""
                   } ${
                     // B24 severity accents (legacy critical/info/success).
                     notification.severity === "critical"
@@ -85,14 +85,16 @@ export default function NotificationBell() {
                     </span>
                   )}
                   {notification.title}
-                  <span className="mt-0.5 block text-xs text-gray-400">
+                  <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
                     {new Date(notification.createdAt).toLocaleString()}
                   </span>
                 </button>
               </li>
             ))}
             {notifications.data?.length === 0 && (
-              <li className="px-3 py-4 text-gray-400">{t("shell.noNotifications")}</li>
+              <li className="px-3 py-4 text-gray-500 dark:text-gray-400">
+                {t("shell.noNotifications")}
+              </li>
             )}
           </ul>
           {/* B32: the bell is for glancing; everything older lives on the page,

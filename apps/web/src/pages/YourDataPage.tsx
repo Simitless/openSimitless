@@ -92,7 +92,7 @@ export default function YourDataPage() {
   return (
     <main className="mx-auto max-w-3xl p-8 font-sans">
       <p className="mb-6 text-sm">
-        <Link className="text-gray-400 hover:text-blue-600" to="/welcome">
+        <Link className="text-gray-500 dark:text-gray-400 hover:text-blue-600" to="/welcome">
           ← Simitless
         </Link>
       </p>

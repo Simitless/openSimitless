@@ -136,7 +136,7 @@ export default function AppPage() {
       void navigate({ to: "/w/$workspaceId/a/$appId/workflows", params: { workspaceId, appId } }),
     renderTable: renderTableArea,
     renderDashboard: (dashboardId) => (
-      <Suspense fallback={<p className="text-gray-400">{t("shell.loading")}</p>}>
+      <Suspense fallback={<p className="text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>}>
         <DashboardInline workspaceId={workspaceId} appId={appId} dashboardId={dashboardId} />
       </Suspense>
     ),
@@ -170,7 +170,7 @@ export default function AppPage() {
         </ul>
       </div>
       <div>
-        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           {t("app.tables")}
         </p>
         <ul className="flex flex-col gap-0.5">
@@ -236,7 +236,7 @@ export default function AppPage() {
       />
 
       <div>
-        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           {t("app.appMenu")}
         </p>
         <ul className="flex flex-col gap-0.5">
@@ -374,7 +374,9 @@ export default function AppPage() {
               />
               {application?.name ?? "App"}
               {selectedTable && !selectedTable.config?.noTitleMain && (
-                <span className="ml-1 text-gray-400">· {selectedTable.name}</span>
+                <span className="ml-1 text-gray-500 dark:text-gray-400">
+                  · {selectedTable.name}
+                </span>
               )}
             </h2>
             {!selectedTable && application?.config?.description && (
@@ -406,11 +408,11 @@ export default function AppPage() {
               />
             </div>
           ) : tables.length === 0 && !types.isLoading ? (
-            <p className="text-gray-400">{t("app.noTables")}</p>
+            <p className="text-gray-500 dark:text-gray-400">{t("app.noTables")}</p>
           ) : MainView ? (
             <MainView config={application?.mainView?.config ?? {}} context={appViewContext} />
           ) : (
-            <p className="text-gray-400">{t("shell.loading")}</p>
+            <p className="text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>
           )}
         </div>
       </div>

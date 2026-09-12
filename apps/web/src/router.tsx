@@ -135,7 +135,7 @@ function AuthedShell() {
   }
 
   if (session.isPending) {
-    return <div className="p-8 text-gray-400">{t("shell.loading")}</div>;
+    return <div className="p-8 text-gray-500 dark:text-gray-400">{t("shell.loading")}</div>;
   }
   if (!session.data) {
     /**
@@ -249,7 +249,7 @@ function TrackingPill() {
       >
         {tracking.label}
       </button>
-      <span className="tabular-nums text-xs text-gray-400">
+      <span className="tabular-nums text-xs text-gray-500 dark:text-gray-400">
         {tracking.points} fix{tracking.points === 1 ? "" : "es"}
         {tracking.lastAt ? ` · ${new Date(tracking.lastAt).toLocaleTimeString()}` : ""}
       </span>

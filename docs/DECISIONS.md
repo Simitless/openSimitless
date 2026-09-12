@@ -2346,6 +2346,77 @@ itself once the state is surfaced. That is not offline capture — it lives in
 memory and a reload loses it, which is why the message says to keep the tab
 open — but it covers the tunnel-and-lift case that was silently losing work.
 
+## B75 — Nobody had ever checked whether anyone could read it ✅ shipped (2026-09-10)
+
+_The suite drives the whole product by ARIA role, which implies some of the
+structure is right and proves none of it. That is the same shape as the finds
+before it — a guard that passes because the thing it guards is absent — and
+this time the absent thing was any accessibility check at all._
+
+**183 WCAG 2 A/AA violations across 12 screens. Now zero.** What makes it worth
+writing down is how few causes there were.
+
+**168 of them were one Tailwind class.** `text-gray-400` on white measures
+2.54:1 against AA's 4.5. And the correct pairing — `text-gray-500
+dark:text-gray-400` — was **already in this codebase, at twelve sites, missing
+from four hundred and forty-eight**. The rule was here; nobody had applied it.
+That is now the fourth instance this month of the same shape.
+
+**Both modes were failing, in opposite directions.** `text-red-500`, the colour
+of every destructive action, is 3.76:1 on white *and* 3.90:1 on the dark
+background — one class serving two backgrounds, checked against neither. So
+every colour fix here is a *pair*: `text-red-600 dark:text-red-400` is 4.83 and
+5.31. A single value cannot satisfy both, which is the whole argument for
+pairing rather than picking a compromise.
+
+**The avatar needed inverting, not adjusting.** White initials on
+`hsl(h 55% 45%)` are 2.26:1 at the worst hue (yellow). Nothing rescues that
+from where it was: dropping the lightness to 30% is dark enough to work and
+muddy enough to look broken, and choosing the text colour per hue — the usual
+trick — bottoms out at 3.84:1 around orange, because the crossover between
+white and dark sits *below* the threshold. Going the other way settles it: a
+pale tint at `l=88%` with dark initials is 9.77:1 at its own worst hue. The
+**hue is unchanged**, so a person keeps the colour they are recognised by.
+
+**Fifteen controls had no accessible name** — the row-selection checkboxes, two
+role pickers, a table's rename box, a workspace's, an account's. Each is a box
+a sighted person identifies from the layout and a screen reader reaches with
+nothing to announce. Seven of them needed `aria-label`s in twelve languages,
+because an accessible name is user-facing text.
+
+## What the guard asserts, and what it must not be read as
+
+`a11y.spec.ts` runs axe over twelve screens and fails on any rule not in
+`BASELINE`. Three deliberate choices:
+
+- **Rules, not counts.** The first draft baselined node *counts*, which fails
+  the build when somebody improves something and needs re-measuring whenever a
+  screen gains a row. What matters is that the list of unfixed *kinds* does not
+  grow.
+- **A WCAG rule may never be baselined**, and a test asserts it. The moment one
+  slips in, "zero A/AA failures" stops meaning what it says.
+- **Each screen asserts at its own scan.** The first version tallied everything
+  and checked in `test.afterAll`, which reported an empty tally — that hook does
+  not reliably see module state written by the tests. The per-screen version
+  also names the screen in the failure, which the aggregate could not.
+
+**axe finds a minority of real accessibility problems** — roughly a third, by
+its authors' own estimate. It says nothing about whether the tab order makes
+sense, whether a live region announces at the right moment, or whether any of
+this is usable by somebody who depends on a screen reader. So `/security` gains
+a line under *what we do not claim* rather than a badge: the automated floor is
+held and audited conformance is not claimed. A green run is a floor, not a
+certificate, and saying otherwise would be exactly the kind of claim that page
+exists to avoid making.
+
+**Six best-practice rules stay open, each with its reason**: no `<h1>` on five
+app screens, the sign-in card outside any landmark, two `<nav>`s that do not
+distinguish themselves, two empty `<th>`s, and eleven controls named by a
+`title` rather than a visible label. Four of the six are the same layout
+question — the app screens open on a breadcrumb and a toolbar where a heading
+and a `<main>` should be — and that is a design change rather than an
+attribute, so it is B76 rather than something bolted on here.
+
 ## B74 — What leaves this machine, said at the door ✅ shipped (2026-09-10)
 
 _The question was whether the setup script should warn a self-hoster about

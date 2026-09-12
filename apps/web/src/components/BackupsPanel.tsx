@@ -23,11 +23,16 @@ function SnapshotApps({ workspaceId, backup }: { workspaceId: string; backup: Wo
     },
   });
 
-  if (manifest.isLoading) return <p className="px-3 py-2 text-xs text-gray-400">Loading…</p>;
+  if (manifest.isLoading)
+    return <p className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">Loading…</p>;
   if (!manifest.data)
     return <p className="px-3 py-2 text-xs text-red-600">Could not read this snapshot.</p>;
   if (manifest.data.apps.length === 0)
-    return <p className="px-3 py-2 text-xs text-gray-400">This snapshot contains no apps.</p>;
+    return (
+      <p className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+        This snapshot contains no apps.
+      </p>
+    );
   return (
     <ul className="divide-y border-t bg-gray-50 text-xs">
       {manifest.data.apps.map((snapshotApp) => (
@@ -37,7 +42,7 @@ function SnapshotApps({ workspaceId, backup }: { workspaceId: string; backup: Wo
         >
           <span>
             <span className="font-medium">{snapshotApp.name}</span>
-            <span className="ml-2 text-gray-400">
+            <span className="ml-2 text-gray-500 dark:text-gray-400">
               {snapshotApp.entryCount} record{snapshotApp.entryCount === 1 ? "" : "s"}
             </span>
           </span>
@@ -93,13 +98,13 @@ export default function BackupsPanel({ workspaceId }: { workspaceId: string }) {
           {take.isPending ? "Backing up…" : "Back up now"}
         </button>
       </div>
-      <p className="mb-3 text-xs text-gray-400">
+      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
         Snapshots of every app’s configuration and records. Restoring creates a new app — it never
         overwrites existing data.
       </p>
       {take.isError && <p className="mb-2 text-sm text-red-600">{take.error.message}</p>}
       {backups.data && backups.data.length === 0 && (
-        <p className="text-sm text-gray-400">No backups yet.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">No backups yet.</p>
       )}
       <ul className="divide-y rounded-lg border text-sm">
         {(backups.data ?? []).map((backup) => (
@@ -107,7 +112,7 @@ export default function BackupsPanel({ workspaceId }: { workspaceId: string }) {
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
               <span>
                 {new Date(backup.takenAt).toLocaleString()}
-                <span className="ml-2 text-xs text-gray-400">
+                <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
                   {backup.status === "ok"
                     ? `${backup.appCount} app${backup.appCount === 1 ? "" : "s"}, ${backup.entryCount} record${backup.entryCount === 1 ? "" : "s"}, ${formatBytes(backup.bytes)}`
                     : (backup.error ?? "failed")}

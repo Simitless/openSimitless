@@ -84,7 +84,7 @@ export default function RolesPanel({ workspaceId }: { workspaceId: string }) {
 
   return (
     <SettingsSection title="Custom roles">
-      <p className="mb-3 text-xs text-gray-400">
+      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
         A custom role grants extra capabilities on top of a base role. Assign it to a member below
         to give them finer permissions without changing their base role.
       </p>
@@ -103,7 +103,7 @@ export default function RolesPanel({ workspaceId }: { workspaceId: string }) {
           />
         ))}
         {roles.data && roles.data.length === 0 && (
-          <li className="text-sm text-gray-400">No custom roles yet.</li>
+          <li className="text-sm text-gray-500 dark:text-gray-400">No custom roles yet.</li>
         )}
       </ul>
 
@@ -216,7 +216,7 @@ export default function RolesPanel({ workspaceId }: { workspaceId: string }) {
       <div className="grid gap-2 sm:grid-cols-2">
         {Object.entries(scopes).map(([scope, list]) => (
           <div key={scope} className="rounded-lg bg-gray-50 p-2 dark:bg-gray-800/40">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
               {SCOPE_LABELS[scope] ?? scope}
             </p>
             {list.map((cap) => (
@@ -286,7 +286,7 @@ function RoleEditor({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm">
           <span className="font-medium">{role.name}</span>{" "}
-          <span className="text-gray-400">
+          <span className="text-gray-500 dark:text-gray-400">
             (base {role.baseRole}, +{role.capabilities.length} caps
             {scopedCount > 0 ? `, ${scopedCount} scoped` : ""})
           </span>
@@ -300,7 +300,7 @@ function RoleEditor({
             {open ? "Close" : "Edit"}
           </button>
           <button
-            className="text-xs text-red-500 hover:underline"
+            className="text-xs text-red-600 dark:text-red-400 hover:underline"
             type="button"
             onClick={() => {
               if (window.confirm(`Delete the role "${role.name}"?`)) onDelete();
@@ -336,7 +336,7 @@ function RoleEditor({
           <div className="grid gap-2 sm:grid-cols-2">
             {Object.entries(byScope).map(([scope, list]) => (
               <div key={scope} className="rounded-lg bg-gray-50 p-2 dark:bg-gray-800/40">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                   {SCOPE_LABELS[scope] ?? scope}
                 </p>
                 {list.map((cap) => (
@@ -442,10 +442,10 @@ function ScopedGrantsEditor({
 
   return (
     <div className="mt-3 rounded-lg border border-dashed p-2" data-testid="scoped-grants">
-      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
         In one place only
       </p>
-      <p className="mb-2 text-xs text-gray-400">
+      <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
         The same capabilities, limited to a single app or table — "edit the schema of this app, and
         nothing else". Still additive: a limit says where a grant applies, never what the base role
         already allows.
@@ -463,7 +463,7 @@ function ScopedGrantsEditor({
                   {labelOfCapability(key)}
                   <button
                     type="button"
-                    className="text-gray-400 hover:text-red-500"
+                    className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
                     title={`Remove ${labelOfCapability(key)} from ${labelOfTarget(scopeTarget)}`}
                     onClick={() => drop(scopeTarget, key)}
                   >
@@ -476,7 +476,7 @@ function ScopedGrantsEditor({
         </ul>
       )}
       {targets.length === 0 ? (
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-gray-500 dark:text-gray-400">
           This workspace has no apps yet, so there is nowhere to narrow a grant to.
         </p>
       ) : (
@@ -494,7 +494,7 @@ function ScopedGrantsEditor({
               </option>
             ))}
           </select>
-          <span className="text-gray-400">in</span>
+          <span className="text-gray-500 dark:text-gray-400">in</span>
           <select
             className="rounded border px-2 py-1"
             aria-label="Where the capability applies"

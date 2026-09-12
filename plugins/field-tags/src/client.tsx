@@ -19,7 +19,7 @@ function TagStats({ values, total }: { values: unknown[]; total: number }) {
       <div className="mt-1 flex flex-wrap gap-1">
         {top.map(([tag, count]) => (
           <span key={tag} className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-600">
-            {tag} <span className="text-gray-400">{count}×</span>
+            {tag} <span className="text-gray-500 dark:text-gray-400">{count}×</span>
           </span>
         ))}
       </div>
@@ -104,7 +104,7 @@ export default defineClientPlugin({
                 {tag}
                 <button
                   type="button"
-                  className="text-gray-400 hover:text-red-500"
+                  className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
                   onClick={() => {
                     const next = tags.filter((candidate) => candidate !== tag);
                     onChange(next.length > 0 ? next : null);

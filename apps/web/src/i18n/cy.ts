@@ -812,6 +812,22 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "save.queued":
     "Heb ei anfon eto — mae'n ymddangos eich bod all-lein. Caiff ei anfon pan ddaw'r cysylltiad yn ôl; cadwch y tab hwn ar agor.",
 
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Dewis y cofnod hwn",
+  "data.selectAllRows": "Dewis pob cofnod ar y dudalen hon",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Enw'r tabl",
+  "schema.fieldKindLabel": "Math o faes",
+  "schema.connectorKindLabel": "Math o gysylltydd",
+  "schema.mapToFieldLabel": "Y maes y mae'r allwedd hon yn cyfateb iddo",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Enw'r gweithle",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Rôl yr aelod hwn",
+  "members.roleForInviteLabel": "Rôl y person rydych yn ei wahodd",
   // B77 — records captured on a device with no connection, and the two ways that ends
   "capture.heading": "Yn cael ei gadw ar y ddyfais hon",
   "capture.notRecordsYet":

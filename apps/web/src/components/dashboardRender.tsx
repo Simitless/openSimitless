@@ -77,7 +77,7 @@ export function Widget({
           context={widgetContext(workspaceId, appId)}
         />
       ) : (
-        <p className="text-gray-400">Unknown widget kind "{widget.kind}".</p>
+        <p className="text-gray-500 dark:text-gray-400">Unknown widget kind "{widget.kind}".</p>
       )}
     </div>
   );
@@ -100,9 +100,9 @@ export default function DashboardInline({
   const dashboard: Dashboard | undefined = dashboards.data?.find(
     (candidate) => candidate.id === dashboardId,
   );
-  if (!dashboard) return <p className="text-gray-400">…</p>;
+  if (!dashboard) return <p className="text-gray-500 dark:text-gray-400">…</p>;
   if (dashboard.widgets.length === 0)
-    return <p className="text-gray-400">This dashboard has no widgets yet.</p>;
+    return <p className="text-gray-500 dark:text-gray-400">This dashboard has no widgets yet.</p>;
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {dashboard.widgets.map((widget) => (

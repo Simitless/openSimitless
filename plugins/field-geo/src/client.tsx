@@ -235,7 +235,8 @@ function GeoStats({ values, total }: { values: unknown[]; total: number }) {
         typeof candidate.lat === "number" &&
         typeof candidate.lng === "number",
     );
-  if (coords.length === 0) return <span className="text-xs text-gray-400">no locations</span>;
+  if (coords.length === 0)
+    return <span className="text-xs text-gray-500 dark:text-gray-400">no locations</span>;
   const lats = coords.map((c) => c.lat);
   const lngs = coords.map((c) => c.lng);
   const round = (n: number) => Math.round(n * 10_000) / 10_000;
@@ -309,7 +310,9 @@ function GeoshapeInput({ value, onChange }: FieldInputProps) {
           <option value="Polygon">polygon</option>
           <option value="LineString">line</option>
         </select>
-        <span className="text-gray-400">{points.length} points — click the map to add</span>
+        <span className="text-gray-500 dark:text-gray-400">
+          {points.length} points — click the map to add
+        </span>
         <button
           className="rounded border px-2 py-0.5"
           type="button"

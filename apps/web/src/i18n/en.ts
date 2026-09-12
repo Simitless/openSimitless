@@ -813,6 +813,22 @@ export const en = {
   "save.queued":
     "Not sent yet — you appear to be offline. It will be sent when the connection returns; keep this tab open.",
 
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Select this record",
+  "data.selectAllRows": "Select every record on this page",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Table name",
+  "schema.fieldKindLabel": "Field kind",
+  "schema.connectorKindLabel": "Connector kind",
+  "schema.mapToFieldLabel": "Field this key maps to",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Workspace name",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Role for this member",
+  "members.roleForInviteLabel": "Role for the person you are inviting",
   // B77 — records captured on a device with no connection, and the two ways that ends
   "capture.heading": "Held on this device",
   "capture.notRecordsYet":

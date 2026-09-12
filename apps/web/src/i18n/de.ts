@@ -825,6 +825,22 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "save.queued":
     "Noch nicht gesendet — Sie scheinen offline zu sein. Es wird gesendet, sobald die Verbindung zurückkehrt; lassen Sie diesen Tab offen.",
 
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Diesen Datensatz auswählen",
+  "data.selectAllRows": "Alle Datensätze auf dieser Seite auswählen",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Tabellenname",
+  "schema.fieldKindLabel": "Feldart",
+  "schema.connectorKindLabel": "Konnektorart",
+  "schema.mapToFieldLabel": "Feld, auf das dieser Schlüssel abgebildet wird",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Name des Arbeitsbereichs",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Rolle dieses Mitglieds",
+  "members.roleForInviteLabel": "Rolle der Person, die Sie einladen",
   // B77 — records captured on a device with no connection, and the two ways that ends
   "capture.heading": "Auf diesem Gerät zwischengespeichert",
   "capture.notRecordsYet":

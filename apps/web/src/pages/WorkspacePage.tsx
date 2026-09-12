@@ -190,15 +190,17 @@ export default function WorkspacePage() {
                   </span>
                 ))}
               </span>
-              <span className="text-sm text-gray-400">/{application.slug}</span>
+              <span className="text-sm text-gray-500 dark:text-gray-400">/{application.slug}</span>
             </Link>
           </li>
         ))}
         {allApps.length === 0 && (
-          <li className="px-4 py-3 text-gray-400">{t("workspace.noApps")}</li>
+          <li className="px-4 py-3 text-gray-500 dark:text-gray-400">{t("workspace.noApps")}</li>
         )}
         {allApps.length > 0 && visibleApps.length === 0 && (
-          <li className="px-4 py-3 text-gray-400">{t("workspace.noAppsMatch")}</li>
+          <li className="px-4 py-3 text-gray-500 dark:text-gray-400">
+            {t("workspace.noAppsMatch")}
+          </li>
         )}
       </ul>
       {/* Quota warning: nudge at 80%, hard notice once full. */}

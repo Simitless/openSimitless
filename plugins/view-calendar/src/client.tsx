@@ -113,7 +113,11 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
     }
   }, [config.openAtRecent, autoJumped, dateField, entries, zone, now.getFullYear]);
   if (!dateField) {
-    return <p className="text-sm text-gray-400">Pick a date field to use the calendar view.</p>;
+    return (
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Pick a date field to use the calendar view.
+      </p>
+    );
   }
   const titleField = fields.find((field) => field.id !== dateField.id);
 
@@ -186,7 +190,7 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
           <div key={index} className="min-h-20 bg-white p-1">
             {day && (
               <>
-                <div className="text-xs text-gray-400">{day}</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400">{day}</div>
                 {(byDay.get(day) ?? []).map((entry) => (
                   <button
                     key={entry.id}

@@ -26,7 +26,7 @@ export default function OpenLegalPage() {
     language,
   );
 
-  if (legal.isPending) return <p className="p-8 text-gray-400">…</p>;
+  if (legal.isPending) return <p className="p-8 text-gray-500 dark:text-gray-400">…</p>;
   if (legal.isError)
     return (
       <main className="mx-auto max-w-2xl p-8">
@@ -68,7 +68,7 @@ export default function OpenLegalPage() {
             {data.appName}
             {data.description ? ` — ${data.description}` : ""}
             {!data.description && (
-              <span className="text-gray-400"> {t("legal.noDescription")}</span>
+              <span className="text-gray-500 dark:text-gray-400"> {t("legal.noDescription")}</span>
             )}
           </dd>
         </div>

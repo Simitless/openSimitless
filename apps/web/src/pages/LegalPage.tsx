@@ -26,7 +26,7 @@ function LegalPage({ kind }: { kind: "terms" | "privacy" }) {
   return (
     <main className="mx-auto max-w-2xl p-8 font-sans">
       <p className="mb-6 text-sm">
-        <Link className="text-gray-400 hover:text-blue-600" to="/welcome">
+        <Link className="text-gray-500 dark:text-gray-400 hover:text-blue-600" to="/welcome">
           ← Simitless
         </Link>
       </p>

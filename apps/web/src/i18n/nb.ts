@@ -808,6 +808,22 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "save.queued":
     "Ikke sendt ennå — du ser ut til å være frakoblet. Det sendes når tilkoblingen er tilbake; la denne fanen stå åpen.",
 
+  // B75 — names for the row-selection checkboxes, which a screen reader reads and nobody else sees
+  "data.selectRow": "Merk denne posten",
+  "data.selectAllRows": "Merk alle postene på denne siden",
+
+  // B75 — names for controls a sighted reader identifies from the layout and a screen reader cannot
+  "schema.tableNameLabel": "Tabellnavn",
+  "schema.fieldKindLabel": "Felttype",
+  "schema.connectorKindLabel": "Koblingstype",
+  "schema.mapToFieldLabel": "Feltet denne nøkkelen svarer til",
+
+  // B75 — the workspace's own name box, which only its Rename button identifies
+  "wsSettings.workspaceNameLabel": "Navn på arbeidsområdet",
+
+  // B75 — names for the two role pickers, which read as bare listboxes without them
+  "members.roleForLabel": "Rolle for dette medlemmet",
+  "members.roleForInviteLabel": "Rolle for personen du inviterer",
   // B77 — records captured on a device with no connection, and the two ways that ends
   "capture.heading": "Oppbevart på denne enheten",
   "capture.notRecordsYet":

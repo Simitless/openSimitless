@@ -180,11 +180,11 @@ export function IconPicker({
           value={emojiValue}
           onChange={(event) => onChange({ icon: event.target.value || null, imageUrl: null })}
         />
-        <span className="text-gray-400">emoji</span>
+        <span className="text-gray-500 dark:text-gray-400">emoji</span>
         {hasSelection && (
           <button
             type="button"
-            className="text-xs text-gray-400 hover:underline"
+            className="text-xs text-gray-500 dark:text-gray-400 hover:underline"
             disabled={disabled}
             onClick={() => onChange({ icon: null, imageUrl: null })}
           >

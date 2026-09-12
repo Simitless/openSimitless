@@ -216,19 +216,21 @@ function LiveOpsSections() {
       {status ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="server-status">
           <div className="rounded-lg border p-4">
-            <p className="text-xs uppercase tracking-wide text-gray-400">CPU</p>
+            <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">CPU</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">
               {status.cpu.utilization === null
                 ? "—"
                 : `${(status.cpu.utilization * 100).toFixed(1)}%`}
             </p>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {status.cpu.cores.toFixed(status.cpu.cores % 1 === 0 ? 0 : 1)} cores
               {status.cpu.coresSource === "cgroup" && " (limit)"}
             </p>
           </div>
           <div className="rounded-lg border p-4">
-            <p className="text-xs uppercase tracking-wide text-gray-400">Memory</p>
+            <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Memory
+            </p>
             <p
               className={`mt-1 text-2xl font-semibold tabular-nums ${
                 memoryPercent > 90 ? "text-red-600" : ""
@@ -236,35 +238,39 @@ function LiveOpsSections() {
             >
               {memoryPercent.toFixed(0)}%
             </p>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {gigabytes(status.memory.usedBytes)} of {gigabytes(status.memory.limitBytes)}{" "}
               {status.memory.limitSource === "cgroup" ? "(cgroup)" : "(host)"}
             </p>
           </div>
           <div className="rounded-lg border p-4">
-            <p className="text-xs uppercase tracking-wide text-gray-400">Load average</p>
+            <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Load average
+            </p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">
               {status.cpu.loadAvg[0].toFixed(2)}
             </p>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {status.cpu.loadAvg[1].toFixed(2)} · {status.cpu.loadAvg[2].toFixed(2)}
             </p>
           </div>
           <div className="rounded-lg border p-4">
-            <p className="text-xs uppercase tracking-wide text-gray-400">Uptime</p>
+            <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Uptime
+            </p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">
               {duration(status.uptime.processSeconds)}
             </p>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               host {duration(status.uptime.systemSeconds)}
             </p>
           </div>
         </div>
       ) : (
-        <p className="text-sm text-gray-400">Reading…</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Reading…</p>
       )}
       {status && (
-        <p className="mt-2 text-xs text-gray-400">
+        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
           Node {status.versions.node} · V8 {status.versions.v8} · {status.versions.platform}/
           {status.versions.arch} · heap {gigabytes(status.memory.heapUsedBytes)} of{" "}
           {gigabytes(status.memory.heapTotalBytes)} · RSS {gigabytes(status.memory.processRssBytes)}
@@ -291,7 +297,9 @@ function LiveOpsSections() {
             ] as [string, number][]
           ).map(([label, value]) => (
             <div key={label} className="rounded-lg border p-3">
-              <p className="text-xs uppercase tracking-wide text-gray-400">{label}</p>
+              <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                {label}
+              </p>
               <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
             </div>
           ))}
@@ -300,7 +308,7 @@ function LiveOpsSections() {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
               <th className="px-3 py-2">Who</th>
               <th className="px-3 py-2">State</th>
               <th className="px-3 py-2">IP</th>
@@ -313,7 +321,9 @@ function LiveOpsSections() {
               <tr key={session.id}>
                 <td className="px-3 py-2">
                   <span className="font-medium">{session.name || "—"}</span>
-                  <span className="ml-1 text-xs text-gray-400">{session.email}</span>
+                  <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">
+                    {session.email}
+                  </span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   {session.connections > 0 ? (
@@ -322,21 +332,21 @@ function LiveOpsSections() {
                       {session.connections > 1 && ` ×${session.connections}`}
                     </span>
                   ) : (
-                    <span className="text-gray-400">away</span>
+                    <span className="text-gray-500 dark:text-gray-400">away</span>
                   )}
                 </td>
                 <td className="px-3 py-2 font-mono text-xs">{session.ipAddress ?? "—"}</td>
                 <td className="max-w-64 truncate px-3 py-2 text-xs text-gray-500">
                   {session.userAgent ?? "—"}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                <td className="whitespace-nowrap px-3 py-2 text-gray-500 dark:text-gray-400">
                   {new Date(session.updatedAt).toLocaleString()}
                 </td>
               </tr>
             ))}
             {sessions.data?.sessions.length === 0 && (
               <tr>
-                <td className="px-3 py-3 text-gray-400" colSpan={5}>
+                <td className="px-3 py-3 text-gray-500 dark:text-gray-400" colSpan={5}>
                   Nobody is signed in.
                 </td>
               </tr>
@@ -417,7 +427,7 @@ function PerfSection() {
         </label>
       </div>
       {report.data && report.data.samples > 0 && (
-        <p className="mb-2 text-xs text-gray-400">
+        <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
           {report.data.samples} page load{report.data.samples === 1 ? "" : "s"}
           {report.data.signedInShare !== null &&
             ` · ${Math.round(report.data.signedInShare * 100)}% signed in`}
@@ -427,7 +437,7 @@ function PerfSection() {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
               <th className="px-3 py-2">Route</th>
               <th className="px-3 py-2">Loads</th>
               {TIMING_COLUMNS.map(([key, label]) => (
@@ -458,7 +468,10 @@ function PerfSection() {
             ))}
             {report.data?.routes.length === 0 && (
               <tr>
-                <td className="px-3 py-3 text-gray-400" colSpan={2 + TIMING_COLUMNS.length}>
+                <td
+                  className="px-3 py-3 text-gray-500 dark:text-gray-400"
+                  colSpan={2 + TIMING_COLUMNS.length}
+                >
                   No page loads recorded in this window yet.
                 </td>
               </tr>
@@ -500,7 +513,7 @@ function OpsSections() {
         </h3>
         {(errors.data?.length ?? 0) > 0 && (
           <button
-            className="text-sm text-red-500 hover:underline"
+            className="text-sm text-red-600 dark:text-red-400 hover:underline"
             type="button"
             disabled={clearErrors.isPending}
             onClick={() => clearErrors.mutate()}
@@ -512,7 +525,7 @@ function OpsSections() {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
               <th className="px-3 py-2">When</th>
               <th className="px-3 py-2">Request</th>
               <th className="px-3 py-2">Message</th>
@@ -521,7 +534,7 @@ function OpsSections() {
           <tbody className="divide-y">
             {(errors.data ?? []).map((error) => (
               <tr key={error.id} className="align-top">
-                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                <td className="whitespace-nowrap px-3 py-2 text-gray-500 dark:text-gray-400">
                   {new Date(error.at).toLocaleString()}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
@@ -553,7 +566,7 @@ function OpsSections() {
             ))}
             {errors.data?.length === 0 && (
               <tr>
-                <td className="px-3 py-3 text-gray-400" colSpan={3}>
+                <td className="px-3 py-3 text-gray-500 dark:text-gray-400" colSpan={3}>
                   No server errors recorded. Good.
                 </td>
               </tr>
@@ -568,7 +581,7 @@ function OpsSections() {
         </h3>
         {(webhooks.data?.length ?? 0) > 0 && (
           <button
-            className="text-sm text-red-500 hover:underline"
+            className="text-sm text-red-600 dark:text-red-400 hover:underline"
             type="button"
             disabled={clearWebhooks.isPending}
             onClick={() => clearWebhooks.mutate()}
@@ -580,7 +593,7 @@ function OpsSections() {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
               <th className="px-3 py-2">When</th>
               <th className="px-3 py-2">Workflow</th>
               <th className="px-3 py-2">URL</th>
@@ -590,7 +603,7 @@ function OpsSections() {
           <tbody className="divide-y">
             {(webhooks.data ?? []).map((call) => (
               <tr key={call.id}>
-                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                <td className="whitespace-nowrap px-3 py-2 text-gray-500 dark:text-gray-400">
                   {new Date(call.at).toLocaleString()}
                 </td>
                 <td className="px-3 py-2">{call.workflowName}</td>
@@ -608,7 +621,7 @@ function OpsSections() {
             ))}
             {webhooks.data?.length === 0 && (
               <tr>
-                <td className="px-3 py-3 text-gray-400" colSpan={4}>
+                <td className="px-3 py-3 text-gray-500 dark:text-gray-400" colSpan={4}>
                   No webhook calls logged.
                 </td>
               </tr>
@@ -683,7 +696,7 @@ function ManagementSections() {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
               <th className="px-3 py-2">Name</th>
               <th className="px-3 py-2">Members</th>
               <th className="px-3 py-2">Entries</th>
@@ -714,7 +727,7 @@ function ManagementSections() {
                       one, and the difference is exactly what somebody is about
                       to be billed on. */}
                   {workspace.storageMeasuredAt ? null : (
-                    <span className="ml-1 text-gray-400">~</span>
+                    <span className="ml-1 text-gray-500 dark:text-gray-400">~</span>
                   )}
                 </td>
                 <td
@@ -785,7 +798,7 @@ function ManagementSections() {
                 </td>
                 <td className="px-3 py-2 text-right">
                   <button
-                    className="text-red-500 hover:underline"
+                    className="text-red-600 dark:text-red-400 hover:underline"
                     type="button"
                     onClick={() => {
                       if (window.confirm(`Delete workspace "${workspace.name}" and ALL its data?`))
@@ -807,7 +820,7 @@ function ManagementSections() {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
               <th className="px-3 py-2">Name</th>
               <th className="px-3 py-2">Email</th>
               <th className="px-3 py-2">Locale</th>
@@ -844,7 +857,7 @@ function ManagementSections() {
                 </td>
                 <td className="px-3 py-2">{user.locale}</td>
                 <td className="px-3 py-2 tabular-nums">{user.workspaceCount}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                <td className="whitespace-nowrap px-3 py-2 text-gray-500 dark:text-gray-400">
                   {new Date(user.createdAt).toLocaleDateString()}
                 </td>
                 <td className="px-3 py-2">
@@ -858,7 +871,7 @@ function ManagementSections() {
                 </td>
                 <td className="px-3 py-2 text-right">
                   <button
-                    className="text-red-500 hover:underline"
+                    className="text-red-600 dark:text-red-400 hover:underline"
                     type="button"
                     onClick={() => {
                       if (
@@ -917,7 +930,7 @@ function ReadinessSection() {
         ) : (
           <button
             type="button"
-            className="font-normal text-gray-400 text-xs normal-case hover:text-blue-600"
+            className="font-normal text-gray-500 dark:text-gray-400 text-xs normal-case hover:text-blue-600"
             onClick={() => setOpenAnyway((open) => !open)}
           >
             {openAnyway ? "hide" : `configured · ${report.summary.decide} to confirm`}
@@ -944,7 +957,9 @@ function ReadinessSection() {
                   {check.title}
                 </p>
                 <p className="mt-0.5 text-gray-500">{check.detail}</p>
-                {check.docs && <p className="mt-1 text-gray-400 text-xs">docs/{check.docs}</p>}
+                {check.docs && (
+                  <p className="mt-1 text-gray-500 dark:text-gray-400 text-xs">docs/{check.docs}</p>
+                )}
               </li>
             ))}
         </ul>
@@ -1003,23 +1018,27 @@ function ActivationSection() {
 
       <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-5" data-testid="activation-funnel">
         <div className="rounded-lg border p-3">
-          <p className="text-gray-400 text-xs uppercase tracking-wide">Signed up</p>
+          <p className="text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
+            Signed up
+          </p>
           <p className="mt-1 font-semibold text-2xl" data-testid="activation-signed-up">
             {report ? report.funnel.signedUp : "…"}
           </p>
         </div>
         {steps.map(([key, label]) => (
           <div key={key} className="rounded-lg border p-3">
-            <p className="text-gray-400 text-xs uppercase tracking-wide">{label}</p>
+            <p className="text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
+              {label}
+            </p>
             <p className="mt-1 font-semibold text-2xl" data-testid={`activation-${key}`}>
               {report ? report.funnel.reached[key] : "…"}
               {report && (
-                <span className="ml-1 font-normal text-gray-400 text-sm">
+                <span className="ml-1 font-normal text-gray-500 dark:text-gray-400 text-sm">
                   {percent(report.funnel.reached[key])}
                 </span>
               )}
             </p>
-            <p className="text-gray-400 text-xs">
+            <p className="text-gray-500 dark:text-gray-400 text-xs">
               {report ? `median ${elapsed(report.funnel.medianHoursTo[key])}` : ""}
             </p>
           </div>
@@ -1048,7 +1067,7 @@ function ActivationSection() {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-gray-400 text-xs uppercase tracking-wide">
+            <tr className="border-b text-left text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
               <th className="px-3 py-2">Account</th>
               <th className="px-3 py-2">Signed up</th>
               {steps.map(([key, label]) => (
@@ -1062,7 +1081,7 @@ function ActivationSection() {
             {(report?.rows ?? []).map((row) => (
               <tr key={row.userId} data-testid="activation-row">
                 <td className="px-3 py-2">{row.email}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                <td className="whitespace-nowrap px-3 py-2 text-gray-500 dark:text-gray-400">
                   {new Date(row.signedUpAt).toLocaleDateString()}
                 </td>
                 {steps.map(([key]) => (
@@ -1080,7 +1099,7 @@ function ActivationSection() {
             ))}
             {report?.rows.length === 0 && (
               <tr>
-                <td className="px-3 py-3 text-gray-400" colSpan={6}>
+                <td className="px-3 py-3 text-gray-500 dark:text-gray-400" colSpan={6}>
                   Nobody signed up in this window.
                 </td>
               </tr>
@@ -1167,7 +1186,9 @@ export default function AdminPage() {
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {cards.map(([label, value]) => (
           <div key={label} className="rounded-lg border p-4">
-            <p className="text-xs uppercase tracking-wide text-gray-400">{label}</p>
+            <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              {label}
+            </p>
             <p className="mt-1 text-2xl font-semibold">{value}</p>
           </div>
         ))}
@@ -1191,7 +1212,7 @@ export default function AdminPage() {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
               <th className="px-3 py-2">When</th>
               <th className="px-3 py-2">Action</th>
               <th className="px-3 py-2">Detail</th>
@@ -1200,7 +1221,7 @@ export default function AdminPage() {
           <tbody className="divide-y">
             {(activity.data ?? []).map((action) => (
               <tr key={action.id}>
-                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                <td className="whitespace-nowrap px-3 py-2 text-gray-500 dark:text-gray-400">
                   {new Date(action.at).toLocaleString()}
                 </td>
                 <td className="px-3 py-2 font-medium">{action.kind}</td>
@@ -1209,7 +1230,7 @@ export default function AdminPage() {
             ))}
             {activity.data?.length === 0 && (
               <tr>
-                <td className="px-3 py-3 text-gray-400" colSpan={3}>
+                <td className="px-3 py-3 text-gray-500 dark:text-gray-400" colSpan={3}>
                   No recorded activity.
                 </td>
               </tr>

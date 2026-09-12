@@ -20,7 +20,9 @@ function visibleFields(fields: FieldLike[], config: Record<string, unknown>): Fi
 }
 
 function Empty() {
-  return <p className="text-gray-400">No record yet — add the one this view shows.</p>;
+  return (
+    <p className="text-gray-500 dark:text-gray-400">No record yet — add the one this view shows.</p>
+  );
 }
 
 function OthersNote({ count }: { count: number }) {
@@ -42,7 +44,9 @@ function PanelView({ entries, fields, config, renderCell, onEdit, onDelete }: Vi
         <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
           {shown.map((field) => (
             <div key={field.id}>
-              <dt className="text-xs uppercase tracking-wide text-gray-400">{field.name}</dt>
+              <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                {field.name}
+              </dt>
               <dd className="mt-0.5">{renderCell(field, entry.data[field.id])}</dd>
             </div>
           ))}
@@ -56,7 +60,7 @@ function PanelView({ entries, fields, config, renderCell, onEdit, onDelete }: Vi
             Edit
           </button>
           <button
-            className="text-red-500 hover:underline"
+            className="text-red-600 dark:text-red-400 hover:underline"
             type="button"
             onClick={() => onDelete(entry.id)}
           >
@@ -83,7 +87,9 @@ function FullContentView({ entries, fields, config, renderCell, onEdit }: ViewPr
       <div className="space-y-6">
         {body.map((field) => (
           <section key={field.id}>
-            <h3 className="mb-1 text-xs uppercase tracking-wide text-gray-400">{field.name}</h3>
+            <h3 className="mb-1 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              {field.name}
+            </h3>
             <div className="prose max-w-none text-[0.9375rem] leading-relaxed">
               {renderCell(field, entry.data[field.id])}
             </div>

@@ -106,7 +106,7 @@ export default function SearchPalette() {
                     <span className="truncate font-medium">
                       <Highlight text={hit.label || "(untitled)"} query={debounced} />
                     </span>
-                    <span className="ml-auto shrink-0 text-xs text-gray-400">
+                    <span className="ml-auto shrink-0 text-xs text-gray-500 dark:text-gray-400">
                       {hit.workspaceName} · {hit.appName}
                       {hit.kind === "entry" && hit.tableName ? ` · ${hit.tableName}` : ""}
                     </span>
@@ -114,10 +114,12 @@ export default function SearchPalette() {
                 </li>
               ))}
               {debounced.length >= 2 && results.data?.hits.length === 0 && (
-                <li className="px-2 py-2 text-gray-400">{t("search.noResults")}</li>
+                <li className="px-2 py-2 text-gray-500 dark:text-gray-400">
+                  {t("search.noResults")}
+                </li>
               )}
               {debounced.length < 2 && (
-                <li className="px-2 py-2 text-gray-400">{t("search.hint")}</li>
+                <li className="px-2 py-2 text-gray-500 dark:text-gray-400">{t("search.hint")}</li>
               )}
             </ul>
           </div>

@@ -152,7 +152,9 @@ function SettingsEditor({ config, onChange }: FieldConfigEditorProps) {
           </span>
           {preview !== null && (
             <span className="flex items-center gap-1">
-              <span className="font-mono text-xs text-gray-400">→ {preview}</span>
+              <span className="font-mono text-xs text-gray-500 dark:text-gray-400">
+                → {preview}
+              </span>
               <HelpTip label="Help about the preview">
                 The first value this field will hand out.
               </HelpTip>

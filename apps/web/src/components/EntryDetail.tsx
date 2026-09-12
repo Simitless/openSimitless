@@ -131,7 +131,7 @@ function HistorySection({
             <li key={event.id} className="flex items-center justify-between px-3 py-2">
               <span>
                 <span className="font-medium">{event.action}</span>
-                <span className="ml-2 text-gray-400">
+                <span className="ml-2 text-gray-500 dark:text-gray-400">
                   {new Date(event.changedAt).toLocaleString()} · {event.changedByLabel}
                 </span>
               </span>
@@ -147,7 +147,7 @@ function HistorySection({
             </li>
           ))}
           {history.data?.length === 0 && (
-            <li className="px-3 py-2 text-gray-400">{t("entry.noHistory")}</li>
+            <li className="px-3 py-2 text-gray-500 dark:text-gray-400">{t("entry.noHistory")}</li>
           )}
         </ul>
       )}
@@ -244,7 +244,7 @@ function TranslationsSection({
                 // biome-ignore lint/a11y/noLabelWithoutControl: see EntryFormPanel.tsx
                 <label key={field.id} className="block text-sm">
                   <span className="text-gray-500">
-                    {field.name} <span className="text-gray-400">({lang})</span>
+                    {field.name} <span className="text-gray-500 dark:text-gray-400">({lang})</span>
                   </span>
                   <div className="mt-1">
                     {Input ? (
@@ -261,13 +261,15 @@ function TranslationsSection({
                         }
                       />
                     ) : (
-                      <span className="text-gray-400">unsupported: {field.kind}</span>
+                      <span className="text-gray-500 dark:text-gray-400">
+                        unsupported: {field.kind}
+                      </span>
                     )}
                   </div>
                   {(values[field.id] === undefined ||
                     values[field.id] === null ||
                     values[field.id] === "") && (
-                    <p className="mt-0.5 truncate text-xs text-gray-400">
+                    <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
                       shows default: {String(fallback ?? "—")}
                     </p>
                   )}
@@ -506,7 +508,7 @@ export default function EntryDetail({
   };
 
   if (detail.isLoading || types.isLoading)
-    return <p className="text-gray-400">{t("shell.loading")}</p>;
+    return <p className="text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>;
   if (!entry || !table)
     return <p className="text-red-600">{detail.error?.message ?? t("entry.notFound")}</p>;
 
@@ -526,7 +528,9 @@ export default function EntryDetail({
   const deleteButton = (
     <button
       className={
-        mvDelBtn ? "text-xs text-gray-400 hover:text-red-500" : "text-red-500 hover:underline"
+        mvDelBtn
+          ? "text-xs text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
+          : "text-red-600 dark:text-red-400 hover:underline"
       }
       type="button"
       onClick={() => remove.mutate()}
@@ -644,7 +648,9 @@ export default function EntryDetail({
             const Cell = fieldType?.Cell;
             return (
               <div key={field.id}>
-                <dt className="text-xs uppercase tracking-wide text-gray-400">{field.name}</dt>
+                <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  {field.name}
+                </dt>
                 <dd className="mt-0.5">
                   {Cell ? (
                     <Cell
@@ -653,7 +659,7 @@ export default function EntryDetail({
                       context={cellContext}
                     />
                   ) : (
-                    <span className="text-gray-400">({field.kind})</span>
+                    <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>
                   )}
                   {(field.kind === "latlng" || field.kind === "latlngmap") && (
                     <BackgroundTrackButton
@@ -689,7 +695,9 @@ export default function EntryDetail({
               </div>
             );
           })}
-          {fields.length === 0 && <p className="text-gray-400">{t("entry.noFields")}</p>}
+          {fields.length === 0 && (
+            <p className="text-gray-500 dark:text-gray-400">{t("entry.noFields")}</p>
+          )}
         </dl>
       )}
 
@@ -777,7 +785,7 @@ export default function EntryDetail({
           </h3>
           {(backlinks.data ?? []).map((group) => (
             <div key={group.fieldId} className="mb-2">
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 {group.tableName} · {group.fieldName}
               </p>
               <ul className="flex flex-wrap gap-2">
@@ -823,7 +831,7 @@ export default function EntryDetail({
           already has one in the header, and a page shouldn't carry two
           identically-labelled links to the same place. */}
       {((embedded && !noNavFoot) || !noCreateFoot || !noCopyFoot || !noFootCopyright) && (
-        <div className="mt-2 flex items-center justify-between border-t pt-3 text-xs text-gray-400">
+        <div className="mt-2 flex items-center justify-between border-t pt-3 text-xs text-gray-500 dark:text-gray-400">
           <span className="flex items-center gap-3">
             {embedded && !noNavFoot && (
               <button className="hover:underline" type="button" onClick={onClose}>

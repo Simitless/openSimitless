@@ -34,7 +34,8 @@ export default function PublicPerspectivePage() {
     language,
   );
 
-  if (bundle.isLoading) return <p className="p-8 text-gray-400">{t("share.loading")}</p>;
+  if (bundle.isLoading)
+    return <p className="p-8 text-gray-500 dark:text-gray-400">{t("share.loading")}</p>;
   if (bundle.isError || !bundle.data) return <PublicNotice>{t("share.viewGone")}</PublicNotice>;
 
   const { name, tableName, viewKind, whiteLabel, config, fields, entries, refs, users } =
@@ -42,7 +43,7 @@ export default function PublicPerspectivePage() {
   const cellContext = buildCellContext(refs, users);
   const renderCell = (field: TypeNode, value: unknown) => {
     const fieldType = clientRegistry.getFieldType(field.kind);
-    if (!fieldType) return <span className="text-gray-400">({field.kind})</span>;
+    if (!fieldType) return <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>;
     const Cell = fieldType.Cell;
     return <Cell value={value} config={field.config} context={cellContext} />;
   };
@@ -54,7 +55,9 @@ export default function PublicPerspectivePage() {
       <header className="mb-6 flex items-baseline justify-between">
         <div>
           <h1 className="text-xl font-semibold">{name}</h1>
-          <p className="text-sm text-gray-400">{t("share.readOnly", { table: tableName })}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {t("share.readOnly", { table: tableName })}
+          </p>
         </div>
         {/* B32 (legacy `wl`): embeds already drop this, and an app that has
             asked to be unbranded drops it on its own public pages too. */}
@@ -87,7 +90,10 @@ export default function PublicPerspectivePage() {
               ))}
               {entries.length === 0 && (
                 <tr>
-                  <td className="px-3 py-4 text-gray-400" colSpan={fields.length || 1}>
+                  <td
+                    className="px-3 py-4 text-gray-500 dark:text-gray-400"
+                    colSpan={fields.length || 1}
+                  >
                     {t("share.noEntries")}
                   </td>
                 </tr>

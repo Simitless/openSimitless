@@ -186,7 +186,11 @@ export function usePageEmbedHost(workspaceId: string, appId: string): EmbedHost 
 }
 
 function Loading() {
-  return <p className="rounded-lg border border-dashed px-3 py-2 text-sm text-gray-400">…</p>;
+  return (
+    <p className="rounded-lg border border-dashed px-3 py-2 text-sm text-gray-500 dark:text-gray-400">
+      …
+    </p>
+  );
 }
 
 /**
@@ -223,7 +227,7 @@ function RecordEmbed({
   // inside somebody else's prose.
   if (detail.isError || !detail.data?.entry)
     return (
-      <p className="rounded-lg border border-dashed px-3 py-2 text-gray-400 text-sm">
+      <p className="rounded-lg border border-dashed px-3 py-2 text-gray-500 dark:text-gray-400 text-sm">
         This record is no longer available.
       </p>
     );
@@ -234,13 +238,15 @@ function RecordEmbed({
 
   return (
     <div className="rounded-lg border p-3" data-testid="record-embed">
-      <p className="mb-2 text-gray-400 text-xs uppercase tracking-wide">{table.name}</p>
+      <p className="mb-2 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
+        {table.name}
+      </p>
       <dl className="grid gap-1 text-sm sm:grid-cols-2">
         {shown.map((field) => {
           const fieldType = clientRegistry.getFieldType(field.kind);
           return (
             <div key={field.id} className="flex gap-2">
-              <dt className="shrink-0 text-gray-400">{field.name}</dt>
+              <dt className="shrink-0 text-gray-500 dark:text-gray-400">{field.name}</dt>
               <dd className="min-w-0 flex-1">
                 {fieldType ? (
                   <fieldType.Cell

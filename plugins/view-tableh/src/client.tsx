@@ -8,7 +8,9 @@ function TablehView({ entries, fields, renderCell, onEdit }: ViewProps) {
       <table className="w-full text-sm">
         <thead className="bg-gray-50">
           <tr>
-            <th className="px-3 py-2 text-left font-medium text-gray-400">Field</th>
+            <th className="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400">
+              Field
+            </th>
             {shown.map((entry, index) => (
               <th key={entry.id} className="px-3 py-2 text-left font-medium">
                 <button
@@ -38,7 +40,7 @@ function TablehView({ entries, fields, renderCell, onEdit }: ViewProps) {
         </tbody>
       </table>
       {entries.length > shown.length && (
-        <p className="px-3 py-2 text-xs text-gray-400">
+        <p className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
           Showing first {shown.length} of {entries.length} entries.
         </p>
       )}

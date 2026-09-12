@@ -32,7 +32,7 @@ export default function MarketplaceListingPage() {
   if (listing.isLoading) {
     return (
       <PublicShell>
-        <p className="py-16 text-center text-gray-400">Loading…</p>
+        <p className="py-16 text-center text-gray-500 dark:text-gray-400">Loading…</p>
       </PublicShell>
     );
   }
@@ -123,7 +123,7 @@ export default function MarketplaceListingPage() {
             {cta}
           </button>
           {!launcher.signedIn && !data.commerce && (
-            <p className="mt-2 max-w-48 text-xs text-gray-400">
+            <p className="mt-2 max-w-48 text-xs text-gray-500 dark:text-gray-400">
               No account needed — claim it later and keep everything.
             </p>
           )}
@@ -136,7 +136,7 @@ export default function MarketplaceListingPage() {
               >
                 Complete the purchase →
               </a>
-              <span className="mt-1 block text-gray-400">
+              <span className="mt-1 block text-gray-500 dark:text-gray-400">
                 Then install again — the listing unlocks for this workspace.
               </span>
             </p>
@@ -150,7 +150,7 @@ export default function MarketplaceListingPage() {
 
       {data.preview.tables.length > 0 && table && (
         <section className="pb-16">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-400">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             What’s inside
           </h2>
           <div className="mb-3 flex flex-wrap gap-2">
@@ -166,7 +166,9 @@ export default function MarketplaceListingPage() {
                 onClick={() => setActiveTable(index)}
               >
                 🗂 {candidate.name}
-                <span className="ml-1.5 text-xs text-gray-400">{candidate.fields.length}</span>
+                <span className="ml-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {candidate.fields.length}
+                </span>
               </button>
             ))}
           </div>
@@ -185,7 +187,9 @@ export default function MarketplaceListingPage() {
                     </th>
                   ))}
                   {table.fields.length === 0 && (
-                    <th className="px-3 py-2 font-medium text-gray-400">No fields</th>
+                    <th className="px-3 py-2 font-medium text-gray-500 dark:text-gray-400">
+                      No fields
+                    </th>
                   )}
                 </tr>
               </thead>
@@ -198,7 +202,9 @@ export default function MarketplaceListingPage() {
                 <span key={sub.name}>
                   {index > 0 && ", "}
                   <span className="font-medium">{sub.name}</span>{" "}
-                  <span className="text-gray-400">({sub.fieldCount} fields)</span>
+                  <span className="text-gray-500 dark:text-gray-400">
+                    ({sub.fieldCount} fields)
+                  </span>
                 </span>
               ))}
               .

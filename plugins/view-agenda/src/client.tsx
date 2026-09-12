@@ -37,7 +37,11 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
   const zone = useDisplayZone();
   const dateField = fields.find((field) => field.id === config.dateFieldId);
   if (!dateField) {
-    return <p className="text-sm text-gray-400">Pick a date field to use the agenda view.</p>;
+    return (
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Pick a date field to use the agenda view.
+      </p>
+    );
   }
   const titleField = fields.find((field) => field.id !== dateField.id);
 
@@ -89,7 +93,7 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
     <div className="space-y-4">
       {[...byDay.entries()].map(([day, items]) => (
         <section key={day}>
-          <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             {new Intl.DateTimeFormat(undefined, { dateStyle: "full" }).format(
               new Date(`${day}T00:00`),
             )}
@@ -97,7 +101,7 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
           <ul className="divide-y rounded-lg border">
             {items.map(({ entry, raw }) => (
               <li key={entry.id} className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50">
-                <span className="w-12 text-sm tabular-nums text-gray-400">
+                <span className="w-12 text-sm tabular-nums text-gray-500 dark:text-gray-400">
                   {raw.length > 10 ? raw.slice(11, 16) : ""}
                 </span>
                 <button
@@ -114,7 +118,7 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
           </ul>
         </section>
       ))}
-      {dated.length === 0 && <p className="text-gray-400">No dated entries.</p>}
+      {dated.length === 0 && <p className="text-gray-500 dark:text-gray-400">No dated entries.</p>}
     </div>
   );
 }

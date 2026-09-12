@@ -28,7 +28,8 @@ function ChildList({
   const [loading, setLoading] = useState(false);
   const list = context?.listChildren;
 
-  if (!list) return <p className="text-xs text-gray-400">child lookups unavailable</p>;
+  if (!list)
+    return <p className="text-xs text-gray-500 dark:text-gray-400">child lookups unavailable</p>;
   if (children === null && !loading) {
     setLoading(true);
     list(typeId, parentEntryId)
@@ -36,7 +37,8 @@ function ChildList({
       .catch(() => setChildren([]))
       .finally(() => setLoading(false));
   }
-  if (children === null) return <p className="text-xs text-gray-400">loading…</p>;
+  if (children === null)
+    return <p className="text-xs text-gray-500 dark:text-gray-400">loading…</p>;
   return (
     <ul className="ml-5 border-l pl-3">
       {children.map((child) => {
@@ -52,7 +54,9 @@ function ChildList({
           </li>
         );
       })}
-      {children.length === 0 && <li className="py-0.5 text-xs text-gray-400">empty</li>}
+      {children.length === 0 && (
+        <li className="py-0.5 text-xs text-gray-500 dark:text-gray-400">empty</li>
+      )}
     </ul>
   );
 }
@@ -77,7 +81,7 @@ function TreeNode({
         {subTables.length > 0 ? (
           <button
             type="button"
-            className="w-4 text-gray-400 hover:text-gray-700"
+            className="w-4 text-gray-500 dark:text-gray-400 hover:text-gray-700"
             onClick={() => setOpen((previous) => !previous)}
           >
             {open ? "▾" : "▸"}
@@ -97,7 +101,7 @@ function TreeNode({
       {open &&
         subTables.map((subTable) => (
           <div key={subTable.id} className="ml-6">
-            <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
               {subTable.name}
             </p>
             <ChildList
@@ -110,7 +114,7 @@ function TreeNode({
           </div>
         ))}
       {open && subTables.length === 0 && (
-        <p className="ml-6 text-xs text-gray-400">no sub-tables on this table</p>
+        <p className="ml-6 text-xs text-gray-500 dark:text-gray-400">no sub-tables on this table</p>
       )}
     </li>
   );
@@ -123,7 +127,9 @@ function makeHierarchyView(icon: string): (props: ViewProps) => React.ReactNode 
         {props.entries.map((entry) => (
           <TreeNode key={entry.id} entry={entry} icon={icon} {...props} />
         ))}
-        {props.entries.length === 0 && <li className="py-1 text-gray-400">No entries.</li>}
+        {props.entries.length === 0 && (
+          <li className="py-1 text-gray-500 dark:text-gray-400">No entries.</li>
+        )}
       </ul>
     );
   };

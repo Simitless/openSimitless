@@ -124,7 +124,7 @@ export default function NotificationsPage() {
         </div>
       </div>
 
-      {notifications.isLoading && <p className="text-gray-400">Loading…</p>}
+      {notifications.isLoading && <p className="text-gray-500 dark:text-gray-400">Loading…</p>}
       {notifications.isError && <p className="text-red-600">{notifications.error.message}</p>}
       {notifications.isSuccess && rows.length === 0 && (
         <p className="rounded-lg border border-dashed p-8 text-center text-gray-500">
@@ -148,7 +148,7 @@ export default function NotificationsPage() {
                   <span className="ml-2 align-middle text-blue-600 text-xs">● unread</span>
                 )}
               </p>
-              <span className="text-gray-400 text-xs">
+              <span className="text-gray-500 dark:text-gray-400 text-xs">
                 {formatDate(new Date(notification.createdAt), dateFormat)}
               </span>
             </div>

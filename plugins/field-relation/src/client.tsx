@@ -109,7 +109,8 @@ function RefPicker({
     };
   }, [query, targetTypeId, search]);
 
-  if (!search) return <span className="text-sm text-gray-400">lookups unavailable</span>;
+  if (!search)
+    return <span className="text-sm text-gray-500 dark:text-gray-400">lookups unavailable</span>;
   return (
     <span className="relative">
       <input
@@ -144,7 +145,11 @@ function RefChip({ id, label, onRemove }: { id: string; label?: string; onRemove
   return (
     <span className="flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-sm text-indigo-800">
       {label ?? `${id.slice(0, 8)}…`}
-      <button type="button" className="text-indigo-300 hover:text-red-500" onClick={onRemove}>
+      <button
+        type="button"
+        className="text-indigo-300 hover:text-red-600 dark:text-red-400"
+        onClick={onRemove}
+      >
         ×
       </button>
     </span>

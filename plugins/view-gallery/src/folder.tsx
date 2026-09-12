@@ -171,7 +171,7 @@ export function FolderView({ entries, fields, config, renderCell, onEdit, contex
 
   if (!fileField) {
     return (
-      <p className="text-sm text-gray-400">
+      <p className="text-sm text-gray-500 dark:text-gray-400">
         Add a file, image, audio or video field to use the folder view.
       </p>
     );
@@ -236,12 +236,16 @@ export function FolderView({ entries, fields, config, renderCell, onEdit, contex
               >
                 {title ? renderCell(title, entry.data[title.id]) : entry.id.slice(0, 8)}
               </button>
-              {file && <p className="truncate text-xs text-gray-400">{file.name}</p>}
+              {file && (
+                <p className="truncate text-xs text-gray-500 dark:text-gray-400">{file.name}</p>
+              )}
             </div>
           </div>
         );
       })}
-      {entries.length === 0 && <p className="text-gray-400">This folder is empty.</p>}
+      {entries.length === 0 && (
+        <p className="text-gray-500 dark:text-gray-400">This folder is empty.</p>
+      )}
     </div>
   );
 }

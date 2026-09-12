@@ -91,7 +91,8 @@ export default defineClientPlugin({
       // Legacy stats: average / range / deviation / distribution.
       Stats: ({ values, total }) => {
         const numbers = values.filter((value): value is number => typeof value === "number");
-        if (numbers.length === 0) return <span className="text-xs text-gray-400">no values</span>;
+        if (numbers.length === 0)
+          return <span className="text-xs text-gray-500 dark:text-gray-400">no values</span>;
         const sum = numbers.reduce((a, b) => a + b, 0);
         const avg = sum / numbers.length;
         const min = Math.min(...numbers);

@@ -49,7 +49,7 @@ function CardsView({
           <dl className="space-y-1 text-sm">
             {rest.map((field) => (
               <div key={field.id} className="flex justify-between gap-2">
-                <dt className="text-gray-400">{field.name}</dt>
+                <dt className="text-gray-500 dark:text-gray-400">{field.name}</dt>
                 <dd className="text-right">{renderCell(field, entry.data[field.id])}</dd>
               </div>
             ))}
@@ -63,7 +63,7 @@ function CardsView({
               Edit
             </button>
             <button
-              className="text-red-500 hover:underline"
+              className="text-red-600 dark:text-red-400 hover:underline"
               type="button"
               onClick={() => onDelete(entry.id)}
             >
@@ -72,7 +72,7 @@ function CardsView({
           </div>
         </div>
       ))}
-      {entries.length === 0 && <p className="text-gray-400">No entries.</p>}
+      {entries.length === 0 && <p className="text-gray-500 dark:text-gray-400">No entries.</p>}
     </div>
   );
 }

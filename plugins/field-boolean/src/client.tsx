@@ -62,7 +62,11 @@ function checkboxKind(kind: string): FieldTypeClientPlugin {
               ? String(config.falseLabel)
               : "—"
             : "";
-      return <span className={value === true ? "text-green-600" : "text-gray-400"}>{label}</span>;
+      return (
+        <span className={value === true ? "text-green-600" : "text-gray-500 dark:text-gray-400"}>
+          {label}
+        </span>
+      );
     },
     Stats: ({ values, total }) => {
       const yes = values.filter((value) => value === true).length;

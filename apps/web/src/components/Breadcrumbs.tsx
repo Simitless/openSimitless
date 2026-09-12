@@ -67,7 +67,7 @@ export default function Breadcrumbs() {
       and the trail then dragged the whole page sideways rather than being
       truncated or wrapped. Found by the 2026-08-14 phone walk. */
     <nav
-      className="mx-auto -mt-3 mb-3 flex max-w-6xl flex-wrap items-center gap-x-1 gap-y-0.5 px-4 text-sm text-gray-400 sm:px-6"
+      className="mx-auto -mt-3 mb-3 flex max-w-6xl flex-wrap items-center gap-x-1 gap-y-0.5 px-4 text-sm text-gray-500 dark:text-gray-400 sm:px-6"
       data-testid="breadcrumbs"
     >
       <Link className={link} to="/">

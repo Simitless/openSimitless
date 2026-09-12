@@ -446,7 +446,7 @@ function FiltersEditor({ config, onChange, fields }: WidgetConfigEditorProps) {
             )}
             <button
               type="button"
-              className="text-gray-400 hover:text-red-500"
+              className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
               title="Remove this filter"
               onClick={() => set(filters.filter((_, i) => i !== index))}
             >
@@ -521,7 +521,7 @@ const stat: WidgetPlugin = {
     const fieldId = typeof config.fieldId === "string" ? config.fieldId : undefined;
     const { result, failed } = useStats(context, typeId ? { typeId, agg, fieldId } : undefined);
     const value = result && "value" in result ? result.value : undefined;
-    if (failed) return <p className="text-gray-400">No access to this data.</p>;
+    if (failed) return <p className="text-gray-500 dark:text-gray-400">No access to this data.</p>;
     return (
       <p className="text-3xl font-bold tabular-nums">
         {value === undefined ? "…" : Math.round((value + Number.EPSILON) * 100) / 100}
@@ -561,7 +561,7 @@ function XySeriesEditor({ config, onChange, fields }: WidgetConfigEditorProps) {
               {field?.name ?? id}
               <button
                 type="button"
-                className="text-gray-400 hover:text-red-500"
+                className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:text-red-400"
                 onClick={() =>
                   onChange({
                     ...config,
@@ -876,8 +876,12 @@ const graph: WidgetPlugin = {
 
     if (mode === "xy") {
       if (!xFieldId || yFieldIds.length === 0)
-        return <p className="text-gray-400">Pick an x field and at least one series.</p>;
-      if (!xy) return <p className="text-gray-400">…</p>;
+        return (
+          <p className="text-gray-500 dark:text-gray-400">
+            Pick an x field and at least one series.
+          </p>
+        );
+      if (!xy) return <p className="text-gray-500 dark:text-gray-400">…</p>;
       return (
         <EChart
           option={xyChartOption(xy, config.graphType as string | undefined)}
@@ -886,12 +890,17 @@ const graph: WidgetPlugin = {
       );
     }
     if (twoDee && !groupBy2)
-      return <p className="text-gray-400">Pick a second field ("then by…") for this chart.</p>;
+      return (
+        <p className="text-gray-500 dark:text-gray-400">
+          Pick a second field ("then by…") for this chart.
+        </p>
+      );
     if (histogram && !binsReady)
-      return <p className="text-gray-400">Pick two numeric fields to bin.</p>;
-    if (groupedFailed) return <p className="text-gray-400">No access to this data.</p>;
+      return <p className="text-gray-500 dark:text-gray-400">Pick two numeric fields to bin.</p>;
+    if (groupedFailed)
+      return <p className="text-gray-500 dark:text-gray-400">No access to this data.</p>;
     const rows = Array.isArray(grouped) ? grouped : undefined;
-    if (!rows) return <p className="text-gray-400">…</p>;
+    if (!rows) return <p className="text-gray-500 dark:text-gray-400">…</p>;
     return (
       <EChart option={chartOption(rows, config.graphType as string | undefined)} height={height} />
     );

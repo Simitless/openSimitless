@@ -29,7 +29,7 @@ const userselect: FieldTypeClientPlugin = {
   Input: ({ value, onChange, context }) => {
     const members = useMembers(context);
     if (!context?.listMembers)
-      return <span className="text-sm text-gray-400">members unavailable</span>;
+      return <span className="text-sm text-gray-500 dark:text-gray-400">members unavailable</span>;
     return (
       <select
         className="rounded border px-2 py-1 text-sm"
@@ -62,7 +62,7 @@ const userstags: FieldTypeClientPlugin = {
     const members = useMembers(context);
     const ids = Array.isArray(value) ? (value as string[]) : [];
     if (!context?.listMembers)
-      return <span className="text-sm text-gray-400">members unavailable</span>;
+      return <span className="text-sm text-gray-500 dark:text-gray-400">members unavailable</span>;
     return (
       <span className="flex flex-wrap items-center gap-1">
         {ids.map((id) => (
@@ -73,7 +73,7 @@ const userstags: FieldTypeClientPlugin = {
             {members.find((member) => member.id === id)?.label ?? `${id.slice(0, 8)}…`}
             <button
               type="button"
-              className="text-emerald-300 hover:text-red-500"
+              className="text-emerald-300 hover:text-red-600 dark:text-red-400"
               onClick={() => {
                 const next = ids.filter((candidate) => candidate !== id);
                 onChange(next.length > 0 ? next : null);

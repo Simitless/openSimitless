@@ -87,7 +87,9 @@ function ApiTokensSection() {
       </h3>
       <p className="mb-3 text-sm text-gray-500">
         Full-access tokens for scripts, integrations and the Simitless MCP server. Send them as{" "}
-        <code className="rounded bg-gray-100 px-1">Authorization: Bearer sim_…</code>
+        <code className="rounded bg-gray-100 px-1 text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+          Authorization: Bearer sim_…
+        </code>
       </p>
       {freshToken && (
         <p className="mb-3 rounded-lg border border-green-300 bg-green-50 px-3 py-2 font-mono text-xs">
@@ -113,7 +115,7 @@ function ApiTokensSection() {
                   read-only
                 </span>
               )}
-              <span className="ml-2 text-xs text-gray-400">
+              <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
                 created {new Date(token.createdAt).toLocaleDateString()}
                 {token.lastUsedAt
                   ? ` · last used ${new Date(token.lastUsedAt).toLocaleString()}`
@@ -121,7 +123,7 @@ function ApiTokensSection() {
               </span>
             </span>
             <button
-              className="text-red-500 hover:underline"
+              className="text-red-600 dark:text-red-400 hover:underline"
               type="button"
               onClick={() => revoke.mutate(token.id)}
             >
@@ -129,7 +131,9 @@ function ApiTokensSection() {
             </button>
           </li>
         ))}
-        {tokens.data?.length === 0 && <li className="py-2 text-gray-400">No tokens yet.</li>}
+        {tokens.data?.length === 0 && (
+          <li className="py-2 text-gray-500 dark:text-gray-400">No tokens yet.</li>
+        )}
       </ul>
       <form
         className="flex flex-wrap gap-2"
@@ -221,14 +225,14 @@ function SessionsSection({ currentToken }: { currentToken?: string }) {
                     this device
                   </span>
                 )}
-                <span className="ml-2 text-xs text-gray-400">
+                <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
                   {session.ipAddress || "unknown IP"} · signed in{" "}
                   {new Date(session.createdAt).toLocaleString()}
                 </span>
               </span>
               {!current && (
                 <button
-                  className="text-red-500 hover:underline"
+                  className="text-red-600 dark:text-red-400 hover:underline"
                   type="button"
                   disabled={revoke.isPending}
                   onClick={() => revoke.mutate(session.token)}
@@ -239,7 +243,9 @@ function SessionsSection({ currentToken }: { currentToken?: string }) {
             </li>
           );
         })}
-        {sessions.data?.length === 0 && <li className="py-2 text-gray-400">No sessions.</li>}
+        {sessions.data?.length === 0 && (
+          <li className="py-2 text-gray-500 dark:text-gray-400">No sessions.</li>
+        )}
       </ul>
       {(sessions.data?.length ?? 0) > 1 && (
         <button
@@ -323,7 +329,7 @@ function SecondaryEmails() {
                 </button>
               )}
               <button
-                className="text-red-500 hover:underline"
+                className="text-red-600 dark:text-red-400 hover:underline"
                 type="button"
                 onClick={() => remove.mutate(row.id)}
               >
@@ -554,7 +560,7 @@ function ActivitySection() {
       <p className="mb-3 text-gray-500 text-sm">
         What has been done with this account, newest first.
       </p>
-      {activity.isLoading && <p className="text-gray-400 text-sm">Loading…</p>}
+      {activity.isLoading && <p className="text-gray-500 dark:text-gray-400 text-sm">Loading…</p>}
       {activity.isError && <p className="text-red-600 text-sm">{activity.error.message}</p>}
       {activity.isSuccess && rows.length === 0 && (
         <p className="rounded-lg border border-dashed p-6 text-center text-gray-500 text-sm">
@@ -578,7 +584,7 @@ function ActivitySection() {
                   </span>
                 )}
               </span>
-              <span className="text-gray-400 text-xs">
+              <span className="text-gray-500 dark:text-gray-400 text-xs">
                 {formatDate(new Date(row.at), dateFormat, { withTime: true })}
               </span>
             </li>
@@ -838,12 +844,12 @@ function PasskeysSection() {
               <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
                 {row.backedUp ? t("account.passkeySynced") : t("account.passkeyThisDevice")}
               </span>
-              <span className="ml-2 text-xs text-gray-400">
+              <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
                 {new Date(row.createdAt).toLocaleDateString()}
               </span>
             </span>
             <button
-              className="text-red-500 hover:underline disabled:opacity-50"
+              className="text-red-600 dark:text-red-400 hover:underline disabled:opacity-50"
               type="button"
               disabled={remove.isPending}
               onClick={() => remove.mutate(row.id)}
@@ -854,7 +860,7 @@ function PasskeysSection() {
           </li>
         ))}
         {rows.length === 0 && (
-          <li className="py-2 text-gray-400" data-testid="passkey-none">
+          <li className="py-2 text-gray-500 dark:text-gray-400" data-testid="passkey-none">
             {t("account.passkeyNone")}
           </li>
         )}
@@ -933,13 +939,13 @@ function DevicesSection() {
           <li key={row.id} className="flex items-center justify-between gap-2 py-2">
             <span>
               {row.label}
-              <span className="ml-2 text-xs text-gray-400">
+              <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
                 {row.network ?? t("account.deviceUnknownNetwork")} ·{" "}
                 {new Date(row.lastSeenAt).toLocaleString()}
               </span>
             </span>
             <button
-              className="text-red-500 hover:underline disabled:opacity-50"
+              className="text-red-600 dark:text-red-400 hover:underline disabled:opacity-50"
               type="button"
               disabled={forget.isPending}
               onClick={() => forget.mutate(row.id)}
@@ -950,7 +956,7 @@ function DevicesSection() {
           </li>
         ))}
         {rows.length === 0 && (
-          <li className="py-2 text-gray-400" data-testid="device-none">
+          <li className="py-2 text-gray-500 dark:text-gray-400" data-testid="device-none">
             {t("account.deviceNone")}
           </li>
         )}
@@ -1007,7 +1013,7 @@ export default function AccountPage() {
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  if (!user) return <p className="text-gray-400">{t("shell.loading")}</p>;
+  if (!user) return <p className="text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>;
   const isAnonymous = (user as { isAnonymous?: boolean | null }).isAnonymous === true;
 
   async function saveName(event: React.FormEvent) {
@@ -1091,20 +1097,27 @@ export default function AccountPage() {
             </label>
             {user.image && (
               <button
-                className="text-left text-red-500 hover:underline"
+                className="text-left text-red-600 dark:text-red-400 hover:underline"
                 type="button"
                 onClick={() => void removeAvatar()}
               >
                 Remove photo
               </button>
             )}
-            <span className="text-xs text-gray-400">Without a photo, your initials are shown.</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              Without a photo, your initials are shown.
+            </span>
             {avatarNotice && <span className="text-xs text-gray-500">{avatarNotice}</span>}
           </div>
         </div>
         <form className="flex flex-wrap items-center gap-2" onSubmit={saveName}>
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
+            // The heading above says "Profile" and the button says "Save
+            // name"; neither is attached to the field, so a screen reader
+            // reaches an unnamed box. This screen is English-only by B69's
+            // lock, so the label is too.
+            aria-label="Your display name"
             value={name ?? user.name ?? ""}
             onChange={(event) => setName(event.target.value)}
           />
@@ -1272,7 +1285,7 @@ export default function AccountPage() {
             />
             Product news & announcements
           </label>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
             Security emails (password reset, verification) are always delivered.
           </p>
         </div>
@@ -1293,20 +1306,20 @@ export default function AccountPage() {
               />
               {t("research.consent")}
             </label>
-            <p className="text-xs text-gray-400">{t("research.consentHint")}</p>
-            <p className="text-xs text-gray-400">{t("research.accountHint")}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{t("research.consentHint")}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{t("research.accountHint")}</p>
             {/* Explicit `null` — never answered — rather than a decline. Worth
                 saying out loud, because an unticked box looks the same either
                 way and only one of the two is a decision this person made. */}
             {prefs.data?.schemaTelemetry === null && (
-              <p className="text-xs text-gray-400">{t("research.unanswered")}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{t("research.unanswered")}</p>
             )}
           </div>
         </section>
       )}
 
       <section className="mt-6 rounded-lg border border-red-200 p-4">
-        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-500">
+        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
           Danger zone
         </h3>
         <p className="mb-3 text-sm text-gray-500">

@@ -149,7 +149,7 @@ export default function ImportPanel({
                 <tr>
                   {header.map((columnName, index) => (
                     <th key={index} className="px-2 py-1 text-left font-normal">
-                      <div className="text-xs text-gray-400">{columnName}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">{columnName}</div>
                       <select
                         className="mt-1 rounded border px-1 py-0.5"
                         value={columns[index] ?? ""}
