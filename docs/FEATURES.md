@@ -74,7 +74,7 @@ components in the OpenAPI document —
 | Boolean | checkbox, toggle, checkicon | Unit `plugins.test.ts` |
 | People | userselect, userstags | Live #14 |
 | Files/media | file, image, audio, video | Live #10 |
-| Geo | latlng, latlngmap, geoshape (polygon/line drawing, M28) | Unit `plugins.test.ts`, `geoshape.test.ts` |
+| Geo | latlng, latlngmap, geoshape (polygon/line drawing, M28). Tiles come from `MAP_TILE_URL` — a deployment setting, OpenStreetMap by default — and a `latlngmap` cell is one tile with the point placed at its exact fraction across it, not an embedded third-party map | Unit `plugins.test.ts`, `geoshape.test.ts`, `mapTiles.test.ts` · e2e `map-tiles.spec.ts` |
 | Identifiers | identitext, identicode, barcode (camera scan) | Unit `plugins.test.ts` |
 | Computed | calculation | Unit `evaluator.test.ts`, `ast.test.ts`, `catalog.test.ts` |
 | External | enrichment (out-of-band fetch with provenance + credential store) | Unit `field-enrichment/index.test.ts` · e2e `enrichment.spec.ts` |
@@ -324,7 +324,7 @@ Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
-| **Your data** (`/your-data`) | the sovereignty argument POSITION.md §4.2 makes, said as mechanisms rather than a promise: per-workspace Postgres routing, an app definition that round-trips through import, CSV/API/MCP for records, and AGPL. Carries a "where the seams are" section — snapshots list files rather than copying them, moving a workspace to your own database is an operator action, leaving is not automated end to end | e2e `security-page.spec.ts` |
+| **Your data** (`/your-data`) | the sovereignty argument POSITION.md §4.2 makes, said as mechanisms rather than a promise: per-workspace Postgres routing, an app definition that round-trips through import, CSV/API/MCP for records, AGPL, and **no third party in the client** — no analytics, no font CDN, no avatar service, and the two things that do leave — map tiles, and address search — are both settings, one of which turns off entirely. Carries a "where the seams are" section — snapshots list files rather than copying them, moving a workspace to your own database is an operator action, leaving is not automated end to end, and a map screen draws its tiles from `MAP_TILE_URL` while address search goes to `GEOCODER_URL` — both OpenStreetMap unless an operator points them elsewhere, and `scripts/self-host.sh` says so at the end of the run that brings the stack up | e2e `security-page.spec.ts` · Unit `thirdParties.test.ts` (locks every third-party host in the client, with a reason and whether the browser goes there unprompted) |
 | **How to compare** (`/how-to-compare`) | POSITION.md §3.5's comparison page, written as eight questions rather than a competitor table — a table asserts facts about other people's pricing that we cannot verify and that change without telling us. Concedes ecosystem size outright, and splits the mobile question in two: the screens are laid out for a 390px phone and tested, offline capture is the half that is missing | e2e `security-page.spec.ts` |
 | **Security page** (`/security`) | the account-protection and data-control posture, said where a prospect can find it — linked from the landing footer, in the sitemap, with a bot-facing meta card. Carries a "what we do not claim" section (no SOC 2 report, self-hosting responsibilities, SSO is per deployment rather than per workspace, and a document template being authored HTML trusted inside its workspace), because a page that lists only strengths teaches a careful reader to discount all of it | e2e `security-page.spec.ts` |
 | Open apps | publish an app read-only at `/open/:ws/:app`, optional passphrase, optional public submissions, auto T&C page | e2e `public-seo.spec.ts`, `files-access.spec.ts` |
@@ -402,7 +402,7 @@ live-verified):
 | Platform email parity (i18n templates, notification emails, prefs/unsubscribe, quota alerts, broadcast) | M23 | ✅ #30 |
 | App rename/icon/delete, JSON export/import, default perspective, recalculate, account deletion | M24 | ✅ #28 |
 | Document templates / mail-merge (invoices, labels; barcode/color/image aware). Read controls resolved **per level of the recursion** — printing an invoice is not permission to read its line items — so a hidden field is scrubbed from the page, a denied table is a 403, and a record row-level security hides simply does not render | M25 | ✅ #29 (+ barcodes #32; ACL 2026-08-16, e2e `document-acl.spec.ts`) |
-| Public/open apps, join requests, per-app access, geocoding | M26 | ✅ #31 |
+| Public/open apps, join requests, per-app access, geocoding (`GEOCODER_URL`; empty turns address search off) | M26 | ✅ #31 |
 | Minor backlog (custom CSS, icons, storage quota, stats history, …) | M27 | ✅ #32 |
 | Map shapes (leaflet-draw equivalent, `geoshape` kind) | M28 | ✅ #33 |
 | Ops follow-ups (Playwright e2e, OTel, scheduler dedup) | M20b | ✅ #34 |

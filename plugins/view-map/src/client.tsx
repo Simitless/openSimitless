@@ -3,6 +3,7 @@ import { CircleMarker, MapContainer, Polygon, Polyline, Popup, TileLayer } from 
 import {
   defineClientPlugin,
   type FieldLike,
+  useMapTiles,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -88,6 +89,7 @@ function MapView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
     }),
   );
 
+  const tiles = useMapTiles();
   const anchors: LatLng[] = [
     ...located.map((item) => item.coords),
     ...shaped.flatMap((item) => item.shape.points.map(([lat, lng]) => ({ lat, lng }))),
@@ -107,10 +109,9 @@ function MapView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
         zoom={anchors.length > 0 ? 6 : 4}
         style={{ height: "100%", width: "100%" }}
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+        {/* B73 — no tiles until the deployment has said which server, so a
+            map never draws one frame from a host the operator turned off. */}
+        {tiles && <TileLayer attribution={tiles.attribution} url={tiles.url} />}
         {located.map(({ entry, coords }) => (
           <CircleMarker
             key={entry.id}

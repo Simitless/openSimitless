@@ -228,6 +228,44 @@ const envSchema = z.object({
    */
   PLUGIN_CATALOGUE_URL: z.string().default(""),
   /**
+   * B73 — where a map draws its tiles.
+   *
+   * The only host a member's browser reaches on its own (B72 established the
+   * rest of that list, and locks it). A tile request tells whoever serves it
+   * roughly where somebody is looking and from which address, so a deployment
+   * that went to the trouble of holding its own data can hold this too by
+   * pointing these at its own server. The default is OpenStreetMap's, which
+   * works out of the box and is what the readiness check reports as a decision
+   * nobody has made yet rather than as a green tick.
+   *
+   * `{z}`, `{x}`, `{y}` and an optional `{s}` are filled in by the client.
+   */
+  /**
+   * B74 — where an address is turned into coordinates.
+   *
+   * The heavier sibling of MAP_TILE_URL: a tile request says roughly where
+   * somebody looked, this one sends the address they typed, in full. It was
+   * OSM's public Nominatim hard-coded into the route with no way to change it
+   * and no way to turn it off.
+   *
+   * `{q}` marks where the query goes. **Empty means off** — the geocode route
+   * answers 501 and nothing leaves — because a deployment that asked for
+   * nothing to leave must be able to have that, and quietly falling back to
+   * the public service would be the opposite of what emptying it asked for.
+   *
+   * The response is read as Nominatim's, so this points at a Nominatim you
+   * run or something speaking its search API, which is also how OSM's own
+   * usage policy expects any real volume to be served.
+   */
+  GEOCODER_URL: z
+    .string()
+    .default("https://nominatim.openstreetmap.org/search?format=json&limit=5&q={q}"),
+  MAP_TILE_URL: z.string().default("https://tile.openstreetmap.org/{z}/{x}/{y}.png"),
+  /** Attribution HTML shown on the map. Most tile licences require one. */
+  MAP_TILE_ATTRIBUTION: z
+    .string()
+    .default('&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'),
+  /**
    * B32: where in-app and exit feedback is sent. Comma-separated. Falls back to
    * ADMIN_EMAILS when unset, so a server that has admins configured already has
    * somewhere for feedback to land.

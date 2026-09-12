@@ -84,6 +84,19 @@ export default async function metaRoutes(app: FastifyInstance) {
     url: env.PLUGIN_CATALOGUE_URL || null,
   }));
 
+  /**
+   * B73 — the tile server this deployment draws maps from.
+   *
+   * Public and unauthenticated on purpose: a shared view or a published page
+   * can carry a map, and a visitor with no session still has to be able to
+   * draw it. There is nothing here an operator has not already decided to
+   * serve to every browser that loads a map.
+   */
+  app.get("/meta/map-tiles", async () => ({
+    url: env.MAP_TILE_URL,
+    attribution: env.MAP_TILE_ATTRIBUTION,
+  }));
+
   app.get("/meta/field-types", async () => {
     return registry.listFieldTypes().map((fieldType) => ({
       kind: fieldType.kind,

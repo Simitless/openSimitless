@@ -49,6 +49,20 @@ pnpm db:up        # start Postgres (docker-compose.dev.yml)
 pnpm dev          # server on :3001 (migrates on boot), web on :5173
 ```
 
+The build tool phones home, and you may not want it to. Turborepo reports
+anonymous usage to Vercel by default; it has nothing to do with the platform
+itself — a *deployment* sends no telemetry anywhere, which `scripts/self-host.sh`
+says out loud — but it is your machine, so:
+
+```sh
+pnpm turbo telemetry disable   # once, per machine
+# or, per command: TURBO_TELEMETRY_DISABLED=1 pnpm test
+```
+
+It is not disabled in `turbo.json` because Turborepo has no setting there for
+it, and forcing it through every script in `package.json` would put a decision
+about a contributor's machine into a file they did not choose to run.
+
 Everything in the repo expects Postgres on **:5433** (`.env`), including the
 default connection string each DB-backed test falls back to. With a native
 install rather than Docker, move the cluster's port there rather than

@@ -2346,6 +2346,196 @@ itself once the state is surfaced. That is not offline capture — it lives in
 memory and a reload loses it, which is why the message says to keep the tab
 open — but it covers the tunnel-and-lift case that was silently losing work.
 
+## B74 — What leaves this machine, said at the door ✅ shipped (2026-09-10)
+
+_The question was whether the setup script should warn a self-hoster about
+telemetry. Answering it honestly meant first checking what actually leaves,
+which turned up something nobody had named._
+
+**The find: `nominatim.openstreetmap.org`, hard-coded.** B72 audited what the
+*browser* fetches and B73 made the survivor a setting, but that audit
+deliberately excludes server-side calls — a connector reaching Airtable is
+something an admin configured. A sweep of every outbound host in the server
+found one call that was neither configured nor configurable: address search,
+written straight into the route.
+
+It carries more than the tile server it sits beside. A tile request says
+roughly where somebody looked; **a geocode request sends the address they
+typed, in full, in the query string.** It is now `GEOCODER_URL`, and **empty
+means off** — the route answers `501` naming the key, rather than pretending to
+be broken, and there is deliberately no fallback to the public service. A
+deployment that asked for nothing to leave has to actually get nothing leaving;
+falling back would send the address to the service the operator just switched
+off. `/admin` reports the default as a decision nobody has made, and *off* as
+ready, because nothing-leaves is an answer rather than a gap.
+
+The response shape stays Nominatim's, so "point it anywhere" means anywhere
+Nominatim-compatible. That is said plainly in the docs rather than implying a
+generality this does not have — and it is the same conclusion OSM's own usage
+policy reaches from the other direction, since any real volume is expected to
+run its own.
+
+**The notice, and where it goes.** `scripts/self-host.sh` now prints what
+leaves the machine, at the end of the run that just brought the stack up. That
+placement is the point: it is the one moment somebody is certainly reading, and
+the person who just chose to run this on their own hardware is exactly the
+person who would want to know. "It was in the documentation" is not how they
+should find out.
+
+It names the two that are on by default first, with the setting that changes
+each, then the ones that are off until configured and then go where the
+operator chose. And it says the thing a reader most wants to be able to check:
+**there is no usage telemetry, no analytics and no licence check, and there is
+no switch for that because there is nothing to switch off.** `SCHEMA_TELEMETRY`
+is named explicitly so it cannot be mistaken for one — it is off by default
+and, when on, writes into the deployment's own database for its own `/admin`
+screens.
+
+**A notice that names a setting which no longer exists is worse than none**,
+because it reads as though somebody checked. So the test runs the script and
+requires every `SETTING_NAME` in the printed notice to appear in
+`.env.example` — chosen over `config.ts` because it is the file that covers
+*all* of them (`POSTGRES_PASSWORD` belongs to the compose stack, not the
+server's schema) and `config.test.ts` already guarantees it is complete. It
+immediately caught `GEOCODER_URL`, which this same change had added to the
+schema and not to `.env.example`.
+
+**Turborepo, deliberately not silenced.** The build tool reports anonymous
+usage to Vercel, which is a contributor's machine rather than a deployment, so
+it belongs in the README with the command to turn it off — not forced through
+every script in `package.json`, which would put a decision about somebody
+else's machine into a file they did not choose to run. Turborepo has no
+`turbo.json` setting for it, so there is no third option.
+
+**The suite now runs with address search off** (`GEOCODER_URL: ""` in
+`playwright.config.ts`), which proves the *off* path and means no spec can put
+a made-up address into OSM's public Nominatim — the same trick B73 used with a
+reserved `.invalid` tile host.
+
+## B73 — The one host left, made a setting ✅ shipped (2026-09-06)
+
+_B72 counted every third party a member's browser reaches on its own and got
+the list down to one: the tile server. This is that one, turned from a constant
+into a decision._
+
+**Why it is worth a setting.** A tile request tells whoever serves it roughly
+where somebody is looking and from which address. Everything else in the
+application is served by the deployment; this was the exception, and for the
+kind of operator who self-hosts *because* of questions like that, "a map, so
+of course it fetches from OpenStreetMap" is not an answer. `MAP_TILE_URL` and
+`MAP_TILE_ATTRIBUTION` point it anywhere — tileserver-gl, a Mapnik stack, a
+commercial provider — and then nothing leaves at all.
+
+**Default unchanged, and reported rather than hidden.** OSM stays the default,
+because a platform that ships with maps that do not draw is worse than one that
+tells you where its tiles come from. What makes it a *choice* rather than a
+hidden default is the readiness check: left alone it reports **`decide`**, the
+third state B64 added for exactly this — a fact handed back with the question
+still open, because the platform can see the setting and cannot see the
+judgement. Pointed at a server the operator runs, it goes green and there is
+nothing left to decide. (OSM also ask that heavy users run their own, which is
+the same conclusion from the other direction.)
+
+**The client never picks.** `useMapTiles()` returns `null` until the host has
+been told, and a map draws its controls with no tiles until then. A default
+baked into the client would be fetched in the moment before the configuration
+arrives — which is precisely the request an operator changed the setting to
+prevent. So the default belongs to the server, which is the thing that knows
+what this deployment decided; the host asks at boot, and falls back to the
+documented default only if that request fails, since breaking every map to
+protect a setting nobody has evidence was changed is the wrong trade.
+
+**The iframe that no setting could have redirected.** A geo *cell* rendered an
+`<iframe>` of openstreetmap.org's embed page — a whole third-party document,
+scripts included, once per row in a table of addresses, and the one thing
+`MAP_TILE_URL` could never have pointed elsewhere. It is now a single `<img>`:
+one tile from the configured server, with the marker placed at the point's
+exact fraction across the tile rather than centred, because at zoom 15 a tile
+is a few hundred metres and "roughly in the middle" puts the pin on a different
+street. Lighter than what it replaced, and it obeys the setting.
+
+**Two arithmetic errors, both caught by their own tests.** The projection's
+first version clamped *latitude* to a rounded `85.05112878` — one digit past
+the real Mercator limit of 85.0511287798066… — and returned tile `y = -1` at
+the pole, an image that would simply never load. Clamping the *output* into the
+grid cannot be off by a rounding error and copes with a `NaN` latitude besides.
+The second was in a test expectation written from memory rather than derived;
+the code was right and the assertion was wrong, which is the good direction for
+that mistake to run.
+
+**The audit found a hole in itself.** Moving the URL into configuration made
+`thirdParties.test.ts` report `tile.openstreetmap.org` as a **stale** entry —
+the value had walked out of the scan's range while still being fetched, because
+the scan read `apps/web/src` and the plugins but not the plugin SDK, which
+every plugin's client imports. Worth recording as the more general point: a
+list like that fails usefully in two directions, and *"a host stopped being
+visible"* is the direction that looks like good news. The SDK is now in range,
+it holds the literal so a scan can see it, and a test asserts the SDK's stated
+default and the server's actual default are the same string.
+
+**The suite runs against a tile server that is not OSM.** `playwright.config.ts`
+points the whole run at a reserved `.invalid` host, so `map-tiles.spec.ts`
+proves the setting reaches an `<img>` *and* no spec anywhere can quietly fetch
+a real tile if that plumbing ever breaks. The tile never loads, which is why
+that spec asserts the `src` rather than visibility: where the browser was told
+to go is the whole of what this setting controls.
+
+## B72 — Whose address was that to give? ✅ shipped (2026-09-06)
+
+_B71's console sweep listed every host the browser reached during a full run,
+and gravatar.com was on it. Nothing was broken. The question was what the
+request contained and who had agreed to it._
+
+**What it was.** B22 built the avatar as the legacy chain: an uploaded image,
+then Gravatar keyed by the SHA-256 of the address, then initials on a
+deterministic colour. Correct as a port, and it worked.
+
+**Why it goes.** Not because it failed, but because of *whose* address it sent.
+An avatar renders for every colleague on a screen — a member list, a presence
+stack, a comment thread — so a member opening a table handed gravatar.com a
+hash of a dozen addresses **that were not theirs to give**, together with their
+own IP and referrer. Nobody in that exchange had been asked, and the one person
+who could have consented was not the one making the request. A hash is not
+anonymity: addresses are enumerable, and these hashes are reversed against
+breach lists as a matter of routine.
+
+The deciding half is that it fired on a self-hosted deployment too. An operator
+who went to the trouble of holding their own data still had every member's
+browser phoning a third party once per colleague per screen, which is precisely
+the argument `/your-data` and `/how-to-compare` were written to make.
+
+**What it was worth.** Small, and measured rather than assumed: Gravatar
+coverage is thin enough that the overwhelming majority of these requests were a
+404 round-trip followed by the initials the component draws anyway. Uploaded
+avatars are unaffected. If it returns it returns as something a deployment
+switches on, with the trade written next to the switch.
+
+**The generalisation, which is the useful half.** One removed fetch is worth
+little on its own; knowing the whole list is worth a lot. `thirdParties.test.ts`
+scans the client bundle — `apps/web/src` plus the client half of every plugin —
+and fails on any third-party host not listed with a reason, recording for each
+whether the browser goes there *on its own* or only when somebody clicks. The
+answer after this change: **the only automatic third party left is
+openstreetmap.org, and only on a screen with a map.**
+
+- **Server-side calls are deliberately out of scope.** A connector reaching
+  Airtable is something an admin configured, with credentials they supplied;
+  that is a different question from a browser being made to fetch without
+  anybody choosing it.
+- **Links are listed too, marked as links.** Whether an `href` counts is a
+  judgement, and the point of a list like this is that the judgement is written
+  down once rather than re-made by whoever next reads a URL in a diff.
+- The scan found two hosts the survey missed, both `placeholder` text in form
+  inputs — which is the useful failure: `api.anthropic.com` is now recorded as
+  never being called by a browser at all, since the completion is the server's
+  with the deployment's key, and that is what makes the AI budget enforceable.
+
+**The page says both halves.** `/your-data` gains "Your browser talks to one
+host: this one", and immediately below it, among the limits, the map tiles that
+are the exception. The e2e asserts both — a page that keeps the boast and
+loses the exception is the regression worth failing on, because the exception
+is what makes the boast checkable.
+
 ## B71 — What the browser said, and what the app asked for ✅ shipped (2026-09-05)
 
 _The suite drives the whole product through a real browser several hundred

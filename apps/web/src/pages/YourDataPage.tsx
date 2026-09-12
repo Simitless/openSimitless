@@ -40,6 +40,10 @@ const CONTINUITY: Promise_[] = [
     body: "CSV per table for the whole app, or the API and MCP server for anything more precise. Every route that hands over a whole table asks you to prove yourself first, which is the same door your data would leave by.",
   },
   {
+    title: "Your browser talks to one host: this one",
+    body: "No analytics, no font CDN, no avatar service. That last one was here until we counted what it cost: an avatar renders for every colleague on a screen, so a browser was sending a third party a hash of a dozen addresses that were not its owner's to give. A test now fails the build if a new host appears in the client.",
+  },
+  {
     title: "AGPL, so the exit is not ours to withdraw",
     body: "Not open-core with the important half held back — the platform, its security posture and its SSO are the AGPL thing, and the plugin SDK is MIT so an addon you write carries whatever licence you choose. If we stopped shipping tomorrow, the deployment you are running is still yours to run.",
   },
@@ -53,6 +57,10 @@ const LIMITS: Promise_[] = [
   {
     title: "Moving a workspace to your own database is an operator action",
     body: "The routing exists; there is no self-serve button for it yet. Today it is a conversation and a migration, not a toggle.",
+  },
+  {
+    title: "A map draws its tiles from somewhere",
+    body: "The one exception to the line above, and only on a screen with a map on it. By default the tiles come from OpenStreetMap, so that host learns roughly where somebody looked and from which address. It is one setting — MAP_TILE_URL — so a deployment can point it at its own tile server and have nothing leave at all; until it does, the admin readiness screen reports it as a decision nobody has made rather than as a tick.",
   },
   {
     title: "Leaving is not automated end to end",

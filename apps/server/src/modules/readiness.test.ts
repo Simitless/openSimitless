@@ -22,6 +22,8 @@ const LAUNCH_READY: ReadinessFacts = {
   signupRatePerHour: 50,
   workspaceRatePerHour: 30,
   publicRatePerMinute: 120,
+  mapTileUrl: "https://tiles.example.com/{z}/{x}/{y}.png",
+  geocoderUrl: "",
 };
 
 const FRESH_BOX: ReadinessFacts = {
@@ -36,12 +38,37 @@ const FRESH_BOX: ReadinessFacts = {
   signupRatePerHour: 50,
   workspaceRatePerHour: 30,
   publicRatePerMinute: 120,
+  mapTileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  geocoderUrl: "https://nominatim.openstreetmap.org/search?format=json&q={q}",
 };
 
 const byId = (facts: ReadinessFacts, id: string) =>
   readinessChecks(facts).find((check) => check.id === id);
 
 describe("launch readiness", () => {
+  // B73 — a map has to draw from somewhere, so this check can never be
+  // "not ready". Left at the default it reports the fact and leaves the
+  // judgement, which is what the third state is for; pointed at a server the
+  // operator runs, there is nothing left to decide.
+  // B74 — the same shape one layer down, with one difference worth pinning:
+  // *off* is a decision somebody made, so it reads ready rather than needing
+  // an operator to keep answering a question they have already answered.
+  it("treats no geocoder as an answer, not as a gap", () => {
+    expect(byId(FRESH_BOX, "geocoder")?.state).toBe("decide");
+    expect(byId(FRESH_BOX, "geocoder")?.detail).toMatch(/every address a member types/i);
+    expect(byId(LAUNCH_READY, "geocoder")?.state).toBe("ready");
+    expect(byId(LAUNCH_READY, "geocoder")?.detail).toMatch(/turned off/i);
+  });
+
+  it("reports the tile server as a decision, and stops once one is made", () => {
+    expect(byId(FRESH_BOX, "mapTiles")?.state).toBe("decide");
+    expect(byId(FRESH_BOX, "mapTiles")?.detail).toMatch(/OpenStreetMap/);
+    expect(byId(LAUNCH_READY, "mapTiles")?.state).toBe("ready");
+    // The template slots are not something an operator needs read back.
+    expect(byId(LAUNCH_READY, "mapTiles")?.detail).toContain("tiles.example.com");
+    expect(byId(LAUNCH_READY, "mapTiles")?.detail).not.toContain("{z}");
+  });
+
   it("passes a configured deployment on everything it can actually check", () => {
     const summary = readinessSummary(readinessChecks(LAUNCH_READY));
     expect(summary.notReady, "a fully configured box blocks on nothing").toBe(0);

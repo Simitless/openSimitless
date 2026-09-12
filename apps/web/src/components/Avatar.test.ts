@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gravatarUrl, hueOf, initialsOf } from "./Avatar";
+import { hueOf, initialsOf } from "./Avatar";
 
 describe("avatar helpers (B22)", () => {
   it("builds initials from first and last word", () => {
@@ -17,13 +17,5 @@ describe("avatar helpers (B22)", () => {
       expect(hue).toBeGreaterThanOrEqual(0);
       expect(hue).toBeLessThan(360);
     }
-  });
-
-  it("gravatar URL uses the SHA-256 of the normalised email with d=404", async () => {
-    // Known vector: sha256("test@example.com")
-    const url = await gravatarUrl("  Test@Example.COM ", 128);
-    expect(url).toBe(
-      "https://www.gravatar.com/avatar/973dfe463ec85785f5f95af5ba3906eedb2d931c24e69824a89ea65dba4e813b?d=404&s=128",
-    );
   });
 });

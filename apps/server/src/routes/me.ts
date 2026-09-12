@@ -23,6 +23,7 @@ import { controlDb } from "../db/control";
 import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { unsubscribeSignature } from "../modules/emailTemplates";
+import { geocodeHits, geocodeUrl } from "../modules/geocode";
 import { escapeHtml } from "../modules/html";
 
 const { apiTokens, termsAcceptances, userActions, userEmails, users, workspaces } = controlSchema;
@@ -717,31 +718,32 @@ export default async function meRoutes(app: FastifyInstance) {
       return { ok: true, primary: row.email };
     });
 
-    /** Address → coordinates via OSM Nominatim (legacy tools/maps geocoder). */
+    /**
+     * Address → coordinates (legacy tools/maps geocoder), through whichever
+     * geocoder `GEOCODER_URL` names — OSM's public Nominatim unless an
+     * operator said otherwise, and nothing at all if they emptied it.
+     */
     scoped.get("/geocode", async (request, reply) => {
       const { q } = request.query as { q?: string };
       if (!q || q.trim().length < 3)
         return reply.code(400).send({ error: "q must be at least 3 characters" });
+      const url = geocodeUrl(env.GEOCODER_URL, q);
+      // 501 rather than 502: nothing failed. This deployment has chosen not to
+      // send the addresses its members type to anybody, and a client that told
+      // a person "the geocoder is down" would be misreporting a decision as a
+      // fault.
+      if (!url)
+        return reply
+          .code(501)
+          .send({ error: "this deployment has no geocoder configured (GEOCODER_URL)" });
       try {
-        const response = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q.trim())}`,
-          {
-            headers: { "User-Agent": "Simitless-Platform/1.0 (self-hosted)" },
-            signal: AbortSignal.timeout(8000),
-          },
-        );
+        const response = await fetch(url, {
+          headers: { "User-Agent": "Simitless-Platform/1.0 (self-hosted)" },
+          signal: AbortSignal.timeout(8000),
+        });
         if (!response.ok)
           return reply.code(502).send({ error: `geocoder returned ${response.status}` });
-        const results = (await response.json()) as {
-          lat: string;
-          lon: string;
-          display_name: string;
-        }[];
-        return results.map((result) => ({
-          lat: Number(result.lat),
-          lng: Number(result.lon),
-          label: result.display_name,
-        }));
+        return geocodeHits(await response.json());
       } catch (error) {
         return reply
           .code(502)
