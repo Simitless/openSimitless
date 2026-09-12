@@ -43,7 +43,20 @@ const directCompleteSchema = z.object({
   /** Absent for a single PUT: there are no parts to assemble. */
   uploadId: z.string().max(500).optional(),
   parts: z
-    .array(z.object({ partNumber: z.number().int().min(1).max(10_000), etag: z.string().max(200) }))
+    .array(
+      z.object({
+        partNumber: z.number().int().min(1).max(10_000),
+        // An ETag is the store's own hex digest, optionally `-<partcount>`,
+        // and it is quoted about half the time depending on the store. It
+        // arrives from the browser and the server puts it in the XML body of
+        // its own CompleteMultipartUpload — so it is checked here, at the
+        // door, rather than trusted for being a string that was long enough.
+        etag: z
+          .string()
+          .max(200)
+          .regex(/^"?[a-fA-F0-9]{1,64}(-\d{1,5})?"?$/, "not an ETag"),
+      }),
+    )
     .max(10_000)
     .default([]),
   /** The name a person chose, echoed back for the record. */

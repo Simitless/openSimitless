@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { API_BASE } from "./helpers";
 
 /**
@@ -83,7 +83,12 @@ test("the comparison page keeps the rows we lose", async ({ page }) => {
   // The concessions. A comparison that wins every row is one nobody believes,
   // so their absence is the regression worth failing on.
   await expect(page.getByText(/this is the row where the established tools win/i)).toBeVisible();
-  await expect(page.getByText(/offline capture is the thing to ask about/i)).toBeVisible();
+  // B77 shipped capture, so the concession moved rather than disappearing:
+  // what is still true is that an *edit* needs a connection. A row that stops
+  // conceding anything is the regression, not a row whose concession changed.
+  await expect(
+    page.getByText(/Editing an existing record still needs a connection/i),
+  ).toBeVisible();
 
   // And the claim that is *not* a concession, because the product earns it:
   // the screens are laid out for a phone and `mobile-fit.spec.ts` guards it.

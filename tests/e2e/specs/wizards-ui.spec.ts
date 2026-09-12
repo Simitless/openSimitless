@@ -1,4 +1,4 @@
-import { type Browser, expect, test } from "@playwright/test";
+import { type Browser, expect, test } from "./fixtures";
 import { addMember, createField, freshApp, selectWhenReady } from "./helpers";
 
 /**

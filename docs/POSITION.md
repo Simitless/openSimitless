@@ -132,12 +132,15 @@ Grouped by what the absence actually costs.
   connectors. The gap is presentational as much as technical: a handful of
   named, one-click integrations (Slack, Google Sheets, Stripe, Gmail) would
   answer the question the table is really asking.
-- **No offline capture.** The screens fit on a phone (B53, guarded by
-  `mobile-fit.spec.ts`) and the PWA installs, so *working* from a phone is
-  fine. What is absent is narrower and worth naming precisely: the service
-  worker handles `GET` only, so reads can come from cache and writes need the
-  network. Inspections, stock counts and site visits with no signal are a whole
-  market this cannot serve today.
+- **Offline capture covers creating, not editing** (B77, 2026-09-11 — this
+  entry used to read "no offline capture"). A new record made with no signal is
+  held on the device, survives the app closing, and is sent when the connection
+  returns; a replay the server refuses is kept with its reason rather than
+  discarded. Inspections, stock counts and site visits are therefore served.
+  What is still absent is *amending* a record offline, and deliberately so: an
+  edit sends only the fields that session touched, which is what lets two
+  people work on one record at once, and a queued whole-object edit would undo
+  exactly that.
 - **The marketplace has no third parties in it.** Runtime plugin loading, an
   MIT SDK on npm, an install-by-manifest-URL flow and a `PLUGIN_CATALOGUE_URL`
   for admins to discover plugins all exist — and no catalogue ships, because

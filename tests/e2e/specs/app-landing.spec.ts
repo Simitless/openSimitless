@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, request as pwRequest, test } from "@playwright/test";
+import { type APIRequestContext, expect, request as pwRequest, test } from "./fixtures";
 import { API_BASE, entryPath, freshApp } from "./helpers";
 
 /**

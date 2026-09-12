@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { CaptureProvider } from "./capture/context";
 import { applyCachedDisplayPrefs } from "./displayPrefs";
 import { I18nProvider } from "./i18n";
 import { loadMapTiles } from "./mapTiles";
@@ -39,7 +40,12 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <I18nProvider>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        {/* B77 — one capture queue for the whole app. Inside the query client
+            because a drain makes ordinary API calls, and above the router so
+            reconnecting drains wherever somebody has navigated to. */}
+        <CaptureProvider>
+          <RouterProvider router={router} />
+        </CaptureProvider>
       </QueryClientProvider>
     </I18nProvider>
   </StrictMode>,

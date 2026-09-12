@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { utils, write } from "xlsx";
 import { createField, dataOf, entryPath, freshApp } from "./helpers";
 

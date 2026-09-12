@@ -69,8 +69,8 @@ const QUESTIONS: Question[] = [
   {
     ask: "Can you actually work from a phone?",
     why: "Two different questions get answered as one. Most tools mean “the screens resize”; field work — inspections, stock counts, site visits — means capturing data with no signal and syncing later.",
-    ours: "Yes for the first: every screen is laid out for a 390px phone, and a test fails the build if any page scrolls sideways. The web app installs to the home screen with an offline shell. No for the second: reads can come from cache, writes need the network.",
-    fair: "If your team captures data underground or in a warehouse with no signal, offline capture is the thing to ask about — and it is the half we do not have.",
+    ours: "Yes to both, with a limit worth knowing. Every screen is laid out for a 390px phone and a test fails the build if any page scrolls sideways; the web app installs to the home screen. A NEW record made with no signal is held on the device, survives the app being closed, and is sent when the connection returns — and if the server refuses it on arrival, it is kept with the reason for you to fix rather than thrown away.",
+    fair: "Editing an existing record still needs a connection: an edit sends only the fields you touched, which is what lets two people work on one record at once, and a queued edit would undo that. So if your field work is capture, this does it; if it is amending records offline, ask again.",
   },
 ];
 

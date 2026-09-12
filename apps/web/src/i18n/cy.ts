@@ -811,4 +811,15 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Heb ei anfon eto — mae'n ymddangos eich bod all-lein. Caiff ei anfon pan ddaw'r cysylltiad yn ôl; cadwch y tab hwn ar agor.",
+
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Yn cael ei gadw ar y ddyfais hon",
+  "capture.notRecordsYet":
+    "Cofnodwyd heb gysylltiad. Nid ydynt yn gofnodion nes bod y gweinydd yn eu derbyn.",
+  "capture.waiting": "{count} yn aros i gael eu hanfon.",
+  "capture.refused": "Ni dderbyniwyd {count}",
+  "capture.retry": "Rhowch gynnig arall arni",
+  "capture.discard": "Taflu",
+  "capture.taken": "Yn cael ei gadw ar y ddyfais hon — caiff ei anfon pan fyddwch chi ar-lein eto.",
+  "capture.unavailable": "Ni all y porwr hwn gadw dim all-lein, felly mae angen cysylltiad i gadw.",
 };

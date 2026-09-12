@@ -34,7 +34,7 @@ Rules of maintenance:
 | M32 | Platform landing page w/ template demos | ✅ | landing + public `/templates` catalogue and per-template demo pages, one-click launch, sitemap/meta per template |
 | M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |
 | M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
-| B67 | **Offline capture** (queued writes on a phone) | ⬜ | section below — the one row `/how-to-compare` concedes that is fixable. Not started on purpose: nobody has asked, and the server-side write pipeline (sequences, period locks, aggregate rules) makes "queue the POST" a design project rather than plumbing |
+| B67 / B77 | **Offline capture** (queued writes on a phone) | ✅ | [DECISIONS.md](DECISIONS.md) — shipped on one decision: the phone validates nothing and promises nothing, so the word is *captured*, never saved. That disposes of three of the four questions this row was raised with (sequences allocate on sync; a period lock that closes between capture and sync correctly refuses; aggregate rules are checked on replay), and the fourth got a real answer — a refusal is **held** with the server's own sentence, to edit and retry or throw away. Creation only: a queued *edit* would undo B44's per-field merge |
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
 | M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1+P2+P3 | [DECISIONS.md](DECISIONS.md) — http-json + csv-url, scheduled sync, upsert-by-key, credentialed sources (Airtable + Notion, `{secret:NAME}` resolution) and a generic per-kind config UI all shipped |
@@ -61,6 +61,9 @@ Rules of maintenance:
 | B74 | **What leaves this machine, said at the door** (`GEOCODER_URL`, and the notice) | ✅ | [DECISIONS.md](DECISIONS.md) — asked whether the setup script should warn about telemetry; answering honestly meant checking what actually leaves, which found `nominatim.openstreetmap.org` hard-coded into the address-search route. Heavier than a tile: it sends the address a member **typed**, in full. Now a setting, where empty means off and answers 501 rather than falling back. `scripts/self-host.sh` prints what leaves and how to stop each one — with a test requiring every setting it names to exist, which caught this change's own missing `.env.example` line |
 | B73 | **The one host left, made a setting** (`MAP_TILE_URL`) | ✅ | [DECISIONS.md](DECISIONS.md) — B72 got the browser's third-party list down to one, the tile server; this makes that one a deployment setting, with OSM still the default and the readiness check reporting it as a decision nobody has made rather than as a tick. The client never picks: a map draws no tiles until the server says which, because a baked-in default would be fetched in the moment before the configuration arrived. Also replaced the geo cell's OSM embed iframe — a third-party document per table row, and the one thing no setting could have redirected — with one tile from the configured server |
 | B72 | **Whose address was that to give?** (Gravatar out, and the list locked) | ✅ | [DECISIONS.md](DECISIONS.md) — an avatar renders for every colleague on a screen, so a browser was handing gravatar.com a hash of a dozen addresses that were not its owner's to give, on self-hosted deployments too. Removed, and generalised: `thirdParties.test.ts` locks every third-party host in the client with a reason and whether the browser goes there on its own. The only automatic one left is openstreetmap.org, on a screen with a map — which `/your-data` now claims *and* concedes, with the e2e holding it to both |
+| B71 | **What the browser said** (the console the suite never read) | ✅ | [DECISIONS.md](DECISIONS.md) — 534 tests drive the product through a real browser and none had ever asked it whether it complained. Wiring that up is what surfaced B70's injections, and in the app itself found the collaboration caret colour being refused by y-prosemirror (a peer's selection highlight rendered as nothing while the caret border looked right) and `GET /api/workspaces//members` on every new-record form — one query guarded, its sibling not. An uncaught exception now fails with no allowlist; a console message fails unless a *cause* is named; and a request URL with a hole in it fails. Also cost two gate runs to a wrong measurement: the suite ran 40% slower than the morning's number and the new listener was blamed, when re-running the untouched branch showed the sandbox itself had slowed — a wall clock compared against a different hour is not a measurement |
+| B70 | **The HTML the server writes itself** (a name is not markup) | ✅ | [DECISIONS.md](DECISIONS.md) — 534 browser tests had never once asked the browser whether it complained; wiring that up surfaced a `sanitize-html` warning that had been in the boot log since M25, and pulling on it found three injections. `metaPage` escaped its title four times and handed it to `JSON.stringify` the fifth, which leaves `</script>` alone — so an app's own name was live markup on a page anonymous visitors read. A document's `<title>` was never escaped; an email's body was escaped and the `<h2>` built from its subject was not. Three disagreeing escapers became one, and the audit now reads the *interpolations* rather than the escapes, because the escapes all look diligent |
+| B69 | **The rest of the app, in twelve languages** | 🟡 counted | [DECISIONS.md](DECISIONS.md) — 43 of 78 substantial screens go through the dictionaries; 35 render English whatever the reader chose, and the docs said "every maker screen". The count is now checked by `i18nCoverage.test.ts` and the claims are corrected. Translating the remainder is deliberately not started — LAUNCH.md's month says build nothing until ten people have used this |
 | B68 | **The save that did nothing** (a held write says so, and lands later) | ✅ | [DECISIONS.md](DECISIONS.md) — set out to replace an unhelpful message and found there was none: react-query *pauses* a mutation when the browser is offline, so Save produced no request, no error and nothing on screen. A held write is now announced and sent on reconnect; a transport failure that does fire says the change was not saved, in 12 locales |
 | B66 | **Whose failure was it?** (upstream errors stop being ours) | ✅ | [DECISIONS.md](DECISIONS.md) — a green suite left four unexpected 500s in `error_log`: an unreachable AI provider and a stale upload id, both reported as internal faults. The handler was dropping a `statusCode: 502` that had been set all along. Upstream now answers 502/504, a stale upload 409, and neither pollutes the log an operator reads. Includes the mobile row correction — the screens *are* phone-laid-out and tested; offline capture is the actual gap |
 | B65 | **The position pages** (`/your-data`, `/how-to-compare`) | ✅ | [DECISIONS.md](DECISIONS.md) — the sovereignty argument said as mechanisms rather than a promise, and a comparison page written as eight questions rather than a competitor table, because a table asserts facts about other people's pricing that we cannot verify. Two questions conceded outright; both pages carry a limits section the e2e refuses to let vanish |
@@ -79,7 +82,7 @@ Rules of maintenance:
 | B51 | **The invitation link, before you have an account** | ✅ | [DECISIONS.md](DECISIONS.md) — a signed-out invitee used to get the platform's ordinary sign-in card with no mention of the invitation, the workspace or the role, which is what every *new* colleague's first click looks like. The invitation is now read from a public endpoint (the token is the grant, as it is for a share) and the auth card renders under it — the shape B38's hand-over link already used |
 | B50 | **Presence on the record screen** (#12 P2's last piece) | ✅ | [DECISIONS.md](DECISIONS.md) — two people opening the same record now see each other, on the full page and in the popup alike. The store, the access check and the avatar stack all shipped with B46; nothing ever passed an `entryId`, so this is the placement and nothing else. A record is its own place, not a corner of its table's — the e2e proves it by putting the colleague on the *other* record of the same table |
 | B49 | **The autofocus that claimed locks** (`useAutofocusRef`'s default) | ✅ | [DECISIONS.md](DECISIONS.md) — every field Input focused itself on mount, so opening a record put the cursor in its *last* field and claimed that field's edit lock for somebody who typed nothing; the public portal form did it too. One default flipped to match native `autoFocus`. This was also what made `realtime-fanout.spec.ts` intermittently red for a month: the field the colleague's browser was holding was the one the spec tried to lock, and a refused claim is a 200 that publishes nothing |
-| B48 | **Translating the maker's screens** (all of them, in 12 locales) | ✅ P1+P2 | [DECISIONS.md](DECISIONS.md) — `EntriesArea` and `EntriesTable` are through the dictionaries: 92 keys × 12 locales, with the assembled-sentence fragments rewritten as whole sentences (a count sits in a different place in half these languages) and every English value byte-identical, so the e2e suite proves nothing moved. **P2 shipped**: `SchemaPanel` too — 131 more keys, including the 18 HelpTip prose blocks P1 deferred, prose-with-markup split into fragments the JSX re-assembles rather than flattened. No English-only maker screen is left |
+| B48 | **Translating the maker's data surface** (records + schema editor, in 12 locales) | ✅ P1+P2 | [DECISIONS.md](DECISIONS.md) — `EntriesArea` and `EntriesTable` are through the dictionaries: 92 keys × 12 locales, with the assembled-sentence fragments rewritten as whole sentences (a count sits in a different place in half these languages) and every English value byte-identical, so the e2e suite proves nothing moved. **P2 shipped**: `SchemaPanel` too — 131 more keys, including the 18 HelpTip prose blocks P1 deferred, prose-with-markup split into fragments the JSX re-assembles rather than flattened. No English-only screen is left **on the data surface** — the count for the whole app is in B69, which found 35 of them |
 | B47 | **Who is working** (the admin's live editing view, and force-release) | ✅ | [DECISIONS.md](DECISIONS.md) — an app admin sees everybody in the app, the screen each is on with a link to it, and the fields they hold with the time left, and can take a field back. The counterweight to B44: a drafted field renews its claim for as long as its form stays open, so a form left open over lunch holds a field until that laptop closes. Releasing also *disarms the holder's draft* — locks are advisory, and freeing the field without telling the holder would let their pending Save land on the next editor's value |
 | B46 | **Presence stack** (#12 P2: who is on this screen) | ✅ | [DECISIONS.md](DECISIONS.md) — an avatar stack of the colleagues on a table, from a TTL'd presence store (Redis when configured, so it is correct across instances now that B45 fans the events out). Presence grants and refuses nothing: it is what tells you somebody is here *before* you start typing, where B44's chip only speaks once two people are already in the same field |
 | B45 | **Realtime fan-out** (the bus across instances) | ✅ | [DECISIONS.md](DECISIONS.md) — with `REDIS_URL` set, every realtime event reaches every instance's websockets through one pub/sub channel, matching the lock stores that already share state through Redis; without it, single-node behaviour is unchanged. Proved by a two-instance e2e: a lock taken through one instance surfaces as B44's chip in a browser connected to the other, within push latency |
@@ -95,55 +98,6 @@ Rules of maintenance:
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | [DECISIONS.md](DECISIONS.md) — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
 
 ---
-
-## B67 — Offline capture (queued writes on a phone) ⬜ open
-
-_Raised 2026-09-03, when `/how-to-compare` had to concede it. Deliberately not
-started: LAUNCH.md's month says build nothing until ten people have used this,
-and nobody has yet asked for it. Written down now so the next person does not
-have to rediscover why it is harder here than it looks._
-
-**What exists.** Every screen is laid out for a 390px phone and
-`mobile-fit.spec.ts` fails the build if any page scrolls sideways. The PWA
-installs with an offline shell and a read cache. `useOnlineStatus` shows a
-banner. So *reading* on a phone with no signal already works.
-
-**What does not.** The service worker returns early on anything that is not a
-`GET`, so a write with no network simply fails. An inspector underground can
-look and cannot record — which is the whole of the field-work use case
-(inspections, stock counts, site visits).
-
-**Why the obvious implementation is a trap.** "Queue the POST and replay it" is
-a fortnight of work in most products. Here every write goes through a
-server-side pipeline that a phone cannot evaluate: cross-field constraints,
-aggregate invariants over a whole group, period locks, entry and storage
-quotas, unique checks, and sequence allocation. A queued write is therefore
-*accepted on the phone and possibly refused on sync* — and the person is then
-holding data the platform will not take, in the one situation where they cannot
-go back and look at the thing they were recording.
-
-Four decisions that need making before any code:
-
-1. **What a refused replay does.** Discard, or keep as a draft the maker has to
-   resolve? The second is the only humane answer and it needs a screen that
-   does not exist.
-2. **Sequences.** They allocate at write time. Two inspectors offline both
-   "get" number 41. Either the identifier is allocated on sync (and the number
-   on the paper form is wrong) or it is reserved in advance (and gaps appear).
-3. **Period locks.** A month can close between capture and sync, which turns a
-   valid capture into a refused one through nobody's fault.
-4. **Aggregate rules** are evaluated over a group, so a queued line cannot be
-   checked at all until its siblings are known.
-
-**The cheaper piece is done (B68, 2026-09-03), and it found something worse
-than the missing message.** An offline write did not fail with an unhelpful
-error — it did not fail at all. React Query's default `networkMode: "online"`
-*pauses* a mutation rather than attempting it, so there was no request, no
-error and nothing on screen: pressing Save did nothing observable. A held write
-now says so and is sent when the connection returns, which react-query does by
-itself once the state is surfaced. That is not offline capture — it lives in
-memory and a reload loses it, which is why the message says to keep the tab
-open — but it covers the tunnel-and-lift case that was silently losing work.
 
 ## M37 — The learning app-builder (NN / Bayesian)
 

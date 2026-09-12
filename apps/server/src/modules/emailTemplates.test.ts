@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMAIL_TEMPLATES, unsubscribeSignature } from "./emailTemplates";
+import { EMAIL_TEMPLATES, layout, unsubscribeSignature } from "./emailTemplates";
 
 describe("email template registry (M23)", () => {
   it("every template renders EN and FR with a subject and body", () => {
@@ -40,6 +40,26 @@ describe("email template registry (M23)", () => {
     });
     expect(rendered.body).not.toContain("<script>");
     expect(rendered.body).toContain("&lt;script&gt;");
+  });
+
+  // The test above proves the body. The email is not the body: the same
+  // parameter reaches the recipient a second time through the subject, which
+  // is plain text as a mail header and markup as soon as the layout makes it
+  // a heading. An invitation goes to an address its sender chooses, so a
+  // display name that carries a link is a phishing mail with real DKIM.
+  it("escapes params in the assembled email, not only in the body", () => {
+    const rendered = EMAIL_TEMPLATES.invitation!.render.en({
+      inviterName: `<a href="https://evil.test">Verify your account</a>`,
+      workspaceName: "Acme",
+      acceptUrl: "https://x",
+    });
+    const html = layout("en", rendered, "https://x/unsubscribe");
+    // The string survives — escaped text still reads as itself. What must not
+    // survive is the anchor: the only links in this mail are the two the
+    // platform put there.
+    expect(html).not.toContain(`<a href="https://evil.test"`);
+    expect([...html.matchAll(/<a /g)]).toHaveLength(2);
+    expect(html).toContain("&lt;a href=");
   });
 
   it("unsubscribe signatures are stable per user+category and tamper-evident", () => {

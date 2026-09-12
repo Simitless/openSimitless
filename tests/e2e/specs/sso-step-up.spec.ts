@@ -1,4 +1,4 @@
-import { expect, type Page, request as pwRequest, test } from "@playwright/test";
+import { expect, type Page, request as pwRequest, test } from "./fixtures";
 import { API_BASE, createApp, createWorkspace } from "./helpers";
 
 /**

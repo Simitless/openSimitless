@@ -824,4 +824,16 @@ export const de: Partial<Record<TranslationKey, string>> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Noch nicht gesendet — Sie scheinen offline zu sein. Es wird gesendet, sobald die Verbindung zurückkehrt; lassen Sie diesen Tab offen.",
+
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Auf diesem Gerät zwischengespeichert",
+  "capture.notRecordsYet":
+    "Ohne Verbindung erfasst. Das sind erst dann Datensätze, wenn der Server sie annimmt.",
+  "capture.waiting": "{count} warten auf das Senden.",
+  "capture.refused": "{count} wurden nicht angenommen",
+  "capture.retry": "Erneut versuchen",
+  "capture.discard": "Verwerfen",
+  "capture.taken": "Auf diesem Gerät gespeichert — wird gesendet, sobald Sie wieder online sind.",
+  "capture.unavailable":
+    "Dieser Browser kann offline nichts aufbewahren — zum Speichern ist eine Verbindung nötig.",
 };

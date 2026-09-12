@@ -808,4 +808,15 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Ainda não enviado: parece estar sem ligação. Será enviado quando a ligação voltar; mantenha este separador aberto.",
+
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Guardado neste dispositivo",
+  "capture.notRecordsYet": "Registado sem ligação. Só são registos quando o servidor os aceitar.",
+  "capture.waiting": "{count} à espera de serem enviados.",
+  "capture.refused": "{count} não foram aceites",
+  "capture.retry": "Tentar novamente",
+  "capture.discard": "Descartar",
+  "capture.taken": "Guardado neste dispositivo — será enviado quando voltar a ter ligação.",
+  "capture.unavailable":
+    "Este navegador não consegue guardar nada offline, por isso guardar exige ligação.",
 };

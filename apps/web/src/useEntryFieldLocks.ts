@@ -32,6 +32,12 @@ export function useEntryFieldLocks(
   const members = useQuery({
     queryKey: ["workspaces", workspaceId, "members"],
     queryFn: () => api.members(workspaceId),
+    // The caller passes `""` when there is no lock scope — a form for a record
+    // that does not exist yet, which is the commonest way this component is
+    // mounted. Without this the query fired `GET /api/workspaces//members` on
+    // every new-entry form: a 401 or 403 nobody saw, because nothing renders a
+    // members failure and the name it resolves is only ever a fallback.
+    enabled: Boolean(workspaceId),
   });
 
   const invalidate = () =>

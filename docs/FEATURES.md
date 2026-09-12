@@ -236,7 +236,10 @@ WS invalidation bus scoped to memberships, presence dots, edit-lock banner,
 bulk bar (Live #20). **Field-level edit locks** per entry×field, in-memory or
 Redis-shared (Unit `fieldLocks.test.ts`). **Rich-text co-editing** with live
 multi-cursors over Yjs, authorised per document (e2e `collab.spec.ts`, see
-[COLLAB-EDITING.md](COLLAB-EDITING.md)).
+[COLLAB-EDITING.md](COLLAB-EDITING.md)). A peer's caret and selection carry a
+colour derived from their user id, in the six-digit hex the collaboration layer
+requires — `hsl()` passed the caret and silently emptied the selection
+highlight (Unit `userColor.test.ts`).
 
 ## 12. Email (M7, M16, M17, M22 — remainder tracked as M23)
 
@@ -267,14 +270,19 @@ Live #21 · Unit `configHistory.test.ts`, `certify.test.ts` · e2e
 `config-history.spec.ts`.
 
 ## 16. Polish (M19, M29) — i18n in **12 locales** (en, fr, de, es, pt, sco, gd,
-cy, hu, sv, nb, fi; ~585 typed keys covering every maker screen — the records
-table and its toolbar (B48 P1) and the schema editor including its HelpTip
-prose (B48 P2) — **and every screen a visitor sees**: the app portal, a shared
-view, a published page, the public create form, an open app with its
-auto-composed terms, and the invitation link (B52), which the browser's own
-language selects with no session anywhere — full-dictionary lock tests,
-auto-detect, switcher, account-locale sync — Unit `i18n.test.ts` · e2e
-`public-locale.spec.ts`), dark theme
+cy, hu, sv, nb, fi; ~587 typed keys). **Every screen a visitor sees** is
+translated: the app portal, a shared view, a published page, the public create
+form, an open app with its auto-composed terms, and the invitation link (B52),
+which the browser's own language selects with no session anywhere. On the
+*maker's* side the data surface is: the records table and its toolbar (B48 P1)
+and the schema editor including its HelpTip prose (B48 P2). **43 of 78
+substantial screens go through the dictionaries; the other 35 render English
+whatever the reader chose** — dashboards, the workflow and wizard editors,
+roles, backups, doc templates, notifications and `/admin` among them. That set
+is locked by `i18nCoverage.test.ts` so it cannot grow without somebody deciding
+it should, and B69 tracks closing it. Full-dictionary lock tests, auto-detect,
+switcher, account-locale sync — Unit `i18n.test.ts`, `i18nCoverage.test.ts` ·
+e2e `public-locale.spec.ts`), dark theme
 (light/dark/system), onboarding welcome + quick tour, a global nav drawer
 below `sm` (M43 item 7 — the phone header is one row; the notification bell
 stays outside it, since a badge nobody sees is not a badge),
@@ -318,7 +326,7 @@ Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
 | --- | --- | --- |
 | **Your data** (`/your-data`) | the sovereignty argument POSITION.md §4.2 makes, said as mechanisms rather than a promise: per-workspace Postgres routing, an app definition that round-trips through import, CSV/API/MCP for records, AGPL, and **no third party in the client** — no analytics, no font CDN, no avatar service, and the two things that do leave — map tiles, and address search — are both settings, one of which turns off entirely. Carries a "where the seams are" section — snapshots list files rather than copying them, moving a workspace to your own database is an operator action, leaving is not automated end to end, and a map screen draws its tiles from `MAP_TILE_URL` while address search goes to `GEOCODER_URL` — both OpenStreetMap unless an operator points them elsewhere, and `scripts/self-host.sh` says so at the end of the run that brings the stack up | e2e `security-page.spec.ts` · Unit `thirdParties.test.ts` (locks every third-party host in the client, with a reason and whether the browser goes there unprompted) |
 | **How to compare** (`/how-to-compare`) | POSITION.md §3.5's comparison page, written as eight questions rather than a competitor table — a table asserts facts about other people's pricing that we cannot verify and that change without telling us. Concedes ecosystem size outright, and splits the mobile question in two: the screens are laid out for a 390px phone and tested, offline capture is the half that is missing | e2e `security-page.spec.ts` |
-| **Security page** (`/security`) | the account-protection and data-control posture, said where a prospect can find it — linked from the landing footer, in the sitemap, with a bot-facing meta card. Carries a "what we do not claim" section (no SOC 2 report, self-hosting responsibilities, SSO is per deployment rather than per workspace), because a page that lists only strengths teaches a careful reader to discount all of it | e2e `security-page.spec.ts` |
+| **Security page** (`/security`) | the account-protection and data-control posture, said where a prospect can find it — linked from the landing footer, in the sitemap, with a bot-facing meta card. Carries a "what we do not claim" section (no SOC 2 report, self-hosting responsibilities, SSO is per deployment rather than per workspace, and a document template being authored HTML trusted inside its workspace), because a page that lists only strengths teaches a careful reader to discount all of it | e2e `security-page.spec.ts` |
 | Open apps | publish an app read-only at `/open/:ws/:app`, optional passphrase, optional public submissions, auto T&C page | e2e `public-seo.spec.ts`, `files-access.spec.ts` |
 | Perspective shares | capability token → `/p/:token` read-only view, unauthenticated API; embeddable (copy-paste `<iframe>` snippet, `?embed=1` drops page chrome) — see [docs/OPERATIONS.md](OPERATIONS.md) §Embedding. A revoked or mistyped link answers with a written notice (`PublicNotice`, shared by all four public readers) rather than the server's own error string | Live #19 · e2e `embed-ui.spec.ts`, `public-dead-links.spec.ts` |
 | Per-type create links | server-minted revocable secret → one-record public submission form; embeddable the same way | e2e `create-link.spec.ts`, `embed-ui.spec.ts` |
@@ -327,6 +335,7 @@ Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
 | **Public template catalogue & demos** (M32) | `/templates` catalogue and a demo page per template rendering its real tables and field kinds, with one-click "use this template" (guest account → workspace → imported app) | Unit `templatePreview.test.ts` · e2e `templates-public.spec.ts` |
 | Landing page | generic open-source `/welcome` (concept carousel, template showcase); the branded page overrides it in a commercial build (M47) | — |
 | SEO | robots.txt, sitemap.xml (open apps + every template), locale-prefixed bot-facing meta pages with OG/Twitter cards and JSON-LD | Unit `seo.test.ts` · e2e `public-seo.spec.ts` |
+| Server-written HTML | the four responses that are not React — the bot meta page, a printable document, a transactional email, an emailed link's landing — escape every value they interpolate, through one `escapeHtml` and a `scriptJson` for the `<script>` case `JSON.stringify` gets wrong | Unit `serverHtml.test.ts` (audits the interpolations, exemptions must state a reason) · `html.test.ts` · e2e `html-injection.spec.ts` |
 
 ## 19. Machine access & AI (M33–M36, M38, M39)
 
@@ -397,6 +406,8 @@ live-verified):
 | Minor backlog (custom CSS, icons, storage quota, stats history, …) | M27 | ✅ #32 |
 | Map shapes (leaflet-draw equivalent, `geoshape` kind) | M28 | ✅ #33 |
 | Ops follow-ups (Playwright e2e, OTel, scheduler dedup) | M20b | ✅ #34 |
+| Every e2e test also asserts the **browser had nothing to say**: an uncaught exception fails with no allowlist, a console error or warning fails unless a named cause covers it, and a request URL with an empty, `undefined` or `null` path segment fails | B71 | ✅ `tests/e2e/specs/fixtures.ts` |
+| **Offline capture**: a new record made with no connection is held on the device (IndexedDB, per account), survives the tab closing, and is sent when the connection returns. A replay the server refuses is **held with the server's own reason**, to edit and retry or discard; a transport failure just waits. Creation only — a queued edit would undo the per-field merge two people editing one record depend on | B77 | ✅ Unit `capture/queue.test.ts` · e2e `offline-capture.spec.ts` |
 | 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
 | Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
 | Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |

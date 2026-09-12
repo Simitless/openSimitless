@@ -26,12 +26,14 @@ import {
   type FilterTree,
   type TypeNode,
 } from "../api";
+import { useCaptureApi } from "../capture/context";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { singleValueError } from "../fieldValidation";
 import { type TranslationKey, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { toggleSelected } from "../selection";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
+import { useOnlineStatus } from "../useOnlineStatus";
 import { useSaveError } from "../saveError";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
@@ -1053,9 +1055,35 @@ export default function EntriesTable({
 
   const inputContext: FieldInputContext = buildInputContext(workspaceId, appId, table.id);
 
+  /**
+   * B77 — with no connection this is a *capture* rather than a save.
+   *
+   * The branch is inside the mutation rather than at the button, so every way
+   * of adding a row through this table goes the same way, and the form keeps
+   * its pending and error handling unchanged. Nothing is validated here: the
+   * server stays the only authority, and the record joins the queue the
+   * records area shows above this table.
+   *
+   * Creation only. An edit sends the subset of fields this session touched,
+   * which is what lets two people edit one record at once (B44); a queued edit
+   * replayed later would carry a snapshot of values that have since moved on.
+   */
+  const captures = useCaptureApi();
+  const online = useOnlineStatus();
   const create = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
-      api.createEntry(workspaceId, appId, { typeId: table.id, parentId, data }),
+    // B68 found that React Query *pauses* a mutation when the browser reports
+    // itself offline: `mutationFn` is never called, which is why pressing Save
+    // used to do nothing observable. That default is right for a write that
+    // must reach the server, and wrong here — the whole point is that this
+    // function knows what to do without one. `always` is what lets it run.
+    networkMode: "always",
+    mutationFn: async (data: Record<string, unknown>) => {
+      if (!online && captures?.available) {
+        await captures.capture({ workspaceId, appId, typeId: table.id, data });
+        return null;
+      }
+      return api.createEntry(workspaceId, appId, { typeId: table.id, parentId, data });
+    },
     onSuccess: () => {
       setAdding(false);
       void invalidate();

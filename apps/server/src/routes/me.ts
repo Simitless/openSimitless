@@ -24,6 +24,7 @@ import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { unsubscribeSignature } from "../modules/emailTemplates";
 import { geocodeHits, geocodeUrl } from "../modules/geocode";
+import { escapeHtml } from "../modules/html";
 
 const { apiTokens, termsAcceptances, userActions, userEmails, users, workspaces } = controlSchema;
 
@@ -771,7 +772,7 @@ export default async function meRoutes(app: FastifyInstance) {
     return reply.send(
       page(
         "Email verified",
-        `${updated[0]!.email} is now a verified address on your account. You can close this page.`,
+        `${escapeHtml(updated[0]!.email)} is now a verified address on your account. You can close this page.`,
       ),
     );
   });

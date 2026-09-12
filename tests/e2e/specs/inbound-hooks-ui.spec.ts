@@ -1,4 +1,4 @@
-import { type Browser, expect, request as pwRequest, test } from "@playwright/test";
+import { type Browser, expect, request as pwRequest, test } from "./fixtures";
 import { API_BASE, createField, dataOf, entryPath, freshApp } from "./helpers";
 
 /**
