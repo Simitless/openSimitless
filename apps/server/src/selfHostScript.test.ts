@@ -169,6 +169,41 @@ describe("the self-host bootstrap", () => {
     expect(unknown, "settings named in the notice but not in .env.example").toEqual([]);
   });
 
+  /**
+   * Who can open `/admin`, said accurately.
+   *
+   * This sentence used to be unconditional: *put its address in ADMIN_EMAILS
+   * and restart*, printed even to an operator who had just answered the
+   * prompt and whose address was already in the file. Being told to go and do
+   * the thing you just did is how somebody concludes the prompt did nothing —
+   * and POSITION.md was still listing first-run admin as an open gap on the
+   * strength of it, long after B63 had closed most of it.
+   *
+   * The third case below is the one that had been wrong, and it is wrong in
+   * the direction a test catches and a reading does not: the notice has to
+   * read the *file*, not the flag, because the common second run passes no
+   * flag at all.
+   */
+  it("names the administrator when there is one, and the remedy when there is not", () => {
+    const withAdmin = sandbox();
+    const named = withAdmin.run("--admin", "ops@example.com");
+    expect(named).toMatch(/ops@example\.com can open \/admin/);
+    expect(named, "an operator who has already answered must not be told to answer").not.toMatch(
+      /Add ADMIN_EMAILS/,
+    );
+
+    // No flag, and no terminal to prompt on — which is every scripted install.
+    const without = sandbox();
+    const silent = without.run();
+    expect(silent).toMatch(/nobody can open \/admin yet/);
+    expect(silent).toMatch(/--admin you@example\.com/);
+
+    // The second run, passing nothing: the address is in the file and the
+    // notice has to find it there.
+    const again = withAdmin.run();
+    expect(again).toMatch(/ops@example\.com can open \/admin/);
+  });
+
   it("moves the domain when asked, because that is not a secret", () => {
     const { run, settings } = sandbox();
     run();

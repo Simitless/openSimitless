@@ -2203,6 +2203,47 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B78 — The first run told you to do what it had just done ✅ shipped (2026-09-12)
+
+_A one-line fix, and the reason it is written down is what it says about how a
+gap gets recorded as open long after it is closed._
+
+`scripts/self-host.sh` has asked for the administrator's address since B63, and
+writes it into `.env` before the stack boots. Then, on the way out, it printed
+this — unconditionally, to everybody:
+
+> the first account you create is an ordinary account; put its address in
+> `ADMIN_EMAILS` and restart to make it a platform admin.
+
+So an operator who answered the prompt thirty seconds earlier was told to go
+and do the thing they had just done, by hand, with a restart. Being told that
+is how somebody concludes the prompt did nothing. The notice now reads the
+file: it names the administrator when there is one, and gives the remedy —
+including `--admin`, which the old sentence never mentioned — when there is
+not.
+
+**POSITION.md was still listing "no first-run admin" as an open gap on the
+strength of that sentence**, which is the part worth recording. The document
+that decides what gets built next was describing a gap the code had closed,
+because the code was describing it too. A stale claim in a document is
+ordinary; a stale claim the product itself repeats out loud is how the document
+stays wrong.
+
+The row is corrected rather than deleted, because something narrower is still
+true: somebody who blanks the prompt, or who runs `docker-compose.prod.yml`
+directly, still edits `.env` and restarts.
+
+**What is not changing is where admin lives.** An account still cannot grant
+itself the role, and there is no first-run claim token, because
+*admin is deployment-level* is the property that makes "who can read every
+workspace's stats" a thing the operator decided rather than a thing the first
+visitor to reach the box won.
+
+Checked at both exits the script has, and the case that had been wrong is the
+second run passing no flag at all: the notice has to read the *file* rather
+than the argument, which is a distinction a test catches and a reading does
+not.
+
 ## B77 — Offline capture, on the one decision the rest falls out of ✅ shipped (2026-09-11)
 
 _B67 named four questions that had to be answered before any code. Three of
