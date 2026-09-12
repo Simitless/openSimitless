@@ -1,4 +1,4 @@
-import { expect, test, request as pwRequest } from "@playwright/test";
+import { expect, test, request as pwRequest } from "./fixtures";
 import { API_BASE } from "./helpers";
 
 /**

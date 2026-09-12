@@ -2203,6 +2203,95 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B71 — What the browser said, and what the app asked for ✅ shipped (2026-09-05)
+
+_The suite drives the whole product through a real browser several hundred
+times and had never once asked the browser whether it complained. Every spec
+asserts that the thing it came for is on screen; none of them noticed a React
+error, a library refusing a value, or a request the app should never have made
+— because a page can be perfectly usable while saying all three._
+
+**This is the instrument the last two finds came out of.** Wiring it up is what
+printed the `sanitize-html` warning that led to B70's three injections. It is
+worth writing down that the *measurement* was the valuable part, not the guard:
+the guard only stops the same things coming back.
+
+**What it found in the application.**
+
+- **y-prosemirror rejected the collaboration caret colour**, 63 times. It
+  accepts `#rrggbb` only, and it builds a peer's *selection* highlight by
+  appending an alpha byte to whatever string it was handed — so
+  `hsl(210 70% 45%)70` was not a colour and the highlight rendered as nothing,
+  while the caret border, which is plain CSS with no concatenation, looked
+  exactly right. A feature half-working in a way no screenshot would catch.
+- **`GET /api/workspaces//members`, on every new-record form.** The locks query
+  in `useEntryFieldLocks` has `enabled: Boolean(entryId)`; the members query
+  directly beside it had no guard at all, so a form with no lock scope passed
+  `""` and asked the server for the members of a workspace with no id. A 401 or
+  403 nobody saw, because nothing renders a members failure and the name it
+  resolves is only ever a fallback.
+
+**Three checks, deliberately different in kind.**
+
+1. **An uncaught exception fails, with no allowlist.** A page that threw did not
+   do what the spec below it just asserted; it only looked like it.
+2. **A console error or warning fails unless a cause is named.** `ALLOWED` is a
+   list of *causes*, not a threshold — the browser's own resource reporting,
+   Vite's hot-reload socket, a socket caught mid-handshake by a closing page,
+   and TipTap's `flushSync`, which is the library's call and goes away with an
+   upgrade rather than with a change at any call site we own.
+3. **A request whose URL has an empty, `undefined` or `null` path segment
+   fails.** This is the one that generalises. An empty segment is what "the app
+   asked for something before it knew what" looks like from outside, and it is
+   the same bug wherever it happens — which was the question worth asking after
+   finding the first one: *if it happened here, where else?* The answer, across
+   the whole suite, was nowhere else. That is a far better thing to know than a
+   fixed instance.
+
+**A wrong measurement, and what it cost to find out.** The gate came back at
+12.3 minutes against 8.7 for the same suite that morning, and the obvious
+suspect was the `request` listener — Playwright sends an event to the test
+process for every request the suite makes, and this was the only new thing
+doing that. So the check was rewritten to read the URL out of the browser's own
+"Failed to load resource" line instead, which is free. **It made no
+difference: 12.4 minutes.** Running the *unmodified* branch again on the same
+machine settled it — **12.6 minutes**, with no fixture at all. The sandbox had
+lost about 40% of its throughput over the afternoon and nothing in this change
+had ever cost anything.
+
+Two things worth keeping from that. The check went back to watching requests,
+because with the cost shown to be nil the more thorough version is simply
+better: it does not depend on the server happening to refuse the request, and a
+route that quietly accepts a URL with a hole in it is exactly where the cheaper
+version would go silent. And **a wall clock compared against a number from
+earlier in the day is not a measurement.** CLAUDE.md already warns that roughly
+double the usual time means a bloated database; this is a second cause of the
+same symptom with no remedy at all, and the way to tell them apart is to re-run
+the base you are comparing against rather than to trust a number from a
+different hour.
+
+**A deliberate complaint belongs in the spec, not in the global list.** Two
+specs assert that a stranger is refused the collaboration room, and the
+browser reporting that websocket 403 *is* the assertion passing. Allowing it in
+`ALLOWED` would have retired the check everywhere else, where the same message
+means the socket has broken — so `expectComplaint(pattern, reason)` declares it
+for one test and no longer. The same principle as `writePaths.test.ts`'s
+exemptions: the excuse lives where the reason does.
+
+**Watching the context, not the page.** Sixty-eight of the 146 spec files build
+their own contexts with `browser.newContext()` — every two-person collaboration
+test — so overriding the `page` fixture would have covered less than half the
+suite's real browsing, and the first measurement pass did exactly that and
+under-reported by a factor of twenty. The browser's `newContext` is wrapped as
+well, and listeners go on the *context*, which also covers pages it opens later.
+
+**What is not a bug, having been checked.** The favicon 404s come from the SAML
+IdP double and the API origin, not from the web app, which has its icons. The
+`ERR_TUNNEL_CONNECTION_FAILED` lines are this sandbox's proxy refusing
+gravatar.com and the plugin catalogue. Both are named in `ALLOWED` with that
+reason rather than quietly filtered, so a later reader can tell a decision from
+an accident.
+
 ## B70 — The HTML the server writes itself ✅ shipped (2026-09-05)
 
 _Started as an instrument, not an audit: 534 end-to-end tests drive the whole
@@ -2290,6 +2379,49 @@ document, which is the level the subject-line bug lived at — the body test
 beside it stayed green throughout. `html-injection.spec.ts` proves it through
 real HTTP, with the two sequences that actually end an element rather than a
 "does it contain a `<`" assertion that both bugs would have passed.
+
+## B69 — How much of the app speaks the reader's language ✅ counted (2026-09-05)
+
+_A documentation-versus-code check that turned into a correction. FEATURES §16
+claimed "~585 typed keys covering **every maker screen**" and the roadmap row
+for B48 was titled "**all of them**". Both were true of the surfaces those
+milestones touched, and neither was true of the application._
+
+**43 of 78 substantial screens go through the dictionaries.** The other 35
+render English whatever the reader chose: dashboards, the workflow and wizard
+editors, roles, backups, doc templates, notifications, `/admin`, and the filter
+and rules builders. Somebody who switches to Français gets a translated records
+table and an English everything-else — which is a worse experience than an
+honestly monolingual product, because the switch implies a promise the app then
+breaks halfway down the page.
+
+`i18n.test.ts` could never have caught this. It proves the twelve dictionaries
+agree with each other, and is silent about the screens that never ask them
+anything — which is exactly where the gap was. A guard that passes because the
+thing it guards is absent is the failure mode this repository keeps meeting,
+and it is why the new check counts *screens* rather than keys.
+
+**The list is a lock, not a target.** Being on it is not automatically a bug:
+the three public pages POSITION.md asked for are marketing prose argued in one
+language on purpose, and a machine-flavoured Gaelic security claim would be
+worse than an English one — B52's rule was about the surfaces a visitor to
+*somebody's app* meets, not about ours. What the lock prevents is a new
+English-only screen arriving without anybody deciding that, and translating one
+fails the test until its line is deleted, which is the pleasant direction to be
+failed in.
+
+**The threshold is doing a reviewer's job.** Sixty lines, because a short
+wrapper with one heading is not what "an English screen" means and listing
+every one of them would bury the fifteen that matter. The boundary caught its
+own off-by-one immediately: the shell that produced the initial list counted
+newlines and the test counts lines, so `Dropdown.tsx` was missing and the first
+run said so.
+
+**Not translated here, and that is the point of writing it down.** Thirty-five
+screens across twelve locales is a large piece of work that LAUNCH.md's month
+explicitly says not to start before ten people have used the product. What this
+commit buys is that the number is now true, checked, and cannot drift back into
+"all of them" without a test failing.
 
 ## B68 — The save that did nothing ✅ shipped (2026-09-03)
 
