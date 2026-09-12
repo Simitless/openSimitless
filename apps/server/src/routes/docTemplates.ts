@@ -8,6 +8,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { readAccessOfType } from "../modules/entries/read";
+import { escapeHtml } from "../modules/html";
 import {
   docTemplatesOf,
   renderDocTemplate,
@@ -164,7 +165,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
         entryId,
         reader,
       );
-      const page = `<!doctype html><html><head><meta charset="utf-8"><title>${template.name}</title><style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;line-height:1.5}@media print{body{margin:0;max-width:none}}</style></head><body>${html}</body></html>`;
+      const page = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(template.name)}</title><style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;line-height:1.5}@media print{body{margin:0;max-width:none}}</style></head><body>${html}</body></html>`;
       reply.header("Content-Type", "text/html; charset=utf-8");
       return reply.send(page);
     },
@@ -230,7 +231,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
       const body = documents
         .map((html) => `<section style="break-after: page">${html}</section>`)
         .join("\n");
-      const page = `<!doctype html><html><head><meta charset="utf-8"><title>${template.name} × ${documents.length}</title><style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;line-height:1.5}@media print{body{margin:0;max-width:none}}</style></head><body>${body}</body></html>`;
+      const page = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(template.name)} × ${documents.length}</title><style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;line-height:1.5}@media print{body{margin:0;max-width:none}}</style></head><body>${body}</body></html>`;
       reply.header("Content-Type", "text/html; charset=utf-8");
       return reply.send(page);
     },

@@ -2292,6 +2292,94 @@ gravatar.com and the plugin catalogue. Both are named in `ALLOWED` with that
 reason rather than quietly filtered, so a later reader can tell a decision from
 an accident.
 
+## B70 — The HTML the server writes itself ✅ shipped (2026-09-05)
+
+_Started as an instrument, not an audit: 534 end-to-end tests drive the whole
+product through a real browser and none of them had ever asked the browser
+whether it complained. Wiring that up printed a `sanitize-html` warning that
+had been going into the server log on every boot since M25, and pulling on it
+found three injections._
+
+**The shape, for the third time this month.** The write-path audit found a rule
+enforced at ten doors and not the eleventh. The i18n count found dictionaries
+that agreed with each other while thirty-five screens never consulted them.
+This is the same: **a guard that passes because the thing it guards is
+absent.** Every one of these three was invisible to the test that looked like
+it covered the area, because each test asserted the half that was already
+right.
+
+**What was wrong.**
+
+- **`metaPage` escaped its title four times and handed it to `JSON.stringify`
+  the fifth.** `JSON.stringify` is not HTML-safe: it leaves `</script>`
+  exactly as it found it, and the HTML parser ends the element there whatever
+  the JSON meant. So an application's, a view's or a table's **name** became
+  live markup on the crawler page — and that page is served to anonymous
+  visitors on the public site origin. Every other interpolation in the same
+  function was escaped, which is precisely why nobody looked at this one.
+- **A document template's `<title>` was never escaped at all**, in both the
+  single render and the bulk print. A template name is chosen by a member with
+  config rights; the page is served as `text/html` from the API origin, where
+  the session cookie lives.
+- **An email's body was escaped and the heading built from its subject was
+  not.** `emailTemplates.ts` escapes every parameter it puts in a body — and
+  has a test proving it — then `layout()` drops `rendered.subject` into an
+  `<h2>` raw. The invitation subject is built from the inviter's display name,
+  and an invitation goes to an address its sender chooses. That is a
+  Simitless-branded, correctly-signed email containing a link the sender wrote.
+- **A client-supplied ETag went raw into the XML the server sends to S3.** The
+  schema accepted `z.string().max(200)`.
+
+**Why an audit of the interpolations rather than of the escapes.** Reading the
+escapes finds nothing: they all look diligent, because they are. The bugs are
+all in the places where an escape is *absent* and the surrounding code is
+careful, which reads as a place already handled. So `serverHtml.test.ts` scans
+the server source for template literals that contain markup and requires every
+`${}` in one to be escaped or to carry a written reason — the shape
+`writePaths.test.ts` established, where an exemption that stops matching fails
+as loudly as a missing escape.
+
+- **A hand-written scanner, not a regex.** The interesting cases nest —
+  `escapeHtml(`${origin}${path}`)` inside an outer literal — and a regex that
+  stops at the first backtick reports the outer literal as ending in the middle
+  of itself, which is how an audit misses the exact line it was written for.
+- **Expressions are normalised to one line before matching**, because
+  otherwise running the formatter over a file silently retires every exemption
+  in it.
+- **It asserts it found something.** A scanner that gives up looks exactly like
+  a codebase with nothing wrong, so the file list it must reach is written down.
+
+**Three escapers became one.** There were three implementations of
+`escapeHtml`, and they disagreed: `seo.ts` escaped the apostrophe,
+`docTemplates.ts` did not, and `emailTemplates.ts`'s `esc` escaped neither
+quote — while being used inside `href="…"`. None of those differences was a
+decision. `modules/html.ts` is now the only one, and it carries `scriptJson`
+beside it for the case `JSON.stringify` gets wrong.
+
+**The warning that started it, answered rather than silenced.**
+`sanitize-html` prints a warning on every boot because doc templates allow
+`<style>`, and asks to be answered. The answer is `allowVulnerableTags: true`
+with the reasoning written next to it: a print layout is the point of the
+feature — `@media print`, page breaks, column widths — and none of it can be
+said in the inline `style` attribute alone; what the warning is really about
+is CSS that executes, which no supported browser has. What stays true is that
+a template is authored HTML trusted inside its workspace, and its author could
+already point an `<img>` at their own server. That limit is now a line on the
+public security page rather than a warning in a log nobody reads.
+
+**A dead unescaped twin, removed.** `email.ts`'s `invitationEmail` built the
+same mail with no escaping anywhere. It has no callers — the localized
+`emailTemplates.ts` superseded it — so it is gone rather than fixed: a
+correct-looking function one import away from being live is a worse thing to
+leave behind than a bug with a test on it.
+
+**What is proved, and by what.** `serverHtml.test.ts` proves the shape of the
+source. `seo.test.ts` and `emailTemplates.test.ts` prove the assembled
+document, which is the level the subject-line bug lived at — the body test
+beside it stayed green throughout. `html-injection.spec.ts` proves it through
+real HTTP, with the two sequences that actually end an element rather than a
+"does it contain a `<`" assertion that both bugs would have passed.
+
 ## B69 — How much of the app speaks the reader's language ✅ counted (2026-09-05)
 
 _A documentation-versus-code check that turned into a correction. FEATURES §16

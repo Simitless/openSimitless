@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, metaPage, SITE_LOCALES, sitemapXml } from "./seo";
+import { metaPage, SITE_LOCALES, sitemapXml } from "./seo";
 
 describe("seo builders (B25)", () => {
-  it("escapes html", () => {
-    expect(escapeHtml(`<a href="x">'&'</a>`)).toBe(
-      "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;",
-    );
+  // The title is an app's, a view's or a table's name — chosen by a maker,
+  // rendered to whoever opens a public link. It reaches this page four times,
+  // and the JSON-LD block is the one where escaping the angle bracket is not
+  // enough on its own: `JSON.stringify` used to hand `</script>` straight
+  // through, ending the element and turning the rest into markup.
+  it("a hostile name cannot leave the element it was put in", () => {
+    const html = metaPage({
+      origin: "https://x.test",
+      path: "/p/tok",
+      title: "</script><img src=x onerror=alert(1)>",
+      description: "</script><svg onload=alert(2)>",
+    });
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<svg");
+    // One script element, opened and closed where this file put it.
+    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
   });
 
   it("canonical always points at an explicit-locale variant", () => {
