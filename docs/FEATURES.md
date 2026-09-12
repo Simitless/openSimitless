@@ -407,6 +407,7 @@ live-verified):
 | Map shapes (leaflet-draw equivalent, `geoshape` kind) | M28 | ✅ #33 |
 | Ops follow-ups (Playwright e2e, OTel, scheduler dedup) | M20b | ✅ #34 |
 | Every e2e test also asserts the **browser had nothing to say**: an uncaught exception fails with no allowlist, a console error or warning fails unless a named cause covers it, and a request URL with an empty, `undefined` or `null` path segment fails | B71 | ✅ `tests/e2e/specs/fixtures.ts` |
+| **Offline capture**: a new record made with no connection is held on the device (IndexedDB, per account), survives the tab closing, and is sent when the connection returns. A replay the server refuses is **held with the server's own reason**, to edit and retry or discard; a transport failure just waits. Creation only — a queued edit would undo the per-field merge two people editing one record depend on | B77 | ✅ Unit `capture/queue.test.ts` · e2e `offline-capture.spec.ts` |
 | 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
 | Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
 | Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |

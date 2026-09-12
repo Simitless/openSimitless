@@ -2203,6 +2203,149 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## B77 — Offline capture, on the one decision the rest falls out of ✅ shipped (2026-09-11)
+
+_B67 named four questions that had to be answered before any code. Three of
+them answer themselves once the first one is settled properly, and the fourth
+is the only one that needed a design._
+
+**The decision: the phone validates nothing and promises nothing.** It cannot
+evaluate cross-field constraints, aggregate invariants, period locks, quotas,
+unique checks or sequences, and a copy of that pipeline in the client would be
+a second implementation to keep in step with the first, forever. The server
+stays the only authority on whether a record is acceptable.
+
+So the word on screen is **captured**, never *saved*. A capture is a note this
+device is holding, not a row in a table — and that one sentence disposes of
+three of B67's four:
+
+- **Sequences allocate on sync.** A phone cannot reserve a number without
+  coordinating with every other phone, and reserving in advance puts gaps in a
+  sequence people read as complete. The number is not known at capture time,
+  which is honest, and nothing offline pretends to show one.
+- **A period lock that closes between capture and sync refuses the replay**,
+  and that is correct rather than unfortunate. The lock exists to say the month
+  is settled; special-casing a capture around it would make it a suggestion.
+- **Aggregate rules cannot be evaluated for one queued line at all**, being
+  checked over a whole group. They are checked on replay like everything else.
+
+**The fourth needed an actual answer: a refused replay is held**, with the
+server's own sentence attached, for a person to edit and retry or throw away.
+Discarding silently would lose exactly the work this exists to keep. The
+server's words are shown rather than ours, because a validation message names
+a field and a rule and our own sentence in front of it would hide the only
+thing that says what to change.
+
+### Refusal and failure are not the same thing
+
+The distinction the whole module turns on. A **4xx** is the server's answer
+about this record and will not change, so the capture holds. **No answer at
+all, a 5xx, or a 401** leaves it queued — 401 because "you are not signed in"
+is a state that changes without anybody editing anything, and presenting it as
+a refusal would hand somebody a list of things they cannot act on.
+
+Getting that backwards is bad in a different way each direction: hold on a
+transport failure and a lift journey becomes homework; retry a refusal and the
+queue never drains. A drain therefore **carries on past a refusal** (the next
+capture may be fine) and **stops at an outage** (forty more attempts are forty
+more failures a metered connection pays for).
+
+### Three things that had to be got right
+
+**One queue, in a provider.** Two `useCaptures` instances would each hold their
+own copy of the list and each write the *whole* list back to IndexedDB, so
+whichever rendered last would erase the other's captures. The records area
+shows the panel and the table takes the captures — two components, necessarily
+one queue.
+
+**`networkMode: "always"` on the create mutation.** B68's finding was that
+React Query *pauses* a mutation when the browser reports itself offline:
+`mutationFn` is never called. That default is right for a write that must reach
+the server and wrong for one that knows what to do without it — the first
+version of this branched inside `mutationFn` and the branch simply never ran.
+
+**Stored before the list is updated.** A crash between the two then loses the
+badge rather than the record. The other order loses the record.
+
+### What is deliberately not here
+
+**Creation only.** An edit sends the subset of fields this session touched,
+which is what lets two people edit one record at once (B44); a queued edit
+replayed later would carry a snapshot of values that have since moved on, and
+a whole-object write is exactly what that merge exists to prevent. An edit
+still needs a connection and says so through B68's held-write message —
+`offline-save.spec.ts` was rewritten around the edit for exactly that reason,
+because it had been asserting B68's message at a door that is now the capture
+queue's, and would have gone on passing for the wrong half.
+
+**No offline reload.** The service worker registers only in a production build,
+so the app shell is not available to the dev server the suite runs against.
+That is why `offline-capture.spec.ts` proves durability with a **fresh page**
+rather than a reload: the first page is closed, a second one opens with the
+replay blocked so it cannot drain before the assertion sees it, and the panel
+it shows came off disk. A reload would have proved the same thing in
+production and nothing at all here.
+
+### Two test bugs worth recording, because both looked like product bugs
+
+The list endpoint returns a bare array, and the assertion read `rows.entries` —
+which is `Array.prototype.entries`, a function. `toHaveLength(1)` on a function
+checks its arity, so it reported "length 0" and read exactly like a record that
+had failed to save. The second was `getByRole("textbox").first()`, which found
+a search box rather than the new row's field: the record landed with `{}` in
+it, which read like the capture losing its data. Neither was the feature.
+
+### What B67 left open, as it stood before this
+
+_Moved from ROADMAP.md when B77 shipped, unedited, because the four questions below are what the design above is an answer to and a reader deserves to see them as they were asked._
+
+_Raised 2026-09-03, when `/how-to-compare` had to concede it. Deliberately not
+started: LAUNCH.md's month says build nothing until ten people have used this,
+and nobody has yet asked for it. Written down now so the next person does not
+have to rediscover why it is harder here than it looks._
+
+**What exists.** Every screen is laid out for a 390px phone and
+`mobile-fit.spec.ts` fails the build if any page scrolls sideways. The PWA
+installs with an offline shell and a read cache. `useOnlineStatus` shows a
+banner. So *reading* on a phone with no signal already works.
+
+**What does not.** The service worker returns early on anything that is not a
+`GET`, so a write with no network simply fails. An inspector underground can
+look and cannot record — which is the whole of the field-work use case
+(inspections, stock counts, site visits).
+
+**Why the obvious implementation is a trap.** "Queue the POST and replay it" is
+a fortnight of work in most products. Here every write goes through a
+server-side pipeline that a phone cannot evaluate: cross-field constraints,
+aggregate invariants over a whole group, period locks, entry and storage
+quotas, unique checks, and sequence allocation. A queued write is therefore
+*accepted on the phone and possibly refused on sync* — and the person is then
+holding data the platform will not take, in the one situation where they cannot
+go back and look at the thing they were recording.
+
+Four decisions that need making before any code:
+
+1. **What a refused replay does.** Discard, or keep as a draft the maker has to
+   resolve? The second is the only humane answer and it needs a screen that
+   does not exist.
+2. **Sequences.** They allocate at write time. Two inspectors offline both
+   "get" number 41. Either the identifier is allocated on sync (and the number
+   on the paper form is wrong) or it is reserved in advance (and gaps appear).
+3. **Period locks.** A month can close between capture and sync, which turns a
+   valid capture into a refused one through nobody's fault.
+4. **Aggregate rules** are evaluated over a group, so a queued line cannot be
+   checked at all until its siblings are known.
+
+**The cheaper piece is done (B68, 2026-09-03), and it found something worse
+than the missing message.** An offline write did not fail with an unhelpful
+error — it did not fail at all. React Query's default `networkMode: "online"`
+*pauses* a mutation rather than attempting it, so there was no request, no
+error and nothing on screen: pressing Save did nothing observable. A held write
+now says so and is sent when the connection returns, which react-query does by
+itself once the state is surfaced. That is not offline capture — it lives in
+memory and a reload loses it, which is why the message says to keep the tab
+open — but it covers the tunnel-and-lift case that was silently losing work.
+
 ## B71 — What the browser said, and what the app asked for ✅ shipped (2026-09-05)
 
 _The suite drives the whole product through a real browser several hundred

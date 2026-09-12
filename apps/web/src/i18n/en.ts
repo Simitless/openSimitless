@@ -812,6 +812,17 @@ export const en = {
   // A write held back because the browser is offline (B68)
   "save.queued":
     "Not sent yet — you appear to be offline. It will be sent when the connection returns; keep this tab open.",
+
+  // B77 — records captured on a device with no connection, and the two ways that ends
+  "capture.heading": "Held on this device",
+  "capture.notRecordsYet":
+    "Recorded with no connection. These are not records until the server accepts them.",
+  "capture.waiting": "{count} waiting to be sent.",
+  "capture.refused": "{count} were not accepted",
+  "capture.retry": "Try again",
+  "capture.discard": "Discard",
+  "capture.taken": "Held on this device — it will be sent when you are back online.",
+  "capture.unavailable": "This browser cannot hold a record offline, so saving needs a connection.",
 } as const;
 
 export type TranslationKey = keyof typeof en;
