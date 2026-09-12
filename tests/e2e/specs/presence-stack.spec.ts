@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures";
 import { API_BASE, addMember, createField, entryPath, freshApp } from "./helpers";
 
 /**

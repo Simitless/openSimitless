@@ -11,6 +11,8 @@
  * explicit-locale variants, with the locale-less URL as `x-default`.
  */
 
+import { escapeHtml, scriptJson } from "./html";
+
 /** Web UI locales — keep in sync with `apps/web/src/i18n` LOCALES. */
 export const SITE_LOCALES = [
   "en",
@@ -26,15 +28,6 @@ export const SITE_LOCALES = [
   "nb",
   "fi",
 ] as const;
-
-export function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 export interface MetaPageInput {
   /** Public site origin, no trailing slash (e.g. https://simitless.com). */
@@ -85,7 +78,7 @@ export function metaPage(input: MetaPageInput): string {
     `<meta name="twitter:card" content="${input.image ? "summary_large_image" : "summary"}">`,
     `<meta name="twitter:title" content="${title}">`,
     ...(description ? [`<meta name="twitter:description" content="${description}">`] : []),
-    `<script type="application/ld+json">${JSON.stringify({
+    `<script type="application/ld+json">${scriptJson({
       "@context": "https://schema.org",
       "@type": "WebPage",
       name: input.title,

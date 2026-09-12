@@ -145,6 +145,12 @@ export default function SecurityPage() {
           <strong>Single sign-on is per deployment, not per workspace.</strong> Right for a company
           running its own instance; not yet the shape a multi-tenant host needs.
         </li>
+        <li>
+          <strong>A document template is authored HTML, trusted inside its workspace.</strong>{" "}
+          Scripts and event handlers are stripped, but layout markup — including a stylesheet and an
+          image from an address the author chose — is the feature. Whoever can edit templates in a
+          workspace can put a remote image in a document its readers print.
+        </li>
       </ul>
 
       <p className="text-gray-500 text-sm">

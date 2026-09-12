@@ -3,6 +3,7 @@ import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AwsClient } from "aws4fetch";
 import { env } from "../config";
+import { escapeHtml } from "./html";
 
 export interface StoredFile {
   /** URL the client should store/use (local static path or presign-redirect route). */
@@ -404,7 +405,7 @@ function s3Driver(): StorageDriver {
             .sort((a, b) => a.partNumber - b.partNumber)
             .map(
               (part) =>
-                `<Part><PartNumber>${part.partNumber}</PartNumber><ETag>${part.etag}</ETag></Part>`,
+                `<Part><PartNumber>${part.partNumber}</PartNumber><ETag>${escapeHtml(part.etag)}</ETag></Part>`,
             )
             .join("") +
           "</CompleteMultipartUpload>";

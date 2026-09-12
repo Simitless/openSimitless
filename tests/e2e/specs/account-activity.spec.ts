@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { createApp, createField, createTable, createWorkspace, entryPath, signUp } from "./helpers";
 
 /**

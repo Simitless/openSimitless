@@ -38,15 +38,3 @@ export async function sendMail(mail: Mail): Promise<void> {
   }
   record(outcome.status);
 }
-
-export function invitationEmail(input: {
-  to: string;
-  workspaceName: string;
-  inviterName: string;
-  acceptUrl: string;
-}): Mail {
-  const subject = `${input.inviterName} invited you to "${input.workspaceName}" on Simitless`;
-  const text = `${input.inviterName} invited you to join the workspace "${input.workspaceName}".\n\nAccept the invitation: ${input.acceptUrl}\n\nIf you don't have an account yet, you can create one with this email address.`;
-  const html = `<p>${input.inviterName} invited you to join the workspace <strong>${input.workspaceName}</strong>.</p><p><a href="${input.acceptUrl}">Accept the invitation</a></p><p>If you don't have an account yet, you can create one with this email address.</p>`;
-  return { to: input.to, subject, text, html };
-}
