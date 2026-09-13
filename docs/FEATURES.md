@@ -31,7 +31,7 @@ whole suite runs on every push (GitHub Actions).
 | Workspace CRUD | create, rename (admin+), delete w/ data purge (owner) | Live #22 |
 | Role hierarchy | viewer < member < admin < owner; viewers read-only for data and schema, but may comment ("can comment, cannot edit"); last-owner protection | Unit `acl.test.ts` · e2e `comments.spec.ts` · Live #22 |
 | Member management | role changes, remove, self-leave; owner-only owner grants | Live #22 |
-| Invitations | email invite w/ token + TTL, accept/revoke, roles. The link names the workspace and role **before** there is an account — a public read of the token (the same capability posture as a share) with the sign-up card under it, since a new colleague's first click is always signed out; used / declined / expired each give their own advice, and a token that does not resolve gives none | Unit `email.test.ts`, `invitations.test.ts` · e2e `invite-link.spec.ts` (signed-out invitee signs up and accepts on the one page) · Live #8 |
+| Invitations | email invite w/ token + TTL, accept/revoke, roles. The link names the workspace and role **before** there is an account — a public read of the token (the same capability posture as a share) with the sign-up card under it, since a new colleague's first click is always signed out; used / declined / expired each give their own advice, and a token that does not resolve gives none | Unit `emailTemplates.test.ts`, `invitations.test.ts` · e2e `invite-link.spec.ts` (signed-out invitee signs up and accepts on the one page) · Live #8 |
 | Per-field ACL (fieldLocker) | `config.acl.read/write`; scrubbed reads, rejected writes on every path | Unit `acl.test.ts` · Live #22 |
 | Data-plane routing | per-workspace Postgres via `workspace_databases` ("bring your own DB") | Live (all) |
 | Named custom roles (M56) | a base role + **additive** capability grants; 28 capabilities across workspace/app/data scopes, privilege-escalation guarded. The `data.*` write grants really do grant (M56 P3): a viewer-based role given `data.edit` may edit records, and only edit them — the blanket read-only rule stands down for a route that declares the capability it needs and no other, so a grant cannot be spent on a route that never opted in | Unit `capabilities.test.ts` · e2e `authorization.spec.ts`, `data-capabilities.spec.ts` |
@@ -246,7 +246,7 @@ highlight (Unit `userColor.test.ts`).
 | Feature | Notes | Tests |
 | --- | --- | --- |
 | Platform transport | `EmailTransportPlugin` (M44 Phase 2): `@simitless/email-smtp` (nodemailer, its own `SMTP_URL`/`EMAIL_FROM`) is the default and only transport a deployment runs at once, first-registered-wins like document rendering; `sendMail` keeps the log-only fallback and `email_log` history for whichever transport is installed | Unit `email.sendMail.test.ts`, `email-smtp` · Live #21 |
-| Invitation/reset/verification mails | | Unit `email.test.ts` · Live #22 |
+| Invitation/reset/verification mails | | Unit `emailTemplates.test.ts` (the wording, in EN and FR, with params escaped) · `email.sendMail.test.ts` (the sending, configured and not) · Live #22 |
 | Record emails (CRM) | `{{fieldId}}` templates per record | Unit `emailTemplate.test.ts` · Live #20 |
 | **Per-app SMTP, send-as-user** | app's own server, From = acting user, reply-to, self-copy, verify + test-send, admin-only settings | Unit `appSmtp.test.ts` · Live #26 (SMTP sink) |
 
