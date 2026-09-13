@@ -170,8 +170,26 @@ self-host: what leaves this machine
 NOTICE
 }
 
+# Who can open /admin, said accurately.
+#
+# This used to be one unconditional sentence telling the operator to put an
+# address in ADMIN_EMAILS and restart — printed even when they had just
+# answered the prompt above and the address was already in the file. Being
+# told to go and do the thing you just did is how somebody concludes the
+# prompt did nothing, and it is why POSITION.md still listed first-run admin
+# as an open gap after B63 had closed most of it.
+admin_notice() {
+  configured=$(grep -E '^ADMIN_EMAILS=.+' "$ENV_FILE" | head -1 | cut -d= -f2- || true)
+  if [ -n "$configured" ]; then
+    echo "self-host: $configured can open /admin — sign up with that address and it is a platform admin from the first sign-in."
+  else
+    echo "self-host: nobody can open /admin yet. Add ADMIN_EMAILS=you@example.com to $(pwd)/$ENV_FILE and restart, or re-run this with --admin you@example.com."
+  fi
+}
+
 if [ "$START" = no ]; then
   echo "self-host: --no-start given, not starting anything."
+  admin_notice
   outgoing_notice
   exit 0
 fi
@@ -191,7 +209,7 @@ i=0
 while [ "$i" -lt 90 ]; do
   if curl -fsS -k "$url/api/health" >/dev/null 2>&1; then
     echo "self-host: up — open $url"
-    echo "self-host: the first account you create is an ordinary account; put its address in ADMIN_EMAILS and restart to make it a platform admin."
+    admin_notice
     outgoing_notice
     exit 0
   fi
