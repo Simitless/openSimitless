@@ -66,14 +66,29 @@ export default function EntryPopup({
       className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8"
       onClick={onClose}
     >
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: stops the backdrop's close-on-click from firing for clicks inside the dialog */}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
+      {/* B76 — a real dialog now, which the ignore below had been asserting
+          since B15 without the markup ever saying it. Two things follow from
+          the role rather than being cosmetic: a screen reader announces this
+          as a dialog instead of reading it as more of the page underneath,
+          and the record's content stops being page content outside every
+          landmark, which is what axe's `region` rule reported the moment B76
+          stopped baselining it. Named by the table name already in the
+          header — the one thing on screen that says what has been opened. */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the click here only stops the
+          backdrop's close-on-click; Escape and the close button are the keyboard
+          route in. Its `noStaticElementInteractions` twin went when B76 gave this a
+          dialog role — that rule is about a *static* element carrying a click. */}
       <div
         className={`w-full ${widthClass} rounded-lg bg-white shadow-xl dark:bg-gray-900`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="entry-popup-title"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b px-4 py-2">
-          <span className="text-sm font-medium text-gray-500">{table.name}</span>
+          <span id="entry-popup-title" className="text-sm font-medium text-gray-500">
+            {table.name}
+          </span>
           <span className="flex items-center gap-3 text-sm">
             {openScreen !== "popup" && (
               <Link

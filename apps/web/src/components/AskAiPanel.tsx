@@ -39,9 +39,9 @@ export default function AskAiPanel({
 
   return (
     <section className="rounded-lg border p-4">
-      <h3 className="mb-2 font-semibold">
+      <h2 className="mb-2 font-semibold">
         ✨ {t("ai.askTitle")} — {table.name}
-      </h3>
+      </h2>
       <form
         className="flex gap-2"
         onSubmit={(event) => {

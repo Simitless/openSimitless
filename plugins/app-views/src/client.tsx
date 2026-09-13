@@ -144,9 +144,9 @@ function ListsView({ context }: AppViewProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
       <div>
-        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           Tables
-        </h3>
+        </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {context.tables.map((table) => (
             <TableCard key={table.id} table={table} onClick={() => context.openTable(table.id)} />
@@ -157,9 +157,9 @@ function ListsView({ context }: AppViewProps) {
         </div>
       </div>
       <div className="rounded-lg border p-4">
-        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           App
-        </h3>
+        </h2>
         <SectionLinks context={context} />
       </div>
     </div>
@@ -285,10 +285,10 @@ function PuzzleView({ config, context }: AppViewProps) {
     <div className="grid gap-4 lg:grid-cols-2">
       {panels.map((table) => (
         <section key={table.id} className="rounded-lg border p-3">
-          <h3 className="mb-2 font-medium">
+          <h2 className="mb-2 font-medium">
             {table.icon && <span className="mr-1">{table.icon}</span>}
             {table.name}
-          </h3>
+          </h2>
           {context.renderTable(table.id)}
         </section>
       ))}

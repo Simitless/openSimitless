@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
  *
  * `i18n.test.ts` proves the twelve dictionaries agree with each other. It
  * cannot see the screens that never ask them anything, and that is where the
- * gap was: 43 of the 78 substantial components go through `useT`, and the
- * other 35 render English regardless of what the reader chose. Somebody
+ * gap was: 42 of the 74 substantial components go through `useT`, and the
+ * other 32 render English regardless of what the reader chose. Somebody
  * switching to Français gets translated records and an English dashboard,
  * workflow editor and settings panel.
  *
@@ -34,15 +34,44 @@ const here = dirname(fileURLToPath(import.meta.url));
  * reviewer would: a 40-line wrapper with one heading is not what "an English
  * screen" means, and listing every one of them would bury the fifteen that
  * matter.
+ *
+ * **Code lines, not file lines.** B76 added a comment to `EditDrawer.tsx` and
+ * pushed a 59-line file over the line, so a component with no prose of its
+ * own — its one heading comes from a prop — was reported as a new screen that
+ * had gone out untranslated. A threshold that grows when somebody explains
+ * themselves argues against the house style in `CLAUDE.md`, and it measures
+ * the wrong thing: what makes a screen substantial is how much of it there is
+ * to read, not how much of it is about why.
  */
 const SUBSTANTIAL_LINES = 60;
+
+/** A file's own lines, with comments and blanks taken out. */
+function codeLines(source: string): number {
+  let inBlock = false;
+  let count = 0;
+  for (const raw of source.split("\n")) {
+    const line = raw.trim();
+    if (inBlock) {
+      // A block comment's closing line can carry code after it; rare enough
+      // in this codebase that counting it as comment is the honest default.
+      if (line.includes("*/")) inBlock = false;
+      continue;
+    }
+    if (line === "" || line.startsWith("//")) continue;
+    if (line.startsWith("{/*") || line.startsWith("/*")) {
+      if (!line.includes("*/")) inBlock = true;
+      continue;
+    }
+    count += 1;
+  }
+  return count;
+}
 
 /** Screens that do not go through the dictionaries today. Sorted, and exact. */
 const ENGLISH_ONLY = [
   "components/AppSmtpPanel.tsx",
   "components/BackupsPanel.tsx",
   "components/DocTemplatesPanel.tsx",
-  "components/Dropdown.tsx",
   "components/ExternalFieldWidget.tsx",
   "components/ExternalViewFrame.tsx",
   "components/FeedbackWidget.tsx",
@@ -50,11 +79,8 @@ const ENGLISH_ONLY = [
   "components/FilterBuilder.tsx",
   "components/GroupRulesEditor.tsx",
   "components/LicenceControls.tsx",
-  "components/LinkedFrom.tsx",
-  "components/PublishedPageBody.tsx",
   "components/RecordRulesEditor.tsx",
   "components/RolesPanel.tsx",
-  "components/SettingsSection.tsx",
   "components/TemplateGallery.tsx",
   "components/WizardFlowchart.tsx",
   "components/WizardsSection.tsx",
@@ -88,7 +114,7 @@ function substantialScreens(): string[] {
       if (!name.endsWith(".tsx") || name.endsWith(".test.tsx")) continue;
       const path = `${folder}/${name}`;
       const source = readFileSync(join(here, path), "utf8");
-      if (source.split("\n").length < SUBSTANTIAL_LINES) continue;
+      if (codeLines(source) < SUBSTANTIAL_LINES) continue;
       found.push(path);
     }
   }

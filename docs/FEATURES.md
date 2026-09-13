@@ -275,8 +275,8 @@ translated: the app portal, a shared view, a published page, the public create
 form, an open app with its auto-composed terms, and the invitation link (B52),
 which the browser's own language selects with no session anywhere. On the
 *maker's* side the data surface is: the records table and its toolbar (B48 P1)
-and the schema editor including its HelpTip prose (B48 P2). **43 of 78
-substantial screens go through the dictionaries; the other 35 render English
+and the schema editor including its HelpTip prose (B48 P2). **42 of 74
+substantial screens go through the dictionaries; the other 32 render English
 whatever the reader chose** — dashboards, the workflow and wizard editors,
 roles, backups, doc templates, notifications and `/admin` among them. That set
 is locked by `i18nCoverage.test.ts` so it cannot grow without somebody deciding
@@ -408,7 +408,7 @@ live-verified):
 | Ops follow-ups (Playwright e2e, OTel, scheduler dedup) | M20b | ✅ #34 |
 | Every e2e test also asserts the **browser had nothing to say**: an uncaught exception fails with no allowlist, a console error or warning fails unless a named cause covers it, and a request URL with an empty, `undefined` or `null` path segment fails | B71 | ✅ `tests/e2e/specs/fixtures.ts` |
 | **Offline capture**: a new record made with no connection is held on the device (IndexedDB, per account), survives the tab closing, and is sent when the connection returns. A replay the server refuses is **held with the server's own reason**, to edit and retry or discard; a transport failure just waits. Creation only — a queued edit would undo the per-field merge two people editing one record depend on | B77 | ✅ Unit `capture/queue.test.ts` · e2e `offline-capture.spec.ts` |
-| **Accessibility**: twelve screens pass WCAG 2 A and AA on every rule axe can check — colour pairs for light and dark, and an accessible name on every control. Six best-practice rules are baselined with reasons; a WCAG rule may never be baselined | B75 | ✅ e2e `a11y.spec.ts` |
+| **Accessibility**: fifteen screens pass WCAG 2 A and AA on every rule axe can check — colour pairs for light and dark, an accessible name on every control, one `<h1>` naming each screen, a `<main>` on the signed-out door, named navigation landmarks, and both overlays (record popup, edit drawer) declared as real dialogs. One best-practice rule is baselined with a reason; a WCAG rule may never be baselined | B75 / B76 | ✅ e2e `a11y.spec.ts` |
 | 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
 | Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
 | Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |

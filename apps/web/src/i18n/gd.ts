@@ -859,4 +859,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
     "Ga chumail air an uidheam seo — thèid a chur nuair a bhios ceangal agad a-rithist.",
   "capture.unavailable":
     "Chan urrainn don bhrabhsair seo dad a chumail far loidhne, mar sin feumar ceangal gus sàbhaladh.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Càite a bheil tu",
+  "app.tablesNav": "Seòrsaichean dàta san aplacaid seo",
+
+  // B76 - the row-actions column header, read out by a screen reader and by nobody else. Every other column announces its name when a cell in it is reached; this one announced nothing.
+  "data.rowActionsColumn": "Gnìomhan",
 };

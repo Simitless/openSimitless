@@ -1506,7 +1506,25 @@ export default function EntriesTable({
                   {t(meta.labelKey)}
                 </th>
               ))}
-              <th className="w-40 px-3 py-2" />
+              {/* B76 — a header a screen reader reads and nobody else sees.
+                  Every other column announces its name when a cell in it is
+                  reached; this one announced nothing, which is what axe's
+                  `empty-table-header` was reporting. B75 baselined it saying
+                  the codebase had no visually-hidden idiom — it has had
+                  Tailwind's `sr-only` all along, and two screens already use
+                  it.
+
+                  `relative` is load-bearing and cost a gate run to find.
+                  `sr-only` is `position: absolute`, so with no positioned
+                  ancestor its containing block is the initial one — and its
+                  scroll overflow then lands on the *document* rather than
+                  inside this table's `overflow-x-auto`. The page grew to the
+                  table's full width and `mobile-fit.spec.ts` failed with the
+                  html element 14px past a 390px phone. Clipped and
+                  one-pixel-wide is not the same as out of the layout. */}
+              <th className="relative w-40 px-3 py-2">
+                <span className="sr-only">{t("data.rowActionsColumn")}</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y">

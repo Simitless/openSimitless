@@ -25,11 +25,11 @@ export default function WorkspacesPage() {
     <div className="mx-auto max-w-2xl">
       {isEmpty ? (
         <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50/40 p-6">
-          <h2 className="mb-2 text-lg font-semibold">{t("workspaces.welcomeTitle")}</h2>
+          <h1 className="mb-2 text-lg font-semibold">{t("workspaces.welcomeTitle")}</h1>
           <p className="text-sm text-gray-600">{t("workspaces.welcomeBody")}</p>
         </div>
       ) : (
-        <h2 className="mb-4 text-lg font-semibold">{t("workspaces.title")}</h2>
+        <h1 className="mb-4 text-lg font-semibold">{t("workspaces.title")}</h1>
       )}
       {/* Pre-launch sweep: an empty bordered box under the welcome card was
           the first thing a brand-new account saw — a rule across the page

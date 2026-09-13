@@ -148,9 +148,15 @@ function AuthedShell() {
      *
      * Signed IN, it stays inside the app chrome below: accepting lands you in
      * the workspace, and the nav on the way there is not in the way.
+     *
+     * B76 — the landmark for this state lives here rather than in `AuthForm`,
+     * and that is the whole reason it is not simply a `<main>` inside the
+     * component: the card is the entire page at the front door and one panel
+     * among others on an invitation or a claim, where the page already has a
+     * `<main>` of its own. A component declaring its own would be a second one
+     * there, which is the violation rather than the fix.
      */
-    if (pathname.startsWith("/invite/")) return <Outlet />;
-    return <AuthForm />;
+    return <main>{pathname.startsWith("/invite/") ? <Outlet /> : <AuthForm />}</main>;
   }
   return (
     <Shell

@@ -109,9 +109,9 @@ export default function WorkspacePage() {
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-4 flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">
+        <h1 className="text-lg font-semibold">
           {workspace?.name ?? "Workspace"} — {t("workspace.apps")}
-        </h2>
+        </h1>
         {/* M43 follow-up 4 — settings open over this page, as legacy's did,
             rather than navigating away from the list somebody is working in.
             `/w/:id/settings` remains its own address for anyone holding a link
