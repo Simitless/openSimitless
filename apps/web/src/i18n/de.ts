@@ -852,4 +852,11 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "capture.taken": "Auf diesem Gerät gespeichert — wird gesendet, sobald Sie wieder online sind.",
   "capture.unavailable":
     "Dieser Browser kann offline nichts aufbewahren — zum Speichern ist eine Verbindung nötig.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Wo Sie sind",
+  "app.tablesNav": "Datentypen dieser Anwendung",
+
+  // B76 - the row-actions column header, read out by a screen reader and by nobody else. Every other column announces its name when a cell in it is reached; this one announced nothing.
+  "data.rowActionsColumn": "Aktionen",
 };

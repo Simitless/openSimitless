@@ -69,6 +69,11 @@ export default function Breadcrumbs() {
     <nav
       className="mx-auto -mt-3 mb-3 flex max-w-6xl flex-wrap items-center gap-x-1 gap-y-0.5 px-4 text-sm text-gray-500 dark:text-gray-400 sm:px-6"
       data-testid="breadcrumbs"
+      /* B76 — named, because an app screen carries two navigation landmarks
+         and a screen reader offering "navigation, navigation" has told the
+         reader nothing. The name says what this one is for rather than what
+         it is called: "breadcrumb" is a developer's word. */
+      aria-label={t("breadcrumbs.label")}
     >
       <Link className={link} to="/">
         ⌂

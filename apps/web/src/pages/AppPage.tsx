@@ -152,7 +152,7 @@ export default function AppPage() {
   const appLicence = getLicence(application?.config?.licence);
 
   const navigation = (
-    <nav className="flex w-56 shrink-0 flex-col gap-4">
+    <nav className="flex w-56 shrink-0 flex-col gap-4" aria-label={t("app.tablesNav")}>
       <div>
         <ul className="flex flex-col gap-0.5">
           <li>
@@ -363,7 +363,7 @@ export default function AppPage() {
             ☰
           </button>
           <span className="min-w-0">
-            <h2
+            <h1
               className="flex flex-wrap items-center gap-x-2 break-words text-lg font-semibold"
               style={brandColor ? { color: brandColor } : undefined}
             >
@@ -378,7 +378,7 @@ export default function AppPage() {
                   · {selectedTable.name}
                 </span>
               )}
-            </h2>
+            </h1>
             {!selectedTable && application?.config?.description && (
               <p className="text-sm text-gray-500">{application.config.description}</p>
             )}

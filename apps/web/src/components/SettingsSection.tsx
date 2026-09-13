@@ -49,13 +49,17 @@ export default function SettingsSection({
         <span className={`text-xs ${danger ? "text-red-400" : "text-gray-500 dark:text-gray-400"}`}>
           {open ? "▾" : "▸"}
         </span>
-        <h3
+        {/* B76 — `h2`, because the screens that hold these now open on an
+            `h1` of their own and a jump to `h3` is a level a screen reader
+            reports as missing. Every one of these sections is a top-level
+            section of its page; none nest. */}
+        <h2
           className={`text-sm font-semibold uppercase tracking-wide ${
             danger ? "text-red-600 dark:text-red-400" : "text-gray-500"
           }`}
         >
           {title}
-        </h3>
+        </h2>
       </button>
       {open && <div className="mt-3">{children}</div>}
     </section>

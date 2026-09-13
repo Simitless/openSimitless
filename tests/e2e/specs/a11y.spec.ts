@@ -38,6 +38,42 @@ import { createField, entryPath, freshApp, openTable, signUp } from "./helpers";
  * below, with the best-practice rules recorded as a baseline rather than
  * silenced — see `BASELINE`.
  *
+ * ## B76 took four of the six baselined rules out
+ *
+ * B75 recorded them as a layout question and expected a design change. They
+ * needed neither. Every app screen already had exactly one heading naming it
+ * — written `<h2>`, with nothing above it — because the header's wordmark was
+ * doing an `<h1>`'s job without being one. Promoting each screen's own title,
+ * rather than marking up the wordmark, is the whole difference between passing
+ * the rule and a screen reader being told where it is: an `<h1>` reading
+ * "Simitless" on all seven screens would have satisfied axe and helped nobody.
+ *
+ * **One** stays open. B75 expected two, and the second went the moment
+ * somebody checked its reason: the empty `<th>` was baselined because "a
+ * `<th>` needs visually-hidden text, which this codebase has no idiom for
+ * yet", and the codebase has had Tailwind's `sr-only` all along, with two
+ * screens already using it. A reason nobody re-read is how a one-line fix
+ * stays deferred. What is genuinely still open is `label-title-only`, which
+ * needs room for visible labels in the densest rows of the product — a real
+ * constraint rather than a missing idiom.
+ *
+ * ## Taking a rule out of the baseline is how the gaps in this list were found
+ *
+ * `region` was recorded as "the sign-in card's content". That was the whole of
+ * it only because the two overlays — the record popup and the edit drawer —
+ * were screens this spec had never opened, and both put everything in them
+ * outside every landmark. Neither was a real dialog: `EntryPopup` carried a
+ * comment asserting "the dialog itself is a real dialog" that the markup had
+ * never said.
+ *
+ * Opening the drawer then found **two WCAG A failures**, which matters more
+ * than the best-practice rules this was about: the application's own name box
+ * had no accessible name, and neither did the marketplace category picker.
+ * B75 named the table's name box and the workspace's; the application's was
+ * missed because nothing scanned the drawer it lives in. So "0 A/AA failures"
+ * was true of the screens the list contained, which is not the same claim —
+ * and the fix for that is screens, not rules. This file now scans fifteen.
+ *
  * Each screen is asserted the moment it is scanned rather than tallied and
  * checked at the end. The first version did the latter and reported an empty
  * tally: a `test.afterAll` hook does not reliably see module state written by
@@ -58,21 +94,6 @@ import { createField, entryPath, freshApp, openTable, signUp } from "./helpers";
 const BASELINE: Record<string, { why: string }> = {
   "label-title-only": {
     why: "controls named by a `title` rather than a visible label — the language picker and a few compact toolbar selects. A title is announced, so this is not a WCAG failure; it is worse for a sighted person using magnification than for a screen-reader user, and fixing it means finding room for visible labels in the densest rows of the product",
-  },
-  "page-has-heading-one": {
-    why: "the app screens open on a breadcrumb and a toolbar rather than a heading. A real navigation cost for a screen reader, and a layout decision rather than an attribute — it is queued in B76 rather than bolted on here",
-  },
-  region: {
-    why: "the sign-in card's content sits outside any landmark. One `<main>` fixes it and it is the same layout question as the heading above",
-  },
-  "landmark-unique": {
-    why: "the breadcrumb and the app nav are both `<nav>` with no distinguishing label",
-  },
-  "landmark-one-main": {
-    why: "the sign-in page has no `<main>` at all, so there is no landmark to skip to — the same layout question as the two above, and fixed by the same change",
-  },
-  "empty-table-header": {
-    why: "the select-all column and the actions column have no header text. The checkbox inside the first one now names itself, which is the part that mattered; a `<th>` needs visually-hidden text, which this codebase has no idiom for yet",
   },
 };
 
@@ -148,8 +169,30 @@ test("the maker's screens", async ({ browser }) => {
   await page.waitForLoadState("networkidle").catch(() => {});
   await scan(page, "workspace-list");
 
+  await page.goto(`/w/${workspaceId}`);
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await scan(page, "workspace");
+
   await openTable(page, workspaceId, appId, perspectiveId);
   await scan(page, "records-table");
+
+  /**
+   * The record popup, which this spec had never opened. B76's probe found the
+   * heading rules were open on two screens it did not scan — this one and the
+   * workspace above — so scanning only what was already covered would have
+   * closed the rules on paper. The popup is asserted open before it is
+   * scanned, because a scan of a screen that never appeared passes.
+   */
+  await page
+    .getByRole("row", { name: /Ada/ })
+    .getByRole("button", { name: "Edit", exact: true })
+    .click();
+  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  await scan(page, "record-popup");
+  // Escape rather than the form's Cancel, which only leaves edit mode: the
+  // popup would stay up and take the clicks meant for the screen below.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   // The schema editor: the densest screen in the product, and the one where
   // an unnamed control is likeliest to appear next.
@@ -157,6 +200,16 @@ test("the maker's screens", async ({ browser }) => {
   await schema.click();
   await page.waitForTimeout(500);
   await scan(page, "schema-panel");
+
+  /**
+   * The edit drawer, the app's other overlay. It had the same omission as the
+   * popup — no dialog role, so everything in it was page content outside
+   * every landmark — and like the popup it had never been scanned, which is
+   * the only reason the rule could be baselined as "the sign-in card".
+   */
+  await page.goto(`/w/${workspaceId}/a/${appId}?edit=settings`);
+  await expect(page.getByTestId("edit-drawer")).toBeVisible();
+  await scan(page, "edit-drawer");
 
   await page.goto(`/w/${workspaceId}/settings`);
   await page.waitForLoadState("networkidle").catch(() => {});

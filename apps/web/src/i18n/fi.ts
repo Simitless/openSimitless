@@ -834,4 +834,11 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "capture.taken": "Säilytetään tällä laitteella — lähetetään, kun yhteys palaa.",
   "capture.unavailable":
     "Tämä selain ei voi säilyttää mitään offline-tilassa, joten tallentaminen vaatii yhteyden.",
+
+  // B76 - names for the two navigation landmarks on an app screen. Both are announced to a screen reader, which otherwise meets two unlabelled 'navigation' regions and cannot tell which is the trail and which is the list of data types.
+  "breadcrumbs.label": "Missä olet",
+  "app.tablesNav": "Tämän sovelluksen tietotyypit",
+
+  // B76 - the row-actions column header, read out by a screen reader and by nobody else. Every other column announces its name when a cell in it is reached; this one announced nothing.
+  "data.rowActionsColumn": "Toiminnot",
 };

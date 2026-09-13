@@ -82,9 +82,9 @@ function ApiTokensSection() {
 
   return (
     <section className="mt-6 rounded-lg border p-4">
-      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+      <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
         API tokens
-      </h3>
+      </h2>
       <p className="mb-3 text-sm text-gray-500">
         Full-access tokens for scripts, integrations and the Simitless MCP server. Send them as{" "}
         <code className="rounded bg-gray-100 px-1 text-gray-700 dark:bg-gray-800 dark:text-gray-200">
@@ -207,9 +207,9 @@ function SessionsSection({ currentToken }: { currentToken?: string }) {
   );
   return (
     <section className="mt-6 rounded-lg border p-4">
-      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+      <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
         Active sessions
-      </h3>
+      </h2>
       <p className="mb-3 text-sm text-gray-500">
         Everywhere your account is signed in. Revoke anything you don't recognise.
       </p>
@@ -378,9 +378,9 @@ function ClaimAccountSection() {
   const [pending, setPending] = useState(false);
   return (
     <section className="mb-6 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
-      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+      <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
         {t("account.claimTitle")}
-      </h3>
+      </h2>
       <p className="mb-3 text-sm text-gray-600">{t("account.claimBody")}</p>
       <form
         className="flex max-w-sm flex-col gap-2"
@@ -482,9 +482,9 @@ function DisplayPreferences() {
 
   return (
     <section className="mb-6 rounded-lg border p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
         Display &amp; accessibility
-      </h3>
+      </h2>
       <div className="flex flex-col gap-3">
         {row(
           "dateOrder",
@@ -556,7 +556,7 @@ function ActivitySection() {
 
   return (
     <section className="mt-8">
-      <h3 className="mb-2 font-semibold text-sm uppercase tracking-wide">Recent activity</h3>
+      <h2 className="mb-2 font-semibold text-sm uppercase tracking-wide">Recent activity</h2>
       <p className="mb-3 text-gray-500 text-sm">
         What has been done with this account, newest first.
       </p>
@@ -675,9 +675,9 @@ function TwoFactorSection({ enabled }: { enabled: boolean }) {
 
   return (
     <section className="mt-6 rounded-lg border p-4" data-testid="two-factor-section">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
         {t("account.twoFactor")}
-      </h3>
+      </h2>
       <p className="mb-3 max-w-lg text-sm text-gray-600">{t("account.twoFactorBody")}</p>
 
       {enabled ? (
@@ -829,9 +829,9 @@ function PasskeysSection() {
   const rows = passkeys.data ?? [];
   return (
     <section className="mt-6 rounded-lg border p-4" data-testid="passkeys-section">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
         {t("account.passkeys")}
-      </h3>
+      </h2>
       <p className="mb-3 max-w-lg text-sm text-gray-600">{t("account.passkeysBody")}</p>
 
       <ul className="mb-3 divide-y text-sm" data-testid="passkey-list">
@@ -930,9 +930,9 @@ function DevicesSection() {
 
   return (
     <section className="mt-6 rounded-lg border p-4" data-testid="devices-section">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
         {t("account.devices")}
-      </h3>
+      </h2>
       <p className="mb-3 max-w-lg text-sm text-gray-600">{t("account.devicesBody")}</p>
       <ul className="divide-y text-sm" data-testid="device-list">
         {rows.map((row) => (
@@ -1077,14 +1077,14 @@ export default function AccountPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h2 className="mb-6 text-xl font-semibold">{t("account.title")}</h2>
+      <h1 className="mb-6 text-xl font-semibold">{t("account.title")}</h1>
 
       {isAnonymous && <ClaimAccountSection />}
 
       <section className="mb-6 rounded-lg border p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
           {t("account.profile")}
-        </h3>
+        </h2>
         {/* Avatar (B22, B72): an upload, or initials. The legacy chain had
             Gravatar between the two; it sent colleagues' addresses to a third
             party and was removed. */}
@@ -1183,9 +1183,9 @@ export default function AccountPage() {
       <DisplayPreferences />
 
       <section className="mb-6 rounded-lg border p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
           {t("account.email")}
-        </h3>
+        </h2>
         <p className="text-sm">
           {user.email}{" "}
           {user.emailVerified ? (
@@ -1213,9 +1213,9 @@ export default function AccountPage() {
       </section>
 
       <section className="rounded-lg border p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
           {t("account.changePassword")}
-        </h3>
+        </h2>
         <form className="flex max-w-sm flex-col gap-2" onSubmit={savePassword}>
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
@@ -1265,9 +1265,9 @@ export default function AccountPage() {
       <ApiTokensSection />
 
       <section className="mt-6 rounded-lg border p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
           Email preferences
-        </h3>
+        </h2>
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex items-center gap-2">
             <input
@@ -1293,9 +1293,9 @@ export default function AccountPage() {
 
       {collects.data?.schemaTelemetry && (
         <section className="mt-6 rounded-lg border p-4">
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
             {t("research.title")}
-          </h3>
+          </h2>
           <div className="flex flex-col gap-2 text-sm">
             <label className="flex items-center gap-2">
               <input
@@ -1319,9 +1319,9 @@ export default function AccountPage() {
       )}
 
       <section className="mt-6 rounded-lg border border-red-200 p-4">
-        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
           Danger zone
-        </h3>
+        </h2>
         <p className="mb-3 text-sm text-gray-500">
           Deleting your account removes workspaces where you are the only member. If you are the
           last owner of a shared workspace, transfer ownership first.
