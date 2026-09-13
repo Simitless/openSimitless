@@ -48,10 +48,14 @@ import { createField, entryPath, freshApp, openTable, signUp } from "./helpers";
  * the rule and a screen reader being told where it is: an `<h1>` reading
  * "Simitless" on all seven screens would have satisfied axe and helped nobody.
  *
- * Two stay open, and they are the two B75 kept separate from the layout
- * question: an empty `<th>` needs a visually-hidden-text idiom this codebase
- * does not have, and `label-title-only` needs room for visible labels in the
- * densest rows of the product.
+ * **One** stays open. B75 expected two, and the second went the moment
+ * somebody checked its reason: the empty `<th>` was baselined because "a
+ * `<th>` needs visually-hidden text, which this codebase has no idiom for
+ * yet", and the codebase has had Tailwind's `sr-only` all along, with two
+ * screens already using it. A reason nobody re-read is how a one-line fix
+ * stays deferred. What is genuinely still open is `label-title-only`, which
+ * needs room for visible labels in the densest rows of the product — a real
+ * constraint rather than a missing idiom.
  *
  * ## Taking a rule out of the baseline is how the gaps in this list were found
  *
@@ -90,9 +94,6 @@ import { createField, entryPath, freshApp, openTable, signUp } from "./helpers";
 const BASELINE: Record<string, { why: string }> = {
   "label-title-only": {
     why: "controls named by a `title` rather than a visible label — the language picker and a few compact toolbar selects. A title is announced, so this is not a WCAG failure; it is worse for a sighted person using magnification than for a screen-reader user, and fixing it means finding room for visible labels in the densest rows of the product",
-  },
-  "empty-table-header": {
-    why: "the select-all column and the actions column have no header text. The checkbox inside the first one now names itself, which is the part that mattered; a `<th>` needs visually-hidden text, which this codebase has no idiom for yet",
   },
 };
 

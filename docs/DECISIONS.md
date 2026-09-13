@@ -2275,13 +2275,31 @@ sentence was always "a 40-line wrapper with one heading is not what an English
 screen means" — but it is a shipped number changed by an unrelated commit, and
 worth knowing was changed rather than re-measured.
 
-### What stays baselined, and why it is still two
+### What stays baselined, and why it is now one rather than two
 
-`empty-table-header` and `label-title-only`, exactly as B75 left them. A `<th>`
-needs a visually-hidden-text idiom this codebase does not have, and naming the
-compact toolbar selects visibly means finding room in the densest rows of the
-product. Both are best practice rather than conformance, and neither is a
-layout question that this work answered.
+B75 left two, and the second went the moment somebody re-read its reason. The
+empty `<th>` was baselined because *"a `<th>` needs visually-hidden text, which
+this codebase has no idiom for yet"* — and the codebase has had Tailwind's
+`sr-only` the whole time, with two screens already using it. The actions column
+now names itself, which is what every other column has always done. **A reason
+nobody re-reads is how a one-line fix stays deferred for a month**, and it is
+the same shape as the `region` entry above: the baseline is only as honest as
+its most recent reading.
+
+The one-line fix cost a gate run, and the reason is worth having written
+down. `sr-only` is `position: absolute`, and the `<th>` it went into had no
+positioned ancestor — so its containing block was the *initial* one, and its
+scroll overflow landed on the document instead of inside the table's
+`overflow-x-auto`. The page grew to the full width of the table and
+`mobile-fit.spec.ts` failed with the html element 14px past a 390px phone.
+Clipped and one pixel wide is not the same as out of the layout; the cell needs
+`relative` so the overflow has somewhere to be. The two screens already using
+`sr-only` never showed this because neither sits inside a horizontal scroller.
+
+`label-title-only` genuinely stays. Naming the compact toolbar selects visibly
+means finding room in the densest rows of the product — a real constraint
+rather than a missing idiom — and a `title` is announced, so it is not a
+conformance failure.
 
 ## B77 — Offline capture, on the one decision the rest falls out of ✅ shipped (2026-09-11)
 
