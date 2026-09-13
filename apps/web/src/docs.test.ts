@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GRAPH_TYPES } from "@simitless/widgets/client";
@@ -32,6 +32,17 @@ import "./widgetsPlugin";
  * after the ROADMAP/DECISIONS split (2026-08-23) found a row that had
  * promised a "section below" for months with no such section anywhere in the
  * file, and a cross-doc anchor pointing at a heading that had moved.
+ *
+ * The third checks the **proofs**. FEATURES.md's contract is "what exists, and
+ * what proves it", and its right-hand column names a spec for almost every
+ * row — 269 citations across the current docs. A citation naming a file that
+ * has since been renamed is a claim with nothing behind it, and it reads
+ * exactly like a claim with everything behind it. Two rows were already stale
+ * when this was written, both naming `email.test.ts` — a file that had become
+ * `email.sendMail.test.ts` beside an `emailTemplates.test.ts` covering the
+ * half those rows actually describe. Two rather than one is the point: a sweep
+ * by hand deduplicates by name and reports the first, which is how the second
+ * survives.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -153,6 +164,53 @@ describe("ROADMAP rows point at sections that exist", () => {
  * pointing there after the section moved to DECISIONS.md, which a
  * file-exists check alone would have called fine.
  */
+/**
+ * Every file in the repository, for resolving a citation against.
+ *
+ * A citation is a hint rather than a path — FEATURES.md says
+ * `field-enrichment/index.test.ts` where the file is
+ * `plugins/field-enrichment/src/index.test.ts`, and writing the full path in
+ * a table column nobody would read is the wrong trade. So the basename has to
+ * match and every other segment has to appear somewhere in the real path,
+ * which is strict enough to catch a rename and loose enough to let the column
+ * stay readable. `legacy/` is skipped: it is an archive of another codebase
+ * and its test files are not this project's proofs.
+ */
+function repoFiles(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    if (["node_modules", "dist", ".git", "legacy", "test-results"].includes(name)) continue;
+    const path = join(dir, name);
+    let entry: ReturnType<typeof statSync>;
+    try {
+      entry = statSync(path);
+    } catch {
+      continue; // a broken symlink, which the legacy archive has several of
+    }
+    if (entry.isDirectory()) repoFiles(path, out);
+    else out.push(path);
+  }
+  return out;
+}
+
+describe("the docs prove things with files that exist", () => {
+  const files = repoFiles(repo);
+  const cited = (text: string) =>
+    new Set([...text.matchAll(/[`\s([]([\w./-]+\.(?:spec|test)\.ts)[`\s),]/g)].map((m) => m[1]!));
+
+  for (const doc of CURRENT_DOCS) {
+    it(`${doc} cites specs that exist`, () => {
+      const missing = [...cited(read(doc))].filter((name) => {
+        const segments = name.split("/");
+        const base = segments.pop();
+        return !files.some(
+          (path) => path.endsWith(`/${base}`) && segments.every((seg) => path.includes(`${seg}/`)),
+        );
+      });
+      expect(missing, `${doc} names proofs that are not there`).toEqual([]);
+    });
+  }
+});
+
 describe("the docs link to things that exist", () => {
   const slug = (heading: string) =>
     heading
