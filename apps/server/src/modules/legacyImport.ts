@@ -1,6 +1,6 @@
 import { OBJECT_KIND } from "@simitless/core";
-import { unzipSync } from "fflate";
 import type { AppDefinition } from "./appBundle";
+import { readZipEntries, type ZipLimits } from "./zipRead";
 
 /**
  * Reading a Simitless v1 (Meteor) app export, and turning it into one of ours.
@@ -249,13 +249,19 @@ export const LEGACY_FIELD_KINDS = [
   "video",
 ] as const;
 
-/** Legacy field codes whose values are numbers. */
+/**
+ * Legacy field codes whose values are numbers *here*.
+ *
+ * `identicode` is not one, though v1 stored it as a number: ours is a string
+ * identifier, and once imported values met the plugin's validation (they did
+ * not, at first) every v1 identicode would have been refused. It falls through
+ * to the string rule below, which writes `12` as `"12"`.
+ */
 const NUMERIC_KINDS = new Set([
   "number",
   "slider",
   "money",
   "order",
-  "identicode",
   "indexselect",
   "rating",
   "voting",
@@ -359,6 +365,16 @@ export function convertValue(kind: string, value: unknown): unknown {
     return list.length > 0 ? list : undefined;
   }
   if (kind === "objectselect") return typeof value === "string" ? value : undefined;
+  if (kind === "url" && typeof value === "string") {
+    // A v1 url field took whatever was typed, and `www.example.org` was the
+    // common case; ours needs a scheme, and the plugin now gets a say. Same
+    // rule as the url kind's own `deserialize`. A value that already *has* a
+    // scheme is left exactly as it is — refusing `javascript:` is the
+    // plugin's job, and prefixing it would launder it into a valid URL.
+    const text = value.trim();
+    if (text === "") return undefined;
+    return /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
+  }
   // Everything else stores a string, including the select family: legacy kept
   // the stored value and the label apart, and the stored value is what a
   // record holds.
@@ -486,6 +502,26 @@ class SkipTally {
   list(): ImportSkip[] {
     return [...this.counts.values()].sort((a, b) => b.count - a.count);
   }
+}
+
+const UNREADABLE = "values a field could not accept were left empty";
+
+/**
+ * The report, plus the values the field plugins refused at insert time.
+ *
+ * `convertValue` only knows a value's *shape*; whether a URL is `https:` or
+ * `javascript:`, or a number sits inside a slider's range, is the plugin's
+ * call, and the plugin can only be asked once the fields exist — in the
+ * route, after the insert. Counted into the same line as the values
+ * `convertValue` could not read, because to the person reading the report
+ * they are the same thing: a field that came across empty.
+ */
+export function withRefusedValues(report: ImportReport, refused: number): ImportReport {
+  if (refused === 0) return report;
+  const tally = new SkipTally();
+  for (const skip of report.skipped) tally.add(skip.kind, skip.detail, skip.count);
+  tally.add("unreadable-values", UNREADABLE, refused);
+  return { ...report, skipped: tally.list() };
 }
 
 /**
@@ -657,7 +693,7 @@ function convertRecords(
         const converted = convertValue(kind, value);
         if (converted !== undefined) data[key] = converted;
         else if (value !== null && value !== undefined && value !== "")
-          skips.add("unreadable-values", "values a field could not accept were left empty", 1);
+          skips.add("unreadable-values", UNREADABLE, 1);
       }
       const createdAt = instant(row.on) ?? new Date(0).toISOString();
       entries.push({
@@ -758,22 +794,46 @@ export function readLegacyExport(bytes: Uint8Array): ReadExport | null {
   if (bytes[0] === 0x7b) {
     // '{' — a naked structure.json rather than an archive.
     const structure = JSON.parse(text.decode(bytes)) as LegacyExport;
-    return structure?.application ? { structure, records: {} } : null;
+    return structure?.application ? { structure, records: Object.create(null) } : null;
   }
-  const files = unzipSync(bytes);
+  const files = readZipEntries(bytes, (path) => entryRole(path) !== null, EXPORT_LIMITS);
   let structure: LegacyExport | null = null;
-  const records: Record<string, LegacyRecord[]> = {};
+  // Keyed by file names from the upload — see `readZipEntries` on `__proto__`.
+  const records: Record<string, LegacyRecord[]> = Object.create(null);
   for (const [path, content] of Object.entries(files)) {
     if (content.length === 0) continue;
-    const name = path.split("/").filter(Boolean);
-    const last = name[name.length - 1] ?? "";
-    if (last === "structure.json") {
+    const role = entryRole(path);
+    if (role === "structure") {
       structure = JSON.parse(text.decode(content)) as LegacyExport;
-    } else if (name[name.length - 2] === "data" && last.endsWith(".json")) {
-      const typeId = last.slice(0, -".json".length);
+    } else if (role !== null) {
       const parsed = JSON.parse(text.decode(content)) as unknown;
-      if (Array.isArray(parsed)) records[typeId] = parsed as LegacyRecord[];
+      if (Array.isArray(parsed)) records[role.typeId] = parsed as LegacyRecord[];
     }
   }
   return structure?.application ? { structure, records } : null;
 }
+
+/** What an archive path is to this importer: the structure, one table's records, or nothing. */
+function entryRole(path: string): "structure" | { typeId: string } | null {
+  const name = path.split("/").filter(Boolean);
+  const last = name[name.length - 1] ?? "";
+  if (last === "structure.json") return "structure";
+  if (name[name.length - 2] === "data" && last.endsWith(".json"))
+    return { typeId: last.slice(0, -".json".length) };
+  return null;
+}
+
+/**
+ * How far the JSON in an export may expand.
+ *
+ * Only `structure.json` and `data/*.json` are inflated at all — attachments
+ * under `files/` never are — so these bound *records*, not a person's files.
+ * Every byte counted here is then decoded to a string and parsed whole, and
+ * parsed JSON costs several times its text in heap, on the process every other
+ * request shares. 256 MB of JSON is on the order of a million records, well
+ * past any v1 app we know of; 128 MB for one file keeps a single table inside
+ * that and under V8's longest string (~512 M characters), which a bigger file
+ * could not be decoded into anyway. Both are refusals with a reason, not
+ * truncations.
+ */
+export const EXPORT_LIMITS: ZipLimits = { perEntry: 128 * 1024 * 1024, total: 256 * 1024 * 1024 };

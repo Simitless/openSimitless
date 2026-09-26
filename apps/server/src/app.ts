@@ -141,6 +141,14 @@ export async function buildApp(): Promise<FastifyInstance> {
     }
   });
 
+  // No response from this server is ever meant to be sniffed into a type it
+  // did not declare — JSON read as HTML is how an echoed value becomes markup.
+  // One hook rather than a header per route, so a new route cannot forget it.
+  app.addHook("onSend", async (_request, reply, payload) => {
+    reply.header("X-Content-Type-Options", "nosniff");
+    return payload;
+  });
+
   await app.register(cors, {
     // Same allow-list Better Auth trusts: the configured origins plus every
     // verified custom domain, refreshed on a short TTL so revoking a domain

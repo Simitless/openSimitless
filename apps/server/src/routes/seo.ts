@@ -7,6 +7,7 @@ import { dataDbForWorkspace, forEachWorkspace } from "../db/routing";
 import { getTemplateDefinition, getTemplateIconPath, listTemplates } from "@simitless/templates";
 import { contentLangsOf } from "../modules/entries/i18n";
 import { signConfigFileUrls } from "../modules/fileUrls";
+import { htmlPage, PLATFORM_PAGE_CSP } from "../modules/html";
 import { metaPage, SITE_LOCALES, sitemapXml } from "../modules/seo";
 import { previewSummary, templatePreview } from "../modules/templatePreview";
 
@@ -160,7 +161,7 @@ export default async function seoRoutes(app: FastifyInstance) {
       if (!meta) return reply.code(404).send({ error: "not found" });
       // Reconstruct the locale-less path from the concrete params.
       const concrete = path.replace(/:(\w+)/g, (_, name: string) => params[name] ?? "");
-      reply.header("Content-Type", "text/html; charset=utf-8");
+      htmlPage(reply, PLATFORM_PAGE_CSP);
       return reply.send(
         metaPage({
           origin: siteOrigin(),

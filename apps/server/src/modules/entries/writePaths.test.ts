@@ -30,13 +30,25 @@ import { globSync } from "node:fs";
 const here = dirname(fileURLToPath(import.meta.url));
 const serverSrc = join(here, "..", "..");
 
-/** What a record write has to go through, and the call that proves it did. */
+/** What a record write has to go through, and the calls that prove it did. */
 const GUARDS = {
-  constraints: "validateEntryData",
-  aggregates: "aggregateRuleErrors",
-  periodLock: "periodLockErrors",
-  quota: "entryQuotaError",
+  constraints: ["validateEntryData"],
+  aggregates: ["aggregateRuleErrors"],
+  periodLock: ["periodLockErrors"],
+  quota: ["entryQuotaError"],
+  /**
+   * The plugins' `normalize` — where rich text is sanitised. The bulk paths
+   * cannot use `prepareEntryData` (its create hooks would invent values an
+   * import must carry as they were), so they prove it with the per-value
+   * half instead. Added after the v1 importer was found inserting rich text
+   * with no sanitising at all: a stored XSS that no guard in this file asked
+   * about, because none of them was about the values' content.
+   */
+  normalize: ["prepareEntryData", "normalizeImportedData", "normalizeStoredRow"],
 } as const;
+
+const applies = (guard: Guard, source: string) =>
+  GUARDS[guard].some((call) => source.includes(call));
 
 type Guard = keyof typeof GUARDS;
 
@@ -50,7 +62,7 @@ type Guard = keyof typeof GUARDS;
  */
 const EXEMPT: Record<string, { missing: Guard[]; because: string }> = {
   "modules/entries/enrich.ts": {
-    missing: ["constraints", "aggregates", "periodLock", "quota"],
+    missing: ["constraints", "aggregates", "periodLock", "quota", "normalize"],
     because:
       "writes only its own enrichment field, as a provenance envelope, with a surgical jsonb_set — it stores no user value, creates no row, and is triggered by a write that already passed every guard",
   },
@@ -65,12 +77,12 @@ const EXEMPT: Record<string, { missing: Guard[]; because: string }> = {
       "a v1 import builds the tables and their rules in the same request, so there is no prior rule for the rows to satisfy; the quota still binds",
   },
   "routes/types.ts": {
-    missing: ["constraints", "aggregates", "periodLock", "quota"],
+    missing: ["constraints", "aggregates", "periodLock", "quota", "normalize"],
     because:
-      "field-kind conversion rewrites existing values in place — no row is created, and the conversion matrix is what decides whether a value survives",
+      "field-kind conversion rewrites existing values in place — no row is created, and the conversion matrix is what decides whether a value survives — through the target kind's normalize, which `convertValue` applies to every survivor itself",
   },
   "routes/configHistory.ts": {
-    missing: ["constraints", "aggregates", "periodLock", "quota"],
+    missing: ["constraints", "aggregates", "periodLock", "quota", "normalize"],
     because: "writes configuration history, never a record's data",
   },
 };
@@ -136,7 +148,7 @@ describe("every write path applies the guards", () => {
       const required = (Object.keys(GUARDS) as Guard[]).filter(
         (guard) => guard !== "quota" || CREATES.test(source),
       );
-      const missing = required.filter((guard) => !source.includes(GUARDS[guard]));
+      const missing = required.filter((guard) => !applies(guard, source));
       const unexplained = missing.filter((guard) => !exemption?.missing.includes(guard));
       expect(
         unexplained,
@@ -151,7 +163,7 @@ describe("every write path applies the guards", () => {
     const stale = Object.entries(EXEMPT).filter(([path, { missing }]) => {
       const found = paths.find((candidate) => candidate.path === path);
       if (!found) return true;
-      return missing.some((guard) => found.source.includes(GUARDS[guard]));
+      return missing.some((guard) => applies(guard, found.source));
     });
     expect(stale.map(([path]) => path)).toEqual([]);
   });

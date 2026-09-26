@@ -18,6 +18,7 @@ import {
 import { logAction } from "../modules/audit";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { normalizeImportedData } from "../modules/entries/importValues";
 import { toStorage } from "../modules/entries/storageEncoding";
 import { rebuildEntryLinks } from "../modules/entryLinks";
 import {
@@ -26,9 +27,11 @@ import {
   type ImportReport,
   type ReadExport,
   readLegacyExport,
+  withRefusedValues,
 } from "../modules/legacyImport";
 import { appQuotaError, entryQuotaError } from "../modules/quota";
 import { remapIdsInJson } from "../modules/remapIds";
+import { ArchiveTooLarge } from "../modules/zipRead";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -78,7 +81,13 @@ export default async function legacyImportRoutes(app: FastifyInstance) {
       let read: ReadExport | null;
       try {
         read = readLegacyExport(new Uint8Array(buffer));
-      } catch {
+      } catch (error) {
+        // Too big is the one failure a person can do something about (split
+        // the export, drop a table), so it gets its own answer.
+        if (error instanceof ArchiveTooLarge)
+          return reply.code(413).send({
+            error: `that export expands to more than ${Math.round(error.limit / (1024 * 1024))} MB of data — too large to import in one go`,
+          });
         // A truncated zip and a JSON typo both land here, and the person can
         // act on neither — what they can act on is "this is not the file".
         return reply
@@ -137,13 +146,19 @@ export default async function legacyImportRoutes(app: FastifyInstance) {
         .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, application.id)));
 
       const byType = new Map<string, Record<string, unknown>[]>();
+      let refused = 0;
       for (const entry of remappedJson.entries) {
+        // Through the plugins' own normalize + validate, like every other
+        // write: this is where rich text is sanitised and a `javascript:` URL
+        // refused, and an import that skipped it was a stored XSS.
+        const vetted = normalizeImportedData(fieldRows, entry.data, registry, "drop");
+        refused += vetted.dropped.length;
         const row = {
           id: entry.id,
           workspaceId,
           appId: application.id,
           parentId: entry.parentId,
-          data: toStorage(fieldRows, entry.data),
+          data: toStorage(fieldRows, vetted.data),
           i18n: {},
           createdBy: userId,
           updatedBy: userId,
@@ -180,7 +195,10 @@ export default async function legacyImportRoutes(app: FastifyInstance) {
         action: "app.imported",
         changedBy: userId,
       });
-      const finalReport: ImportReport = { ...report, records: imported };
+      const finalReport: ImportReport = {
+        ...withRefusedValues(report, refused),
+        records: imported,
+      };
       return reply.code(201).send({ ...application, report: finalReport });
     },
   );

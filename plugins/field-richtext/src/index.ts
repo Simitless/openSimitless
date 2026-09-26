@@ -2,15 +2,18 @@ import sanitizeHtml from "sanitize-html";
 import {
   defineFieldType,
   definePlugin,
-  EMBED_ID_ATTR,
-  EMBED_KIND_ATTR,
-  EMBED_TYPE_ATTR,
   embedAttrs,
   invalid,
   parseEmbedAttrs,
   valid,
 } from "@simitless/plugin-sdk";
 import { z } from "zod";
+import {
+  RICHTEXT_EMBED_ATTRS,
+  RICHTEXT_LINK_ATTRS,
+  RICHTEXT_SCHEMES,
+  RICHTEXT_TAGS,
+} from "./allowlist";
 
 /**
  * M60 P2 — a `div` an embed can live in, and nothing else can.
@@ -41,33 +44,12 @@ const embedTransform: sanitizeHtml.Transformer = (_tagName, attribs) => {
 };
 
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
-  allowedTags: [
-    "p",
-    "br",
-    "strong",
-    "em",
-    "u",
-    "s",
-    "a",
-    "ul",
-    "ol",
-    "li",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "blockquote",
-    "pre",
-    "code",
-    "hr",
-    // M60 P2 — the embed node. Only survives `embedTransform` above.
-    "div",
-  ],
+  allowedTags: RICHTEXT_TAGS,
   allowedAttributes: {
-    a: ["href", "target", "rel"],
-    div: [EMBED_KIND_ATTR, EMBED_ID_ATTR, EMBED_TYPE_ATTR],
+    a: RICHTEXT_LINK_ATTRS,
+    div: RICHTEXT_EMBED_ATTRS,
   },
-  allowedSchemes: ["http", "https", "mailto"],
+  allowedSchemes: RICHTEXT_SCHEMES,
   transformTags: { div: embedTransform },
 };
 

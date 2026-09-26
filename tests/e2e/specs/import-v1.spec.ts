@@ -259,3 +259,63 @@ test("what could not be carried is named in the response", async () => {
   expect(kinds).toContain("user-references");
   for (const skip of created.report.skipped) expect(skip.detail.length).toBeGreaterThan(10);
 });
+
+test("an export's values meet the same field plugins a typed value does", async () => {
+  // The archive is somebody else's file. It used to be inserted without the
+  // plugins' normalize/validate, so rich text with a handler in it was stored
+  // as-is and ran on every public page that showed it.
+  const { api } = await signUp();
+  const workspace = await createWorkspace(api);
+  const structure = {
+    application: { _id: "aLegacyApp01", name: "Hostile" },
+    types: [
+      { _id: "tYqcv3nMJhZk4wR2s", as: "table", name: "Notes", sub: ["fBody0001", "fSite0002"] },
+      { _id: "fBody0001", as: "richtext", name: "Body", prts: ["tYqcv3nMJhZk4wR2s"] },
+      { _id: "fSite0002", as: "url", name: "Site", prts: ["tYqcv3nMJhZk4wR2s"] },
+    ],
+  };
+  const notes = [
+    {
+      _id: "rNote0000001",
+      fBody0001: '<p>hello</p><img src=x onerror="alert(1)">',
+      fSite0002: "javascript:alert(1)",
+    },
+  ];
+  const response = await api.post(
+    `/api/workspaces/${workspace.id}/applications/import/simitless-v1`,
+    {
+      multipart: {
+        file: {
+          name: "hostile.zip",
+          mimeType: "application/zip",
+          buffer: Buffer.from(
+            zipSync({
+              "structure.json": strToU8(JSON.stringify(structure)),
+              "data/tYqcv3nMJhZk4wR2s.json": strToU8(JSON.stringify(notes)),
+            }),
+          ),
+        },
+      },
+    },
+  );
+  expect(response.status(), await response.text()).toBe(201);
+  const created = (await response.json()) as {
+    id: string;
+    report: { skipped: { kind: string; count: number }[] };
+  };
+  expect(created.report.skipped.find((skip) => skip.kind === "unreadable-values")?.count).toBe(1);
+
+  const types = (await (
+    await api.get(`/api/workspaces/${workspace.id}/applications/${created.id}/types`)
+  ).json()) as { id: string; name: string }[];
+  const table = types.find((type) => type.name === "Notes");
+  const body = types.find((type) => type.name === "Body");
+  const site = types.find((type) => type.name === "Site");
+  const rows = (await (
+    await api.get(`${entryPath(workspace.id, created.id)}?typeId=${table?.id}`)
+  ).json()) as { data: Record<string, unknown> }[];
+  expect(rows).toHaveLength(1);
+  const data = dataOf(rows[0] ?? { data: {} });
+  expect(data[body?.id ?? ""]).toBe("<p>hello</p>");
+  expect(data[site?.id ?? ""]).toBeUndefined();
+});

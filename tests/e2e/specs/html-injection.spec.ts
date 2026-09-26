@@ -52,6 +52,9 @@ test("a document's title cannot close the element it is put in", async () => {
   expect(html).toContain("a value");
   expect(html).not.toContain("<script>window.pwned");
   expect(html).toContain("&lt;/title&gt;&lt;script&gt;");
+  // And if an escape is ever missed, the document still runs no script.
+  expect(rendered.headers()["content-security-policy"]).toMatch(/^sandbox /);
+  expect(rendered.headers()["x-content-type-options"]).toBe("nosniff");
 
   // The same template, through the bulk print route, which builds its own
   // page from the same name. Two literals, two escapes — and the second was
