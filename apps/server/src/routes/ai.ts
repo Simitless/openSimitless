@@ -12,10 +12,12 @@ import {
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
+import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import {
   ASK_SYSTEM,
+  aiBaseUrlProblem,
   aiConfigOf,
   workspaceAiConfig,
   aiConfigSchema,
@@ -181,9 +183,13 @@ export default async function aiRoutes(app: FastifyInstance) {
         zodBody: putConfigSchema,
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = putConfigSchema.parse(request.body);
+      // Refused here as well as at call time so the admin hears about it now,
+      // with the reason, rather than as a 502 the first time somebody uses AI.
+      const problem = await aiBaseUrlProblem(body.baseUrl, env.ALLOW_PRIVATE_TENANT_ENDPOINTS);
+      if (problem) return reply.code(400).send({ error: problem });
       // The workspace's OWN config, not `aiConfigOf` — which would fall back
       // to the platform's key, and a blank submitted key would then copy the
       // operator's credential into this workspace's settings, where a
