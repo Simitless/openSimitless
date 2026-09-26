@@ -32,7 +32,7 @@ import {
   remapDefinition,
 } from "../modules/appBundle";
 import { appLockOf, appLockSchema, asAppLock, lockBlocks } from "../modules/appLock";
-import { asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
+import { appSmtpProblem, asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
 import { logAction } from "../modules/audit";
 import { canonicalDigest } from "../modules/certify";
 import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
@@ -619,6 +619,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = smtpSchema.parse(request.body);
+      // Refused at save as well as at send, so the admin is told now and why.
+      const problem =
+        body.host.trim() === ""
+          ? null
+          : await appSmtpProblem(body.host.trim(), body.port, env.ALLOW_PRIVATE_TENANT_ENDPOINTS);
+      if (problem) return reply.code(400).send({ error: problem });
       const { db } = await dataDbForWorkspace(workspaceId);
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "config"))
         return reply.code(423).send({ error: "this app is locked — unlock it first" });
@@ -688,6 +694,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
             text: `This test email confirms that "${application.name}" can send emails through ${smtp.host} on your behalf.`,
           },
         ]);
+        // A per-recipient error is the SMTP server's reply to a send it
+        // accepted a connection for — a server the guard has already vetted
+        // as public — and "553 sender not permitted" is exactly what the
+        // person testing needs to read. It is the connect-and-greet stage,
+        // whose answer could describe any host:port, that `verifyAppSmtp`
+        // reduces to a generic message.
         if (errors.length > 0) return reply.code(502).send({ error: errors[0]?.message });
         return { ok: true, sent };
       } catch (error) {
