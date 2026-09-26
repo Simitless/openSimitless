@@ -175,12 +175,27 @@ export function convertValue(
   const source = registry.getFieldType(sourceKind);
   const target = registry.getFieldType(targetKind);
   if (!source || !target) return { value: null, lossy: true };
+  // Every surviving value leaves through the target's `normalize`, as any
+  // write to that field would. Without it, "the target accepts the value
+  // as-is" let a text field full of `<img onerror>` become a rich-text field
+  // whose values were never sanitised: richtext's validate checks only size,
+  // because sanitising is normalize's job.
+  const keep = (converted: FieldValue): ConvertOutcome => {
+    try {
+      const value = target.normalize ? target.normalize(converted, targetConfig) : converted;
+      return value === null || value === undefined
+        ? { value: null, lossy: true }
+        : { value, lossy: false };
+    } catch {
+      return { value: null, lossy: true };
+    }
+  };
 
   // 1. The target accepts the stored value as-is (same storage shape) — but
   // explicit args force the text path (a comma-decimal STRING would pass a
   // text target untransformed).
   if (!args && target.validate(value as FieldValue, targetConfig).ok) {
-    return { value: value as FieldValue, lossy: false };
+    return keep(value as FieldValue);
   }
 
   // 2. Text round-trip: source's human text (arg-transformed), target's parser.
@@ -189,15 +204,15 @@ export function convertValue(
   if (target.deserialize) {
     const parsed = target.deserialize(text, targetConfig);
     if (parsed !== null && parsed !== undefined && target.validate(parsed, targetConfig).ok) {
-      return { value: parsed, lossy: false };
+      return keep(parsed);
     }
   } else if (target.validate(text, targetConfig).ok) {
     // No parser, but the target accepts the text form (text-family kinds).
-    return { value: text, lossy: false };
+    return keep(text);
   }
   // Args forced the text path; if that failed, as-is acceptance still counts.
   if (args && target.validate(value as FieldValue, targetConfig).ok) {
-    return { value: value as FieldValue, lossy: false };
+    return keep(value as FieldValue);
   }
   return { value: null, lossy: true };
 }

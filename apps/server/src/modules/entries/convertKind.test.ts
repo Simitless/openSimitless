@@ -27,6 +27,16 @@ describe("convertValue (M59 field-kind conversion)", () => {
     });
   });
 
+  it("sanitises a value the target accepts as-is, as a write to it would", () => {
+    // text → richtext has the same storage shape, so step 1 used to keep the
+    // string verbatim — and richtext's validate checks only size, so HTML in
+    // a text field became unsanitised rich text.
+    expect(convert("text", "richtext", `<p>a</p><img src=x onerror="alert(1)">`)).toEqual({
+      value: "<p>a</p>",
+      lossy: false,
+    });
+  });
+
   it("round-trips through text when shapes differ", () => {
     // number → text: 12.5 becomes "12.5"
     const numberToText = convert("number", "text", 12.5);

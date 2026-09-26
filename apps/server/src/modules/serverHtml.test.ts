@@ -82,6 +82,10 @@ const EXEMPT: Record<string, Record<string, string>> = {
     body: "one of three literals in this function, and the address in it is escaped where it is bound",
     c: 'checked against exactly "notifications" and "product" before this line runs',
   },
+  "routes/meta.ts": {
+    SWAGGER_INIT:
+      "a constant script in this file, admitted by the hash SWAGGER_CSP computes from the same constant",
+  },
   "modules/storage.ts": {
     "part.partNumber": "an integer, bounded 1..10000 by the route's schema",
   },

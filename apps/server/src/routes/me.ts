@@ -30,7 +30,7 @@ import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { sendTemplated, unsubscribeSignatureMatches } from "../modules/emailTemplates";
 import { geocodeHits, geocodeUrl } from "../modules/geocode";
-import { escapeHtml } from "../modules/html";
+import { escapeHtml, htmlPage, PLATFORM_PAGE_CSP } from "../modules/html";
 import { tooManyAttempts } from "../modules/rateLimit";
 import { verifyLinkExpiry } from "../modules/secondaryEmails";
 
@@ -828,7 +828,7 @@ export default async function meRoutes(app: FastifyInstance) {
   /** Verification landing for secondary emails (token link, no session). */
   app.get("/me/emails/verify", async (request, reply) => {
     const { token } = request.query as { token?: string };
-    reply.header("Content-Type", "text/html; charset=utf-8");
+    htmlPage(reply, PLATFORM_PAGE_CSP);
     const page = (title: string, body: string) =>
       `<!doctype html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;text-align:center"><h2>${title}</h2><p>${body}</p></body></html>`;
     if (!token || !/^[a-f0-9]{48}$/.test(token))
@@ -875,7 +875,7 @@ export default async function meRoutes(app: FastifyInstance) {
         })
         .where(eq(users.id, u));
     }
-    reply.header("Content-Type", "text/html; charset=utf-8");
+    htmlPage(reply, PLATFORM_PAGE_CSP);
     return reply.send(
       `<!doctype html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;text-align:center"><h2>Unsubscribed</h2><p>You will no longer receive ${c} emails. You can re-enable them any time from your account settings.</p></body></html>`,
     );

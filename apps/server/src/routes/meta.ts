@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import fastifyStatic from "@fastify/static";
 import { OPEN_CAPABILITIES } from "@simitless/core";
 import type { FastifyInstance } from "fastify";
 import { absolutePath as swaggerUiPath } from "swagger-ui-dist";
 import { env } from "../config";
+import { htmlPage } from "../modules/html";
 import { buildOpenApiDocument } from "../modules/openapi";
 import { registry } from "../plugins";
 
@@ -180,7 +182,7 @@ export default async function metaRoutes(app: FastifyInstance) {
     decorateReply: false,
   });
   app.get("/docs", async (_request, reply) => {
-    reply.header("Content-Type", "text/html; charset=utf-8");
+    htmlPage(reply, SWAGGER_CSP);
     return `<!doctype html>
 <html>
   <head>
@@ -194,16 +196,37 @@ export default async function metaRoutes(app: FastifyInstance) {
     <div id="swagger-ui"></div>
     <script src="/api/docs/assets/swagger-ui-bundle.js"></script>
     <script src="/api/docs/assets/swagger-ui-standalone-preset.js"></script>
-    <script>
+    <script>${SWAGGER_INIT}</script>
+  </body>
+</html>
+`;
+  });
+}
+
+const SWAGGER_INIT = `
       window.ui = SwaggerUIBundle({
         url: "/api/openapi.json",
         dom_id: "#swagger-ui",
         presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
         layout: "StandaloneLayout",
       });
-    </script>
-  </body>
-</html>
-`;
-  });
-}
+    `;
+
+/**
+ * The reference page's policy. Scripts only from this origin plus the one
+ * inline block above, admitted by its hash — computed from the same constant
+ * the page prints, so the two cannot drift, and `'unsafe-inline'` (which would
+ * admit any injected script too) is never needed. Swagger UI styles itself
+ * inline and draws its icons from data: URLs; everything else, the spec and
+ * "try it out" included, is this origin.
+ */
+const SWAGGER_CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'sha256-${createHash("sha256").update(SWAGGER_INIT).digest("base64")}'`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");

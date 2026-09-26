@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeTemplateBody } from "./docTemplates";
+import { registry } from "../plugins";
+import { sanitizeTemplateBody, valueHtml } from "./docTemplates";
+import type { FieldRow } from "./entries/validate";
 
 describe("document templates (M25)", () => {
   it("keeps layout markup and inline styles", () => {
@@ -20,5 +22,36 @@ describe("document templates (M25)", () => {
     expect(clean).not.toContain("onclick");
     expect(clean).not.toContain("javascript:");
     expect(clean).toContain("<p>hi</p>");
+  });
+});
+
+describe("field values in a document", () => {
+  const field = (kind: string): FieldRow => ({ id: "f-1", kind, name: "F", config: {} });
+
+  it("never links a javascript: URL, however it reached the store", () => {
+    // The field plugins refuse these on write; the v1 importer once skipped
+    // the plugins. A document is HTML the server writes, so it checks again.
+    for (const url of ["javascript:alert(1)", " JaVa\tScRiPt:alert(1)", "data:text/html,x"]) {
+      const html = valueHtml(field("url"), url, registry);
+      expect(html).not.toContain("<a");
+      const file = valueHtml(field("file"), { url, name: "report.pdf" }, registry);
+      expect(file).toBe("report.pdf");
+      expect(valueHtml(field("image"), { url, name: "x" }, registry)).toBe("");
+    }
+  });
+
+  it("still links what our storage and the web produce", () => {
+    expect(valueHtml(field("url"), "https://example.com/a?b=1&c=2", registry)).toBe(
+      '<a href="https://example.com/a?b=1&amp;c=2">https://example.com/a?b=1&amp;c=2</a>',
+    );
+    expect(valueHtml(field("file"), { url: "/files/ws/a.pdf", name: "a.pdf" }, registry)).toBe(
+      '<a href="/files/ws/a.pdf">a.pdf</a>',
+    );
+  });
+
+  it("sanitises rich text again at render", () => {
+    expect(valueHtml(field("richtext"), "<p>a</p><img src=x onerror=alert(1)>", registry)).toBe(
+      "<p>a</p>",
+    );
   });
 });

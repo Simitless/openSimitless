@@ -11,12 +11,13 @@ import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
 import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { prosemirrorToYXmlFragment } from "y-prosemirror";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 import { EmbedNode } from "./embedNode";
 import { previewHtml } from "./preview";
+import { sanitizeForRender } from "./render";
 
 /**
  * M60 P2 — the insert control, shown only where there is something to insert.
@@ -311,6 +312,27 @@ function CollabEditor({
   );
 }
 
+/**
+ * The server sanitises on write, and this sanitises again anyway: the Cell is
+ * drawn on public pages, so "every value came through the plugin" is a claim
+ * about every insert path there is — and the v1 importer once made it false.
+ * The pass runs on the preview's *output*, so what is checked is exactly what
+ * reaches the DOM. Memoised because a grid redraws its cells far more often
+ * than their values change.
+ */
+function RichTextCell({ value }: { value: unknown }) {
+  const html = useMemo(
+    () => sanitizeForRender(previewHtml(typeof value === "string" ? value : "")),
+    [value],
+  );
+  return (
+    <div
+      className="prose prose-sm line-clamp-2 max-w-none"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
 function RichTextInput(props: FieldInputProps) {
   return props.context?.collab ? <CollabRichText {...props} /> : <PlainRichText {...props} />;
 }
@@ -321,13 +343,7 @@ export default defineClientPlugin({
     {
       kind: "richtext",
       Input: RichTextInput,
-      // Server sanitizes on write; this renders already-sanitized HTML.
-      Cell: ({ value }) => (
-        <div
-          className="prose prose-sm line-clamp-2 max-w-none"
-          dangerouslySetInnerHTML={{ __html: previewHtml(typeof value === "string" ? value : "") }}
-        />
-      ),
+      Cell: RichTextCell,
       // Legacy html stats: fill rate + average text length (tags stripped).
       Stats: ({ values, total }) => {
         const texts = values

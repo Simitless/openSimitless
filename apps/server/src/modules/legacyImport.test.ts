@@ -9,6 +9,7 @@ import {
   type LegacyExport,
   type LegacyRecord,
   readLegacyExport,
+  withRefusedValues,
 } from "./legacyImport";
 
 /**
@@ -215,8 +216,42 @@ describe("value coercion", () => {
     ["tags", ["a", "", "b"], ["a", "b"]],
     ["text", "", undefined],
     ["number", "not a number", undefined],
+    // v1 stored it as a number; ours is a string identifier.
+    ["identicode", 12, "12"],
+    ["url", "www.example.org", "https://www.example.org"],
+    ["url", "https://example.org/a", "https://example.org/a"],
+    // Left alone, for the plugin to refuse — never laundered into https://.
+    ["url", "javascript:alert(1)", "javascript:alert(1)"],
   ])("%s: %j → %j", (kind, input, expected) => {
     expect(convertValue(kind as string, input)).toEqual(expected);
+  });
+
+  it("counts values the plugins refused into the line a person already reads", () => {
+    const report = {
+      tables: 1,
+      fields: 1,
+      records: 1,
+      skipped: [
+        {
+          kind: "unreadable-values",
+          detail: "values a field could not accept were left empty",
+          count: 2,
+        },
+        { kind: "file-values", detail: "attachments", count: 5 },
+      ],
+    };
+    expect(withRefusedValues(report, 0)).toBe(report);
+    const merged = withRefusedValues(report, 4);
+    expect(merged.skipped).toEqual([
+      {
+        kind: "unreadable-values",
+        detail: "values a field could not accept were left empty",
+        count: 6,
+      },
+      { kind: "file-values", detail: "attachments", count: 5 },
+    ]);
+    // Not mutated: the caller's report is the converter's, and may be read again.
+    expect(report.skipped[0]?.count).toBe(2);
   });
 
   it("reads a Mongo extended-JSON date, which some export paths produce", () => {

@@ -1,4 +1,5 @@
-import { controlSchema, idSchema, newId } from "@simitless/core";
+import { controlSchema, dataSchema, idSchema, newId } from "@simitless/core";
+import type { FieldRow } from "@simitless/plugin-sdk";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -28,6 +29,7 @@ import {
 } from "../modules/backups";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { normalizeStoredRow } from "../modules/entries/importValues";
 import { rebuildEntryLinks } from "../modules/entryLinks";
 import { appQuotaError, entryQuotaError } from "../modules/quota";
 import { remapIdsInJson } from "../modules/remapIds";
@@ -35,6 +37,7 @@ import { registry } from "../plugins";
 import { bus } from "../realtime";
 
 const { workspaceBackups } = controlSchema;
+const { types } = dataSchema;
 
 const restoreSchema = z.object({ appId: idSchema("application") });
 
@@ -180,15 +183,34 @@ export default async function backupRoutes(app: FastifyInstance) {
       // Entry rows keep their lineage (creator, timestamps) from the snapshot,
       // and go back into the table their type owns — grouped first so each
       // table is written in batches instead of row by row.
+      //
+      // Each row's values go back through the field plugins' `normalize` on
+      // the way in. A snapshot holds rows this platform stored, but not every
+      // stored row was written through the plugins — the v1 importer once
+      // inserted rich text unsanitised — and restoring such a row verbatim
+      // would bring the payload back with it. Keyed by the storage keys the
+      // insert just issued, so each value is vetted as the field that will
+      // read it.
+      const fieldRows: FieldRow[] = await db
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, application.id)));
       const byType = new Map<string, Record<string, unknown>[]>();
       for (const entry of combined.entries) {
+        const vetted = normalizeStoredRow(fieldRows, entry, registry);
         const row = {
           id: entry.id,
           workspaceId,
           appId: application.id,
           parentId: entry.parentId,
-          data: entry.data,
-          i18n: entry.i18n,
+          data: vetted.data,
+          i18n: vetted.i18n,
           createdBy: entry.createdBy,
           updatedBy: entry.updatedBy,
           createdAt: new Date(entry.createdAt),
