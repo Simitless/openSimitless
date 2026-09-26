@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { Cron } from "croner";
-import { assertPublicHost } from "@simitless/connector-http";
+import { assertPublicHost, safeFetch } from "@simitless/connector-http";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
@@ -59,8 +59,11 @@ export async function verifyDomainOwnership(
 
   // HTTP well-known file. Resolve the host first and refuse private/loopback
   // targets (incl. a public name that resolves to a private IP) so the verifier
-  // can't be turned into an internal probe; `redirect: "error"` additionally
-  // blocks redirect-based SSRF.
+  // can't be turned into an internal probe — that pre-check is what gives the
+  // "skipped" message. The fetch itself is `safeFetch`, which checks the
+  // address again at connect time (a rebinding resolver can answer the
+  // pre-check and the connection differently); `maxRedirects: 0` refuses
+  // redirect-based SSRF as `redirect: "error"` did.
   let httpAllowed = opts.allowLocal === true;
   if (!httpAllowed) {
     try {
@@ -74,13 +77,15 @@ export async function verifyDomainOwnership(
   }
   if (httpAllowed) {
     try {
-      const response = await fetch(`http://${domain}${CHALLENGE_PATH}`, {
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
+      const response = await safeFetch(`http://${domain}${CHALLENGE_PATH}`, {
+        maxRedirects: 0,
+        timeoutMs: 8000,
+        maxBytes: 64 * 1024,
         headers: { accept: "text/plain" },
+        allowPrivate: opts.allowLocal === true,
       });
       if (response.ok) {
-        const body = (await response.text()).trim();
+        const body = response.text.trim();
         if (body === token) return { ok: true, method: "http" };
         errors.push("HTTP challenge file did not match the token");
       } else {

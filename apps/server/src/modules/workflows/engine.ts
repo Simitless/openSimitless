@@ -1,4 +1,4 @@
-import { assertPublicUrl } from "@simitless/connector-http";
+import { BlockedDestinationError, safeFetch } from "@simitless/connector-http";
 import { dataSchema, type FilterTree } from "@simitless/core";
 import type {
   ActionWriteResult,
@@ -307,20 +307,26 @@ function actionContext(
       // internal network, with the response status logged back to them. The
       // guard lives here rather than in the plugin precisely so a third-party
       // action cannot skip it.
+      //
+      // It used to be a check followed by a plain `fetch`, which left two ways
+      // round it: `fetch` followed redirects the check never saw (a public URL
+      // answering 302 → 169.254.169.254), and it resolved the name a second
+      // time (a rebinding resolver answers the check and the connection
+      // differently). `safeFetch` checks every hop, at connect time.
+      if (!URL.canParse(url)) return log(null, "refused: invalid URL");
       try {
-        await assertPublicUrl(url);
-      } catch (error) {
-        return log(null, `refused: ${(error as Error).message}`);
-      }
-      try {
-        const response = await fetch(url, {
+        const response = await safeFetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(10_000),
+          timeoutMs: 10_000,
+          readBody: false,
         });
         return log(response.status);
       } catch (error) {
+        // A refusal is a configuration the maker has to change, not a failed
+        // delivery worth retrying: logged, and the workflow carries on.
+        if (error instanceof BlockedDestinationError) return log(null, `refused: ${error.message}`);
         const message = error instanceof Error ? error.message : String(error);
         log(null, message);
         throw error;
