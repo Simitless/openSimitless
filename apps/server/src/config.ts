@@ -8,9 +8,48 @@ try {
   /* no .env file — fine */
 }
 
+const FLAG_WORDS: Record<string, boolean> = {
+  true: true,
+  "1": true,
+  yes: true,
+  on: true,
+  false: false,
+  "0": false,
+  no: false,
+  off: false,
+};
+
+/**
+ * An on/off setting. Not `z.coerce.boolean()`, which is `Boolean(value)` —
+ * under which every non-empty string is true, `SCHEMA_TELEMETRY=false`
+ * included, and an operator turning a thing off turns it on. A word this does
+ * not recognise fails at boot rather than being guessed at, because a flag
+ * read the wrong way is exactly the mistake nobody finds by looking.
+ */
+export function envFlag(fallback: boolean) {
+  return z
+    .string()
+    .optional()
+    .transform((raw, ctx) => {
+      const word = raw?.trim().toLowerCase() ?? "";
+      if (word === "") return fallback;
+      const flag = FLAG_WORDS[word];
+      if (flag !== undefined) return flag;
+      ctx.addIssue({ code: "custom", message: `expected true or false, got "${raw}"` });
+      return z.NEVER;
+    });
+}
+
 const envSchema = z.object({
   NODE_ENV: z.string().default("development"),
   PORT: z.coerce.number().default(3001),
+  /**
+   * On SIGTERM, how long `/api/ready` answers 503 before the server stops
+   * listening. Behind a balancer that probes readiness, this is the window in
+   * which it notices and stops sending new requests; with nothing probing
+   * (one container, the compose stack) there is nothing to wait for, hence 0.
+   */
+  SHUTDOWN_DRAIN_MS: z.coerce.number().min(0).default(0),
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
   CONTROL_DATABASE_URL: z
     .string()
@@ -407,7 +446,7 @@ const envSchema = z.object({
    * suggested, whether it was taken. Never record data, never config values,
    * never ids — see `modules/ai/canonical.ts`.
    */
-  SCHEMA_TELEMETRY: z.coerce.boolean().default(false),
+  SCHEMA_TELEMETRY: envFlag(false),
   /** Days of corpus kept; 0 = forever (the point of a corpus). */
   SCHEMA_TELEMETRY_RETENTION_DAYS: z.coerce.number().default(0),
   /**

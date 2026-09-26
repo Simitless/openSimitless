@@ -229,8 +229,8 @@ export async function buildApp(): Promise<FastifyInstance> {
    * Deliberately NOT covered: `/api/auth/*` (its minting paths have their own
    * tighter limit above, and session reads must stay unthrottled), `/files/*`
    * (already authorised per request, and one page can legitimately pull
-   * dozens of images), and `/api/health` (infrastructure health checks must
-   * never be throttled). `/api/openapi.json` and `/api/meta/*` are also left
+   * dozens of images), and `/api/health` and `/api/ready` (infrastructure
+   * health checks must never be throttled; readiness costs one `SELECT 1`). `/api/openapi.json` and `/api/meta/*` are also left
    * out — registry listings, not database reads.
    */
   const PUBLIC_PREFIXES = [

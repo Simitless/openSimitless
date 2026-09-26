@@ -40,6 +40,7 @@ import { encryptSecret } from "../modules/credentials";
 import { purgeApp } from "../modules/purge";
 import { appQuotaError, appUsage } from "../modules/quota";
 import { nextPastSlugs } from "../modules/slugs";
+import { SERVER_VERSION } from "../modules/version";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -401,7 +402,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
         digest: canonicalDigest(built.definition),
         lockedBy: currentUserId(request),
         lockedAt: new Date().toISOString(),
-        platformVersion: process.env.npm_package_version ?? "dev",
+        platformVersion: SERVER_VERSION,
         sha: process.env.GIT_SHA ?? null,
       });
       await db
@@ -490,7 +491,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       return {
         generatedAt: new Date().toISOString(),
         platform: {
-          version: process.env.npm_package_version ?? "dev",
+          version: SERVER_VERSION,
           sha: process.env.GIT_SHA ?? null,
         },
         application: {

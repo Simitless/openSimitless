@@ -5,6 +5,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { routePattern } from "../modules/pageTimings";
 import { MINUTE_MS, tooManyRequests } from "../modules/rateLimit";
+import { SERVER_VERSION } from "../modules/version";
 
 /**
  * B32 — the page-load beacon (legacy `recordPageTimeStats`).
@@ -72,7 +73,7 @@ export default async function telemetryRoutes(app: FastifyInstance) {
         // Stamped here, not accepted from the body. The client would have to
         // fetch /api/health to know it, and this endpoint takes no
         // caller-chosen strings it does not have to.
-        release: process.env.GIT_SHA ?? process.env.npm_package_version ?? null,
+        release: process.env.GIT_SHA ?? SERVER_VERSION,
         ttfbMs: body.ttfbMs ?? null,
         dnsMs: body.dnsMs ?? null,
         responseMs: body.responseMs ?? null,
