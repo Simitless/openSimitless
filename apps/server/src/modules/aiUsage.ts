@@ -3,6 +3,7 @@ import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { costOf, formatMicrocents } from "./ai/pricing";
+import { limitFor } from "./entitlements";
 import { rateLimit } from "./rateLimit";
 
 const { aiUsage } = controlSchema;
@@ -184,12 +185,22 @@ export async function aiRefusal(
   // The same ceiling in the unit the bill is actually made of. Both may be
   // set; either tripping refuses the call, because an operator who configured
   // two limits meant both of them.
-  if (env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE > 0) {
+  //
+  // Resolved like every other limit — plan, then the env default — because
+  // `PLAN_LIMITS` accepted `aiSpendPerDay` and this line used to read the env
+  // alone, so a plan that raised (or lowered) it was parsed and ignored.
+  const spendCap = await limitFor(
+    context.workspaceId,
+    "aiSpendPerDay",
+    undefined,
+    env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE,
+  );
+  if (spendCap > 0) {
     const spent = await spendSince(context.workspaceId, startOfDay(now));
-    if (spent >= env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE)
+    if (spent >= spendCap)
       return {
         kind: "budget",
-        message: `this workspace has reached today's AI budget (${formatMicrocents(env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE)}) — it resets at midnight UTC`,
+        message: `this workspace has reached today's AI budget (${formatMicrocents(spendCap)}) — it resets at midnight UTC`,
       };
   }
 

@@ -37,6 +37,7 @@ import { logAction } from "../modules/audit";
 import { canonicalDigest } from "../modules/certify";
 import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
 import { encryptSecret } from "../modules/credentials";
+import { PLAN_FEATURE_REFUSALS, planAllowsFeature } from "../modules/entitlements";
 import { purgeApp } from "../modules/purge";
 import { appQuotaError, appUsage } from "../modules/quota";
 import { nextPastSlugs } from "../modules/slugs";
@@ -255,6 +256,14 @@ export default async function applicationRoutes(app: FastifyInstance) {
         body.openPassphrase = hashPassphrase(normalizePassphrase(body.openPassphrase));
       if (typeof body.customCss === "string")
         body.customCss = body.customCss.replaceAll("<", "") || null;
+      // Turning attribution OFF is the Studio tier's white-label on a hosted
+      // plan (COMMERCIAL.md §2bis) and a no-op wherever no plan gates it.
+      // Only switching it on is checked — switching it off, or editing an app
+      // that already has it, is never refused. An imported definition that
+      // carries it is not checked either; that path is COMMERCIAL.md's to
+      // decide once a plan actually sells this.
+      if (body.config?.whiteLabel === true && !(await planAllowsFeature(workspaceId, "whiteLabel")))
+        return reply.code(403).send({ error: PLAN_FEATURE_REFUSALS.whiteLabel });
       const { db } = await dataDbForWorkspace(workspaceId);
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "config"))
         return reply.code(423).send({ error: "this app is locked — unlock it first" });

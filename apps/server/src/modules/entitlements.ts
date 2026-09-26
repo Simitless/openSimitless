@@ -1,4 +1,10 @@
 import { controlSchema } from "@simitless/core";
+import {
+  type EntitlementsProvider,
+  LIMIT_KEYS,
+  type LimitKey,
+  type PlanEntitlements,
+} from "@simitless/plugin-sdk/commercial";
 import { eq } from "drizzle-orm";
 import { env } from "../config";
 import { controlDb } from "../db/control";
@@ -41,31 +47,24 @@ import { controlDb } from "../db/control";
  * already used, because this is consulted before *every* record write and app
  * create, and a control-plane read on each of those is a cost with nothing to
  * show for it. The consequence is worth stating plainly: an upgrade is not
- * instant. Half a minute is the right trade for a limit being raised; if a
- * commercial build ever needs an immediate one, its provider is consulted
- * first and can answer from its own fresher state.
+ * instant everywhere. The process that makes the change forgets the workspace
+ * at once (the admin route, and a commercial build through
+ * `entitlements.invalidate`); every other instance learns within half a
+ * minute, which is the right trade for a limit being raised. A commercial
+ * build that needs better than that has its provider consulted first, and can
+ * answer from its own fresher state.
  */
 
 const { workspaces } = controlSchema;
 
-/** The limits a plan can raise. Named, not free-form: each one has a caller. */
-export type LimitKey = "entries" | "apps" | "storageMb" | "aiSpendPerDay";
-
-export interface PlanEntitlements {
-  limits?: Partial<Record<LimitKey, number>>;
-  /** Named capabilities of the plan itself (not user roles) — e.g. "sso". */
-  features?: string[];
-}
-
 /**
- * Where a dynamic answer comes from. The commercial build registers one of
- * these through `CommercialServerContext.entitlements.setProvider`; the open
- * build has none and falls through to `PLAN_LIMITS`.
+ * The shapes are the commercial contract's (`@simitless/plugin-sdk/commercial`),
+ * so a provider the commercial repo writes is checked against the declaration
+ * this file reads rather than against a copy of it. The commercial build
+ * registers one through `CommercialServerContext.entitlements.setProvider`; the
+ * open build has none and falls through to `PLAN_LIMITS`.
  */
-export type EntitlementsProvider = (
-  workspaceId: string,
-  planId: string | null,
-) => Promise<PlanEntitlements | null>;
+export type { EntitlementsProvider, LimitKey, PlanEntitlements };
 
 let provider: EntitlementsProvider | null = null;
 
@@ -102,7 +101,7 @@ export function parsePlanLimits(raw: string): Record<string, PlanEntitlements> {
     const clean: PlanEntitlements = {};
     if (typeof limits === "object" && limits !== null) {
       const numeric: Partial<Record<LimitKey, number>> = {};
-      for (const key of ["entries", "apps", "storageMb", "aiSpendPerDay"] as LimitKey[]) {
+      for (const key of LIMIT_KEYS) {
         const candidate = (limits as Record<string, unknown>)[key];
         // 0 means unlimited throughout the platform's quota code, so it is a
         // meaningful value here and not a missing one.
@@ -142,8 +141,21 @@ function configuredPlans(): Record<string, PlanEntitlements> {
   return planCache;
 }
 
-/** Tests and `PLAN_LIMITS` changes at runtime; the parse is otherwise once. */
-export function invalidateEntitlementsCache(): void {
+/**
+ * Forget what is cached. With a workspace, that workspace's plan only — what
+ * an admin changing one plan needs, since without it the old plan kept being
+ * enforced for the rest of the TTL even though the quota override beside it
+ * had already been forgotten. Without one, everything, including the parsed
+ * `PLAN_LIMITS` (tests, and a config change at runtime).
+ *
+ * Per process, like the cache itself: another instance behind the same load
+ * balancer still learns of the change at the end of its TTL.
+ */
+export function invalidateEntitlementsCache(workspaceId?: string): void {
+  if (workspaceId) {
+    settingsCache.delete(workspaceId);
+    return;
+  }
   planCache = null;
   settingsCache.clear();
 }
@@ -172,13 +184,15 @@ async function settingsOf(workspaceId: string): Promise<CachedSettings> {
   return fresh;
 }
 
-/** What the plan grants this workspace — the provider first, then config. */
-export async function entitlementsFor(workspaceId: string): Promise<PlanEntitlements> {
+/** The entitlements, and whether a provider (rather than config) answered. */
+async function resolvedEntitlements(
+  workspaceId: string,
+): Promise<{ entitlements: PlanEntitlements; fromProvider: boolean }> {
   const { plan } = await settingsOf(workspaceId);
   if (provider) {
     try {
       const dynamic = await provider(workspaceId, plan);
-      if (dynamic) return dynamic;
+      if (dynamic) return { entitlements: dynamic, fromProvider: true };
     } catch (error) {
       // A billing lookup that throws must not take the platform down with it,
       // and must not silently grant either: fall through to the configured
@@ -186,15 +200,77 @@ export async function entitlementsFor(workspaceId: string): Promise<PlanEntitlem
       console.error("[entitlements] provider failed:", error);
     }
   }
-  if (!plan) return {};
-  return configuredPlans()[plan] ?? {};
+  if (!plan) return { entitlements: {}, fromProvider: false };
+  return { entitlements: configuredPlans()[plan] ?? {}, fromProvider: false };
 }
 
-/** Whether the plan carries a named feature (`sso`, `whiteLabel`, …). */
+/** What the plan grants this workspace — the provider first, then config. */
+export async function entitlementsFor(workspaceId: string): Promise<PlanEntitlements> {
+  return (await resolvedEntitlements(workspaceId)).entitlements;
+}
+
+/**
+ * Whether the plan carries a named feature (`sso`, `whiteLabel`, …) — the
+ * additive question, for something a plan *adds*. Gating an existing feature
+ * asks `planAllowsFeature` instead, which is a no-op until somebody opts in.
+ */
 export async function hasPlanFeature(workspaceId: string, feature: string): Promise<boolean> {
   const entitlements = await entitlementsFor(workspaceId);
   return entitlements.features?.includes(feature) ?? false;
 }
+
+/**
+ * The plan features the platform gates, and only these: the Studio tier's
+ * custom domain and white-label (COMMERCIAL.md §2bis). SSO is on the same
+ * tier list but is configured per *deployment* (`OIDC_*`, `SAML_*`), so there
+ * is no per-workspace route at which a plan could refuse it.
+ */
+export type GatedPlanFeature = "customDomain" | "whiteLabel";
+
+/**
+ * Whether a plan lets a workspace use a gated feature — pure, so the rule that
+ * matters most here can be pinned: **with nothing configured, everything is
+ * allowed.** COMMERCIAL.md §2bis is not negotiable on it — nothing in the AGPL
+ * platform is removed from self-host — so a gate only closes once somebody
+ * has said the feature is sold:
+ *
+ * - a provider answering with a `features` list is authoritative, because a
+ *   commercial build that returns one has, by returning it, said what each
+ *   workspace may use;
+ * - otherwise the feature is gated only if *some* plan in `PLAN_LIMITS` names
+ *   it. A deployment whose table lists `features: ["sso"]` and nothing else —
+ *   the shape `.env.example` has always shown — therefore keeps custom
+ *   domains for everyone, rather than losing them on upgrade because a list
+ *   that used to gate nothing suddenly gates everything it omits.
+ *
+ * Once a feature is gated by config, a workspace with no plan does not have
+ * it: that is the free tier, and the free tier is what gating is for.
+ */
+export function featureAllowed(
+  feature: string,
+  entitlements: PlanEntitlements,
+  fromProvider: boolean,
+  plans: Record<string, PlanEntitlements>,
+): boolean {
+  if (fromProvider && entitlements.features) return entitlements.features.includes(feature);
+  const gated = Object.values(plans).some((plan) => plan.features?.includes(feature));
+  if (!gated) return true;
+  return entitlements.features?.includes(feature) ?? false;
+}
+
+export async function planAllowsFeature(
+  workspaceId: string,
+  feature: GatedPlanFeature,
+): Promise<boolean> {
+  const { entitlements, fromProvider } = await resolvedEntitlements(workspaceId);
+  return featureAllowed(feature, entitlements, fromProvider, configuredPlans());
+}
+
+/** What a route says when a plan withholds a feature. */
+export const PLAN_FEATURE_REFUSALS: Record<GatedPlanFeature, string> = {
+  customDomain: "custom domains are not included in this workspace's plan",
+  whiteLabel: "removing the platform attribution is not included in this workspace's plan",
+};
 
 /**
  * The limit in force: operator override, else plan, else the env default.
@@ -209,4 +285,39 @@ export async function limitFor(
 ): Promise<number> {
   const entitlements = await entitlementsFor(workspaceId);
   return resolveLimit(override, entitlements.limits?.[key], fallback);
+}
+
+/**
+ * How many workspaces a user may own, from what the plans of the workspaces
+ * they already own say (`undefined` = that plan has no opinion).
+ *
+ * A per-user limit in a per-workspace plan system has no single plan to ask:
+ * the workspace being created does not exist yet. So the answer is the most
+ * generous opinion among the plans the user already holds — somebody paying
+ * for a Studio workspace whose plan says "unlimited" is not held to the free
+ * tier's one because they also own a free workspace — and the deployment
+ * default when none of them has an opinion, which is every case in the open
+ * build. The consequence worth knowing: a plan that allows more workspaces
+ * allows its owner more *free* ones too. Pricing is per workspace, so each of
+ * those is still one the commercial build can bill for; a build that wants
+ * otherwise answers `maxWorkspacesPerUser` from its provider.
+ */
+export function resolveUserLimit(opinions: (number | undefined)[], fallback: number): number {
+  const stated = opinions.filter((opinion): opinion is number => opinion !== undefined);
+  if (stated.length === 0) return fallback;
+  // 0 is unlimited, so it is the most generous answer rather than the least.
+  if (stated.includes(0)) return 0;
+  return Math.max(...stated);
+}
+
+/** `resolveUserLimit` over the plans of `workspaceIds`. */
+export async function userLimitFor(
+  workspaceIds: string[],
+  key: LimitKey,
+  fallback: number,
+): Promise<number> {
+  const opinions = await Promise.all(
+    workspaceIds.map(async (workspaceId) => (await entitlementsFor(workspaceId)).limits?.[key]),
+  );
+  return resolveUserLimit(opinions, fallback);
 }

@@ -21,6 +21,7 @@ import { forgetSchemaEvents } from "../modules/ai/schemaTelemetry";
 import { logAction } from "../modules/audit";
 import { bandwidthDaysOf, bandwidthOf, dayOf, monthStart } from "../modules/egress";
 import { purgeWorkspace } from "../modules/purge";
+import { workspaceQuotaError } from "../modules/quota";
 import { invalidateZoneCache } from "../modules/requestZone";
 import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
 import { nextPastSlugs } from "../modules/slugs";
@@ -201,6 +202,8 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         return reply;
       const body = createWorkspaceSchema.parse(request.body);
       const userId = currentUserId(request);
+      const capError = await workspaceQuotaError(userId);
+      if (capError) return reply.code(403).send({ error: capError });
 
       // M37 phase 0: the creator answered "may we learn from the structure of
       // what you build" once, at signup; a new workspace of theirs starts on
