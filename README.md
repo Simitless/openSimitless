@@ -46,7 +46,7 @@ natively.
 ```sh
 pnpm install
 pnpm db:up        # start Postgres (docker-compose.dev.yml)
-pnpm dev          # server on :3001 (migrates on boot), web on :5173
+pnpm dev          # server on :3001 (control plane migrates on boot), web on :5173
 ```
 
 The build tool phones home, and you may not want it to. Turborepo reports
@@ -260,7 +260,7 @@ npm packages, agent skills and deploys each have their own pre-flight — see
 
 That is the whole first run: it generates `POSTGRES_PASSWORD` and
 `BETTER_AUTH_SECRET`, writes `.env`, brings the stack up and waits until
-`/api/health` answers. Docker is the only prerequisite — no Node, no pnpm — and
+`/api/ready` answers. Docker is the only prerequisite — no Node, no pnpm — and
 re-running never overwrites a value it already wrote.
 [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) covers upgrading, the backup
 drill, and what to do when it does not come up. The long way round is still
@@ -273,9 +273,11 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 Caddy terminates TLS for `DOMAIN` (automatic certificates for public
 domains), serves the static web build, and proxies `/api`, `/ws` and
-`/files` to the server. The server applies pending migrations on boot — to
-the control database, the shared data database, and every dedicated
-workspace database.
+`/files` to the server. Before the server starts, a one-shot `migrate`
+service brings every workspace schema up to date — in the shared data
+database and every dedicated one — and the server itself applies the
+control-plane migrations on boot. Every `up` runs that step again, so an
+upgrade is still pull-and-`up`; see [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) §2.
 
 To try the prod stack on your own machine, set `DOMAIN=localhost` and open
 https://localhost (accept the self-signed certificate). Optional features —

@@ -5,17 +5,27 @@ import type { FastifyInstance } from "fastify";
 import { absolutePath as swaggerUiPath } from "swagger-ui-dist";
 import { env } from "../config";
 import { htmlPage } from "../modules/html";
+import { checkReadiness } from "../modules/lifecycle";
 import { buildOpenApiDocument } from "../modules/openapi";
+import { SERVER_VERSION } from "../modules/version";
 import { registry } from "../plugins";
 
 export default async function metaRoutes(app: FastifyInstance) {
+  // Liveness: touches nothing, so a database blip never gets every instance
+  // restarted at once. Readiness is `/ready` below — see modules/lifecycle.ts.
   app.get("/health", async () => ({
     ok: true,
     service: "simitless-server",
     // Deploy identification (legacy lastDeployedDate).
-    version: process.env.npm_package_version ?? "dev",
+    version: SERVER_VERSION,
     sha: process.env.GIT_SHA ?? null,
   }));
+
+  /** Readiness: control database (and Redis) reachable, and not shutting down. */
+  app.get("/ready", async (_request, reply) => {
+    const { status, body } = await checkReadiness();
+    return reply.code(status).send(body);
+  });
 
   /**
    * The machine-readable API contract (OpenAPI 3.1), derived from the routes
@@ -30,7 +40,7 @@ export default async function metaRoutes(app: FastifyInstance) {
       ?.trim();
     const origin = `${forwardedProto ?? request.protocol}://${request.headers.host ?? "localhost"}`;
     return buildOpenApiDocument({
-      version: process.env.npm_package_version ?? "dev",
+      version: SERVER_VERSION,
       serverUrl: origin,
       // Per-kind value and config components (DESIGN-FIELD-TYPES.md §6). Read
       // from the live registry, so a deployment with extra plugins documents

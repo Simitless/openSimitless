@@ -5,6 +5,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { deleteUserAccount } from "./accounts";
 import { sendMail } from "./email";
+import { runExclusive } from "./jobLock";
 
 /**
  * B23 P2 — dormant-account cycle (legacy usersAutoDeletion): mark-then-
@@ -110,7 +111,11 @@ export function startDormancy(): void {
   if (env.DORMANT_ACCOUNT_DAYS <= 0) return;
   job = new Cron("52 4 * * *", async () => {
     try {
-      const { warned, deleted, cleared, skipped } = await runDormancySweep();
+      // The job that most needs to run once: two instances would each send
+      // the same deletion warning, and race each other deleting the account.
+      const run = await runExclusive("dormancy", () => runDormancySweep());
+      if (!run.ran) return;
+      const { warned, deleted, cleared, skipped } = run.value;
       if (warned || deleted || cleared || skipped)
         console.log(
           `[dormancy] warned ${warned}, deleted ${deleted}, cleared ${cleared}, skipped ${skipped}`,

@@ -32,7 +32,7 @@ backups and scaling. Development setup lives in the root README.
 | `HISTORY_RETENTION_DAYS` | `0` | `> 0` prunes entry-history snapshots older than N days. `0` = keep forever. **Destroys audit history** — see §Scheduled jobs. |
 | `ACTIONS_RETENTION_DAYS` | `0` | `> 0` prunes `user_actions` rows older than N days. `0` = keep forever. |
 | `AI_FREE_PROVIDER` / `AI_FREE_MODEL` / `AI_FREE_BASE_URL` / `AI_FREE_API_KEY` | unset | A cheaper provider for workspaces not on a paying plan. Unset = no tiering. |
-| `SCHEMA_TELEMETRY` | `false` | M37 phase 0 corpus collection. **One of two gates** — the workspace must consent too. Nothing leaves the instance. |
+| `SCHEMA_TELEMETRY` | `false` | M37 phase 0 corpus collection. **One of two gates** — the workspace must consent too. Nothing leaves the instance. Accepts `true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off`; anything else stops the server at boot. (It used to read any non-empty value, `false` included, as on.) |
 | `SCHEMA_TELEMETRY_RETENTION_DAYS` | `0` | Days of corpus kept; `0` = forever, which is rather the point of a corpus. |
 | `AI_PAID_PLANS` | unset | Comma-separated `settings.plan` values that get the standard provider. Anything else is free. |
 | `AI_MAX_CONCURRENCY` | `0` | AI calls in flight at once; `0` = unbounded. **Set it when you run the model yourself** — see §Self-hosted AI. |
@@ -58,7 +58,8 @@ backups and scaling. Development setup lives in the root README.
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin` — once the account at that address has **verified** it (see §Admin). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | B28: offer Google sign-in to **portal end-users**. Both or neither — a half-set pair offers nothing. Redirect URI to register with the provider: `<BETTER_AUTH_URL>/api/auth/callback/google`. Maker sign-in is unaffected. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | The same for GitHub; callback `<BETTER_AUTH_URL>/api/auth/callback/github`. |
-| `TRUST_PROXY` | unset | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. |
+| `TRUST_PROXY` | unset (`1` in `docker-compose.prod.yml`) | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. The compose stack sets `1` because Caddy is always exactly one hop in front of it; put a CDN or cloud balancer in front of Caddy and set `TRUST_PROXY=2` in `.env`. |
+| `SHUTDOWN_DRAIN_MS` | `0` | On `SIGTERM`, how long `/api/ready` answers `503` before the server stops listening — the window a load balancer has to stop sending it traffic. See §Monitoring. |
 | `RATE_LIMIT_SIGNUP_PER_HOUR` | `50` | Accounts one address may mint per hour (sign-up, guest sign-in, magic link). `0` = off. |
 | `RATE_LIMIT_WORKSPACES_PER_HOUR` | `30` | Workspaces one address may create per hour. `0` = off. |
 | `AI_PROVIDER` | unset | `anthropic` or `openai-compatible`. Set it (with `AI_MODEL`) and **every workspace gets AI without configuring anything** — see §AI below. Unset = each workspace must bring its own key. |
@@ -72,7 +73,7 @@ backups and scaling. Development setup lives in the root README.
 | `RATE_LIMIT_SIGNIN_PER_IP` / `RATE_LIMIT_SIGNIN_PER_ACCOUNT` | `300` / `30` | Credential guesses per 15 minutes — password sign-in, second factor, step-up — counted per address **and** per account at once, in the shared store (Redis when `REDIS_URL` is set). `0` = off. |
 | `BACKUP_KEEP_DAILY` | `0` | `> 0` arms the nightly per-workspace snapshot sweep (03:40) and keeps the newest N snapshots. `0` = sweep off (manual backups still work). |
 | `BACKUP_KEEP_WEEKLY` | `0` | Additionally keep the newest snapshot of each of the last M ISO weeks. |
-| `BACKUPS_DIR` | `./backups` | Archive root for the local driver; with `S3_BUCKET` set, archives go to `backups/` keys instead. |
+| `BACKUPS_DIR` | `./backups` (`/data/backups`, a volume, in `docker-compose.prod.yml`) | Archive root for the local driver; with `S3_BUCKET` set, archives go to `backups/` keys instead. |
 | `TERMS_VERSION` | `1` | Current platform-terms version. **Bumping it re-prompts every signed-in account** with a one-click re-acceptance banner; each acceptance is stored per (user, version) in `terms_acceptances` as the consent evidence trail. |
 | `PLATFORM_TERMS_URL` | unset | Where your real Terms of Service live. Unset = the built-in `/terms` page. Every consent link (signup checkbox, banner) points here when set. |
 | `PLATFORM_PRIVACY_URL` | unset | Same for the privacy policy; unset = the built-in `/privacy` page. |
@@ -265,10 +266,20 @@ Four jobs run in-process (croner), started at boot:
 | Custom-domain re-verification | 02:15 daily | always (expiry needs `DOMAIN_RECHECK_GRACE_DAYS > 0`) |
 | Demo reaper | 01:35 daily | `DEMO_REAP_IDLE_DAYS > 0` (default 30) |
 
-**Multi-instance:** with `REDIS_URL` set, instances contend for a per-minute
-lock before the workflow scan, so a scheduled workflow fires **once across the
-fleet**; if Redis is unreachable the scan proceeds (better to double-fire than
-never fire). Without Redis, run a single instance or accept duplicate fires.
+**Multi-instance:** every instance arms every job, and each run happens on
+**one** of them. The nightly jobs take a Postgres advisory lock on the control
+database (`modules/jobLock.ts`, one fixed key per job) and an instance that
+finds it taken skips that night's run; the lock is held for at least five
+minutes, so an instance whose timer fired a moment late does not find it free
+and run the same pass again. The per-minute scanners (scheduled workflows,
+connector syncs) contend for a per-minute Redis key when `REDIS_URL` is set,
+and otherwise — or when Redis is unreachable — for a Postgres *leader* lock one
+instance keeps for as long as it lives. Nothing here needs Redis to be correct;
+Postgres is already a dependency of every deployment.
+
+Before this, the nightly jobs had no lock at all — N instances meant N backup
+sweeps and N dormancy passes, each emailing the same warning — and the
+scanners scanned on every instance whenever Redis was absent or down.
 
 **Retention deletes audit history.** `HISTORY_RETENTION_DAYS` prunes
 `entries_history` — the same trail §History & audit describes as durable, and
@@ -420,8 +431,20 @@ costs real money by surprise.
 ## Monitoring
 
 - Fastify logs JSON to stdout — ship with your platform's log collector.
-- `GET /api/health` returns `{ok, version, sha}` — the load-balancer probe, and
-  the build identity the web app compares against to offer a reload.
+- `GET /api/health` returns `{ok, version, sha}` — **liveness**, and the build
+  identity the web app compares against to offer a reload. It touches nothing:
+  a liveness probe that failed whenever Postgres blinked would get every
+  instance restarted at once. `version` is read from the server's
+  `package.json` at boot, so it is real under Docker too (it used to read an
+  npm-only environment variable and say `dev` there).
+- `GET /api/ready` is **readiness**: `200` when the control database answers
+  (and Redis, if `REDIS_URL` is set), `503` otherwise — and `503` from the
+  moment the process receives `SIGTERM`, so a balancer stops routing to an
+  instance before it stops listening. `SHUTDOWN_DRAIN_MS` is how long it stays
+  in that state before closing; leave it `0` with nothing probing, set it a
+  little above your balancer's probe interval behind one. The body names
+  which check failed, never the error. The compose stack's healthcheck uses
+  this, and Caddy waits for it.
 - `SENTRY_DSN` enables Sentry capture of unhandled errors.
 - `OTEL_EXPORTER_OTLP_ENDPOINT` enables OpenTelemetry traces with automatic
   http/fastify/pg instrumentation.
@@ -471,7 +494,7 @@ wrong answer in both directions.
   Postgres does the rest.
 - **Data-plane growth:** any workspace can move to its own Postgres — insert its
   URL in `workspace_databases.database_url`, run migrations against the new DB
-  (automatic at boot), copy the workspace's rows across. Since M61 the record
+  (`pnpm db:migrate` — it follows the routing table), copy the workspace's rows across. Since M61 the record
   data is **one table per object type**, not one shared table: copy every
   `ent_<typeId>` in the workspace's schema (list them with
   `SELECT tablename FROM pg_tables WHERE schemaname = '<ws schema>' AND
@@ -868,7 +891,10 @@ tar czf uploads-$(date +%F).tar.gz "$UPLOADS_DIR"
 ```
 
 Restore order: control DB → data DB(s) → uploads. Migrations are idempotent and
-run at boot (`schema_migrations` table per database).
+recorded in a `_migrations` table per schema. The server applies the
+control-plane ones at boot; workspace schemas are migrated by the deploy step
+(`pnpm db:migrate`, the `migrate` service in `docker-compose.prod.yml`) — run
+it after a restore from an older dump, before the server takes traffic.
 
 ### Application-level snapshots (built in)
 
@@ -891,6 +917,37 @@ one zip per workspace, stored under `BACKUPS_DIR` (or `backups/` keys on S3).
   if you want a fully self-contained copy.
 - **Visibility**: `/admin` shows last-backup time and status per workspace;
   failed attempts are kept as catalog rows with the error message.
+
+## The database role
+
+`docker-compose.prod.yml` connects as `simitless`, which the Postgres image
+creates as its bootstrap **superuser**. That is convenient and more than the
+application needs. What it does need, measured against the migrations and
+provisioning code:
+
+- **ownership of the control and data databases** — provisioning a workspace
+  is `CREATE SCHEMA` plus the tables in it, and migrations alter them;
+- nothing else. No migration creates an extension (`pg_trgm` is *used* when a
+  superuser has installed it, and skipped when not), and the server never
+  creates databases — a dedicated workspace database is created by you and
+  entered in `workspace_databases`.
+
+So for a **new** deployment outside the compose file, create the databases
+owned by an ordinary role and point both URLs at it:
+
+```sql
+CREATE ROLE simitless_app LOGIN PASSWORD '…' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE DATABASE simitless_control OWNER simitless_app;
+CREATE DATABASE simitless_data OWNER simitless_app;
+-- optional, as the superuser, in each data database: CREATE EXTENSION pg_trgm;
+```
+
+The compose file does not do this for you, deliberately, for now: an init
+script runs only on an empty volume, so it would split deployments into two
+shapes by install date; and moving an *existing* one is not a one-liner —
+`REASSIGN OWNED BY` refuses the bootstrap role, so every schema and table in
+every workspace has to be re-owned individually. That migration deserves its
+own tested script rather than a paragraph.
 
 ## Admin
 
@@ -1021,6 +1078,50 @@ Two properties this deliberately keeps:
   with `credentials: true`, reflecting an arbitrary origin would let any site
   on the internet make authenticated calls as a signed-in visitor.
 
+## Security headers at the edge
+
+Set by `docker/caddy/Caddyfile`, because the web app is one `index.html` served
+as static files and only the layer in front of it can attach a policy to it.
+**A deployment not using that Caddyfile must set these itself** — nothing in
+the application does it for the SPA.
+
+| Header | Where | Why |
+| --- | --- | --- |
+| `Content-Security-Policy` | the web app's own pages | `script-src 'self'` above all: see below. |
+| `Strict-Transport-Security: max-age=31536000` | every response, except on `localhost` | One year; no `includeSubDomains`, because the platform owns its own name and not the parent domain's other hosts; no `preload`, because leaving the preload list takes months. Skipped on `localhost`, where a browser would otherwise pin every local dev server to https for a year. |
+| `X-Content-Type-Options: nosniff` | every response | A file served as `text/plain` is never reinterpreted as script or HTML. |
+| `Referrer-Policy: strict-origin-when-cross-origin` | every response | Share and create-link URLs carry their secret in the path; another site learns only this origin, never the path. |
+
+The last two are *defaults* (`?` in Caddy): where the server sets its own —
+`/files/*` answers with `default-src 'none'; sandbox`, so an uploaded SVG or
+HTML file cannot execute — the server's stricter answer stands.
+
+**The CSP.** The built app is one bundle from `/assets`, with no inline script,
+no `eval` and no third-party `<script>`; plugins that bring their own code run
+in sandboxed iframes, never in the page. So `script-src 'self'` costs the app
+nothing and turns an HTML-injection bug — a record value that slipped past a
+sanitiser — from script running as every visitor into inert markup. The rest
+of the policy is as wide as the product is: `img-src https:` for map tiles,
+presigned S3 downloads and pasted image URLs; `connect-src https: wss:` for
+direct-to-S3 uploads and runtime-plugin manifests the browser fetches itself;
+`frame-src https:` for web-content fields, runtime-plugin views and the Office
+viewer; `style-src 'unsafe-inline'` because per-app custom CSS and portal
+colours are `<style>` elements. `object-src 'none'`, `base-uri 'self'` and
+`form-action 'self'` close the old bypasses. It was checked against the
+production build — the Vite dev server injects inline scripts and never passes
+through Caddy, so a green e2e run proves nothing about this policy either way.
+If you add a plugin that needs a host this does not allow, the browser console
+names the directive.
+
+**Compression and caching.** Caddy compresses everything it forwards
+(`encode zstd gzip`). `docker/nginx/web.conf` serves `/assets/*` — named by
+content hash, so a URL never changes meaning — with
+`Cache-Control: public, max-age=31536000, immutable`, and a missing asset as a
+404 rather than the SPA fallback (which would have cached a page of HTML under
+a script's name for a year). `index.html` and `sw.js` are `no-cache`: each is
+what names the current build, and a stale copy after a deploy points at assets
+that no longer exist.
+
 ## Embedding
 
 Two public routes are meant to be framed on a third-party site: perspective
@@ -1049,18 +1150,23 @@ The provided `docker/caddy/Caddyfile` does this:
 
 ```caddy
 @embeddable {
-	path /p/* /create/* /*/p/* /*/create/*
+	path /p/* /create/* /*/p/* /*/create/* /*/p/*/* /*/create/*/*
 }
 handle @embeddable {
-	header Content-Security-Policy "frame-ancestors *"
+	import spa_csp *        # the full policy (§Security headers), frame-ancestors *
 	reverse_proxy web:80
 }
 handle {
 	header X-Frame-Options "DENY"
-	header Content-Security-Policy "frame-ancestors 'none'"
+	import spa_csp 'none'   # the same policy, frame-ancestors 'none'
 	reverse_proxy web:80
 }
 ```
+
+The framing answer is the last directive of the page's whole
+Content-Security-Policy rather than a header of its own — two CSP headers on
+one response are both enforced, and keeping them apart is how a later edit
+loosens one and not the other.
 
 (The locale-prefixed `/*/p/*`/`/*/create/*` patterns match the app's
 optional `/<locale>/...` URL prefix — the same list the crawler-bot matcher

@@ -11,6 +11,7 @@ import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { buildAppDefinition } from "./appBundle";
 import { entryTableFor } from "./entries/entryTable";
 import { tableTypeIdsOfApp } from "./entries/typeScope";
+import { runExclusive } from "./jobLock";
 
 const { workspaceBackups } = controlSchema;
 const { applications } = dataSchema;
@@ -397,7 +398,10 @@ export function startBackups(): void {
   if (env.BACKUP_KEEP_DAILY <= 0) return;
   job = new Cron("40 3 * * *", async () => {
     try {
-      const { ok, failed, rotated } = await runBackupSweep();
+      // Every instance arms this; only one should zip every workspace.
+      const run = await runExclusive("backups", () => runBackupSweep());
+      if (!run.ran) return;
+      const { ok, failed, rotated } = run.value;
       console.log(`[backups] swept: ${ok} ok, ${failed} failed, ${rotated} rotated out`);
     } catch (error) {
       console.error("[backups] sweep failed:", error);

@@ -5,6 +5,7 @@ import { Redis } from "ioredis";
 import { env } from "../../config";
 import { dataDbForWorkspace, forEachWorkspace } from "../../db/routing";
 import { registry } from "../../plugins";
+import { leaderLock } from "../jobLock";
 import { runData, runWorkflow } from "./engine";
 
 const { workflows } = dataSchema;
@@ -27,11 +28,21 @@ const lastFired = new Map<string, number>();
 /**
  * Multi-instance dedup (M20b): with Redis configured, only the instance that
  * wins the per-minute lock scans — others skip, so scheduled workflows fire
- * exactly once across a fleet. Without Redis (single instance), always scan.
+ * exactly once across a fleet.
+ *
+ * Without Redis, or with Redis unreachable, the answer is a Postgres leader
+ * lock rather than "always scan". Both of those used to scan on every
+ * instance, on the theory that double-firing beats never firing — but a
+ * fleet without Redis is not the same thing as a single instance, and a
+ * scheduled workflow that sends an email or posts a webhook once per
+ * instance is a visible bug, not a safe default. The leader lock needs
+ * nothing that is not already there: an instance that cannot reach Postgres
+ * could not have scanned anyway.
  */
+const leader = leaderLock("workflowScheduler");
 let dedupRedis: Redis | null | undefined;
 async function acquireScanSlot(now: number): Promise<boolean> {
-  if (!env.REDIS_URL) return true;
+  if (!env.REDIS_URL) return leader.isLeader();
   if (dedupRedis === undefined) {
     dedupRedis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
     dedupRedis.on("error", (error) =>
@@ -43,7 +54,7 @@ async function acquireScanSlot(now: number): Promise<boolean> {
     const granted = await dedupRedis!.set(`simitless:sched:${minute}`, "1", "EX", 90, "NX");
     return granted === "OK";
   } catch {
-    return true; // Redis down — better to double-fire than never fire
+    return leader.isLeader(); // Redis down — Postgres still decides who scans
   }
 }
 
@@ -115,4 +126,5 @@ export function startWorkflowScheduler(): void {
 export function stopWorkflowScheduler(): void {
   if (timer) clearInterval(timer);
   timer = null;
+  void leader.release();
 }

@@ -6,6 +6,7 @@ import { assertPublicHost, safeFetch } from "@simitless/connector-http";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { runExclusive } from "./jobLock";
 
 /** The well-known path a domain owner serves to prove control over HTTP. */
 export const CHALLENGE_PATH = "/.well-known/simitless-domain-challenge";
@@ -198,7 +199,9 @@ export function startDomainRecheck(): void {
   if (job) return;
   job = new Cron("15 2 * * *", async () => {
     try {
-      const { checked, ok, failing, expired } = await runDomainRecheck();
+      const run = await runExclusive("domainRecheck", () => runDomainRecheck());
+      if (!run.ran) return;
+      const { checked, ok, failing, expired } = run.value;
       console.log(
         `[domains] rechecked ${checked}: ${ok} ok, ${failing} failing, ${expired} expired`,
       );

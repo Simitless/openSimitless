@@ -200,19 +200,31 @@ if [ "$START" = no ]; then
 fi
 
 echo "self-host: building and starting (first run pulls images and compiles — several minutes)"
-docker compose -f "$COMPOSE_FILE" up -d --build
+# The compose file does the ordering: its one-shot `migrate` service brings
+# every workspace schema up to date and must exit 0 before the server starts,
+# and Caddy waits for the server to report ready. So a stack that answers
+# below is also a stack whose schema is current — which is what makes the
+# upgrade path in docs/SELF-HOSTING.md a re-run rather than a procedure.
+#
+# `up` itself fails when a step it waits on does, and under `set -e` that
+# would end the script on compose's own last line. Say where to look instead:
+# a migration that failed is the one failure here the server's logs do not
+# contain.
+if ! docker compose -f "$COMPOSE_FILE" up -d --build; then
+  echo "self-host: the stack did not start. Look at the migration step first, then the server:" >&2
+  echo "  docker compose -f $COMPOSE_FILE logs --tail 50 migrate" >&2
+  echo "  docker compose -f $COMPOSE_FILE logs --tail 50 server" >&2
+  exit 1
+fi
 
-# Migrations run inside the server container before it listens, so a healthy
-# /api/health is also "the schema is up to date" — which is what makes the
-# upgrade path in docs/SELF-HOSTING.md a restart rather than a procedure.
 scheme=https
 [ "$DOMAIN" = localhost ] && scheme=https # Caddy issues a local cert for localhost too
 url="$scheme://$DOMAIN"
 
-echo "self-host: waiting for $url/api/health"
+echo "self-host: waiting for $url/api/ready"
 i=0
 while [ "$i" -lt 90 ]; do
-  if curl -fsS -k "$url/api/health" >/dev/null 2>&1; then
+  if curl -fsS -k "$url/api/ready" >/dev/null 2>&1; then
     echo "self-host: up — open $url"
     admin_notice
     outgoing_notice

@@ -26,8 +26,9 @@ pnpm — and it:
 - writes `.env`, **generating** `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET`
   (48 characters each, from `openssl` or `/dev/urandom`), and `chmod 600`s it;
 - starts `docker-compose.prod.yml` — Caddy in front, the API and the static web
-  build behind it, Postgres underneath;
-- waits until `/api/health` answers, then prints the URL.
+  build behind it, Postgres underneath, and a one-shot `migrate` step that
+  brings every workspace schema up to date before the API starts (§2);
+- waits until `/api/ready` answers, then prints the URL.
 
 Leave `--domain` off for a local trial and it uses `localhost` with a
 Caddy-issued local certificate. Point a real domain's A record at the box
@@ -85,11 +86,38 @@ git pull
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-That is the procedure. There is no separate migration step: the server runs
-pending migrations on boot **before it listens**, so a healthy `/api/health` is
-also "the schema is up to date". Migrations are tracked per database in
-`schema_migrations` and are idempotent, so a restart that finds nothing to do
-does nothing.
+That is the procedure, and the migrations are part of it — but not part of the
+server's boot, and the difference matters if you ever start containers by
+hand. Two kinds run:
+
+- **Control plane** (accounts, the workspace registry): the server applies
+  these itself on boot, before it listens.
+- **Every workspace's schema** (tables, records): the one-shot `migrate`
+  service in `docker-compose.prod.yml` applies these, and the server does not
+  start until it has **exited 0**. Doing it at boot would make every restart
+  take longer with every tenant — measured in minutes at a few hundred
+  workspaces — so it is a deploy step instead, and compose runs it on every
+  `up`.
+
+So a server answering `/api/ready` is also a server whose schemas are current.
+Both kinds are tracked per schema in a `_migrations` table and are idempotent:
+an `up` that finds nothing to do does nothing. If `up` fails with *service
+"migrate" didn't complete successfully*, `docker compose -f
+docker-compose.prod.yml logs migrate` names the workspace and the error; the
+old server keeps running until you fix it and `up` again.
+
+Running the stack some other way (Kubernetes, a PaaS, plain `docker run`)?
+Run `./node_modules/.bin/tsx src/db/migrate.ts` from the server image — or
+`pnpm db:migrate` from a checkout — against the new release **before** its
+servers take traffic.
+
+**If you upgraded before this step existed** (any compose file without a
+`migrate` service), your workspace schemas were never migrated: the server
+used to say it did this on boot, and did not. The first `up` with the current
+file will apply everything outstanding at once. That includes
+`0033_datetime_utc_instants.sql`, which asks one question only you can answer
+— read [OPERATIONS.md §The 0033 datetime migration](OPERATIONS.md) and set
+the zone first if it applies to you. Take the dump in §3 before that `up`.
 
 **Before a major upgrade, take the dump in §3.** Migrations here have so far
 been additive, and the project has no policy of promising that forever; a
@@ -135,12 +163,15 @@ who deleted something), not a substitute for the dumps above. See
 
 ## 4. When it does not come up
 
-The script waits three minutes for `/api/health` and then tells you where to
+The script waits three minutes for `/api/ready` and then tells you where to
 look. In order of how often it is the answer:
 
 | Symptom | Usually |
 | --- | --- |
-| `/api/health` never answers, `server` restarting | Read `docker compose -f docker-compose.prod.yml logs --tail 50 server`. A bad `CONTROL_DATABASE_URL` or a missing required env var says so on the first line. |
+| `up` fails: *service "migrate" didn't complete successfully* | A workspace schema failed to migrate, so the new server was not started. `docker compose -f docker-compose.prod.yml logs migrate` names the workspace and the SQL error. |
+| `/api/ready` never answers, `server` restarting | Read `docker compose -f docker-compose.prod.yml logs --tail 50 server`. A bad `CONTROL_DATABASE_URL` or a missing required env var says so on the first line. |
+| `/api/ready` answers 503 | The server is up but cannot reach Postgres (or Redis, if `REDIS_URL` is set); the body says which. `/api/health` is liveness only and will still say ok. |
+| Uploads fail with `EACCES` | The uploads volume is owned by root — the server runs as `node`. The compose file's `volume-owner` step fixes that on `up`; a stack run without it needs `chown -R 1000:1000` on the volume once. |
 | Browser shows a certificate warning | `DOMAIN=localhost` — expected, Caddy issues a local certificate. On a real domain it means the A record does not point here yet. |
 | Sign-up works, no email arrives | `SMTP_URL` unset. The account exists; the verification mail was never sent. |
 | Everything works, `/admin` is 403 | Your address is not in `ADMIN_EMAILS`, the server was not restarted after adding it, or the address is not verified yet — the 403 says which; `pnpm admin:verify` (above) fixes the last. |
