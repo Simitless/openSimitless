@@ -900,6 +900,36 @@ export const marketplaceListings = pgTable("marketplace_listings", {
 });
 
 /**
+ * C-S7 — which listing an installed app came from, and its price at the time.
+ * Control plane on purpose; the migration (0053) says why.
+ */
+export const marketplaceInstalls = pgTable(
+  "marketplace_installs",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    appId: text("app_id").notNull(),
+    listingId: text("listing_id").notNull(),
+    /** `{amount, currency}`, null (free), or `"unknown"` (the lookup failed). */
+    priceAtInstall: jsonb("price_at_install"),
+    installedBy: text("installed_by").references(() => users.id, { onDelete: "set null" }),
+    installedAt: timestamp("installed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.appId] }),
+    index("marketplace_installs_listing").on(table.listingId),
+  ],
+);
+
+/** C-S6 — deployment facts that must outlive a process (key/value). */
+export const platformFlags = pgTable("platform_flags", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * M49 — custom domains: a hostname that resolves to one application (typically
  * its public portal / open page), so a customer can serve their app from their
  * own domain. Ownership is proven before activation via a challenge token (a

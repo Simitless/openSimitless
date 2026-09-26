@@ -24,6 +24,7 @@ const LAUNCH_READY: ReadinessFacts = {
   publicRatePerMinute: 120,
   mapTileUrl: "https://tiles.example.com/{z}/{x}/{y}.png",
   geocoderUrl: "",
+  commerceState: "active",
 };
 
 const FRESH_BOX: ReadinessFacts = {
@@ -40,6 +41,7 @@ const FRESH_BOX: ReadinessFacts = {
   publicRatePerMinute: 120,
   mapTileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   geocoderUrl: "https://nominatim.openstreetmap.org/search?format=json&q={q}",
+  commerceState: "open",
 };
 
 const byId = (facts: ReadinessFacts, id: string) =>
@@ -105,6 +107,16 @@ describe("launch readiness", () => {
     const check = byId(LAUNCH_READY, "rateLimits");
     expect(check?.state).toBe("decide");
     expect(check?.detail).toContain("50 sign-ups/hour/IP");
+  });
+
+  it("blocks on a commerce gate that was here and is gone, and on nothing else about commerce", () => {
+    // C-S6: the open build never had a gate and is not missing one; only a
+    // deployment that ran a commercial module and booted without it is.
+    expect(byId(FRESH_BOX, "commerce")?.state).toBe("ready");
+    expect(byId(LAUNCH_READY, "commerce")?.state).toBe("ready");
+    const missing = byId({ ...LAUNCH_READY, commerceState: "missing" }, "commerce");
+    expect(missing?.state).toBe("notReady");
+    expect(missing?.detail).toContain("commerce.installGate");
   });
 
   it("counts a backup rotation armed either daily or weekly", () => {

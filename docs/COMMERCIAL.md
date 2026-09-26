@@ -191,6 +191,22 @@ Everything the tiers meter is measured and enforceable:
 - **AI spend** — priced in micro-cents per call, per model, per feature (#255);
 - **plan** — `settings.plan`, settable by an operator, read by the AI tiering.
 
+And what a plan can now *gate*, all through `modules/entitlements.ts`:
+
+- **the "1 workspace" of Découverte** — `MAX_WORKSPACES_PER_USER` plus a
+  plan's `maxWorkspacesPerUser`, counting workspaces a user *owns*;
+- **AI spend per day** — a plan's `aiSpendPerDay`, which used to be parsed and
+  ignored;
+- **Studio's custom domain and branding** — `customDomain` and `whiteLabel`
+  plan features. Gated only once a plan names them, so rule 2 above holds by
+  construction: a self-host configures no plan and loses nothing. SSO is on
+  the Enterprise line but is configured per deployment, so there is no
+  per-workspace switch for a plan to withhold.
+
+The commercial build reaches all of this through one versioned contract,
+`@simitless/plugin-sdk/commercial` (`CommercialServerContext`,
+`COMMERCIAL_CONTRACT_VERSION`), rather than through a copy of it.
+
 So a COGS-per-workspace figure is now computable from real data rather than
 estimated, which is what the €19 and €49–79 numbers should be sanity-checked
 against once a month of it exists.

@@ -54,6 +54,7 @@ backups and scaling. Development setup lives in the root README.
 | `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
 | `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
 | `MAX_APPS_PER_USER_PER_HOUR` | `30` | Apps one user may create per hour (anti-runaway); `0` = off. |
+| `MAX_WORKSPACES_PER_USER` | `0` | Workspaces one user may **own**; `0` = unlimited. Membership of somebody else's workspace does not count. A plan raises it with `maxWorkspacesPerUser` — see *Plans* under Scaling. |
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | B28: offer Google sign-in to **portal end-users**. Both or neither — a half-set pair offers nothing. Redirect URI to register with the provider: `<BETTER_AUTH_URL>/api/auth/callback/google`. Maker sign-in is unaffected. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | The same for GitHub; callback `<BETTER_AUTH_URL>/api/auth/callback/github`. |
@@ -488,14 +489,33 @@ wrong answer in both directions.
   `workspaces.settings.plan` (case-insensitively). It sits **between** the
   per-workspace override and the deployment default: an override still wins,
   because support raised that ceiling deliberately and a plan change must not
-  undo it. Entries, apps and storage can all be raised this way; `0` means
-  unlimited, as everywhere else. A workspace on no plan, or on a plan the
-  table does not list, sees the deployment defaults — so leaving `PLAN_LIMITS`
-  unset is exactly the behaviour that existed before it. Settings are cached
-  for 30 s, so an upgrade takes up to half a minute to bite. A hosted build
+  undo it. Entries, apps, storage, the daily AI spend (`aiSpendPerDay`, in
+  micro-cents like `AI_MAX_SPEND_PER_DAY_PER_WORKSPACE`) and the workspaces a
+  user may own (`maxWorkspacesPerUser`) can all be set this way; `0` means
+  unlimited, as everywhere else. The last is per *user*, so it is read from
+  the plans of the workspaces the user already owns, most generous first. A
+  workspace on no plan, or on a plan the table does not list, sees the
+  deployment defaults — so leaving `PLAN_LIMITS` unset is exactly the
+  behaviour that existed before it. Settings are cached for 30 s per process;
+  the admin plan change forgets the workspace at once on the instance that
+  made it, and the others catch up within the half minute. A hosted build
   with real subscriptions registers an entitlements provider through the
   commercial hook instead, which is consulted first and can answer from its
   own state; billing itself is not in this repo.
+- **Plan features:** two existing features can be withheld by plan — claiming
+  a custom domain (`customDomain`) and switching an app's attribution off
+  (`whiteLabel`). Neither is gated until some plan in `PLAN_LIMITS` names it
+  (or a provider answers with a feature list), so a self-host keeps both;
+  once one plan names it, workspaces on plans that do not — and on no plan —
+  are refused. Only claiming and switching on are refused: a domain already
+  serving keeps serving after a downgrade.
+- **Commerce that went missing:** the first boot with a commercial module
+  that gates marketplace installs writes a `platform_flags` row
+  (`commerce.installGate`). A later boot *without* the module — the
+  `SIMITLESS_COMMERCIAL_SERVER` forgotten in a redeploy — no longer hands every
+  paid listing out free: it boots, refuses every marketplace install with
+  `503`, and `/admin`'s readiness screen says why. If retiring the commercial
+  build is deliberate, delete that row.
 - **App-creation abuse:** three layers guard it — a per-user hourly *rate* limit
   (`MAX_APPS_PER_USER_PER_HOUR`, on by default) that bounds a stolen session or
   runaway script, a per-user total in the workspace (`MAX_APPS_PER_USER`), and

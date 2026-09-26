@@ -1,5 +1,6 @@
 import { env } from "../config";
 import { registry } from "../plugins";
+import { currentCommerceState } from "./marketplaceHooks";
 import {
   type ReadinessCheck,
   type ReadinessFacts,
@@ -35,6 +36,7 @@ export function readinessNow(): ReadinessCheck[] {
     publicRatePerMinute: env.RATE_LIMIT_PUBLIC_PER_MINUTE,
     mapTileUrl: env.MAP_TILE_URL,
     geocoderUrl: env.GEOCODER_URL,
+    commerceState: currentCommerceState(),
   };
   return readinessChecks(facts);
 }
