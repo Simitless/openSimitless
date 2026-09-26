@@ -215,6 +215,14 @@ export interface CommercialServerContext<
      */
     invalidate: (workspaceId?: string) => void;
   };
+  workspaces: {
+    /**
+     * Record the plan a subscription grants in `settings.plan`, the string
+     * the platform itself reads (entitlements, AI tiering, admin views);
+     * `null` clears it. Drops the cached limits for that workspace.
+     */
+    setPlan: (workspaceId: string, plan: string | null) => Promise<void>;
+  };
 }
 
 /** What `SIMITLESS_COMMERCIAL_SERVER` names: the module's recognised exports. */

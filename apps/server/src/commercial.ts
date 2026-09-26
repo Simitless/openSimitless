@@ -22,6 +22,7 @@ import {
   setMarketplaceInstallGate,
 } from "./modules/marketplaceHooks";
 import { invalidateLimitCaches } from "./modules/quota";
+import { setWorkspacePlan } from "./modules/workspacePlan";
 
 /**
  * The host's side of the commercial contract: the SDK's
@@ -131,6 +132,7 @@ export function commercialContext(app: FastifyInstance): CommercialServerContext
       setProvider: setEntitlementsProvider,
       invalidate: invalidateLimitCaches,
     },
+    workspaces: { setPlan: setWorkspacePlan },
   } satisfies ContractContext<ServerHostBindings>;
 }
 
