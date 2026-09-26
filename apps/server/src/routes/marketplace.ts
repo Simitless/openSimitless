@@ -20,7 +20,12 @@ import {
   remapDefinition,
 } from "../modules/appBundle";
 import { logAction } from "../modules/audit";
-import { marketplaceCommerceInfo, marketplaceInstallDecision } from "../modules/marketplaceHooks";
+import { recordInstall, republishRefusal } from "../modules/marketplaceCommerce";
+import {
+  marketplaceCommerceInfoForDisplay,
+  marketplaceInstallRefusal,
+  priceStateOf,
+} from "../modules/marketplaceHooks";
 import { appQuotaError } from "../modules/quota";
 import { templatePreview } from "../modules/templatePreview";
 import { registry } from "../plugins";
@@ -112,8 +117,12 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
       publishedAt: row.publishedAt,
       preview: templatePreview(row.definition),
       // B29 P2: pricing, when a commercial module owns it (null in the
-      // open build — see modules/marketplaceHooks.ts).
-      commerce: await marketplaceCommerceInfo(row.id),
+      // open build — see modules/marketplaceHooks.ts). A failing lookup
+      // shows the page without a price rather than a 500; the install
+      // below stays gated either way.
+      commerce: await marketplaceCommerceInfoForDisplay(row.id, (error) =>
+        request.log.error({ err: error, listingId: row.id }, "commerce lookup failed"),
+      ),
     };
   });
 
@@ -165,6 +174,11 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
         const { db } = await dataDbForWorkspace(workspaceId);
         const built = await buildAppDefinition(db, workspaceId, appId);
         if (!built) return reply.code(404).send({ error: "application not found" });
+        // C-S7: a copy installed from a paid listing is not its installer's
+        // to give away — republishing it free is reselling somebody's work.
+        const provenanceRefusal = await republishRefusal(workspaceId, appId);
+        if (provenanceRefusal)
+          return reply.code(provenanceRefusal.status).send({ error: provenanceRefusal.error });
 
         const [existing] = await controlDb
           .select({ id: marketplaceListings.id })
@@ -255,18 +269,17 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
         if (!listing) return reply.code(404).send({ error: "listing not found" });
 
         // B29 P2: a commercial module may gate this install behind a
-        // purchase. The open build has no gate — every install is allowed.
-        const decision = await marketplaceInstallDecision({
+        // purchase. The open build has no gate — every install is allowed —
+        // unless a gate was registered here before and is now missing (C-S6).
+        const refusal = await marketplaceInstallRefusal({
           workspaceId,
           listingId,
           userId: currentUserId(request),
         });
-        if (!decision.allowed)
-          return reply.code(402).send({
-            error: decision.reason ?? "this listing requires a purchase",
-            needsPurchase: true,
-            checkoutPath: decision.checkoutPath ?? null,
-          });
+        if (refusal) return reply.code(refusal.status).send(refusal.body);
+        // The price as the commerce module states it, recorded unchanged
+        // beside the new app (C-S7).
+        const priceAtInstall = await priceStateOf(listingId);
 
         const definition = definitionSchema.parse(listing.definition);
         const graphError = definitionGraphError(definition, registry);
@@ -284,6 +297,13 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
           currentUserId(request),
           remapped,
         );
+        await recordInstall({
+          workspaceId,
+          appId: application.id,
+          listingId,
+          priceAtInstall,
+          installedBy: currentUserId(request),
+        });
 
         await controlDb
           .update(marketplaceListings)

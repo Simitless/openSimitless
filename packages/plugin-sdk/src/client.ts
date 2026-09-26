@@ -138,6 +138,8 @@ export {
   zoneAbbrev,
   zoneOffsetMinutes,
 } from "./zone.js";
+/** Minor-unit money, for a price the commercial seam hands the web. */
+export { currencyExponent, formatMoney, fromMinorUnits } from "./money.js";
 
 /** Stored representation of an uploaded file. */
 export interface UploadedFile {

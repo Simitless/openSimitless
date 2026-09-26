@@ -161,6 +161,12 @@ const envSchema = z.object({
    */
   MAX_APPS_PER_USER_PER_HOUR: z.coerce.number().default(30),
   /**
+   * Workspaces one user may own (0 = unlimited). Every other quota is per
+   * workspace, so without this a free tier's allowance multiplies by creating
+   * workspaces. A plan raises it through `PLAN_LIMITS`' `maxWorkspacesPerUser`.
+   */
+  MAX_WORKSPACES_PER_USER: z.coerce.number().default(0),
+  /**
    * Per-workspace storage cap in MB; 0 = unlimited. Overridable per workspace
    * via `workspaces.settings.quotaStorageMb`, like the entry and app caps.
    *

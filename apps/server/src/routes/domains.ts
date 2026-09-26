@@ -7,6 +7,7 @@ import { requireCapability, requireUser, requireWorkspaceMember } from "../auth/
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { invalidateOriginCache } from "../modules/domainOrigins";
+import { PLAN_FEATURE_REFUSALS, planAllowsFeature } from "../modules/entitlements";
 import {
   CHALLENGE_PATH,
   CHALLENGE_TXT_PREFIX,
@@ -104,6 +105,13 @@ export default async function domainRoutes(app: FastifyInstance) {
         const { domain: rawDomain } = domainBodySchema.parse(request.body);
         const domain = normaliseDomain(rawDomain);
         if (!domain) return reply.code(400).send({ error: "invalid domain name" });
+        // A Studio-tier feature on a hosted plan (COMMERCIAL.md §2bis), and
+        // a no-op everywhere nobody has said so — see `featureAllowed`.
+        // Only claiming is gated: a domain already attached keeps verifying
+        // and serving, because a downgrade that took a customer's site
+        // offline would punish their visitors for a billing change.
+        if (!(await planAllowsFeature(workspaceId, "customDomain")))
+          return reply.code(403).send({ error: PLAN_FEATURE_REFUSALS.customDomain });
 
         const [existing] = await controlDb
           .select({ id: customDomains.id, verifiedAt: customDomains.verifiedAt })

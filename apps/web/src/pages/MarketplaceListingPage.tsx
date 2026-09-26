@@ -1,3 +1,4 @@
+import { formatMoney } from "@simitless/plugin-sdk/client";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -52,11 +53,11 @@ export default function MarketplaceListingPage() {
   const data = listing.data;
   const table = data.preview.tables[activeTable] ?? data.preview.tables[0];
   // B29 P2: a commercial module may price this listing; the open build never
-  // sets `commerce`. A refused install (402) carries where to buy.
+  // sets `commerce`. A refused install (402) carries where to buy. The amount
+  // is in the currency's minor unit, which is not always a hundredth — a
+  // yen has none — so the shared formatter asks the currency.
   const formatPrice = (commerce: MarketplaceCommerce) =>
-    new Intl.NumberFormat(undefined, { style: "currency", currency: commerce.currency }).format(
-      commerce.amount / 100,
-    );
+    formatMoney(commerce.amount, commerce.currency);
   const purchaseNeeded =
     launcher.error instanceof ApiError && launcher.error.detail?.needsPurchase === true
       ? (launcher.error.detail.checkoutPath as string | null)

@@ -49,6 +49,8 @@ export interface ReadinessFacts {
   mapTileUrl: string;
   /** B74 — the geocoder addresses are sent to, empty when there is none. */
   geocoderUrl: string;
+  /** C-S6 — whether a commerce gate that was here before still is. */
+  commerceState: "open" | "active" | "missing";
 }
 
 const set = (value: string): boolean => value.trim().length > 0;
@@ -163,6 +165,22 @@ export function readinessChecks(facts: ReadinessFacts): ReadinessCheck[] {
         : set(facts.geocoderUrl)
           ? `Address search goes to ${hostOf(facts.geocoderUrl)}, which is not a service this platform chose for you.`
           : "Address search is turned off, so no address a member types leaves this deployment.",
+      docs: "OPERATIONS.md",
+    },
+    {
+      id: "commerce",
+      title: "Paid marketplace listings are still paid",
+      // Only ever not-ready in one situation, and it is the one nothing else
+      // reports: a commercial module gated installs here before and this
+      // server booted without it. The open build, which never had one, is
+      // ready by construction — free is what it sells.
+      state: facts.commerceState === "missing" ? "notReady" : "ready",
+      detail:
+        facts.commerceState === "missing"
+          ? "A commercial module has gated marketplace installs on this deployment, and none is loaded now (SIMITLESS_COMMERCIAL_SERVER). Every install is refused until it is restored — or, if retiring it is deliberate, delete the platform_flags row 'commerce.installGate'."
+          : facts.commerceState === "active"
+            ? "A commercial module gates marketplace installs."
+            : "No commercial module has ever gated installs here, so every listing is free.",
       docs: "OPERATIONS.md",
     },
     {

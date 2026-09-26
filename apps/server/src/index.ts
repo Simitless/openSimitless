@@ -47,14 +47,16 @@ async function main() {
   // deployment provides AI at all, and on whose rate card its spend is
   // metered. Both are things an operator can be wrong about for months.
   logAiProvisioning();
-  // The same posture for the settings LAUNCH.md §2 calls invisible when wrong:
-  // no SMTP means invitations are logged rather than delivered, and an unset
-  // quota means unbounded — neither of which errors.
-  logReadiness();
 
   const app = await buildApp();
   // B29 P2: after the open routes — a pro build may add its own (billing).
   await loadCommercialRoutes(app);
+  // The same posture for the settings LAUNCH.md §2 calls invisible when wrong:
+  // no SMTP means invitations are logged rather than delivered, and an unset
+  // quota means unbounded — neither of which errors. After the commercial
+  // routes, because one of the checks is whether the install gate they
+  // register is present.
+  logReadiness();
   await app.listen({ port: env.PORT, host: "0.0.0.0" });
   startWorkflowScheduler();
   startConnectorScheduler();

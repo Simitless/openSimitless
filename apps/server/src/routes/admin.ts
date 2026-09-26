@@ -666,8 +666,10 @@ export default async function adminRoutes(app: FastifyInstance) {
         .update(controlSchema.workspaces)
         .set({ settings })
         .where(eq(controlSchema.workspaces.id, workspaceId));
-      const { invalidateQuotaCache } = await import("../modules/quota");
-      invalidateQuotaCache(workspaceId);
+      // The plan lives in the same settings row as the overrides, so both
+      // caches go — see `invalidateLimitCaches`.
+      const { invalidateLimitCaches } = await import("../modules/quota");
+      invalidateLimitCaches(workspaceId);
       return { ok: true, quotaEntries, quotaStorageMb, plan };
     },
   );
