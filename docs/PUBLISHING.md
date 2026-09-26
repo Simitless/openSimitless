@@ -276,8 +276,10 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 Caddy terminates TLS for `DOMAIN` (automatic certificates for public names),
 serves the built web app, and proxies `/api`, `/ws` and `/files` to the server.
-The server applies pending migrations on boot — to the control database, the
-shared data database, and every dedicated workspace database.
+The one-shot `migrate` service applies pending workspace-schema migrations —
+in the shared data database and every dedicated one — and must exit 0 before
+the server starts; the server applies the control-plane migrations itself on
+boot.
 
 ### What to check before the first deploy
 
@@ -297,8 +299,13 @@ shared data database, and every dedicated workspace database.
 
 ### Migrations
 
-Applied on boot, forward-only, one file per change under
-`apps/server/src/db/migrations/`. There is no down-migration machinery and
+Forward-only, one file per change under `apps/server/src/db/migrations/`.
+Control-plane files are applied by the server on boot; data-plane files — one
+run per workspace schema — by the deploy step (`pnpm db:migrate`, or the
+`migrate` service in `docker-compose.prod.yml`), because a boot that grew with
+the number of tenants would make every restart slower than the last. A
+deployment that does not use the compose file must run that step itself,
+before the new servers take traffic. There is no down-migration machinery and
 that is deliberate: a rollback of a schema change is a new migration that
 undoes it, written knowingly, rather than a script nobody has run against real
 data.

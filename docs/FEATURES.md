@@ -295,8 +295,11 @@ Live #23.
 
 ## 17. Ops & admin (M20)
 
-Scheduled-workflow scanner (Redis-deduplicated across instances), Sentry and
-OpenTelemetry opt-in, quotas, retention + dormant-account sweeps (B23, both
+Scheduled-workflow scanner (Redis-deduplicated across instances, a Postgres
+leader lock without Redis), nightly jobs that run on one instance of a fleet
+(Postgres advisory locks — unit `jobLock.test.ts`), liveness `/api/health`
+beside readiness `/api/ready` (database and Redis reachable, 503 from
+`SIGTERM` — unit `lifecycle.test.ts`), Sentry and OpenTelemetry opt-in, quotas, retention + dormant-account sweeps (B23, both
 opt-in and both destructive — see [OPERATIONS.md](OPERATIONS.md)), platform
 admin (`/admin`: stats + 90-day history, error and webhook logs, user and
 workspace management, quota overrides, broadcast; gated by `ADMIN_EMAILS`),
