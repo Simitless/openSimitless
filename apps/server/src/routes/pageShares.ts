@@ -53,13 +53,30 @@ export default async function pageShareRoutes(app: FastifyInstance) {
       return page ? { pageTypeId } : null;
     }
 
+    /**
+     * The share rows sit in the control plane beside every other workspace's,
+     * so a page id alone reaches all of them: reading or revoking by it let a
+     * member of any workspace fetch somebody else's public token — which *is*
+     * read access to their page — or take their link down.
+     */
+    const shareOf = (workspaceId: string, appId: string, pageId: string) =>
+      and(
+        eq(pageShares.workspaceId, workspaceId),
+        eq(pageShares.appId, appId),
+        eq(pageShares.pageId, pageId),
+      );
+
     /** Is this page published, and if so under which token? */
     scoped.get(base, async (request) => {
-      const { pageId } = request.params as { pageId: string };
+      const { workspaceId, appId, pageId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        pageId: string;
+      };
       const [share] = await controlDb
         .select({ token: pageShares.token, createdAt: pageShares.createdAt })
         .from(pageShares)
-        .where(eq(pageShares.pageId, pageId))
+        .where(shareOf(workspaceId, appId, pageId))
         .limit(1);
       return { token: share?.token ?? null, createdAt: share?.createdAt ?? null };
     });
@@ -75,7 +92,7 @@ export default async function pageShareRoutes(app: FastifyInstance) {
 
       // Replace rather than accumulate, so "unpublish" can never leave an
       // older token still working.
-      await controlDb.delete(pageShares).where(eq(pageShares.pageId, pageId));
+      await controlDb.delete(pageShares).where(shareOf(workspaceId, appId, pageId));
       const token = crypto.randomUUID();
       await controlDb.insert(pageShares).values({
         token,
@@ -89,8 +106,12 @@ export default async function pageShareRoutes(app: FastifyInstance) {
     });
 
     scoped.delete(base, { preHandler: requireCapability("page.share") }, async (request, reply) => {
-      const { pageId } = request.params as { pageId: string };
-      await controlDb.delete(pageShares).where(eq(pageShares.pageId, pageId));
+      const { workspaceId, appId, pageId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        pageId: string;
+      };
+      await controlDb.delete(pageShares).where(shareOf(workspaceId, appId, pageId));
       return reply.code(204).send();
     });
   });

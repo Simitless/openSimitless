@@ -150,8 +150,9 @@ export default async function connectorRoutes(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-      const { workspaceId, connectorId } = request.params as {
+      const { workspaceId, appId, connectorId } = request.params as {
         workspaceId: string;
+        appId: string;
         connectorId: string;
       };
       const body = updateSchema.parse(request.body);
@@ -159,7 +160,13 @@ export default async function connectorRoutes(app: FastifyInstance) {
       const [existing] = await db
         .select()
         .from(connectors)
-        .where(and(eq(connectors.workspaceId, workspaceId), eq(connectors.id, connectorId)))
+        .where(
+          and(
+            eq(connectors.workspaceId, workspaceId),
+            eq(connectors.appId, appId),
+            eq(connectors.id, connectorId),
+          ),
+        )
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "connector not found" });
       const merged = { ...(existing.config as Record<string, unknown>), ...body.config };
@@ -169,7 +176,13 @@ export default async function connectorRoutes(app: FastifyInstance) {
       const [updated] = await db
         .update(connectors)
         .set({ config: merged })
-        .where(and(eq(connectors.workspaceId, workspaceId), eq(connectors.id, connectorId)))
+        .where(
+          and(
+            eq(connectors.workspaceId, workspaceId),
+            eq(connectors.appId, appId),
+            eq(connectors.id, connectorId),
+          ),
+        )
         .returning();
       return updated;
     },
@@ -179,14 +192,21 @@ export default async function connectorRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/connectors/:connectorId",
     { preHandler: requireCapability("connector.manage") },
     async (request, reply) => {
-      const { workspaceId, connectorId } = request.params as {
+      const { workspaceId, appId, connectorId } = request.params as {
         workspaceId: string;
+        appId: string;
         connectorId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
       await db
         .delete(connectors)
-        .where(and(eq(connectors.workspaceId, workspaceId), eq(connectors.id, connectorId)));
+        .where(
+          and(
+            eq(connectors.workspaceId, workspaceId),
+            eq(connectors.appId, appId),
+            eq(connectors.id, connectorId),
+          ),
+        );
       return reply.code(204).send();
     },
   );
@@ -200,15 +220,22 @@ export default async function connectorRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/connectors/:connectorId/sync",
     { preHandler: requireCapability("connector.manage") },
     async (request, reply) => {
-      const { workspaceId, connectorId } = request.params as {
+      const { workspaceId, appId, connectorId } = request.params as {
         workspaceId: string;
+        appId: string;
         connectorId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
       const [connector] = await db
         .select()
         .from(connectors)
-        .where(and(eq(connectors.workspaceId, workspaceId), eq(connectors.id, connectorId)))
+        .where(
+          and(
+            eq(connectors.workspaceId, workspaceId),
+            eq(connectors.appId, appId),
+            eq(connectors.id, connectorId),
+          ),
+        )
         .limit(1);
       if (!connector) return reply.code(404).send({ error: "connector not found" });
       if (!registry.getConnector(connector.kind))
