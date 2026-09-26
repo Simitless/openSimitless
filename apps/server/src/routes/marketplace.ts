@@ -21,6 +21,8 @@ import {
 } from "../modules/appBundle";
 import { logAction } from "../modules/audit";
 import { marketplaceCommerceInfo, marketplaceInstallDecision } from "../modules/marketplaceHooks";
+import { listingOfApp } from "../modules/marketplaceListing";
+import { definitionWithoutSecrets } from "../modules/typeSecrets";
 import { appQuotaError } from "../modules/quota";
 import { templatePreview } from "../modules/templatePreview";
 import { registry } from "../plugins";
@@ -128,11 +130,11 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
     scoped.get(
       "/workspaces/:workspaceId/applications/:appId/marketplace/listing",
       async (request) => {
-        const { appId } = request.params as { workspaceId: string; appId: string };
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
         const [row] = await controlDb
           .select()
           .from(marketplaceListings)
-          .where(eq(marketplaceListings.appId, appId))
+          .where(listingOfApp(workspaceId, appId))
           .limit(1);
         if (!row) return { published: false as const };
         return {
@@ -165,11 +167,14 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
         const { db } = await dataDbForWorkspace(workspaceId);
         const built = await buildAppDefinition(db, workspaceId, appId);
         if (!built) return reply.code(404).send({ error: "application not found" });
+        // Every buyer installs this snapshot; none of them may hold the
+        // publisher's create link or webhook secret (modules/typeSecrets.ts).
+        const definition = definitionWithoutSecrets(built.definition);
 
         const [existing] = await controlDb
           .select({ id: marketplaceListings.id })
           .from(marketplaceListings)
-          .where(eq(marketplaceListings.appId, appId))
+          .where(listingOfApp(workspaceId, appId))
           .limit(1);
         if (existing) {
           await controlDb
@@ -178,7 +183,7 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
               title: body.title,
               description: body.description,
               category: body.category,
-              definition: built.definition,
+              definition,
               updatedAt: new Date(),
             })
             .where(eq(marketplaceListings.id, existing.id));
@@ -189,7 +194,7 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
             title: body.title,
             description: body.description,
             category: body.category,
-            definition: built.definition,
+            definition,
             publishedBy: currentUserId(request),
           });
         }
@@ -209,7 +214,7 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
         const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
         const deleted = await controlDb
           .delete(marketplaceListings)
-          .where(eq(marketplaceListings.appId, appId))
+          .where(listingOfApp(workspaceId, appId))
           .returning({ id: marketplaceListings.id });
         if (deleted.length === 0) return reply.code(404).send({ error: "not published" });
         logAction({

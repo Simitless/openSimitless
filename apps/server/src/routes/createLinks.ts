@@ -22,6 +22,7 @@ import { toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
+import { CREATE_LINK_SECRET_BYTES } from "../modules/typeSecrets";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -36,8 +37,6 @@ import { bus } from "../realtime";
  * same validation/quota/unique pipeline as open-app guest submissions and
  * are attributed to nobody (`createdBy: null`), exactly like legacy.
  */
-
-const SECRET_BYTES = 18; // 24 base64url chars
 
 const submitSchema = z.object({ data: entryDataSchema });
 
@@ -96,7 +95,7 @@ export default async function createLinkRoutes(app: FastifyInstance) {
           .limit(1);
         if (!table || table.kind !== OBJECT_KIND || table.parentId !== null)
           return reply.code(400).send({ error: "create links are minted on root tables" });
-        const secret = randomBytes(SECRET_BYTES).toString("base64url");
+        const secret = randomBytes(CREATE_LINK_SECRET_BYTES).toString("base64url");
         await db
           .update(types)
           .set({
