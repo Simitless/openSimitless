@@ -103,6 +103,13 @@ function AuthedShell() {
   const { t } = useI18n();
   useTheme(); // applies the stored/system preference on every page, signed-in or not
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // `/?signup=1` is where a landing page's "Start free" lands: somebody who
+  // has just decided to try the product should meet the sign-up form, not a
+  // sign-in form with a small link underneath (the default suits the app's
+  // own door, where most arrivals already have an account).
+  const wantsSignUp = useRouterState({
+    select: (state) => String((state.location.search as Record<string, unknown>).signup) === "1",
+  });
 
   // Public share, open-app and password-reset pages render without a session
   // or the app chrome (the file-preview overlay still applies — public
@@ -156,7 +163,15 @@ function AuthedShell() {
      * `<main>` of its own. A component declaring its own would be a second one
      * there, which is the violation rather than the fix.
      */
-    return <main>{pathname.startsWith("/invite/") ? <Outlet /> : <AuthForm />}</main>;
+    return (
+      <main>
+        {pathname.startsWith("/invite/") ? (
+          <Outlet />
+        ) : (
+          <AuthForm initialMode={wantsSignUp ? "signup" : "signin"} />
+        )}
+      </main>
+    );
   }
   return (
     <Shell
