@@ -5,6 +5,30 @@ import {
   type Page,
   request as pwRequest,
 } from "@playwright/test";
+import postgres from "postgres";
+
+const CONTROL_DB =
+  process.env.CONTROL_DATABASE_URL ??
+  "postgres://simitless:simitless@localhost:5433/simitless_control";
+
+/**
+ * Mark an account's address verified, straight in the control database.
+ *
+ * The suite runs with no SMTP, so no verification link ever reaches anybody —
+ * and several things now rightly wait for one: `/admin` (a listed address must
+ * also be proved), and invitations found by address (the listing and the
+ * in-app notice go only to an account that proved it owns it). This stands in
+ * for the click, exactly as `pnpm admin:verify` does for an operator; it is
+ * not a way around a check, it is the fact the check reads.
+ */
+export async function markEmailVerified(email: string): Promise<void> {
+  const sql = postgres(CONTROL_DB, { onnotice: () => {} });
+  try {
+    await sql`UPDATE users SET email_verified = true WHERE lower(email) = ${email.toLowerCase()}`;
+  } finally {
+    await sql.end();
+  }
+}
 
 /** The API runs on :3001; the web app (baseURL in the config) on :5173. */
 export const API_BASE = "http://localhost:3001";
@@ -153,6 +177,8 @@ export async function signInAsPlatformAdmin(
       `admin sign-in failed: ${signedIn.status()} ${await signedIn.text()}`,
     ).toBeTruthy();
   }
+  // Listed is not enough any more: the address has to be proved as well.
+  await markEmailVerified(ADMIN_EMAIL);
   const meta = await api.get("/api/meta/terms");
   if (meta.ok()) {
     const { version } = (await meta.json()) as { version: string };
@@ -257,6 +283,8 @@ export async function addMember(
   role: "viewer" | "member" | "admin" = "member",
 ): Promise<AuthedApi> {
   const invitee = await signUp();
+  // The in-app notice carrying the token goes only to a proved address.
+  await markEmailVerified(invitee.email);
 
   const invited = await owner.post(`/api/workspaces/${workspaceId}/invitations`, {
     data: { email: invitee.email, role },

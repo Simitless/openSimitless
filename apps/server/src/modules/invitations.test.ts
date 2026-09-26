@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type InvitationRow, invitationState } from "./invitations";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { type InvitationRow, invitationState, stillClaimable } from "./invitations";
 
 const NOW = new Date("2026-08-14T12:00:00Z");
 const live: InvitationRow = {
@@ -56,5 +57,17 @@ describe("invitationState", () => {
         NOW,
       ),
     ).toMatchObject({ reason: "accepted" });
+  });
+});
+
+describe("L5 — accepting claims the invitation in the write itself", () => {
+  it("makes the UPDATE conditional on the invitation still being open", () => {
+    // Read-then-write let two holders of one token both join. The refusals
+    // have to be in the WHERE, where the database decides them atomically.
+    const { sql, params } = new PgDialect().sqlToQuery(stillClaimable("inv_1", NOW)!);
+    expect(sql).toMatch(/"accepted_at" is null/);
+    expect(sql).toMatch(/"declined_at" is null/);
+    expect(sql).toMatch(/"expires_at" > \$\d/);
+    expect(params).toContain("inv_1");
   });
 });

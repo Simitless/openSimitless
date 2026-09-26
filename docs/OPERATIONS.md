@@ -54,7 +54,7 @@ backups and scaling. Development setup lives in the root README.
 | `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
 | `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
 | `MAX_APPS_PER_USER_PER_HOUR` | `30` | Apps one user may create per hour (anti-runaway); `0` = off. |
-| `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
+| `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin` — once the account at that address has **verified** it (see §Admin). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | B28: offer Google sign-in to **portal end-users**. Both or neither — a half-set pair offers nothing. Redirect URI to register with the provider: `<BETTER_AUTH_URL>/api/auth/callback/google`. Maker sign-in is unaffected. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | The same for GitHub; callback `<BETTER_AUTH_URL>/api/auth/callback/github`. |
 | `TRUST_PROXY` | unset | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. |
@@ -68,6 +68,7 @@ backups and scaling. Development setup lives in the root README.
 | `AI_CALLS_PER_HOUR_PER_USER` | `0` | AI requests one user may make per hour across every AI feature. `0` = unlimited. |
 | `AI_TOKENS_PER_DAY_PER_WORKSPACE` | `0` | Tokens (input + output) a workspace may spend per UTC day. `0` = unlimited. The blunter form of the spend cap above; both may be set, and either tripping refuses the call. |
 | `RATE_LIMIT_PUBLIC_PER_MINUTE` | `120` | Requests one address may make per minute to the unauthenticated read surfaces (open apps, shared views, create links, the template catalogue, portals). `0` = off. |
+| `RATE_LIMIT_SIGNIN_PER_IP` / `RATE_LIMIT_SIGNIN_PER_ACCOUNT` | `300` / `30` | Credential guesses per 15 minutes — password sign-in, second factor, step-up — counted per address **and** per account at once, in the shared store (Redis when `REDIS_URL` is set). `0` = off. |
 | `BACKUP_KEEP_DAILY` | `0` | `> 0` arms the nightly per-workspace snapshot sweep (03:40) and keeps the newest N snapshots. `0` = sweep off (manual backups still work). |
 | `BACKUP_KEEP_WEEKLY` | `0` | Additionally keep the newest snapshot of each of the last M ISO weeks. |
 | `BACKUPS_DIR` | `./backups` | Archive root for the local driver; with `S3_BUCKET` set, archives go to `backups/` keys instead. |
@@ -859,6 +860,16 @@ one zip per workspace, stored under `BACKUPS_DIR` (or `backups/` keys on S3).
 Add your account's email to `ADMIN_EMAILS` (comma-separated) and open `/admin`
 in the web app. Platform admin is deployment-level: it is **not** a workspace
 role, and it spans every workspace and data plane.
+
+The address must also be **verified** on the account. Sign-up is open and does
+not demand verification, so listing alone meant the first person to register a
+listed address was the admin. Follow the verification email, or — without SMTP
+— prove it from the server with `pnpm --filter @simitless/server admin:verify
+you@example.com` (in the compose stack: `docker compose -f
+docker-compose.prod.yml exec server pnpm admin:verify you@example.com`). It asks
+for the account's password, and discards the account's sessions, API tokens,
+passkeys and two-factor enrolment, since anything enrolled before the address
+was proved may not have been the operator's.
 
 The screens:
 

@@ -1125,10 +1125,16 @@ export default function AdminPage() {
     enabled: stats.isSuccess,
   });
 
+  // The server's own refusal when it names the remedy: an address that is
+  // listed but not yet verified is refused too, and only the server knows which
+  // case this is — the generic line would send somebody to add an address that
+  // is already there.
   if (stats.isError)
     return (
       <p className="text-red-600">
-        Platform admin only — add your email to ADMIN_EMAILS on the server.
+        {stats.error instanceof Error && stats.error.message.includes("ADMIN_EMAILS")
+          ? stats.error.message
+          : "Platform admin only — add your email to ADMIN_EMAILS on the server."}
       </p>
     );
 

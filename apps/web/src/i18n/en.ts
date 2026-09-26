@@ -846,6 +846,10 @@ export const en = {
 
   // B76 - the row-actions column header, read out by a screen reader and by nobody else. Every other column announces its name when a cell in it is reached; this one announced nothing.
   "data.rowActionsColumn": "Actions",
+
+  // P-S3 step-up in front of changing the account's email addresses
+  "stepUp.bodyIdentity":
+    "This changes where your sign-in and password resets go, so we ask again first. Your answer stands for {minutes} minutes.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

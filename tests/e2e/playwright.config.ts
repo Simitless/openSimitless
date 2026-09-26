@@ -87,6 +87,10 @@ export default defineConfig({
         RATE_LIMIT_SIGNUP_PER_HOUR: "100000",
         RATE_LIMIT_WORKSPACES_PER_HOUR: "100000",
         RATE_LIMIT_PUBLIC_PER_MINUTE: "100000",
+        // L1 — the platform admin alone signs in a couple of dozen times a
+        // run, all from 127.0.0.1; the guess limits have their own unit test.
+        RATE_LIMIT_SIGNIN_PER_IP: "100000",
+        RATE_LIMIT_SIGNIN_PER_ACCOUNT: "100000",
         S3_BUCKET: "simitless-test",
         S3_ENDPOINT: "http://localhost:4569",
         S3_REGION: "us-east-1",
@@ -138,6 +142,10 @@ export default defineConfig({
         RATE_LIMIT_SIGNUP_PER_HOUR: "100000",
         RATE_LIMIT_WORKSPACES_PER_HOUR: "100000",
         RATE_LIMIT_PUBLIC_PER_MINUTE: "100000",
+        // L1 — the platform admin alone signs in a couple of dozen times a
+        // run, all from 127.0.0.1; the guess limits have their own unit test.
+        RATE_LIMIT_SIGNIN_PER_IP: "100000",
+        RATE_LIMIT_SIGNIN_PER_ACCOUNT: "100000",
         // A plan that raises nothing and lowers one thing, so
         // `entitlements.spec.ts` can prove a plan is actually enforced. Only
         // a workspace whose `settings.plan` names it is affected, so this

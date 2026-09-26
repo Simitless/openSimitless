@@ -859,4 +859,8 @@ export const de: Partial<Record<TranslationKey, string>> = {
 
   // B76 - the row-actions column header, read out by a screen reader and by nobody else. Every other column announces its name when a cell in it is reached; this one announced nothing.
   "data.rowActionsColumn": "Aktionen",
+
+  // P-S3 step-up in front of changing the account's email addresses
+  "stepUp.bodyIdentity":
+    "Das ändert, wohin Anmeldung und Passwort-Zurücksetzungen gehen, deshalb fragen wir vorher noch einmal. Ihre Antwort gilt {minutes} Minuten.",
 };

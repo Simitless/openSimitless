@@ -15,6 +15,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { logAction } from "../modules/audit";
 import { sendTemplated } from "../modules/emailTemplates";
+import { stillClaimable } from "../modules/invitations";
 import { notifyUser } from "../modules/notify";
 import { bus } from "../realtime";
 
@@ -157,7 +158,7 @@ export default async function memberRoutes(app: FastifyInstance) {
         const acceptUrl = `${env.WEB_URL}/invite/${token}`;
         // Localized template; invitees with an account get their own language.
         const [invitee] = await controlDb
-          .select({ id: users.id, locale: users.locale })
+          .select({ id: users.id, locale: users.locale, emailVerified: users.emailVerified })
           .from(users)
           .where(eq(users.email, body.email.toLowerCase()))
           .limit(1);
@@ -170,7 +171,11 @@ export default async function memberRoutes(app: FastifyInstance) {
             acceptUrl,
           },
         );
-        if (invitee) {
+        // The in-app notice carries the accept link, so it goes only to an
+        // account that has proved it owns the address. An unproven one may be
+        // somebody who registered the invitee's address first; the invitee
+        // still gets the email, which is addressed to the address itself.
+        if (invitee?.emailVerified) {
           await notifyUser({
             userId: invitee.id,
             kind: "invitation",
@@ -329,7 +334,7 @@ export default async function memberRoutes(app: FastifyInstance) {
     scoped.get("/invitations", async (request) => {
       const userId = currentUserId(request);
       const [user] = await controlDb
-        .select({ email: users.email })
+        .select({ email: users.email, emailVerified: users.emailVerified })
         .from(users)
         .where(eq(users.id, userId))
         .limit(1);
@@ -338,7 +343,15 @@ export default async function memberRoutes(app: FastifyInstance) {
         .from(userEmails)
         .where(and(eq(userEmails.userId, userId), isNotNull(userEmails.verifiedAt)));
 
-      const mine = [user?.email, ...verified.map((row) => row.email)]
+      // The sign-in address counts only once it is verified too. It used to
+      // count unconditionally, which is the same hole the secondary-address
+      // rule above closes, one door over: sign-up never proves the address,
+      // so registering `bob@acme.com` listed — and let you accept — every
+      // invitation Acme had sent Bob.
+      const mine = [
+        user?.emailVerified ? user.email : undefined,
+        ...verified.map((row) => row.email),
+      ]
         .filter((email): email is string => typeof email === "string" && email !== "")
         .map((email) => email.toLowerCase());
       if (mine.length === 0) return [];
@@ -428,14 +441,26 @@ export default async function memberRoutes(app: FastifyInstance) {
       if (invitation.declinedAt) return reply.code(410).send({ error: "declined" });
       if (invitation.expiresAt < new Date()) return reply.code(410).send({ error: "expired" });
 
-      await controlDb
-        .insert(workspaceMembers)
-        .values({ workspaceId: invitation.workspaceId, userId, role: invitation.role })
-        .onConflictDoNothing();
-      await controlDb
-        .update(invitations)
-        .set({ acceptedAt: new Date(), acceptedBy: userId })
-        .where(eq(invitations.id, invitation.id));
+      // L5 — claim, then join, in one transaction. The checks above were a
+      // read followed by an unconditional write, so two accounts holding the
+      // same token (a forwarded mail) could both pass them and both join —
+      // one invitation, two members. The claim is now the UPDATE itself,
+      // conditional on the invitation still being open, and whoever loses the
+      // race gets the same 410 a late arrival would.
+      const claimed = await controlDb.transaction(async (tx) => {
+        const [won] = await tx
+          .update(invitations)
+          .set({ acceptedAt: new Date(), acceptedBy: userId })
+          .where(stillClaimable(invitation.id, new Date()))
+          .returning({ id: invitations.id });
+        if (!won) return false;
+        await tx
+          .insert(workspaceMembers)
+          .values({ workspaceId: invitation.workspaceId, userId, role: invitation.role })
+          .onConflictDoNothing();
+        return true;
+      });
+      if (!claimed) return reply.code(410).send({ error: "already accepted" });
 
       bus.publish({
         scope: "workspaces",

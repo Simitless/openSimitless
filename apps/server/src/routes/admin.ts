@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, count, desc, eq, gt, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, dataSchema } from "@simitless/core";
+import { adminStanding, parseAdminEmails } from "../auth/platformAdmin";
 import { requireUser } from "../auth/session";
 import { env } from "../config";
 import { controlDb } from "../db/control";
@@ -16,20 +17,32 @@ import { flushEgress, monthStart } from "../modules/egress";
 import { schemaCorpus, schemaCorpusSummary } from "../modules/ai/schemaTelemetry";
 import { auditWorkspaceStorage, runStorageAudit } from "../modules/storageAudit";
 
-const adminEmails = new Set(
-  env.ADMIN_EMAILS.split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean),
-);
+const adminEmails = parseAdminEmails(env.ADMIN_EMAILS);
 
-/** Platform admins are configured by email (ADMIN_EMAILS). */
+/**
+ * Platform admins are configured by email (ADMIN_EMAILS), and the address has
+ * to be verified — see `auth/platformAdmin.ts` for the race that listing alone
+ * lost. The unverified refusal names the remedy, because the operator reading
+ * it is the one person who can apply it and has no other way to learn it.
+ */
 async function requirePlatformAdmin(request: FastifyRequest, reply: FastifyReply) {
   const [user] = await controlDb
-    .select({ email: controlSchema.users.email })
+    .select({
+      email: controlSchema.users.email,
+      emailVerified: controlSchema.users.emailVerified,
+    })
     .from(controlSchema.users)
     .where(eq(controlSchema.users.id, request.userId ?? ""))
     .limit(1);
-  if (!user || !adminEmails.has(user.email.toLowerCase())) {
+  const standing = adminStanding(user, adminEmails);
+  if (standing === "unverified") {
+    return reply.code(403).send({
+      error:
+        "platform admin only — this address is in ADMIN_EMAILS but not verified yet. Follow the " +
+        "verification link in your email, or on the server run `pnpm admin:verify <address>`.",
+    });
+  }
+  if (standing !== "admin") {
     return reply.code(403).send({ error: "platform admin only" });
   }
 }

@@ -69,7 +69,39 @@ declare module "fastify" {
      * one that said nothing.
      */
     capability?: CapabilityKey;
+    /**
+     * P-S3: this route changes who the account IS — its addresses, its
+     * tokens, the devices it trusts — and refuses API tokens outright.
+     *
+     * A token is scoped by workspace and by read/write, and neither scope
+     * means anything to an identity route: a token scoped to one workspace
+     * could add an address, verify it, promote it to primary and then reset
+     * the password through it — every workspace the account belongs to, taken
+     * with a credential that was handed out to reach one. Declared by the
+     * route, like `viewersMayWrite`, so `grep sessionOnly` finds them all and
+     * `identityRoutes.test.ts` can hold the list.
+     */
+    sessionOnly?: boolean;
   }
+}
+
+/** Why an API token may not use this route, or null when it may. Pure, for the test. */
+export function apiTokenRefusal(request: {
+  viaApiToken?: boolean;
+  sessionOnly?: boolean;
+}): string | null {
+  return request.viaApiToken && request.sessionOnly
+    ? "API tokens cannot change account identity — sign in to the web app to do this"
+    : null;
+}
+
+/** preHandler (after requireUser): enforce `sessionOnly`. */
+export async function refuseApiTokenWhereSessionOnly(request: FastifyRequest, reply: FastifyReply) {
+  const refusal = apiTokenRefusal({
+    viaApiToken: request.viaApiToken,
+    sessionOnly: request.routeOptions?.config?.sessionOnly,
+  });
+  if (refusal) return reply.code(403).send({ error: refusal });
 }
 
 export function hashApiToken(token: string): string {

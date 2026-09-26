@@ -80,4 +80,13 @@ describe("networkOf", () => {
     expect(networkOf("not-an-address")).toBeNull();
     expect(networkOf("999.1.1.1")).toBeNull();
   });
+
+  it("does not call loopback a network", () => {
+    // A same-host request is now honestly 127.0.0.1 rather than absent, and
+    // every local sign-in sharing one "network" would be a signal of nothing.
+    expect(networkOf("127.0.0.1")).toBeNull();
+    expect(networkOf("::1")).toBeNull();
+    expect(networkOf("::ffff:127.0.0.1")).toBeNull();
+    expect(networkOf("10.1.2.3")).toBe("10.1.2.0/24");
+  });
 });

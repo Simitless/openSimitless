@@ -846,4 +846,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   // B76 - the row-actions column header, read out by a screen reader and by nobody else. Every other column announces its name when a cell in it is reached; this one announced nothing.
   "data.rowActionsColumn": "Műveletek",
+
+  // P-S3 step-up in front of changing the account's email addresses
+  "stepUp.bodyIdentity":
+    "Ez megváltoztatja, hová mennek a bejelentkezések és a jelszó-visszaállítások, ezért előbb újra megkérdezzük. A válaszod {minutes} percig érvényes.",
 };

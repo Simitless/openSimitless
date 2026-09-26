@@ -845,4 +845,8 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // B76 - the row-actions column header, read out by a screen reader and by nobody else. Every other column announces its name when a cell in it is reached; this one announced nothing.
   "data.rowActionsColumn": "Gweithredoedd",
+
+  // P-S3 step-up in front of changing the account's email addresses
+  "stepUp.bodyIdentity":
+    "Mae hyn yn newid i ble mae eich mewngofnodi a'ch ailosod cyfrinair yn mynd, felly rydym yn gofyn eto yn gyntaf. Mae eich ateb yn dal am {minutes} munud.",
 };

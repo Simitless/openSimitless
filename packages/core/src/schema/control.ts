@@ -286,6 +286,8 @@ export const userEmails = pgTable("user_emails", {
   email: text("email").notNull().unique(),
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
   verifyToken: text("verify_token").unique(),
+  /** L5: when `verifyToken` stops working; null once verified. */
+  verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
