@@ -346,6 +346,23 @@ const envSchema = z.object({
   AI_BASE_URL: z.string().default(""),
   AI_API_KEY: z.string().default(""),
   /**
+   * Let WORKSPACE-configured endpoints — a workspace's AI `baseUrl`, an app's
+   * SMTP host — reach private and loopback addresses (and SMTP any port).
+   *
+   * Off by default because on a shared host those are SSRF: any workspace
+   * admin could point them at cloud metadata or an internal service and read
+   * the answer back. On a single-tenant self-host the workspace admins *are*
+   * the operator, and "Ollama on localhost" is the documented sovereign
+   * setup, so this is the switch that keeps it working. The operator's own
+   * `AI_BASE_URL`/`AI_FREE_BASE_URL`/`SMTP_URL` are trusted either way.
+   * `false`, `0` or unset is off — not `z.coerce.boolean`, which reads the
+   * string "false" as true.
+   */
+  ALLOW_PRIVATE_TENANT_ENDPOINTS: z
+    .string()
+    .default("")
+    .transform((value) => ["1", "true", "yes", "on"].includes(value.trim().toLowerCase())),
+  /**
    * A second, cheaper provider for the free tier — COMMERCIAL.md §2.1's
    * largest single lever, and the one that costs a config value rather than
    * an engineering project.

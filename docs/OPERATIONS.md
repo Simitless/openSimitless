@@ -571,6 +571,23 @@ ollama serve                     # exposes an OpenAI-compatible API
 #   apiKey   = (leave empty)
 ```
 
+**A workspace's `baseUrl` may not point at a private address unless you say
+so.** It is typed by a workspace admin, and on a shared host that would let
+any of them have the server POST to cloud metadata or an internal service. So
+by default a workspace `baseUrl` (and an app's SMTP host) must resolve to a
+public address — checked when it is saved and again, at connect time, on every
+call — and the provider's error bodies go to the server log rather than back
+to the caller. Two ways to run the local model above:
+
+- set it as the **platform** provider (`AI_PROVIDER=openai-compatible`,
+  `AI_BASE_URL=http://ollama:11434/v1`, `AI_MODEL=mistral`) — the operator's
+  own endpoints are trusted, and every workspace gets it with nothing to
+  configure; or
+- on a single-tenant install where the workspace admins *are* the operator,
+  set `ALLOW_PRIVATE_TENANT_ENDPOINTS=true` and configure it per workspace as
+  shown. The same switch lets an app's SMTP settings use a private relay on
+  any port (otherwise: public hosts, ports 25/465/587/2525).
+
 For production, prefer **vLLM** (or HF TGI) on a GPU host — same
 `openai-compatible` settings, just a different `baseUrl`. Notes:
 

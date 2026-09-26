@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { assertPublicUrl, BlockedDestinationError, safeFetch } from "@simitless/connector-http";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
@@ -24,7 +25,9 @@ const { workspaces } = controlSchema;
  *
  * - "anthropic": the Anthropic Messages API (api.anthropic.com).
  * - "openai-compatible": any /chat/completions endpoint — OpenAI itself,
- *   or a local Ollama/vLLM/LM Studio for self-hosters (no key required).
+ *   or a local Ollama/vLLM/LM Studio for self-hosters (no key required) —
+ *   which, being on a private address, a workspace may only name when the
+ *   operator set `ALLOW_PRIVATE_TENANT_ENDPOINTS` (see `isTenantEndpoint`).
  */
 export const aiConfigSchema = z.object({
   provider: z.enum(["anthropic", "openai-compatible"]),
@@ -261,19 +264,102 @@ function emptyResponse(provider: string): Error {
   });
 }
 
+/**
+ * Whether a config's endpoint was chosen by a tenant rather than the operator.
+ *
+ * A workspace's own `baseUrl` is typed by any workspace admin, and on a
+ * shared host that makes it a way to have the server POST to — and report
+ * back from — an address only the server can reach: cloud metadata, the
+ * database, the admin port of whatever runs beside it. The platform's own
+ * `AI_BASE_URL`/`AI_FREE_BASE_URL` are the operator's, who may well mean a
+ * model on a private address. A config with no `source` was assembled by
+ * hand (a test, a plugin) and is treated as a tenant's, the safe direction —
+ * and the same reading `runAi` gives it for billing.
+ */
+export function isTenantEndpoint(config: AiConfig | ResolvedAiConfig): boolean {
+  return !("source" in config) || config.source === "workspace";
+}
+
+/**
+ * Why a workspace-supplied base URL cannot be saved, or null when it can.
+ *
+ * The same guard the call uses, run early so an admin gets a 400 naming the
+ * problem rather than a 502 on first use. Only a *definite* refusal fails the
+ * save: a name that does not resolve right now is let through — DNS is not
+ * always up, and the call re-checks at connect time anyway, which is the
+ * check that matters.
+ */
+export async function aiBaseUrlProblem(
+  baseUrl: string,
+  allowPrivate: boolean,
+): Promise<string | null> {
+  if (baseUrl.trim() === "") return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    return "baseUrl must be an http(s) URL";
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+    return "baseUrl must be an http(s) URL";
+  if (allowPrivate) return null;
+  try {
+    await assertPublicUrl(baseUrl);
+  } catch (error) {
+    if (error instanceof BlockedDestinationError)
+      return `baseUrl is not allowed: ${error.message} (private and internal addresses are reserved to the operator)`;
+  }
+  return null;
+}
+
+/**
+ * What an HTTP status from a provider most likely means, for the person who
+ * configured it. The provider's own body is deliberately NOT what they get:
+ * for a tenant endpoint that body is whatever the far end chose to say, and
+ * echoing it turned "is anything listening at this address?" into a readable
+ * answer. It goes to the server log instead, where the operator can use it.
+ */
+export function providerStatusHint(status: number): string {
+  if (status === 401 || status === 403) return "the provider rejected the API key";
+  if (status === 404) return "check the base URL and model name";
+  if (status === 429) return "the provider is rate-limiting this key";
+  if (status >= 500) return "the provider is failing";
+  return "the provider refused the request";
+}
+
+/** Status, and the body as text — the common ground of `fetch` and `safeFetch`. */
+async function postToProvider(
+  config: AiConfig | ResolvedAiConfig,
+  url: string,
+  headers: Record<string, string>,
+  body: string,
+): Promise<{ status: number; ok: boolean; text: string }> {
+  if (isTenantEndpoint(config)) {
+    return safeFetch(url, {
+      method: "POST",
+      headers,
+      body,
+      timeoutMs: 120_000,
+      allowPrivate: env.ALLOW_PRIVATE_TENANT_ENDPOINTS,
+    });
+  }
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body,
+    signal: AbortSignal.timeout(120_000),
+  });
+  return { status: response.status, ok: response.ok, text: await response.text() };
+}
+
 async function chatComplete(
-  config: AiConfig,
+  config: AiConfig | ResolvedAiConfig,
   input: ChatInput,
 ): Promise<{ text: string; usage: TokenUsage }> {
   const { url, headers, body } = buildChatRequest(config, input);
-  let response: Response;
+  let response: { status: number; ok: boolean; text: string };
   try {
-    response = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(120_000),
-    });
+    response = await postToProvider(config, url, headers, JSON.stringify(body));
   } catch (error) {
     // `fetch` throws for everything that happens before a response: DNS,
     // refused connection, a proxy in the way, TLS, or the timeout above. None
@@ -284,6 +370,8 @@ async function chatComplete(
     //
     // The message names the provider and the host, because "fetch failed" is
     // the least actionable string in Node and it is what this used to surface.
+    // A guard refusal lands here too, and says so ("destination resolves to a
+    // private address") — the admin who typed the URL is the one to tell.
     const timedOut = (error as Error)?.name === "TimeoutError";
     const host = (() => {
       try {
@@ -305,12 +393,20 @@ async function chatComplete(
     );
   }
   if (!response.ok) {
-    const detail = (await response.text()).slice(0, 300);
-    throw Object.assign(new Error(`AI provider error (${response.status}): ${detail}`), {
-      statusCode: 502,
-    });
+    console.warn(
+      `[ai] ${config.provider} provider answered HTTP ${response.status}: ${response.text.slice(0, 300)}`,
+    );
+    throw Object.assign(
+      new Error(`AI provider error (${response.status}): ${providerStatusHint(response.status)}`),
+      { statusCode: 502 },
+    );
   }
-  const payload = (await response.json()) as Record<string, unknown>;
+  let payload: Record<string, unknown>;
+  try {
+    payload = JSON.parse(response.text) as Record<string, unknown>;
+  } catch {
+    throw emptyResponse(config.provider);
+  }
   const usage = usageOf(payload);
   if (config.provider === "anthropic") {
     const content = payload.content as { type?: string; text?: string }[] | undefined;
