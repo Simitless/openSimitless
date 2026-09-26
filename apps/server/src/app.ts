@@ -13,6 +13,7 @@ import { authorizeCollabJoin } from "./modules/collabAuth";
 import { isAllowedOrigin } from "./modules/domainOrigins";
 import { recordEgress } from "./modules/egress";
 import { verifyFileSig } from "./modules/fileUrls";
+import { parseFilesPath, servesAuthorisedPath } from "./modules/filesPath";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
 import { HOUR_MS, MINUTE_MS, tooManyRequests } from "./modules/rateLimit";
 import { SITE_LOCALES } from "./modules/seo";
@@ -170,18 +171,16 @@ export async function buildApp(): Promise<FastifyInstance> {
   // readable. Access is granted to (a) a signed, expiring URL — how public /
   // portal / share pages expose an image to logged-out viewers — OR (b) a
   // logged-in member of the file's workspace (their session cookie). Anything
-  // else is 403. The path is /files/<workspaceId>/<fileName>.
+  // else is 403. The path is /files/<workspaceId>/<fileName>, read by
+  // `parseFilesPath`, which refuses traversal rather than normalising it — see
+  // modules/filesPath.ts for the cross-workspace read that used to get through.
   app.addHook("onRequest", async (request, reply) => {
     if (!request.url.startsWith("/files/")) return;
-    const parts = request.url.slice("/files/".length).split("?");
-    const path = decodeURIComponent(parts[0] ?? "");
-    const rawQuery = parts[1] ?? "";
-    const slash = path.indexOf("/");
-    if (slash <= 0) return reply.code(404).send({ error: "not found" });
-    const workspaceId = path.slice(0, slash);
-    const fileName = path.slice(slash + 1);
+    const parsed = parseFilesPath(request.url);
+    if (!parsed) return reply.code(404).send({ error: "not found" });
+    const { workspaceId, fileName } = parsed;
     // Parse from the raw URL — request.query isn't guaranteed populated at onRequest.
-    const query = new URLSearchParams(rawQuery);
+    const query = new URLSearchParams(request.url.split("?")[1] ?? "");
 
     if (
       verifyFileSig(
@@ -206,6 +205,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     root: uploadsRoot,
     prefix: "/files/",
     decorateReply: false,
+    // Serve only the path the hook above authorised. Redundant while the two
+    // agree, which is the point: if the router or `send` ever reads a URL
+    // differently, this turns the disagreement into a 404.
+    allowedPath: (pathname, _root, request) => servesAuthorisedPath(pathname, request.url),
     // Uploads are user-controlled bytes served same-origin. An uploaded SVG or
     // HTML file would otherwise execute script in our origin when opened
     // directly (stored XSS). Force download on direct navigation, forbid MIME
