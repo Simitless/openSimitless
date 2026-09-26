@@ -104,6 +104,31 @@ export async function tooManyRequests(
   return true;
 }
 
+/**
+ * Enforce several buckets at once — an address AND an account (L1).
+ *
+ * Every bucket is hit before deciding, rather than stopping at the first that
+ * is full: an attacker already refused by address must still be spending the
+ * account's allowance, or rotating addresses would reset it.
+ */
+export async function tooManyAttempts(
+  reply: {
+    header: (name: string, value: string | number) => unknown;
+    code: (status: number) => { send: (body: unknown) => unknown };
+  },
+  buckets: { key: string; max: number }[],
+  windowMs: number,
+): Promise<boolean> {
+  if (buckets.length === 0) return false;
+  const results = await Promise.all(
+    buckets.map((bucket) => rateLimit(bucket.key, windowMs, bucket.max)),
+  );
+  if (!results.some((result) => result.limited)) return false;
+  reply.header("Retry-After", Math.ceil(windowMs / 1000));
+  reply.code(429).send({ error: "too many attempts — please wait a few minutes and try again" });
+  return true;
+}
+
 /** Windows used by the abuse-protection limits, so the units stay in one place. */
 export const HOUR_MS = 60 * 60 * 1000;
 export const MINUTE_MS = 60 * 1000;

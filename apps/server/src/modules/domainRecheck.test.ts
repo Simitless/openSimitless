@@ -48,13 +48,15 @@ describe("when a failing domain loses its verified state", () => {
 });
 
 describe("which origins may carry a session", () => {
-  it("offers both schemes for a custom domain", () => {
-    // https in production; http so a self-hosted instance behind a terminating
-    // proxy, or local development, still works.
-    expect(originsForDomain("shop.acme.com")).toEqual([
+  it("offers both schemes for a custom domain in development only", () => {
+    // http exists for local development. A browser behind a TLS-terminating
+    // proxy still says `https://` in its Origin, so production never needed
+    // the plaintext twin — and trusting it meant trusting a cleartext page.
+    expect(originsForDomain("shop.acme.com", false)).toEqual([
       "https://shop.acme.com",
       "http://shop.acme.com",
     ]);
+    expect(originsForDomain("shop.acme.com", true)).toEqual(["https://shop.acme.com"]);
   });
 
   it("keeps the platform's own configured origins", () => {

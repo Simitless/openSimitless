@@ -866,4 +866,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // B76 - the row-actions column header, read out by a screen reader and by nobody else. Every other column announces its name when a cell in it is reached; this one announced nothing.
   "data.rowActionsColumn": "Gnìomhan",
+
+  // P-S3 step-up in front of changing the account's email addresses
+  "stepUp.bodyIdentity":
+    "Atharraichidh seo càite an tèid do chlàradh a-steach agus ath-shuidheachadh an fhacail-fhaire, mar sin faighnichidh sinn a-rithist an toiseach. Seasaidh do fhreagairt fad {minutes} mionaidean.",
 };

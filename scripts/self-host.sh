@@ -181,7 +181,12 @@ NOTICE
 admin_notice() {
   configured=$(grep -E '^ADMIN_EMAILS=.+' "$ENV_FILE" | head -1 | cut -d= -f2- || true)
   if [ -n "$configured" ]; then
-    echo "self-host: $configured can open /admin — sign up with that address and it is a platform admin from the first sign-in."
+    # Listed is not enough on its own: whoever signs up first with a listed
+    # address would otherwise win the role, so the address has to be proved
+    # too. Without SMTP there is no link to click, and a shell on this box is
+    # the one channel a stranger cannot reach.
+    echo "self-host: $configured can open /admin once the address is proved — sign up with it, then either follow the verification email or run:"
+    echo "  docker compose -f $COMPOSE_FILE exec server pnpm admin:verify $configured"
   else
     echo "self-host: nobody can open /admin yet. Add ADMIN_EMAILS=you@example.com to $(pwd)/$ENV_FILE and restart, or re-run this with --admin you@example.com."
   fi

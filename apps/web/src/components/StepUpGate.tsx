@@ -15,14 +15,23 @@ import { useT } from "../i18n";
  * from a cached answer: whether a step-up is needed depends on a round trip,
  * and a click that sails through while the answer is still in flight is the
  * one case that lands somebody on the raw 403.
+ *
+ * P-S3 — `ensure` is the same gate in front of an action rather than a link:
+ * adding an email address and promoting one to primary decide where password
+ * resets go, so the server asks for the same fresh proof there. `purpose`
+ * picks the sentence the dialog explains itself with, because "this hands
+ * over a lot of data" is not why somebody is being asked before changing
+ * their sign-in address.
  */
-export function useStepUpGate(): {
+export function useStepUpGate(purpose: "export" | "identity" = "export"): {
   guard: (event: { preventDefault: () => void }, url: string) => void;
+  ensure: (action: () => void, returnTo?: string) => void;
   dialog: React.ReactNode;
 } {
   const t = useT();
   const queryClient = useQueryClient();
-  const [pendingUrl, setPendingUrl] = useState<string | null>(null);
+  // What to do once proved, and where an SSO round trip should come back to.
+  const [pending, setPending] = useState<{ run: () => void; returnTo: string } | null>(null);
   const [secret, setSecret] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,16 +51,20 @@ export function useStepUpGate(): {
     window.location.href = url;
   }
 
-  function guard(event: { preventDefault: () => void }, url: string) {
-    event.preventDefault();
+  function ensure(action: () => void, returnTo = window.location.pathname) {
     void (async () => {
       const fresh = await api.stepUpStatus().catch(() => null);
       queryClient.setQueryData(["me", "step-up"], fresh);
-      if (!fresh?.required || fresh.fresh) return go(url);
+      if (!fresh?.required || fresh.fresh) return action();
       setSecret("");
       setError("");
-      setPendingUrl(url);
+      setPending({ run: action, returnTo });
     })();
+  }
+
+  function guard(event: { preventDefault: () => void }, url: string) {
+    event.preventDefault();
+    ensure(() => go(url), url);
   }
 
   async function submit(event: React.FormEvent) {
@@ -67,14 +80,14 @@ export function useStepUpGate(): {
       setError(result.message || t("stepUp.failed"));
       return;
     }
-    const url = pendingUrl;
-    setPendingUrl(null);
+    const then = pending;
+    setPending(null);
     setSecret("");
     void queryClient.invalidateQueries({ queryKey: ["me", "step-up"] });
-    if (url) go(url);
+    then?.run();
   }
 
-  const dialog = pendingUrl ? (
+  const dialog = pending ? (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
       data-testid="step-up-dialog"
@@ -82,7 +95,9 @@ export function useStepUpGate(): {
       <form className="w-full max-w-sm rounded-xl border bg-white p-5 shadow-lg" onSubmit={submit}>
         <h2 className="mb-1 text-lg font-semibold">{t("stepUp.title")}</h2>
         <p className="mb-4 text-sm text-gray-600">
-          {t("stepUp.body", { minutes: String(status.data?.ttlMinutes ?? 15) })}
+          {t(purpose === "identity" ? "stepUp.bodyIdentity" : "stepUp.body", {
+            minutes: String(status.data?.ttlMinutes ?? 15),
+          })}
         </p>
         {/* B61 — the round trip. A link, not a fetch: the browser has to
             LEAVE for the IdP to be able to show a login page, and the
@@ -90,7 +105,7 @@ export function useStepUpGate(): {
         {ssoOnly ? (
           <a
             className="mb-3 block w-full rounded-lg bg-blue-600 px-3 py-2 text-center text-sm text-white"
-            href={`/api/me/step-up/sso/start?returnTo=${encodeURIComponent(pendingUrl)}`}
+            href={`/api/me/step-up/sso/start?returnTo=${encodeURIComponent(pending.returnTo)}`}
             data-testid="step-up-sso"
           >
             {t("stepUp.continueWithSso")}
@@ -123,7 +138,7 @@ export function useStepUpGate(): {
           <button
             className="rounded-lg border px-3 py-1.5 text-sm"
             type="button"
-            onClick={() => setPendingUrl(null)}
+            onClick={() => setPending(null)}
             data-testid="step-up-cancel"
           >
             {t("stepUp.cancel")}
@@ -133,5 +148,5 @@ export function useStepUpGate(): {
     </div>
   ) : null;
 
-  return { guard, dialog };
+  return { guard, ensure, dialog };
 }

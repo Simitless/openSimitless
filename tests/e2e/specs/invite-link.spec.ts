@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { API_BASE, createWorkspace, signUp } from "./helpers";
+import { API_BASE, createWorkspace, markEmailVerified, signUp } from "./helpers";
 
 /**
  * The 2026-08-14 visitor sweep: an emailed invitation, opened by somebody who
@@ -16,6 +16,8 @@ async function invitation(role: "viewer" | "member" | "admin" = "member") {
   const { api: owner } = await signUp();
   const workspace = await createWorkspace(owner);
   const invitee = await signUp();
+  // The in-app notice carrying the token goes only to a proved address.
+  await markEmailVerified(invitee.email);
 
   const invited = await owner.post(`/api/workspaces/${workspace.id}/invitations`, {
     data: { email: invitee.email, role },

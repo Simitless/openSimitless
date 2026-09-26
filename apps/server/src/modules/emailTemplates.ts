@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
@@ -147,6 +147,28 @@ export const EMAIL_TEMPLATES: Record<
       }),
     },
   },
+  /**
+   * P-S3 — the account's primary address was replaced, told to the address
+   * being replaced.
+   *
+   * "system", like the sign-in notices: password resets follow the primary,
+   * so if this change was not the owner's, this mail is the last thing the
+   * old address will ever receive about the account. It names the new address
+   * because "your email changed" without saying to what cannot be acted on.
+   */
+  primaryEmailChanged: {
+    category: "system",
+    render: {
+      en: ({ name = "", newEmail = "", url = "" }) => ({
+        subject: "Your Simitless sign-in address was changed",
+        body: `<p>Hello ${escapeHtml(name)},</p><p>The primary address of your Simitless account was just changed to <strong>${escapeHtml(newEmail)}</strong>. Sign-in and password resets now go there; this address stays on the account as a secondary one.</p><p>If this was you, there is nothing to do.</p><p><strong>If it was not</strong>, somebody else has access to your account: change your password, sign the other sessions out, and remove that address — <a href="${escapeHtml(url)}">your account settings</a>.</p>`,
+      }),
+      fr: ({ name = "", newEmail = "", url = "" }) => ({
+        subject: "L'adresse de connexion de votre compte Simitless a changé",
+        body: `<p>Bonjour ${escapeHtml(name)},</p><p>L'adresse principale de votre compte Simitless vient d'être remplacée par <strong>${escapeHtml(newEmail)}</strong>. La connexion et les réinitialisations de mot de passe passent désormais par elle ; cette adresse reste sur le compte comme adresse secondaire.</p><p>Si c'était vous, il n'y a rien à faire.</p><p><strong>Sinon</strong>, quelqu'un d'autre a accès à votre compte : changez votre mot de passe, déconnectez les autres sessions et retirez cette adresse — <a href="${escapeHtml(url)}">vos paramètres de compte</a>.</p>`,
+      }),
+    },
+  },
   quotaExceeded: {
     category: "system",
     render: {
@@ -175,6 +197,25 @@ export function unsubscribeSignature(userId: string, category: string): string {
     .update(`unsubscribe:${userId}:${category}`)
     .digest("hex")
     .slice(0, 32);
+}
+
+/**
+ * Does an unsubscribe link carry the right signature? (L5)
+ *
+ * In constant time: `===` stops at the first differing character, which is a
+ * timing signal an attacker can use to learn a valid signature one character
+ * at a time, for any user id they like. The length check first, because
+ * `timingSafeEqual` throws on unequal lengths — and the length of a correct
+ * signature is no secret.
+ */
+export function unsubscribeSignatureMatches(
+  userId: string,
+  category: string,
+  signature: string,
+): boolean {
+  const expected = Buffer.from(unsubscribeSignature(userId, category));
+  const offered = Buffer.from(signature);
+  return offered.length === expected.length && timingSafeEqual(offered, expected);
 }
 
 /**

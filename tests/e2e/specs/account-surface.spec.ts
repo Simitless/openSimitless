@@ -1,5 +1,5 @@
 import { expect, request as pwRequest, test } from "./fixtures";
-import { API_BASE, signUp } from "./helpers";
+import { API_BASE, createWorkspace, proveStepUp, signUp } from "./helpers";
 
 /**
  * B22 account surface: active sessions (list + revoke via Better Auth core
@@ -41,8 +41,15 @@ test("sessions: list shows every device, revoke-others signs the second device o
 });
 
 test("secondary emails: add, duplicate refusal, resend, remove", async () => {
-  const { api, email } = await signUp();
+  const { api, email, password } = await signUp();
   const secondary = `sec-${email}`;
+
+  // Adding an address decides where password resets can end up, so it wants
+  // a fresh proof first (P-S3) — refused without one, allowed after.
+  const unproved = await api.post("/api/me/emails", { data: { email: secondary } });
+  expect(unproved.status()).toBe(403);
+  expect(((await unproved.json()) as { stepUp?: unknown }).stepUp).toBeTruthy();
+  await proveStepUp(api, password);
 
   const created = await api.post("/api/me/emails", { data: { email: secondary } });
   expect(created.status()).toBe(201);
@@ -62,6 +69,29 @@ test("secondary emails: add, duplicate refusal, resend, remove", async () => {
   expect(listed.length).toBe(1);
   expect((await api.delete(`/api/me/emails/${row.id}`)).status()).toBe(204);
   expect(((await (await api.get("/api/me/emails")).json()) as unknown[]).length).toBe(0);
+});
+
+test("an API token cannot touch the account's identity", async () => {
+  // P-S3: a workspace-scoped token could add an address, promote it and then
+  // reset the password through it. Identity routes are sessions only.
+  const { api, email } = await signUp();
+  const workspace = await createWorkspace(api);
+  const minted = await api.post("/api/me/tokens", {
+    data: { name: "scoped", workspaceId: workspace.id },
+  });
+  expect(minted.ok(), await minted.text()).toBeTruthy();
+  const { token } = (await minted.json()) as { token: string };
+
+  const bearer = await pwRequest.newContext({
+    baseURL: API_BASE,
+    extraHTTPHeaders: { Authorization: `Bearer ${token}` },
+  });
+  const added = await bearer.post("/api/me/emails", { data: { email: `x-${email}` } });
+  expect(added.status()).toBe(403);
+  expect((await bearer.get("/api/me/tokens")).status()).toBe(403);
+  // The token still works where it was meant to.
+  expect((await bearer.get(`/api/workspaces/${workspace.id}/members`)).ok()).toBeTruthy();
+  await bearer.dispose();
 });
 
 test("avatar: a data-URI image round-trips through the session user", async () => {

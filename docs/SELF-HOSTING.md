@@ -46,7 +46,20 @@ do and a flag that quietly did nothing would be diagnosed as a TLS fault.
 **Becoming an admin.** The first account you create is an ordinary account.
 Platform admin is deployment-level rather than a role somebody can grant
 themselves — put your address in `ADMIN_EMAILS` (the `--admin` flag does it)
-and restart the server container. Then `/admin` opens.
+and restart the server container. Then sign up with that address and **prove
+it**: a listed address that nobody has verified is refused, because otherwise
+whoever registered it first — not necessarily you — would be the admin. With
+SMTP configured, follow the verification email. Without it, run this on the
+server; it asks for the account's password, so it cannot be used to adopt an
+account somebody else registered:
+
+```sh
+docker compose -f docker-compose.prod.yml exec server pnpm admin:verify you@example.com
+```
+
+It signs the account out everywhere and discards any API tokens, passkeys and
+two-factor enrolment it held — anything enrolled before the address was proved
+may not have been yours. Sign in again, and `/admin` opens.
 
 ### What you should set before real use
 
@@ -130,7 +143,8 @@ look. In order of how often it is the answer:
 | `/api/health` never answers, `server` restarting | Read `docker compose -f docker-compose.prod.yml logs --tail 50 server`. A bad `CONTROL_DATABASE_URL` or a missing required env var says so on the first line. |
 | Browser shows a certificate warning | `DOMAIN=localhost` — expected, Caddy issues a local certificate. On a real domain it means the A record does not point here yet. |
 | Sign-up works, no email arrives | `SMTP_URL` unset. The account exists; the verification mail was never sent. |
-| Everything works, `/admin` is 403 | Your address is not in `ADMIN_EMAILS`, or the server was not restarted after adding it. |
+| Everything works, `/admin` is 403 | Your address is not in `ADMIN_EMAILS`, the server was not restarted after adding it, or the address is not verified yet — the 403 says which; `pnpm admin:verify` (above) fixes the last. |
+| `admin:verify` says the password does not match | Somebody else registered your address before you did. Use "forgot password" on the sign-in page (without SMTP the link is in the server log): the reset proves the address, discards whatever the other person enrolled, and makes the account yours. |
 | Uploads fail above a size | `MAX_STORAGE_MB_PER_WORKSPACE`, or the reverse proxy's own body limit if you replaced Caddy. |
 
 ---

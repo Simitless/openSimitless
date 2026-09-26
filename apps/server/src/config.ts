@@ -299,6 +299,15 @@ const envSchema = z.object({
   RATE_LIMIT_WORKSPACES_PER_HOUR: z.coerce.number().default(30),
   RATE_LIMIT_PUBLIC_PER_MINUTE: z.coerce.number().default(120),
   /**
+   * L1 — guesses at a credential (password sign-in, a second factor, a
+   * step-up proof) per 15 minutes, counted per client address AND per account
+   * — see `auth/attemptLimits.ts` for why neither alone is enough. Sized so
+   * an office behind one address never meets the first, and a person who has
+   * forgotten their password never meets the second.
+   */
+  RATE_LIMIT_SIGNIN_PER_IP: z.coerce.number().default(300),
+  RATE_LIMIT_SIGNIN_PER_ACCOUNT: z.coerce.number().default(30),
+  /**
    * AI budgets. Usage is always recorded; these bound what it can cost.
    * Both default to off — the provider key is the operator's, so the
    * platform does not presume a ceiling — but an operator who sets one gets

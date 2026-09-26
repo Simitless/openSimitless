@@ -7,14 +7,15 @@ import { controlSchema } from "@simitless/core";
 import { fromNodeHeaders } from "better-auth/node";
 import Fastify, { type FastifyInstance } from "fastify";
 import { ZodError } from "zod";
-import { auth } from "./auth/auth";
+import { ATTEMPT_WINDOW_MS, authAttemptBuckets } from "./auth/attemptLimits";
+import { auth, CLIENT_IP_HEADER } from "./auth/auth";
 import { env } from "./config";
 import { authorizeCollabJoin } from "./modules/collabAuth";
-import { isAllowedOrigin } from "./modules/domainOrigins";
+import { allowedOrigins, isAllowedOrigin, webSocketOriginAllowed } from "./modules/domainOrigins";
 import { recordEgress } from "./modules/egress";
 import { verifyFileSig } from "./modules/fileUrls";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
-import { HOUR_MS, MINUTE_MS, tooManyRequests } from "./modules/rateLimit";
+import { HOUR_MS, MINUTE_MS, tooManyAttempts, tooManyRequests } from "./modules/rateLimit";
 import { SITE_LOCALES } from "./modules/seo";
 import { bus, loadWorkspaceIds } from "./realtime";
 import adminRoutes from "./routes/admin";
@@ -363,6 +364,12 @@ export async function buildApp(): Promise<FastifyInstance> {
        */
       async preHandler(request, reply) {
         const path = request.url.split("?")[0] ?? "";
+        // L1 — credential guesses, per address and per account.
+        const attempts = authAttemptBuckets(
+          { path, ip: request.ip, body: request.body, cookie: request.headers.cookie },
+          { perIp: env.RATE_LIMIT_SIGNIN_PER_IP, perAccount: env.RATE_LIMIT_SIGNIN_PER_ACCOUNT },
+        );
+        if (await tooManyAttempts(reply, attempts, ATTEMPT_WINDOW_MS)) return reply;
         const mints =
           path.includes("/sign-up") ||
           path.includes("/sign-in/anonymous") ||
@@ -387,6 +394,10 @@ export async function buildApp(): Promise<FastifyInstance> {
         // it then tries to read as a form, and every field would be absent —
         // which presents as "the IdP sent nothing", not as an encoding bug.
         if (request.body) headers.set("content-type", "application/json");
+        // The client address as Fastify resolved it under TRUST_PROXY — set,
+        // never forwarded, so a caller cannot choose what Better Auth records
+        // on the session or keys its own limiter by. See CLIENT_IP_HEADER.
+        headers.set(CLIENT_IP_HEADER, request.ip);
         const webRequest = new Request(url.toString(), {
           method: request.method,
           headers,
@@ -404,19 +415,35 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   // Realtime invalidation stream — authenticated at upgrade, events scoped
   // to the user's workspace memberships.
-  app.get("/ws", { websocket: true }, async (socket, request) => {
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(request.headers),
-    });
-    if (!session) {
-      socket.close(1008, "authentication required");
-      return;
+  // L6 — refused before the upgrade, so a foreign page gets an HTTP 403
+  // rather than an open socket carrying its visitor's session. See
+  // `webSocketOriginAllowed` for why a missing Origin is not refused.
+  const refuseForeignOrigin = async (
+    request: { headers: { origin?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown } },
+  ) => {
+    if (!webSocketOriginAllowed(request.headers.origin, await allowedOrigins())) {
+      return reply.code(403).send({ error: "this origin may not open a socket here" });
     }
-    bus.add(socket, {
-      userId: session.user.id,
-      workspaceIds: await loadWorkspaceIds(session.user.id),
-    });
-  });
+  };
+
+  app.get(
+    "/ws",
+    { websocket: true, preValidation: refuseForeignOrigin },
+    async (socket, request) => {
+      const session = await auth.api.getSession({
+        headers: fromNodeHeaders(request.headers),
+      });
+      if (!session) {
+        socket.close(1008, "authentication required");
+        return;
+      }
+      bus.add(socket, {
+        userId: session.user.id,
+        workspaceIds: await loadWorkspaceIds(session.user.id),
+      });
+    },
+  );
 
   // Rich-text collaborative editing (Mβ): a Yjs sync server over the same WS.
   // The Yjs doc is schema-agnostic CRDT state kept in memory (y-websocket
@@ -489,6 +516,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     {
       websocket: true,
       preValidation: async (request, reply) => {
+        if (!webSocketOriginAllowed(request.headers.origin, await allowedOrigins()))
+          return reply.code(403).send({ error: "this origin may not open a socket here" });
         const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
         if (!session) return reply.code(401).send({ error: "authentication required" });
         const { workspaceId, appId, typeId, entryId, fieldId } = request.query;
