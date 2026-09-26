@@ -36,6 +36,7 @@ import { appSmtpProblem, asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../mod
 import { logAction } from "../modules/audit";
 import { canonicalDigest } from "../modules/certify";
 import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
+import { definitionWithoutSecrets } from "../modules/typeSecrets";
 import { encryptSecret } from "../modules/credentials";
 import { PLAN_FEATURE_REFUSALS, planAllowsFeature } from "../modules/entitlements";
 import { purgeApp } from "../modules/purge";
@@ -136,6 +137,11 @@ const lockBodySchema = z.object({ level: z.enum(["schema", "full"]) });
 export default async function applicationRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  // Every `:appId` route here, not just the two that used to name it: the
+  // definition and certification reads handed a restricted app's whole
+  // configuration to any member of the workspace. Routes without `:appId`
+  // (list, create, import) pass straight through.
+  app.addHook("preHandler", requireAppAccess);
 
   /**
    * App-count usage vs. the quota in force, so the UI can warn before creation
@@ -240,7 +246,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   app.patch(
     "/workspaces/:workspaceId/applications/:appId",
     {
-      preHandler: [requireAppAccess, requireCapability("app.edit")],
+      preHandler: requireCapability("app.edit"),
       schema: {
         summary: "Update an application",
         description: "Partial update. A submitted `openPassphrase` is hashed before storage.",
@@ -320,7 +326,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
         .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "application not found" });
-      invalidateAppAccessCache(appId);
+      invalidateAppAccessCache(workspaceId, appId);
       const { openPassphrase: _pass, ...detail } = body;
       logAction({
         userId: currentUserId(request),
@@ -346,7 +352,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Delete the app and ALL of its data (legacy deleteApplication). Admin+. */
   app.delete(
     "/workspaces/:workspaceId/applications/:appId",
-    { preHandler: [requireAppAccess, requireCapability("app.delete")] },
+    { preHandler: requireCapability("app.delete") },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const connection = await dataDbForWorkspace(workspaceId);
@@ -360,6 +366,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "schema"))
         return reply.code(423).send({ error: "this app is locked — unlock it before deleting" });
       await purgeApp(connection, workspaceId, appId);
+      invalidateAppAccessCache(workspaceId, appId);
       logAction({
         userId: currentUserId(request),
         workspaceId,
@@ -383,7 +390,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
       "Content-Disposition",
       `attachment; filename="${built.application.slug}.simitless.json"`,
     );
-    return built.definition;
+    // A file made to be imported somewhere else; the import mints its own.
+    return definitionWithoutSecrets(built.definition);
   });
 
   // ---- M41: locking, certification & audit bundles ------------------------

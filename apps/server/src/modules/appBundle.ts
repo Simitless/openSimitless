@@ -10,6 +10,7 @@ import {
   RELATIONS_PER_TYPE,
 } from "./entries/typeTables";
 import { remapIdsInJson } from "./remapIds";
+import { withFreshTypeSecrets } from "./typeSecrets";
 
 const { applications, dashboards, perspectives, types, workflows } = dataSchema;
 
@@ -190,6 +191,10 @@ export type AppDefinition = z.infer<typeof definitionSchema>;
  * Rows keep their real ids: a config-history snapshot must be restorable onto
  * the same app without breaking the entry data that references those field ids
  * (the import path is what remaps ids, when cloning into a NEW app).
+ *
+ * It also keeps the tables' create-link and inbound-hook secrets, for the same
+ * fidelity: the callers that let a definition leave the workspace strip them
+ * with `definitionWithoutSecrets` (modules/typeSecrets.ts explains which).
  */
 export async function buildAppDefinition(db: DataDb, workspaceId: string, appId: string) {
   const [application] = await db
@@ -358,22 +363,22 @@ export async function insertAppFromDefinition(
         return { node, storageKey: nextStorageKey(next - 1) };
       });
       await tx.insert(types).values(
-        keyed.map(({ node, storageKey }) => ({
-          id: node.id,
-          workspaceId,
-          appId: created.id,
-          parentId: node.parentId,
-          kind: node.kind,
-          name: node.name,
-          config:
-            issued.has(node.id) && node.config && typeof node.config === "object"
-              ? { ...(node.config as Record<string, unknown>), keyHighWater: issued.get(node.id) }
-              : issued.has(node.id)
-                ? { keyHighWater: issued.get(node.id) }
-                : node.config,
-          storageKey,
-          sortOrder: node.sortOrder,
-        })),
+        keyed.map(({ node, storageKey }) => {
+          // A new app never inherits a create link or hook secret from its
+          // source: see modules/typeSecrets.ts for every path that lands here.
+          const config = withFreshTypeSecrets(node.config ?? {});
+          return {
+            id: node.id,
+            workspaceId,
+            appId: created.id,
+            parentId: node.parentId,
+            kind: node.kind,
+            name: node.name,
+            config: issued.has(node.id) ? { ...config, keyHighWater: issued.get(node.id) } : config,
+            storageKey,
+            sortOrder: node.sortOrder,
+          };
+        }),
       );
     }
     // The tables themselves, inside the same transaction as the rows that

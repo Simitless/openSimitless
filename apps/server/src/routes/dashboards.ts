@@ -208,7 +208,13 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       const [updated] = await db
         .update(dashboards)
         .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
-        .where(and(eq(dashboards.workspaceId, workspaceId), eq(dashboards.id, dashboardId)))
+        .where(
+          and(
+            eq(dashboards.workspaceId, workspaceId),
+            eq(dashboards.appId, appId),
+            eq(dashboards.id, dashboardId),
+          ),
+        )
         .returning();
       if (!updated) return reply.code(404).send({ error: "dashboard not found" });
       bus.publish({ scope: "dashboards", action: "updated", workspaceId, appId });
@@ -234,7 +240,13 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const deleted = await db
         .delete(dashboards)
-        .where(and(eq(dashboards.workspaceId, workspaceId), eq(dashboards.id, dashboardId)))
+        .where(
+          and(
+            eq(dashboards.workspaceId, workspaceId),
+            eq(dashboards.appId, appId),
+            eq(dashboards.id, dashboardId),
+          ),
+        )
         .returning({ id: dashboards.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "dashboard not found" });
       bus.publish({ scope: "dashboards", action: "deleted", workspaceId, appId });

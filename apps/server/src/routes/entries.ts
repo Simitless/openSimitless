@@ -136,6 +136,19 @@ function requiredTypeId(request: { query: unknown }): string | null {
   return typeof typeId === "string" && typeId !== "" ? typeId : null;
 }
 
+/**
+ * The ids of this app's tables, as a subquery — for the routes that reach a
+ * record through `entries_history`, which is one table per workspace and so
+ * carries no app boundary of its own. The type id stored on a history row is
+ * the only link back to an app.
+ */
+function tablesOfApp(db: DataDb, workspaceId: string, appId: string) {
+  return db
+    .select({ id: types.id })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
+}
+
 async function fieldsOfType(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
   return db
     .select({
@@ -959,15 +972,25 @@ export default async function entryRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId",
     { schema: { summary: "Get a record", zodResponse: { 200: entryDetailSchema } } },
     async (request, reply) => {
-      const { workspaceId, entryId } = request.params as { workspaceId: string; entryId: string };
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
       const typeId = requiredTypeId(request);
       if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       const { db } = await dataDbForWorkspace(workspaceId);
       const table = entryTableFor(typeId);
+      // `requireAppAccess` has already refused a `typeId` from another app —
+      // the hole this and the other single-record routes used to be. The app
+      // in the predicate is the second lock on the same door, kept on every
+      // record read and write here because it costs nothing.
       const [entry] = await db
         .select()
         .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
+        .where(
+          and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
+        )
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
       const detailConfig = await typeConfigOf(db, workspaceId, typeId);
@@ -1014,7 +1037,11 @@ export default async function entryRoutes(app: FastifyInstance) {
       },
     },
     async (request) => {
-      const { workspaceId, entryId } = request.params as { workspaceId: string; entryId: string };
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
       const { db } = await dataDbForWorkspace(workspaceId);
       const rows = await db
         .select()
@@ -1023,6 +1050,10 @@ export default async function entryRoutes(app: FastifyInstance) {
           and(
             eq(dataSchema.entriesHistory.workspaceId, workspaceId),
             eq(dataSchema.entriesHistory.entryId, entryId),
+            // History is one table per workspace, so the app in the path is
+            // only a boundary if it is asked for: without this, naming an
+            // unrestricted app read a restricted one's audit trail.
+            inArray(dataSchema.entriesHistory.typeId, tablesOfApp(db, workspaceId, appId)),
           ),
         )
         .orderBy(desc(dataSchema.entriesHistory.changedAt))
@@ -1071,6 +1102,7 @@ export default async function entryRoutes(app: FastifyInstance) {
             eq(dataSchema.entriesHistory.workspaceId, workspaceId),
             eq(dataSchema.entriesHistory.id, historyId),
             eq(dataSchema.entriesHistory.entryId, entryId),
+            inArray(dataSchema.entriesHistory.typeId, tablesOfApp(db, workspaceId, appId)),
           ),
         )
         .limit(1);
@@ -1082,7 +1114,9 @@ export default async function entryRoutes(app: FastifyInstance) {
       const [existing] = await db
         .select()
         .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
+        .where(
+          and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
+        )
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "entry no longer exists" });
 
@@ -1148,7 +1182,9 @@ export default async function entryRoutes(app: FastifyInstance) {
           updatedBy: currentUserId(request),
           updatedAt: new Date(),
         })
-        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
+        .where(
+          and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
+        )
         .returning();
       // A rolled-back body is a rewritten body: the embeds it had a week ago
       // are the embeds it has now.
@@ -1205,7 +1241,9 @@ export default async function entryRoutes(app: FastifyInstance) {
       const [entry] = await db
         .select({ id: table.id })
         .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
+        .where(
+          and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
+        )
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
 
@@ -1684,7 +1722,9 @@ export default async function entryRoutes(app: FastifyInstance) {
       const [existing] = await db
         .select()
         .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
+        .where(
+          and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
+        )
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "entry not found" });
       const editConfig = await typeConfigOf(db, workspaceId, typeId);
@@ -1783,7 +1823,9 @@ export default async function entryRoutes(app: FastifyInstance) {
             updatedBy: currentUserId(request),
             updatedAt: new Date(),
           })
-          .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
+          .where(
+            and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
+          )
           .returning();
         if (!row) throw new Error("update returned no row");
         return {
@@ -1854,7 +1896,9 @@ export default async function entryRoutes(app: FastifyInstance) {
       const [target] = await db
         .select({ createdBy: table.createdBy, parentId: table.parentId, data: table.data })
         .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
+        .where(
+          and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
+        )
         .limit(1);
       if (!target) return reply.code(404).send({ error: "entry not found" });
       // A settled record cannot be deleted; a line settles with its parent.

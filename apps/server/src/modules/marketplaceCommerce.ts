@@ -17,6 +17,7 @@ import {
   republishRefusalOf,
   setCommerceState,
 } from "./marketplaceHooks";
+import { listingOfAppWhere } from "./marketplaceListing";
 
 const { marketplaceInstalls, marketplaceListings, platformFlags } = controlSchema;
 
@@ -58,9 +59,7 @@ export async function listingOfApp(
   const [row] = await controlDb
     .select(summaryColumns)
     .from(marketplaceListings)
-    .where(
-      and(eq(marketplaceListings.workspaceId, workspaceId), eq(marketplaceListings.appId, appId)),
-    )
+    .where(listingOfAppWhere(workspaceId, appId))
     .limit(1);
   return withSource(row);
 }

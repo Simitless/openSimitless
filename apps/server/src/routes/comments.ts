@@ -207,8 +207,9 @@ export default async function commentRoutes(app: FastifyInstance) {
       config: { viewersMayWrite: true },
     },
     async (request, reply) => {
-      const { workspaceId, commentId } = request.params as {
+      const { workspaceId, appId, commentId } = request.params as {
         workspaceId: string;
+        appId: string;
         commentId: string;
       };
       const { resolved } = z.object({ resolved: z.boolean() }).parse(request.body);
@@ -223,7 +224,13 @@ export default async function commentRoutes(app: FastifyInstance) {
           appId: entryComments.appId,
         })
         .from(entryComments)
-        .where(and(eq(entryComments.workspaceId, workspaceId), eq(entryComments.id, commentId)))
+        .where(
+          and(
+            eq(entryComments.workspaceId, workspaceId),
+            eq(entryComments.appId, appId),
+            eq(entryComments.id, commentId),
+          ),
+        )
         .limit(1);
       if (!comment) return reply.code(404).send({ error: "comment not found" });
       const access = await readableEntry(db, {
@@ -243,7 +250,13 @@ export default async function commentRoutes(app: FastifyInstance) {
           resolvedBy: resolved ? userId : null,
           updatedAt: new Date(),
         })
-        .where(and(eq(entryComments.workspaceId, workspaceId), eq(entryComments.id, commentId)))
+        .where(
+          and(
+            eq(entryComments.workspaceId, workspaceId),
+            eq(entryComments.appId, appId),
+            eq(entryComments.id, commentId),
+          ),
+        )
         .returning();
       return updated;
     },
@@ -257,8 +270,9 @@ export default async function commentRoutes(app: FastifyInstance) {
     // words is part of being able to say them.
     { config: { viewersMayWrite: true } },
     async (request, reply) => {
-      const { workspaceId, commentId } = request.params as {
+      const { workspaceId, appId, commentId } = request.params as {
         workspaceId: string;
+        appId: string;
         commentId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
@@ -267,7 +281,13 @@ export default async function commentRoutes(app: FastifyInstance) {
       const [comment] = await db
         .select({ id: entryComments.id, authorId: entryComments.authorId })
         .from(entryComments)
-        .where(and(eq(entryComments.workspaceId, workspaceId), eq(entryComments.id, commentId)))
+        .where(
+          and(
+            eq(entryComments.workspaceId, workspaceId),
+            eq(entryComments.appId, appId),
+            eq(entryComments.id, commentId),
+          ),
+        )
         .limit(1);
       if (!comment) return reply.code(404).send({ error: "comment not found" });
       if (comment.authorId !== userId && !roleAtLeast(currentRole(request), "admin"))
@@ -283,7 +303,13 @@ export default async function commentRoutes(app: FastifyInstance) {
         .returning({ id: entryComments.id });
       await db
         .delete(entryComments)
-        .where(and(eq(entryComments.workspaceId, workspaceId), eq(entryComments.id, commentId)));
+        .where(
+          and(
+            eq(entryComments.workspaceId, workspaceId),
+            eq(entryComments.appId, appId),
+            eq(entryComments.id, commentId),
+          ),
+        );
       // Words that are gone stop pointing at anything.
       await forgetCommentLinks(db, workspaceId, [commentId, ...replies.map((row) => row.id)]);
       logAction({ userId, workspaceId, kind: "comment.deleted", detail: { commentId } });

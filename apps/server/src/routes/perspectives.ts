@@ -96,7 +96,13 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       const [existing] = await db
         .select({ createdBy: perspectives.createdBy })
         .from(perspectives)
-        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .where(
+          and(
+            eq(perspectives.workspaceId, workspaceId),
+            eq(perspectives.appId, appId),
+            eq(perspectives.id, perspectiveId),
+          ),
+        )
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "perspective not found" });
       if (!canManagePerspective(request, existing.createdBy))
@@ -104,7 +110,13 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       const [updated] = await db
         .update(perspectives)
         .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
-        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .where(
+          and(
+            eq(perspectives.workspaceId, workspaceId),
+            eq(perspectives.appId, appId),
+            eq(perspectives.id, perspectiveId),
+          ),
+        )
         .returning();
       if (!updated) return reply.code(404).send({ error: "perspective not found" });
       bus.publish({ scope: "perspectives", action: "updated", workspaceId, appId });
@@ -129,7 +141,13 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
           createdBy: perspectives.createdBy,
         })
         .from(perspectives)
-        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .where(
+          and(
+            eq(perspectives.workspaceId, workspaceId),
+            eq(perspectives.appId, appId),
+            eq(perspectives.id, perspectiveId),
+          ),
+        )
         .limit(1);
       if (!target) return reply.code(404).send({ error: "perspective not found" });
       // Setting the table's default-for-everyone is owner-or-admin, not any member.
@@ -149,7 +167,11 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
           .update(perspectives)
           .set({ isDefault: true, updatedAt: new Date() })
           .where(
-            and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)),
+            and(
+              eq(perspectives.workspaceId, workspaceId),
+              eq(perspectives.appId, appId),
+              eq(perspectives.id, perspectiveId),
+            ),
           );
       }
       bus.publish({ scope: "perspectives", action: "updated", workspaceId, appId });
@@ -182,7 +204,13 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       const [target] = await db
         .select({ createdBy: perspectives.createdBy })
         .from(perspectives)
-        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .where(
+          and(
+            eq(perspectives.workspaceId, workspaceId),
+            eq(perspectives.appId, appId),
+            eq(perspectives.id, perspectiveId),
+          ),
+        )
         .limit(1);
       if (!target) return reply.code(404).send({ error: "perspective not found" });
       // Only the owner (or an admin, or legacy owner-less) may change sharing.
@@ -192,7 +220,13 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       const [updated] = await db
         .update(perspectives)
         .set({ isShared: nextShared, isDefault: false, updatedAt: new Date() })
-        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .where(
+          and(
+            eq(perspectives.workspaceId, workspaceId),
+            eq(perspectives.appId, appId),
+            eq(perspectives.id, perspectiveId),
+          ),
+        )
         .returning({ id: perspectives.id, isShared: perspectives.isShared });
       bus.publish({ scope: "perspectives", action: "updated", workspaceId, appId });
       return updated;
@@ -203,15 +237,22 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
   app.post(
     "/workspaces/:workspaceId/applications/:appId/perspectives/:perspectiveId/share",
     async (request, reply) => {
-      const { workspaceId, perspectiveId } = request.params as {
+      const { workspaceId, appId, perspectiveId } = request.params as {
         workspaceId: string;
+        appId: string;
         perspectiveId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
       const [perspective] = await db
         .select({ id: perspectives.id })
         .from(perspectives)
-        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .where(
+          and(
+            eq(perspectives.workspaceId, workspaceId),
+            eq(perspectives.appId, appId),
+            eq(perspectives.id, perspectiveId),
+          ),
+        )
         .limit(1);
       if (!perspective) return reply.code(404).send({ error: "perspective not found" });
 
@@ -232,10 +273,35 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
   app.delete(
     "/workspaces/:workspaceId/applications/:appId/perspectives/:perspectiveId/share",
     async (request, reply) => {
-      const { perspectiveId } = request.params as { perspectiveId: string };
+      const { workspaceId, appId, perspectiveId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        perspectiveId: string;
+      };
+      // The same "is it in this app" as creating one. The share row lives in the
+      // control plane, beside every other workspace's, so the id alone used to
+      // let any member of any workspace revoke anybody's public link.
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [perspective] = await db
+        .select({ id: perspectives.id })
+        .from(perspectives)
+        .where(
+          and(
+            eq(perspectives.workspaceId, workspaceId),
+            eq(perspectives.appId, appId),
+            eq(perspectives.id, perspectiveId),
+          ),
+        )
+        .limit(1);
+      if (!perspective) return reply.code(404).send({ error: "perspective not found" });
       await controlDb
         .delete(perspectiveShares)
-        .where(eq(perspectiveShares.perspectiveId, perspectiveId));
+        .where(
+          and(
+            eq(perspectiveShares.workspaceId, workspaceId),
+            eq(perspectiveShares.perspectiveId, perspectiveId),
+          ),
+        );
       return reply.code(204).send();
     },
   );
@@ -252,14 +318,26 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       const [existing] = await db
         .select({ createdBy: perspectives.createdBy })
         .from(perspectives)
-        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .where(
+          and(
+            eq(perspectives.workspaceId, workspaceId),
+            eq(perspectives.appId, appId),
+            eq(perspectives.id, perspectiveId),
+          ),
+        )
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "perspective not found" });
       if (!canManagePerspective(request, existing.createdBy))
         return reply.code(403).send({ error: "only the owner can delete this perspective" });
       const deleted = await db
         .delete(perspectives)
-        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .where(
+          and(
+            eq(perspectives.workspaceId, workspaceId),
+            eq(perspectives.appId, appId),
+            eq(perspectives.id, perspectiveId),
+          ),
+        )
         .returning({ id: perspectives.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "perspective not found" });
       bus.publish({ scope: "perspectives", action: "deleted", workspaceId, appId });

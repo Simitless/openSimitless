@@ -141,7 +141,13 @@ export default async function wizardRoutes(app: FastifyInstance) {
       const [updated] = await db
         .update(wizards)
         .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
-        .where(and(eq(wizards.workspaceId, workspaceId), eq(wizards.id, wizardId)))
+        .where(
+          and(
+            eq(wizards.workspaceId, workspaceId),
+            eq(wizards.appId, appId),
+            eq(wizards.id, wizardId),
+          ),
+        )
         .returning();
       if (!updated) return reply.code(404).send({ error: "wizard not found" });
       bus.publish({ scope: "wizards", action: "updated", workspaceId, appId });
@@ -166,7 +172,13 @@ export default async function wizardRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const deleted = await db
         .delete(wizards)
-        .where(and(eq(wizards.workspaceId, workspaceId), eq(wizards.id, wizardId)))
+        .where(
+          and(
+            eq(wizards.workspaceId, workspaceId),
+            eq(wizards.appId, appId),
+            eq(wizards.id, wizardId),
+          ),
+        )
         .returning({ id: wizards.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "wizard not found" });
       // Runs are journal history — deliberately kept (legacy kept them too).
@@ -195,7 +207,13 @@ export default async function wizardRoutes(app: FastifyInstance) {
       const [wizard] = await db
         .select()
         .from(wizards)
-        .where(and(eq(wizards.workspaceId, workspaceId), eq(wizards.id, wizardId)))
+        .where(
+          and(
+            eq(wizards.workspaceId, workspaceId),
+            eq(wizards.appId, appId),
+            eq(wizards.id, wizardId),
+          ),
+        )
         .limit(1);
       if (!wizard) return reply.code(404).send({ error: "wizard not found" });
       if (!wizard.enabled) return reply.code(409).send({ error: "this wizard is not active" });
@@ -213,15 +231,22 @@ export default async function wizardRoutes(app: FastifyInstance) {
   app.get(
     "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId/runs",
     async (request) => {
-      const { workspaceId, wizardId } = request.params as {
+      const { workspaceId, appId, wizardId } = request.params as {
         workspaceId: string;
+        appId: string;
         wizardId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
       return db
         .select()
         .from(wizardRuns)
-        .where(and(eq(wizardRuns.workspaceId, workspaceId), eq(wizardRuns.wizardId, wizardId)))
+        .where(
+          and(
+            eq(wizardRuns.workspaceId, workspaceId),
+            eq(wizardRuns.appId, appId),
+            eq(wizardRuns.wizardId, wizardId),
+          ),
+        )
         .orderBy(desc(wizardRuns.startedAt))
         .limit(50);
     },
@@ -239,7 +264,7 @@ export default async function wizardRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId/runs/:runId/advance",
     { schema: { zodBody: advanceSchema } },
     async (request, reply) => {
-      const { workspaceId, wizardId, runId } = request.params as {
+      const { workspaceId, appId, wizardId, runId } = request.params as {
         workspaceId: string;
         appId: string;
         wizardId: string;
@@ -250,13 +275,25 @@ export default async function wizardRoutes(app: FastifyInstance) {
       const [wizard] = await db
         .select()
         .from(wizards)
-        .where(and(eq(wizards.workspaceId, workspaceId), eq(wizards.id, wizardId)))
+        .where(
+          and(
+            eq(wizards.workspaceId, workspaceId),
+            eq(wizards.appId, appId),
+            eq(wizards.id, wizardId),
+          ),
+        )
         .limit(1);
       if (!wizard) return reply.code(404).send({ error: "wizard not found" });
       const [run] = await db
         .select()
         .from(wizardRuns)
-        .where(and(eq(wizardRuns.workspaceId, workspaceId), eq(wizardRuns.id, runId)))
+        .where(
+          and(
+            eq(wizardRuns.workspaceId, workspaceId),
+            eq(wizardRuns.appId, appId),
+            eq(wizardRuns.id, runId),
+          ),
+        )
         .limit(1);
       if (!run || run.wizardId !== wizardId)
         return reply.code(404).send({ error: "run not found" });
@@ -321,7 +358,13 @@ export default async function wizardRoutes(app: FastifyInstance) {
           execOrder: result.run.execOrder,
           ...(result.run.status === "done" ? { finishedAt: new Date() } : {}),
         })
-        .where(and(eq(wizardRuns.workspaceId, workspaceId), eq(wizardRuns.id, runId)))
+        .where(
+          and(
+            eq(wizardRuns.workspaceId, workspaceId),
+            eq(wizardRuns.appId, appId),
+            eq(wizardRuns.id, runId),
+          ),
+        )
         .returning();
       return updated;
     },

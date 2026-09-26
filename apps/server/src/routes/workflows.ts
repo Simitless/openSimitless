@@ -129,7 +129,13 @@ export default async function workflowRoutes(app: FastifyInstance) {
       const [updated] = await db
         .update(workflows)
         .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
-        .where(and(eq(workflows.workspaceId, workspaceId), eq(workflows.id, workflowId)))
+        .where(
+          and(
+            eq(workflows.workspaceId, workspaceId),
+            eq(workflows.appId, appId),
+            eq(workflows.id, workflowId),
+          ),
+        )
         .returning();
       if (!updated) return reply.code(404).send({ error: "workflow not found" });
       bus.publish({ scope: "workflows", action: "updated", workspaceId, appId });
@@ -155,7 +161,13 @@ export default async function workflowRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const deleted = await db
         .delete(workflows)
-        .where(and(eq(workflows.workspaceId, workspaceId), eq(workflows.id, workflowId)))
+        .where(
+          and(
+            eq(workflows.workspaceId, workspaceId),
+            eq(workflows.appId, appId),
+            eq(workflows.id, workflowId),
+          ),
+        )
         .returning({ id: workflows.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "workflow not found" });
       bus.publish({ scope: "workflows", action: "deleted", workspaceId, appId });
@@ -191,7 +203,13 @@ export default async function workflowRoutes(app: FastifyInstance) {
       const [workflow] = await connection.db
         .select()
         .from(workflows)
-        .where(and(eq(workflows.workspaceId, workspaceId), eq(workflows.id, workflowId)))
+        .where(
+          and(
+            eq(workflows.workspaceId, workspaceId),
+            eq(workflows.appId, appId),
+            eq(workflows.id, workflowId),
+          ),
+        )
         .limit(1);
       if (!workflow) return reply.code(404).send({ error: "workflow not found" });
 

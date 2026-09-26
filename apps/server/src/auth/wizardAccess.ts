@@ -13,22 +13,31 @@ import { roleAtLeast } from "./roles";
  */
 export function requireWizardAccess() {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    const { workspaceId, wizardId } = (request.params ?? {}) as {
+    const { workspaceId, appId, wizardId } = (request.params ?? {}) as {
       workspaceId?: string;
+      appId?: string;
       wizardId?: string;
     };
-    if (!workspaceId || !wizardId || !request.userId) return;
-    if (roleAtLeast(request.memberRole, "admin")) return;
+    if (!workspaceId || !appId || !wizardId || !request.userId) return;
 
+    // Looked up within the app in the path, and before the admin shortcut:
+    // `requireAppAccess` vouched for that app only, so a wizard from another
+    // one is not this route's to run or cancel, for anybody.
     const { db } = await dataDbForWorkspace(workspaceId);
     const [wizard] = await db
       .select({ restrictedTo: dataSchema.wizards.restrictedTo })
       .from(dataSchema.wizards)
       .where(
-        and(eq(dataSchema.wizards.workspaceId, workspaceId), eq(dataSchema.wizards.id, wizardId)),
+        and(
+          eq(dataSchema.wizards.workspaceId, workspaceId),
+          eq(dataSchema.wizards.appId, appId),
+          eq(dataSchema.wizards.id, wizardId),
+        ),
       )
       .limit(1);
-    const allowList = wizard?.restrictedTo;
+    if (!wizard) return reply.code(404).send({ error: "wizard not found" });
+    if (roleAtLeast(request.memberRole, "admin")) return;
+    const allowList = wizard.restrictedTo;
     if (Array.isArray(allowList) && !allowList.includes(request.userId)) {
       return reply.code(403).send({ error: "this wizard is restricted to specific members" });
     }
