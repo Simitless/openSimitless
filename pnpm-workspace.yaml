@@ -3,3 +3,21 @@ packages:
   - packages/*
   - plugins/*
   - tests/*
+
+# Transitive dependencies with published advisories (docs/ audit 2026-09,
+# P-S13), each pinned to its patched release WITHIN the major the dependant
+# already uses — a floor, not a jump, so nothing upstream sees an API change.
+# Remove an entry once every dependant's own range has moved past it.
+overrides:
+  fast-uri@>=3.0.0 <3.1.6: ^3.1.6
+  find-my-way@<9.7.0: ^9.7.0
+  "@xmldom/xmldom@>=0.8.0 <0.8.15": ^0.8.15
+  "@xmldom/xmldom@>=0.9.0 <0.9.12": ^0.9.12
+  brace-expansion@>=2.0.0 <2.1.4: ^2.1.4
+  brace-expansion@>=5.0.0 <5.0.9: ^5.0.9
+  nanoid@>=3.0.0 <3.3.18: ^3.3.18
+  postcss@>=8.0.0 <8.5.23: ^8.5.23
+  ip-address@>=10.0.0 <10.3.1: ^10.3.1
+  qs@>=6.0.0 <6.16.0: ^6.16.0
+  hono@>=4.0.0 <4.13.5: ^4.13.5
+  "@hono/node-server@>=1.0.0 <1.19.15": ^1.19.15

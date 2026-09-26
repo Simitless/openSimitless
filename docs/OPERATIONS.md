@@ -58,7 +58,7 @@ backups and scaling. Development setup lives in the root README.
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin` — once the account at that address has **verified** it (see §Admin). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | B28: offer Google sign-in to **portal end-users**. Both or neither — a half-set pair offers nothing. Redirect URI to register with the provider: `<BETTER_AUTH_URL>/api/auth/callback/google`. Maker sign-in is unaffected. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | The same for GitHub; callback `<BETTER_AUTH_URL>/api/auth/callback/github`. |
-| `TRUST_PROXY` | unset (`1` in `docker-compose.prod.yml`) | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. The compose stack sets `1` because Caddy is always exactly one hop in front of it; put a CDN or cloud balancer in front of Caddy and set `TRUST_PROXY=2` in `.env`. |
+| `TRUST_PROXY` | unset (`1` in `docker-compose.prod.yml`) | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. The compose stack sets `1` because Caddy is always exactly one hop in front of it; put a CDN or cloud balancer in front of Caddy and set `TRUST_PROXY=2` in `.env`. A count trusts a hop only when the peer presenting it is on a private or loopback address (Fastify 5.12 dropped bare hop counts because they let a direct client spoof the header); a proxy on a public address is listed by IP/CIDR instead. |
 | `SHUTDOWN_DRAIN_MS` | `0` | On `SIGTERM`, how long `/api/ready` answers `503` before the server stops listening — the window a load balancer has to stop sending it traffic. See §Monitoring. |
 | `RATE_LIMIT_SIGNUP_PER_HOUR` | `50` | Accounts one address may mint per hour (sign-up, guest sign-in, magic link). `0` = off. |
 | `RATE_LIMIT_WORKSPACES_PER_HOUR` | `30` | Workspaces one address may create per hour. `0` = off. |
@@ -353,7 +353,9 @@ Two settings decide whether any of this works in production:
   proxy's address unless the server is told to read `X-Forwarded-For`. Leave it
   unset there and all callers share one bucket — the limits then throttle your
   whole userbase together instead of the abuser. Set it to the number of proxy
-  hops (`1` for Caddy on the same host). Do **not** set it on a directly
+  hops (`1` for Caddy on the same host) — each hop is trusted only from a
+  private or loopback peer, so a caller that bypasses the proxy still cannot
+  choose its address. Do **not** set it to `true` on a directly
   exposed server: a caller could forge the header and mint a fresh bucket per
   request.
 - **`REDIS_URL`.** Counters live in Redis when configured and in per-process

@@ -13,11 +13,12 @@ import { env } from "./config";
 import { authorizeCollabJoin } from "./modules/collabAuth";
 import { allowedOrigins, isAllowedOrigin, webSocketOriginAllowed } from "./modules/domainOrigins";
 import { recordEgress } from "./modules/egress";
-import { verifyFileSig } from "./modules/fileUrls";
 import { parseFilesPath, servesAuthorisedPath } from "./modules/filesPath";
+import { verifyFileSig } from "./modules/fileUrls";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
 import { HOUR_MS, MINUTE_MS, tooManyAttempts, tooManyRequests } from "./modules/rateLimit";
 import { SITE_LOCALES } from "./modules/seo";
+import { trustProxyOption } from "./modules/trustProxy";
 import { bus, loadWorkspaceIds } from "./realtime";
 import adminRoutes from "./routes/admin";
 import aiRoutes, { aiAppRoutes } from "./routes/ai";
@@ -25,7 +26,6 @@ import applicationRoutes from "./routes/applications";
 import backupRoutes from "./routes/backups";
 import collabRoutes from "./routes/collab";
 import commentRoutes from "./routes/comments";
-import linkedFromRoutes from "./routes/linkedFrom";
 import configHistoryRoutes from "./routes/configHistory";
 import connectorRoutes from "./routes/connectors";
 import createLinkRoutes from "./routes/createLinks";
@@ -35,14 +35,14 @@ import docTemplateRoutes from "./routes/docTemplates";
 import domainRoutes from "./routes/domains";
 import entryRoutes from "./routes/entries";
 import feedbackRoutes from "./routes/feedback";
-import telemetryRoutes from "./routes/telemetry";
 import fileAccessRoutes from "./routes/fileAccess";
 import fileRoutes, { uploadsRoot } from "./routes/files";
+import guestClaimRoutes from "./routes/guestClaim";
 import inboundHookRoutes from "./routes/inboundHooks";
 import ioRoutes from "./routes/io";
-import guestClaimRoutes from "./routes/guestClaim";
 import joinRequestRoutes from "./routes/joinRequests";
 import legacyImportRoutes from "./routes/legacyImport";
+import linkedFromRoutes from "./routes/linkedFrom";
 import marketplaceRoutes from "./routes/marketplace";
 import meRoutes from "./routes/me";
 import memberRoutes from "./routes/members";
@@ -53,32 +53,16 @@ import perspectiveRoutes from "./routes/perspectives";
 import portalRoutes from "./routes/portal";
 import publicRoutes from "./routes/public";
 import roleRoutes from "./routes/roles";
+import scimRoutes from "./routes/scim";
 import searchRoutes from "./routes/search";
 import seoRoutes from "./routes/seo";
+import telemetryRoutes from "./routes/telemetry";
 import templateRoutes from "./routes/templates";
 import typeRoutes from "./routes/types";
 import wizardRoutes from "./routes/wizards";
 import workflowRoutes from "./routes/workflows";
-import scimRoutes from "./routes/scim";
 import workspacePluginRoutes from "./routes/workspacePlugins";
 import workspaceRoutes from "./routes/workspaces";
-
-/**
- * How to read `X-Forwarded-For`, from `TRUST_PROXY`: unset = trust nobody,
- * a number = that many proxy hops, `true` = the whole chain, anything else =
- * a comma-separated list of trusted addresses/CIDRs. Every per-IP limit
- * depends on this being right for the deployment (see modules/rateLimit).
- */
-function trustProxyOption(): boolean | number | string[] {
-  const raw = env.TRUST_PROXY.trim();
-  if (raw === "") return false;
-  if (raw === "true") return true;
-  if (/^\d+$/.test(raw)) return Number(raw);
-  return raw
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-}
 
 /**
  * Which workspace a response should be billed to, or null.
@@ -104,7 +88,7 @@ export function workspaceOfRequest(request: { params?: unknown; url?: string }):
 }
 
 export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: true, trustProxy: trustProxyOption() });
+  const app = Fastify({ logger: true, trustProxy: trustProxyOption(env.TRUST_PROXY) });
 
   // Record every route registration so the OpenAPI document describes what the
   // server actually serves (see modules/openapi). Must be added before the
@@ -223,10 +207,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     // directly (stored XSS). Force download on direct navigation, forbid MIME
     // sniffing, and sandbox — none of which affects <img>/<video> embedding,
     // so icons and image fields still render inline.
-    setHeaders: (res) => {
-      res.setHeader("Content-Disposition", "attachment");
-      res.setHeader("X-Content-Type-Options", "nosniff");
-      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    setHeaders: (reply) => {
+      reply.header("Content-Disposition", "attachment");
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header("Content-Security-Policy", "default-src 'none'; sandbox");
     },
   });
 
