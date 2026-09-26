@@ -4,6 +4,7 @@ import { Redis } from "ioredis";
 import { env } from "../../config";
 import { forEachWorkspace } from "../../db/routing";
 import { registry } from "../../plugins";
+import { leaderLock } from "../jobLock";
 import { fieldsOfType } from "./fields";
 import { type SyncableConnector, syncConnector } from "./sync";
 
@@ -35,10 +36,14 @@ export function connectorDueNow(
   }
 }
 
-/** Multi-instance dedup, identical in shape to the workflow scanner's. */
+/**
+ * Multi-instance dedup, identical in shape to the workflow scanner's —
+ * including its Postgres leader lock when Redis is absent or down.
+ */
+const leader = leaderLock("connectorScheduler");
 let dedupRedis: Redis | null | undefined;
 async function acquireScanSlot(now: number): Promise<boolean> {
-  if (!env.REDIS_URL) return true;
+  if (!env.REDIS_URL) return leader.isLeader();
   if (dedupRedis === undefined) {
     dedupRedis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
     dedupRedis.on("error", (error) =>
@@ -50,7 +55,7 @@ async function acquireScanSlot(now: number): Promise<boolean> {
     const granted = await dedupRedis!.set(`simitless:connsched:${minute}`, "1", "EX", 90, "NX");
     return granted === "OK";
   } catch {
-    return true; // Redis down — better to double-sync than never sync
+    return leader.isLeader(); // Redis down — Postgres still decides who syncs
   }
 }
 
@@ -86,4 +91,5 @@ export function startConnectorScheduler(): void {
 export function stopConnectorScheduler(): void {
   if (timer) clearInterval(timer);
   timer = null;
+  void leader.release();
 }

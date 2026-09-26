@@ -3,6 +3,7 @@ import { and, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { runExclusive } from "./jobLock";
 import { purgeWorkspace } from "./purge";
 
 const { users, sessions, workspaces, workspaceMembers } = controlSchema;
@@ -130,8 +131,12 @@ export function startReaper(): void {
   if (job || env.DEMO_REAP_IDLE_DAYS <= 0) return;
   job = new Cron("35 1 * * *", async () => {
     try {
-      const { considered, reaped, failed } = await runReaperSweep();
-      const guests = await reapOrphanGuests();
+      const run = await runExclusive("reaper", async () => ({
+        ...(await runReaperSweep()),
+        guests: await reapOrphanGuests(),
+      }));
+      if (!run.ran) return;
+      const { considered, reaped, failed, guests } = run.value;
       console.log(
         `[reaper] considered ${considered}: ${reaped} reclaimed, ${failed} failed, ${guests} orphan guests removed`,
       );
