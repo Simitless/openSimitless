@@ -1,6 +1,7 @@
 # Position — where this is, what is missing, and what would put it ahead
 
-**Written 2026-08-23, and meant to be kept up.** Unlike
+**Written 2026-08-23, and meant to be kept up** (competitive read revised
+2026-10-22, §5). Unlike
 [DECISIONS.md](DECISIONS.md), which is history and stays as written, this is a
 current view and should be edited when it stops being true. It answers four
 questions in order: where the product actually is, what is missing, what would
@@ -234,10 +235,13 @@ add write-time invariants without breaking every existing sheet.
 locked" and "leaving is a button"._ Per-workspace
 database routing plus AGPL plus an export that round-trips means a customer can
 start hosted, move to their own Postgres, and later take the whole thing
-in-house without losing anything. Nobody in this category offers that
-continuity — the hosted products cannot, and the open ones do not have the
-hosted half. Making it explicit ("start here, leave whenever, keep everything")
-turns the licensing choice into a sales argument.
+in-house without losing anything. The hosted-only products cannot offer that
+continuity. Grist and NocoDB do have both a hosted and a self-hosted half
+(corrected 2026-10: this paragraph used to say the open ones did not), but
+neither moves a customer's own database across that line; leaving one means
+an export and a reinstall, not changing where the data already lives. Making
+it explicit ("start here, leave whenever, keep everything") turns the
+licensing choice into a sales argument.
 
 **4.3 The LLM-facing surface, finished.** The MCP server, the Claude Code
 plugin and scoped agent tokens are already unusual. The finished version is a
@@ -266,21 +270,82 @@ own design section refuses to promise the outcome.
 
 ## 5. The competitive read
 
-Opinion, stated as such, and as of 2026-08. "≈" means comparable, "+" means
-Simitless is ahead, "−" means behind.
+Opinion, stated as such; the table is as of 2026-08, with the open-source rows
+revised 2026-10 after two changes in that corner of the market (§5.1). "≈"
+means comparable, "+" means Simitless is ahead, "−" means behind.
 
 | Against | Their strength | Where this stands |
 | --- | --- | --- |
 | **Airtable** | Ecosystem, polish, brand, integrations catalogue | − ecosystem and mobile; ≈ core data/views; **+** write-time integrity, self-host, per-workspace DB, SSO not paywalled, AGPL |
 | **Notion** | Documents, adoption, network effects | − document polish and community; ≈ notebook pages and embeds; **+** typed data, permissions depth, portals, API/automation |
 | **Softr / Glide / Stacker** | Portal UX, speed to a client-facing app | ≈ portals, custom domains, external accounts; **+** the data platform underneath is ours, not a rented Airtable base |
-| **Baserow / NocoDB / Teable** | Open source, self-host, momentum | ≈ open-source posture; **+** SSO/SAML/SCIM/passkeys/step-up all in the open build, write-time invariants, formula depth, portals, plugin SDK |
-| **Grist** | Formula power, Python, integrity-minded | ≈ formulas (286 functions); **+** portals, workflows, plugin ecosystem, multi-tenant hosting story; − their spreadsheet fidelity |
+| **Baserow / Teable** | Open source, self-host, momentum with developers | ≈ open-source posture; **+** SSO/SAML/SCIM/passkeys/step-up all in the open build, write-time invariants, formula depth, portals, plugin SDK |
+| **NocoDB** | Self-host, large install base, Airtable-like UI | **+** still open source: NocoDB left AGPL for a source-available "Sustainable Use License" from v0.301.0 (2026-01-09), which requires a licence to offer it as a paid or managed service or to redistribute it in a commercial platform; **+** the same open-build security and integrity lead as the row above |
+| **Grist** | Formula power, Python, spreadsheet fidelity; **the French state's choice** — part of La Suite numérique (DINUM/ANCT), ~20,000 monthly users in January 2026, ten times a year earlier | ≈ formulas (286 functions); **+** portals for external users, workflows, integrity and certification, multi-tenant hosting with per-workspace databases; − spreadsheet fidelity; − public-sector legitimacy, which Grist now owns in France |
 | **Retool / Budibase / Appsmith** | Internal-tool builders, developer reach | − custom-UI flexibility; **+** no-code reach, records-first model, external portals, template catalogue |
 
 The honest summary of that table: **there is no competitor this loses to on
 capability, and several it loses to on adoption.** That is the correct problem
 to have and it is not solved by building more.
+
+### 5.1 Is there room for an open Simitless? (2026-10)
+
+**Yes, but not as "another open-source Airtable".** That slot is full: Grist
+owns the sovereign, open, hosted-in-France spreadsheet-database for the public
+sector, and Baserow, Teable and NocoDB own "self-hostable Airtable" for
+developers and ops teams. Being open is table stakes in this category, not a
+differentiator. The room that is left is narrower, and one change has just
+widened it.
+
+**Where the room is.**
+
+- **NocoDB stopped being open source.** Internal use of it stays free, but an
+  agency, freelancer or integrator who builds and runs tools *for clients*
+  now needs a licence. That is exactly the Studio customer of
+  [COMMERCIAL.md](COMMERCIAL.md) §2bis — "one workspace per client is an
+  agency's natural unit" — and a genuinely AGPL alternative is a real answer
+  to the question they are now being asked.
+- **Grist is a spreadsheet; Simitless is an application platform.** Grist's
+  strength is formulas and spreadsheet fidelity. What Simitless has that
+  Grist does not lead with: portals for external users, workflows,
+  write-time integrity with app locking and certification, and multi-tenant
+  hosting with a database per workspace. The position is "build the
+  business application your clients or members use", not "a better
+  spreadsheet".
+- **Sovereignty you can leave with** (§4.2): start hosted, move to your own
+  Postgres, take everything in-house. Grist shares the sovereignty argument;
+  it does not offer that continuity as a product.
+
+**Where not to fight.**
+
+- **Not head-on against Grist in the French public sector.** It has the
+  state behind it. Interoperate instead: an import from Grist lets Simitless
+  sit beside it rather than against it.
+- **Not on raw "open self-host" for developers** against NocoDB, Baserow and
+  Teable — their home ground, and a contest decided by community size.
+
+**What follows from it.**
+
+1. **One beachhead:** French agencies, independent consultants and
+   associations that build client-facing applications. The legacy product's
+   network of service providers (LEGACY-COVERAGE.md) is the same story told
+   ten years earlier.
+2. **A NocoDB importer and a "moving from NocoDB" page, now,** while the
+   licence change is fresh. The licence question is what brings these users
+   to look; an importer is what lets them stay.
+3. **Licensing in order before leaning on it.** "Really AGPL" is only a
+   strong argument if it is unimpeachable: a contributor licence agreement,
+   the review of the AGPL platform combined with the proprietary commercial
+   build that the September audit raised (Commercial repo,
+   `docs/AUDIT-2026-09.md`, C-R6), and §2bis's rule that nothing is ever
+   removed from self-host.
+4. **Distribution is the bottleneck, not features** — the conclusion of the
+   table above, unchanged. The cheapest progress is the Studio offer and the
+   first few agencies on it, not new capabilities.
+
+Sources (checked 2026-10-22):
+[NocoDB licence](https://nocodb.com/docs/self-hosting/license),
+[OSOR on Grist in La Suite numérique](https://interoperable-europe.ec.europa.eu/collection/open-source-observatory-osor/news/grist-joins-suite-numerique-public-administration).
 
 ---
 
@@ -295,6 +360,9 @@ because the rest needs numbers this month is meant to produce.
    arrive. (§3.1, §2.1)
 2. Write the security and sovereignty pages — the cheapest differentiation
    available. (§3.5, §4.2)
+2a. _Added 2026-10:_ a NocoDB importer and a "moving from NocoDB" page, while
+   that licence change is fresh; aimed at agencies and integrators, the
+   Studio customer. (§5.1)
 3. Per-workspace SSO **(SaaS)**; the one-command deployment **(self-host)** is
    done, a published image is what is left of it. (§3.2)
 4. ~~Workflow branching~~ — done; iteration if anyone asks. (§3.3)
