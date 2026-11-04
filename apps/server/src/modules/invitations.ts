@@ -1,5 +1,5 @@
 import { controlSchema } from "@simitless/core";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, isNull, type SQL } from "drizzle-orm";
 import { controlDb } from "../db/control";
 
 const { invitations, workspaces } = controlSchema;
@@ -44,6 +44,24 @@ export function invitationState(row: InvitationRow | null | undefined, now: Date
   if (row.expiresAt.getTime() <= now.getTime())
     return { ok: false, status: 410, reason: "expired" };
   return { ok: true, workspaceName: row.workspaceName, role: row.role };
+}
+
+/**
+ * L5 — the condition an accept's UPDATE claims the invitation under.
+ *
+ * The same three refusals as {@link invitationState}, stated as SQL so the
+ * database decides them at the moment of the write. Checked in JavaScript
+ * first and then written unconditionally, two holders of one token could both
+ * pass the check and both join; as the UPDATE's own WHERE, exactly one row
+ * comes back, to exactly one of them.
+ */
+export function stillClaimable(invitationId: string, now: Date): SQL | undefined {
+  return and(
+    eq(invitations.id, invitationId),
+    isNull(invitations.acceptedAt),
+    isNull(invitations.declinedAt),
+    gt(invitations.expiresAt, now),
+  );
 }
 
 /** The thin caller: the same answer, from the control plane. */

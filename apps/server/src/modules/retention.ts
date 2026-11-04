@@ -4,6 +4,7 @@ import { controlSchema, dataSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { sweepOrphans } from "./orphanObjects";
+import { runExclusive } from "./jobLock";
 import { runStorageAudit } from "./storageAudit";
 import { forEachWorkspace } from "../db/routing";
 
@@ -101,50 +102,62 @@ export function startRetention(): void {
   // orphan sweep below is not opt-in. Leaving deleted files on disk forever
   // is the bug this fixes, not a retention policy somebody chose.
 
+  // All three stages under one lock: they are one night's housekeeping, and a
+  // second instance sweeping orphans while the first audits the store would
+  // be measuring a moving target.
   job = new Cron("22 4 * * *", async () => {
     try {
-      const { historyDeleted, actionsDeleted, timingsDeleted, bandwidthDeleted } =
-        await runRetentionSweep();
-      if (historyDeleted > 0 || actionsDeleted > 0 || timingsDeleted > 0 || bandwidthDeleted > 0)
-        console.log(
-          `[retention] pruned ${historyDeleted} history snapshot(s), ${actionsDeleted} action log(s), ` +
-            `${timingsDeleted} page timing(s), ${bandwidthDeleted} bandwidth day(s)`,
-        );
+      await runExclusive("retention", nightlyHousekeeping);
     } catch (error) {
-      console.error("[retention] sweep failed:", error);
-    }
-    // Orphaned storage objects ride the same nightly pass rather than a cron
-    // of their own: it is the same kind of work (delete what nothing points
-    // at any more), and a second scheduler would be a second thing to notice
-    // has stopped running. Its own try/catch, so a failure here does not look
-    // like a retention failure and vice versa.
-    try {
-      const { deleted, failed, spared } = await sweepOrphans();
-      if (deleted > 0 || failed > 0 || spared > 0)
-        console.log(
-          `[orphans] deleted ${deleted} object(s), ${failed} failed, ${spared} still referenced`,
-        );
-    } catch (error) {
-      console.error("[orphans] sweep failed:", error);
-    }
-    // And last, the reconciliation: what the store actually holds, versus what
-    // we think it holds. After the sweep on purpose — the sweep is what makes
-    // the store agree with the records, so measuring first would record a
-    // figure that was already stale by the time it was written.
-    try {
-      const audit = await runStorageAudit();
-      console.log(
-        `[storage] audited ${audit.workspaces} workspace(s): ${audit.objects} object(s), ` +
-          `${Math.round(audit.bytes / 1024 / 1024)} MB, ${audit.marked} newly unreferenced, ` +
-          `${audit.aborted} incomplete upload(s) aborted, ${audit.failed} failed`,
-      );
-    } catch (error) {
-      console.error("[storage] audit failed:", error);
+      console.error("[retention] nightly lock failed:", error);
     }
   });
   console.log(
     `[retention] daily sweep armed (history: ${env.HISTORY_RETENTION_DAYS || "off"}d, actions: ${env.ACTIONS_RETENTION_DAYS || "off"}d, timings: ${env.TIMINGS_RETENTION_DAYS || "off"}d)`,
   );
+}
+
+/** The nightly pass `startRetention` arms. Each stage fails on its own. */
+async function nightlyHousekeeping(): Promise<void> {
+  try {
+    const { historyDeleted, actionsDeleted, timingsDeleted, bandwidthDeleted } =
+      await runRetentionSweep();
+    if (historyDeleted > 0 || actionsDeleted > 0 || timingsDeleted > 0 || bandwidthDeleted > 0)
+      console.log(
+        `[retention] pruned ${historyDeleted} history snapshot(s), ${actionsDeleted} action log(s), ` +
+          `${timingsDeleted} page timing(s), ${bandwidthDeleted} bandwidth day(s)`,
+      );
+  } catch (error) {
+    console.error("[retention] sweep failed:", error);
+  }
+  // Orphaned storage objects ride the same nightly pass rather than a cron
+  // of their own: it is the same kind of work (delete what nothing points
+  // at any more), and a second scheduler would be a second thing to notice
+  // has stopped running. Its own try/catch, so a failure here does not look
+  // like a retention failure and vice versa.
+  try {
+    const { deleted, failed, spared } = await sweepOrphans();
+    if (deleted > 0 || failed > 0 || spared > 0)
+      console.log(
+        `[orphans] deleted ${deleted} object(s), ${failed} failed, ${spared} still referenced`,
+      );
+  } catch (error) {
+    console.error("[orphans] sweep failed:", error);
+  }
+  // And last, the reconciliation: what the store actually holds, versus what
+  // we think it holds. After the sweep on purpose — the sweep is what makes
+  // the store agree with the records, so measuring first would record a
+  // figure that was already stale by the time it was written.
+  try {
+    const audit = await runStorageAudit();
+    console.log(
+      `[storage] audited ${audit.workspaces} workspace(s): ${audit.objects} object(s), ` +
+        `${Math.round(audit.bytes / 1024 / 1024)} MB, ${audit.marked} newly unreferenced, ` +
+        `${audit.aborted} incomplete upload(s) aborted, ${audit.failed} failed`,
+    );
+  } catch (error) {
+    console.error("[storage] audit failed:", error);
+  }
 }
 
 export function stopRetention(): void {

@@ -1,4 +1,5 @@
 import { dataSchema, OBJECT_KIND } from "@simitless/core";
+import { sanitize as sanitizeRichtext } from "@simitless/field-richtext";
 import type { DocumentRenderContext, PluginRegistry } from "@simitless/plugin-sdk";
 import { DOMImplementation, XMLSerializer } from "@xmldom/xmldom";
 import { and, eq, sql } from "drizzle-orm";
@@ -7,7 +8,7 @@ import sanitizeHtml from "sanitize-html";
 import type { DataDb } from "../db/routing";
 import { RELATION_KINDS, targetTypeIdOf } from "./entries/display";
 import { entryTableFor } from "./entries/entryTable";
-import { escapeHtml } from "./html";
+import { escapeHtml, safeUrl } from "./html";
 import { type Reader, readAccessOfType } from "./entries/read";
 import { fromStorage } from "./entries/storageEncoding";
 import type { FieldRow } from "./entries/validate";
@@ -92,7 +93,7 @@ export function barcodeSvg(value: string): string | null {
 }
 
 /** HTML for one field value; escaped unless the kind produces trusted markup. */
-function valueHtml(field: FieldRow, value: unknown, registry: PluginRegistry): string {
+export function valueHtml(field: FieldRow, value: unknown, registry: PluginRegistry): string {
   if (value === undefined || value === null) return "";
   switch (field.kind) {
     case "barcode":
@@ -102,30 +103,40 @@ function valueHtml(field: FieldRow, value: unknown, registry: PluginRegistry): s
       return barcodeSvg(text) ?? escapeHtml(text);
     }
     case "richtext":
-      // Sanitized on write by the field plugin.
-      return typeof value === "string" ? value : "";
+      // Sanitised on write by the field plugin — and again here, because a
+      // printed document is HTML the server writes itself, and "every write
+      // went through the plugin" was once untrue (the v1 importer skipped it).
+      return typeof value === "string" ? sanitizeRichtext(value) : "";
     case "color":
       return typeof value === "string"
         ? `<span style="display:inline-block;width:14px;height:14px;border:1px solid #ccc;background:${escapeHtml(value)}"></span> ${escapeHtml(value)}`
         : "";
+    // `escapeHtml` keeps a URL inside its attribute; it does nothing about
+    // what the URL *is*. `safeUrl` is the other half: a `javascript:` link
+    // that reached the store (the field plugins refuse one, but not every
+    // insert path always asked them) is printed as text rather than as a link.
     case "image": {
       const meta = value as { url?: string; name?: string };
-      return typeof meta.url === "string"
-        ? `<img src="${escapeHtml(meta.url)}" alt="${escapeHtml(meta.name ?? "")}" style="max-width:100%">`
+      const src = typeof meta.url === "string" ? safeUrl(meta.url) : null;
+      return src
+        ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(meta.name ?? "")}" style="max-width:100%">`
         : "";
     }
     case "file":
     case "audio":
     case "video": {
       const meta = value as { url?: string; name?: string };
-      return typeof meta.url === "string"
-        ? `<a href="${escapeHtml(meta.url)}">${escapeHtml(meta.name ?? meta.url)}</a>`
-        : "";
+      if (typeof meta.url !== "string") return "";
+      const href = safeUrl(meta.url);
+      return href
+        ? `<a href="${escapeHtml(href)}">${escapeHtml(meta.name ?? meta.url)}</a>`
+        : escapeHtml(meta.name ?? meta.url);
     }
-    case "url":
-      return typeof value === "string"
-        ? `<a href="${escapeHtml(value)}">${escapeHtml(value)}</a>`
-        : "";
+    case "url": {
+      if (typeof value !== "string") return "";
+      const href = safeUrl(value);
+      return href ? `<a href="${escapeHtml(href)}">${escapeHtml(value)}</a>` : escapeHtml(value);
+    }
     case "checkbox":
     case "toggle":
     case "checkicon":

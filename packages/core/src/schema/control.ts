@@ -286,6 +286,8 @@ export const userEmails = pgTable("user_emails", {
   email: text("email").notNull().unique(),
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
   verifyToken: text("verify_token").unique(),
+  /** L5: when `verifyToken` stops working; null once verified. */
+  verifyExpiresAt: timestamp("verify_expires_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -896,6 +898,36 @@ export const marketplaceListings = pgTable("marketplace_listings", {
   publishedBy: text("published_by").references(() => users.id, { onDelete: "set null" }),
   installCount: integer("install_count").notNull().default(0),
   publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * C-S7 — which listing an installed app came from, and its price at the time.
+ * Control plane on purpose; the migration (0053) says why.
+ */
+export const marketplaceInstalls = pgTable(
+  "marketplace_installs",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    appId: text("app_id").notNull(),
+    listingId: text("listing_id").notNull(),
+    /** `{amount, currency}`, null (free), or `"unknown"` (the lookup failed). */
+    priceAtInstall: jsonb("price_at_install"),
+    installedBy: text("installed_by").references(() => users.id, { onDelete: "set null" }),
+    installedAt: timestamp("installed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.appId] }),
+    index("marketplace_installs_listing").on(table.listingId),
+  ],
+);
+
+/** C-S6 — deployment facts that must outlive a process (key/value). */
+export const platformFlags = pgTable("platform_flags", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull().default({}),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

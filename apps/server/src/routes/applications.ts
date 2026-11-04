@@ -32,14 +32,17 @@ import {
   remapDefinition,
 } from "../modules/appBundle";
 import { appLockOf, appLockSchema, asAppLock, lockBlocks } from "../modules/appLock";
-import { asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
+import { appSmtpProblem, asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
 import { logAction } from "../modules/audit";
 import { canonicalDigest } from "../modules/certify";
 import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
+import { definitionWithoutSecrets } from "../modules/typeSecrets";
 import { encryptSecret } from "../modules/credentials";
+import { PLAN_FEATURE_REFUSALS, planAllowsFeature } from "../modules/entitlements";
 import { purgeApp } from "../modules/purge";
 import { appQuotaError, appUsage } from "../modules/quota";
 import { nextPastSlugs } from "../modules/slugs";
+import { SERVER_VERSION } from "../modules/version";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -134,6 +137,11 @@ const lockBodySchema = z.object({ level: z.enum(["schema", "full"]) });
 export default async function applicationRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  // Every `:appId` route here, not just the two that used to name it: the
+  // definition and certification reads handed a restricted app's whole
+  // configuration to any member of the workspace. Routes without `:appId`
+  // (list, create, import) pass straight through.
+  app.addHook("preHandler", requireAppAccess);
 
   /**
    * App-count usage vs. the quota in force, so the UI can warn before creation
@@ -238,7 +246,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   app.patch(
     "/workspaces/:workspaceId/applications/:appId",
     {
-      preHandler: [requireAppAccess, requireCapability("app.edit")],
+      preHandler: requireCapability("app.edit"),
       schema: {
         summary: "Update an application",
         description: "Partial update. A submitted `openPassphrase` is hashed before storage.",
@@ -255,6 +263,14 @@ export default async function applicationRoutes(app: FastifyInstance) {
         body.openPassphrase = hashPassphrase(normalizePassphrase(body.openPassphrase));
       if (typeof body.customCss === "string")
         body.customCss = body.customCss.replaceAll("<", "") || null;
+      // Turning attribution OFF is the Studio tier's white-label on a hosted
+      // plan (COMMERCIAL.md §2bis) and a no-op wherever no plan gates it.
+      // Only switching it on is checked — switching it off, or editing an app
+      // that already has it, is never refused. An imported definition that
+      // carries it is not checked either; that path is COMMERCIAL.md's to
+      // decide once a plan actually sells this.
+      if (body.config?.whiteLabel === true && !(await planAllowsFeature(workspaceId, "whiteLabel")))
+        return reply.code(403).send({ error: PLAN_FEATURE_REFUSALS.whiteLabel });
       const { db } = await dataDbForWorkspace(workspaceId);
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "config"))
         return reply.code(423).send({ error: "this app is locked — unlock it first" });
@@ -310,7 +326,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
         .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "application not found" });
-      invalidateAppAccessCache(appId);
+      invalidateAppAccessCache(workspaceId, appId);
       const { openPassphrase: _pass, ...detail } = body;
       logAction({
         userId: currentUserId(request),
@@ -336,7 +352,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Delete the app and ALL of its data (legacy deleteApplication). Admin+. */
   app.delete(
     "/workspaces/:workspaceId/applications/:appId",
-    { preHandler: [requireAppAccess, requireCapability("app.delete")] },
+    { preHandler: requireCapability("app.delete") },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const connection = await dataDbForWorkspace(workspaceId);
@@ -350,6 +366,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "schema"))
         return reply.code(423).send({ error: "this app is locked — unlock it before deleting" });
       await purgeApp(connection, workspaceId, appId);
+      invalidateAppAccessCache(workspaceId, appId);
       logAction({
         userId: currentUserId(request),
         workspaceId,
@@ -373,7 +390,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
       "Content-Disposition",
       `attachment; filename="${built.application.slug}.simitless.json"`,
     );
-    return built.definition;
+    // A file made to be imported somewhere else; the import mints its own.
+    return definitionWithoutSecrets(built.definition);
   });
 
   // ---- M41: locking, certification & audit bundles ------------------------
@@ -401,7 +419,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
         digest: canonicalDigest(built.definition),
         lockedBy: currentUserId(request),
         lockedAt: new Date().toISOString(),
-        platformVersion: process.env.npm_package_version ?? "dev",
+        platformVersion: SERVER_VERSION,
         sha: process.env.GIT_SHA ?? null,
       });
       await db
@@ -490,7 +508,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       return {
         generatedAt: new Date().toISOString(),
         platform: {
-          version: process.env.npm_package_version ?? "dev",
+          version: SERVER_VERSION,
           sha: process.env.GIT_SHA ?? null,
         },
         application: {
@@ -619,6 +637,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = smtpSchema.parse(request.body);
+      // Refused at save as well as at send, so the admin is told now and why.
+      const problem =
+        body.host.trim() === ""
+          ? null
+          : await appSmtpProblem(body.host.trim(), body.port, env.ALLOW_PRIVATE_TENANT_ENDPOINTS);
+      if (problem) return reply.code(400).send({ error: problem });
       const { db } = await dataDbForWorkspace(workspaceId);
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "config"))
         return reply.code(423).send({ error: "this app is locked — unlock it first" });
@@ -688,6 +712,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
             text: `This test email confirms that "${application.name}" can send emails through ${smtp.host} on your behalf.`,
           },
         ]);
+        // A per-recipient error is the SMTP server's reply to a send it
+        // accepted a connection for — a server the guard has already vetted
+        // as public — and "553 sender not permitted" is exactly what the
+        // person testing needs to read. It is the connect-and-greet stage,
+        // whose answer could describe any host:port, that `verifyAppSmtp`
+        // reduces to a generic message.
         if (errors.length > 0) return reply.code(502).send({ error: errors[0]?.message });
         return { ok: true, sent };
       } catch (error) {

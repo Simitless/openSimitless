@@ -1,4 +1,10 @@
+import {
+  assertPublicHost,
+  BlockedDestinationError,
+  resolvePublicAddress,
+} from "@simitless/connector-http";
 import nodemailer from "nodemailer";
+import { env } from "../config";
 import { decryptIfEncrypted } from "./credentials";
 
 /**
@@ -30,9 +36,64 @@ export function asAppSmtp(value: unknown): AppSmtp | null {
   };
 }
 
-function buildTransport(smtp: AppSmtp, pooled: boolean) {
+/**
+ * The ports mail submission actually uses: 25 (relay), 465 (implicit TLS),
+ * 587 (submission) and 2525 (the common alternative when 587 is filtered).
+ *
+ * The host and port are typed by a workspace admin, and "try to talk SMTP to
+ * host:port and tell me what happened" is a port scanner with a friendly
+ * face — the answer distinguishes closed, filtered and open-with-a-banner.
+ * Pinning the port to these four leaves the feature intact and the scanner
+ * without a dial.
+ */
+export const APP_SMTP_PORTS: readonly number[] = [25, 465, 587, 2525];
+
+/**
+ * Why these SMTP details cannot be saved, or null when they can.
+ *
+ * Like the AI base URL check: only a *definite* refusal fails the save — a
+ * private literal, a reserved name, a name that resolves privately, or a port
+ * outside the four. A host that does not resolve right now is let through;
+ * the send resolves again and refuses then.
+ */
+export async function appSmtpProblem(
+  host: string,
+  port: number,
+  allowPrivate: boolean,
+): Promise<string | null> {
+  if (allowPrivate) return null;
+  if (!APP_SMTP_PORTS.includes(port))
+    return `SMTP port must be one of ${APP_SMTP_PORTS.join(", ")}`;
+  try {
+    await assertPublicHost(host.replace(/^\[|\]$/g, ""));
+  } catch (error) {
+    if (error instanceof BlockedDestinationError)
+      return `SMTP host is not allowed: ${error.message}`;
+  }
+  return null;
+}
+
+/**
+ * Where to connect: the host, resolved ONCE and checked, handed to nodemailer
+ * as a literal — with the original name kept for TLS (SNI and certificate
+ * checks). Giving nodemailer the name instead would have it resolve again,
+ * and a rebinding resolver answers the second question differently.
+ */
+async function connectTarget(
+  smtp: AppSmtp,
+): Promise<{ host: string; tls?: { servername: string } }> {
+  if (env.ALLOW_PRIVATE_TENANT_ENDPOINTS) return { host: smtp.host };
+  if (!APP_SMTP_PORTS.includes(smtp.port))
+    throw new BlockedDestinationError(`port ${smtp.port} is not an SMTP submission port`);
+  const address = await resolvePublicAddress(smtp.host);
+  const name = smtp.host.replace(/^\[|\]$/g, "");
+  return address === name ? { host: address } : { host: address, tls: { servername: name } };
+}
+
+async function buildTransport(smtp: AppSmtp, pooled: boolean) {
+  const target = await connectTarget(smtp);
   const base = {
-    host: smtp.host,
+    ...target,
     port: smtp.port,
     secure: smtp.port === 465,
     ...(smtp.user ? { auth: { user: smtp.user, pass: smtp.pass } } : {}),
@@ -43,17 +104,36 @@ function buildTransport(smtp: AppSmtp, pooled: boolean) {
     : nodemailer.createTransport(base);
 }
 
+/**
+ * What the person testing their settings is told when they do not work.
+ *
+ * Coarse on purpose. nodemailer's own message carries the far end's words —
+ * a greeting banner, "connect ECONNREFUSED 10.0.0.5:22" — and returning it
+ * made the test button a way to read whatever answered on a host:port of the
+ * tenant's choosing. The full error goes to the server log.
+ */
+export function smtpFailureMessage(error: unknown): string {
+  if (error instanceof BlockedDestinationError)
+    return `SMTP details could not be validated: ${error.message}`;
+  const code = (error as { code?: unknown })?.code;
+  if (code === "EAUTH")
+    return "SMTP details could not be validated: the server rejected the username or password";
+  return "SMTP details could not be validated: could not connect to the SMTP server — check the host, port and credentials";
+}
+
 /** Throws with a friendly message when the SMTP details don't check out. */
 export async function verifyAppSmtp(smtp: AppSmtp): Promise<void> {
-  const transport = buildTransport(smtp, false);
+  let transport: Awaited<ReturnType<typeof buildTransport>> | null = null;
   try {
+    transport = await buildTransport(smtp, false);
     await transport.verify();
   } catch (error) {
-    throw new Error(
-      `SMTP details could not be validated: ${error instanceof Error ? error.message : String(error)}`,
+    console.warn(
+      `[app-smtp] verify failed for ${smtp.host}:${smtp.port}: ${error instanceof Error ? error.message : String(error)}`,
     );
+    throw new Error(smtpFailureMessage(error));
   } finally {
-    transport.close();
+    transport?.close();
   }
 }
 
@@ -78,7 +158,7 @@ export async function sendViaAppSmtp(
   mails: AppMail[],
 ): Promise<{ sent: number; errors: { to: string; message: string }[] }> {
   await verifyAppSmtp(smtp);
-  const transport = buildTransport(smtp, mails.length > 1);
+  const transport = await buildTransport(smtp, mails.length > 1);
   const from = sender.name ? `${sender.name} <${sender.email}>` : sender.email;
 
   const record = (mail: AppMail, status: string, error?: string) => {

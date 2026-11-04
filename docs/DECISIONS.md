@@ -2203,6 +2203,58 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## September audit — the fix pass (2026-09-26)
+
+_The commercial build (Commercial repo) and the platform underneath it were
+audited on 2026-09-25; the audit, with a per-item status, is
+`docs/AUDIT-2026-09.md` in the Commercial repo. This is the Platform half of
+the first fix pass, on branch `claude/simitless-commercial-audit-pnkbme`._
+
+What it decided, beyond "fix the finding":
+
+- **Sanitise at every door, and again on the way out.** The critical finding
+  was stored XSS through the v1 importer, which wrote values without the
+  field plugin's `normalize`. Fixing that one door was not enough — changing a
+  field's kind turned out to be a second — so every bulk write now goes
+  through one helper, `writePaths.test.ts` fails on a write path without it,
+  and rich text is sanitised again at render with the same allow-list.
+- **Guard the connection, not the URL.** The SSRF guard resolved a name,
+  checked it, then let `fetch` resolve it again. Tenant-directed requests now
+  go through a small `http`/`https` client whose `lookup` refuses private
+  addresses at connect time (undici's equivalent is not importable without a
+  new dependency). Operator-configured URLs stay trusted; a tenant URL on a
+  private address needs `ALLOW_PRIVATE_TENANT_ENDPOINTS`.
+- **A verified address, not a matching one.** Platform admin by
+  `ADMIN_EMAILS` now requires the account to have verified that address;
+  without SMTP, `pnpm admin:verify` does it and asks the account's password.
+  Ordinary sign-in still does not require verification — a deliberate limit,
+  because SMTP-less self-hosts and the e2e suite both depend on it.
+- **An app id is only meaningful inside its workspace.** The cross-workspace
+  listing bug had siblings in perspectives, workflows, dashboards, wizards,
+  doc templates, connectors, comments and share tokens; `requireAppAccess`
+  now 404s an app outside the workspace (for admins too) and checks any
+  `typeId` a request names belongs to the app.
+- **One commercial contract, versioned.** `@simitless/plugin-sdk/commercial`
+  declares the host context both repos compile against; a module built for
+  another major is refused at boot, and a deployment that once had an install
+  gate refuses installs if it boots without one.
+- **A hop count trusts private peers only.** Fastify 5.12 dropped numeric
+  `trustProxy`; `TRUST_PROXY=1` now means one hop, from a private or loopback
+  peer, so a client that bypasses the proxy still cannot pick its address.
+- **Workspace migrations are a deploy step, and now the deploy runs it.**
+  The server keeps migrating only the control plane at boot; the prod compose
+  runs a one-shot `migrate` before the server starts. The docs had said the
+  opposite.
+
+Left open on purpose, each for its own change: the per-workspace connection
+pool (P-A1), the sitemap and scheduler fan-out, a job queue, tiptap 3 and
+echarts 6 (the remaining dependency advisories), and replacing `xlsx`.
+
+Full suite: 553/553 in 13.0 min from a fresh database, error log empty.
+Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
+21.3 min, run while six fix branches were being built on the same machine; its
+one failure was the sitemap spec timing out.
+
 ## B78 — The first run told you to do what it had just done ✅ shipped (2026-09-12)
 
 _A one-line fix, and the reason it is written down is what it says about how a

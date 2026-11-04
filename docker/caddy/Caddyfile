@@ -1,6 +1,54 @@
 # Caddy provisions TLS automatically when DOMAIN is a public domain.
 # For a local prod-like run, set DOMAIN=localhost (self-signed cert).
+
+# The Content-Security-Policy for the web app's own document, with the one
+# part that differs by route — who may frame it — as the argument.
+#
+# `script-src 'self'` is the line that matters. The built app is one bundle
+# from /assets, with no inline script, no eval and no third-party script tag,
+# so anything else executing on this origin is by definition not ours: this
+# is what turns an HTML-injection bug (a record value that slipped past a
+# sanitiser) from "runs as every visitor" into "renders as text". Checked
+# against the production build, not the dev server, which injects inline
+# scripts of its own and never passes through here.
+#
+# The rest is as wide as the product genuinely is, and each width is a
+# feature rather than an oversight:
+#   img-src https:    map tiles (MAP_TILE_URL is any host), S3 presigned
+#                     downloads, image URLs members paste into records
+#   connect-src https: direct-to-S3 uploads, and the plugin catalogue and
+#                     runtime-plugin manifests, which the browser fetches itself
+#   frame-src https:  web-content fields, runtime-plugin views (sandboxed
+#                     iframes on the author's host), the Office file viewer
+#   style-src 'unsafe-inline'  per-app custom CSS and portal brand colours
+#                     are <style> elements; rich text carries style attributes
+# `wss:` is spelled out beside 'self' because not every browser still in use
+# reads 'self' as covering the WebSocket at /ws.
+(spa_csp) {
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: https:; connect-src 'self' https: wss:; frame-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors {args[0]}"
+}
+
 {$DOMAIN} {
+	# Compressed on the way out. The web container serves plain files and the
+	# API answers uncompressed JSON; this is the one place both pass through.
+	encode zstd gzip
+
+	# On every response, the API's included. `?` sets a header only when the
+	# upstream did not: the server sets its own, stricter headers on raw
+	# /files bytes, and those win.
+	header {
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	# HSTS, except on localhost. Browsers honour it per host name, and a
+	# prod-like run on https://localhost would otherwise pin *every* local dev
+	# server on that name to https for a year. One year, no `includeSubDomains`
+	# and no `preload`: the platform owns this name, not whatever else lives
+	# under the parent domain, and preload is a list you cannot quickly leave.
+	@hsts not host localhost 127.0.0.1 ::1
+	header @hsts ?Strict-Transport-Security "max-age=31536000"
+
 	handle /api/* {
 		reverse_proxy server:3001
 	}
@@ -26,7 +74,7 @@
 	# locale segment). Browsers fall through to the SPA below.
 	@linkbots {
 		header_regexp User-Agent (?i)(facebookexternalhit|twitterbot|slackbot|linkedinbot|whatsapp|discordbot|telegrambot|pinterest|embedly|bingpreview|redditbot|applebot|googlebot)
-		path /welcome /security /your-data /how-to-compare /p/* /open/* /create/* /portal/* /*/welcome /*/security /*/your-data /*/how-to-compare /*/p/* /*/open/* /*/create/* /*/portal/*
+		path /welcome /security /your-data /how-to-compare /p/* /open/* /create/* /portal/* /*/welcome /*/security /*/your-data /*/how-to-compare /*/p/* /*/open/* /*/create/* /*/portal/* /*/p/*/* /*/open/*/* /*/create/*/* /*/portal/*/*
 	}
 	handle @linkbots {
 		reverse_proxy server:3001
@@ -39,17 +87,24 @@
 	# catch-all below denies it outright rather than leaving every other page
 	# (including the authenticated app shell) open to clickjacking by default.
 	# See docs/OPERATIONS.md §Embedding for a non-Caddy deployment's equivalent.
+	#
+	# A `*` in the middle of a Caddy path pattern matches ONE segment, not a
+	# prefix. A create link is two segments deep (/create/<workspace>/<secret>),
+	# as is a published page (/p/page/<token>), so their locale-prefixed forms
+	# need patterns of their own — `/*/create/*` alone never matched
+	# `/fr/create/ws/secret`, and those embeds were refused. The link-bot list
+	# above carries the same two-segment patterns for the same reason.
 	@embeddable {
-		path /p/* /create/* /*/p/* /*/create/*
+		path /p/* /create/* /*/p/* /*/create/* /*/p/*/* /*/create/*/*
 	}
 	handle @embeddable {
-		header Content-Security-Policy "frame-ancestors *"
+		import spa_csp *
 		reverse_proxy web:80
 	}
 
 	handle {
 		header X-Frame-Options "DENY"
-		header Content-Security-Policy "frame-ancestors 'none'"
+		import spa_csp 'none'
 		reverse_proxy web:80
 	}
 }

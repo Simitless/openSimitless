@@ -31,9 +31,20 @@ export function staticOrigins(): string[] {
     .filter(Boolean);
 }
 
-/** Build both schemes for a hostname: TLS in production, http for local dev. */
-export function originsForDomain(domain: string): string[] {
-  return [`https://${domain}`, `http://${domain}`];
+/**
+ * The origins a verified hostname may send requests from.
+ *
+ * https only in production. A browser's `Origin` names the scheme *it* used,
+ * so a portal behind a TLS-terminating proxy still arrives as `https://` —
+ * the http twin was only ever needed by local development, and in production
+ * it was an origin whose every byte, cookie included, crosses the network in
+ * the clear, trusted on the strength of a DNS record.
+ */
+export function originsForDomain(
+  domain: string,
+  production = env.NODE_ENV === "production",
+): string[] {
+  return production ? [`https://${domain}`] : [`https://${domain}`, `http://${domain}`];
 }
 
 /** Static origins plus every verified custom domain. Cached for {@link TTL_MS}. */
@@ -48,7 +59,7 @@ export async function allowedOrigins(now = Date.now()): Promise<string[]> {
     console.error("[domains] could not load verified domains for origins:", error);
     return staticOrigins();
   }
-  const origins = [...staticOrigins(), ...domains.flatMap(originsForDomain)];
+  const origins = [...staticOrigins(), ...domains.flatMap((domain) => originsForDomain(domain))];
   cache = { origins, at: now };
   return origins;
 }
@@ -61,4 +72,79 @@ export function invalidateOriginCache(): void {
 /** Is this exact origin allowed to carry credentials? */
 export async function isAllowedOrigin(origin: string, now = Date.now()): Promise<boolean> {
   return (await allowedOrigins(now)).includes(origin);
+}
+
+/**
+ * The platform's own origins: where the web app and the API live, and nothing
+ * a tenant can add.
+ *
+ * The distinction from {@link allowedOrigins} is the whole of P-S9. Better
+ * Auth uses one `trustedOrigins` list for two different questions — "may a
+ * request from this page carry a session?" and "may an emailed link send its
+ * token here?" — and a customer's verified domain is a fine answer to the
+ * first and a terrible one to the second. Verifying a domain proves somebody
+ * controls its DNS, which any tenant can do for a domain of their own; as a
+ * trusted redirect, `request-password-reset` for a stranger's address with
+ * `redirectTo` on that domain delivered the stranger's reset token to the
+ * tenant the moment the link was clicked.
+ */
+export function platformOrigins(): string[] {
+  const own = [env.WEB_URL, env.BETTER_AUTH_URL].flatMap((url) => {
+    try {
+      return [new URL(url).origin];
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set([...staticOrigins(), ...own])];
+}
+
+/**
+ * Where an auth redirect should really go, or undefined to leave it alone.
+ *
+ * An absolute http(s) URL off the platform is moved onto the web app, keeping
+ * its path. Moved rather than refused so that a portal served on a custom
+ * domain keeps working: the SPA serves the same routes on every host, so
+ * `https://shop.acme.com/reset-password` and `${WEB_URL}/reset-password` are
+ * the same page, and finishing a reset — or landing after a social sign-in,
+ * whose session cookie is host-only on the auth host anyway — on the
+ * platform's own host is correct rather than merely tolerable.
+ *
+ * Relative paths and non-http schemes are left to Better Auth's own check,
+ * which already refuses a protocol-relative `//evil.example` and anything it
+ * does not trust.
+ */
+export function platformRedirectTarget(
+  value: unknown,
+  own: string[],
+  webUrl: string,
+): string | undefined {
+  if (typeof value !== "string" || value.startsWith("/")) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+  if (own.includes(url.origin)) return undefined;
+  return `${new URL(webUrl).origin}${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * L6 — may a WebSocket upgrade from this `Origin` proceed?
+ *
+ * Browsers always send `Origin` on a WebSocket handshake and never let a page
+ * forge it, while the `/ws` endpoints authenticate by cookie alone — the exact
+ * shape of cross-site WebSocket hijacking: a page elsewhere opens a socket and
+ * the browser attaches the visitor's session to it. CORS does not apply to
+ * WebSockets, so nothing else was checking.
+ *
+ * A missing `Origin` is allowed because it can only come from something that
+ * is not a browser, and such a client had to present the cookie itself — it
+ * is not riding on anybody's ambient session.
+ */
+export function webSocketOriginAllowed(origin: string | undefined, allowed: string[]): boolean {
+  if (origin === undefined || origin === "") return true;
+  return allowed.includes(origin);
 }

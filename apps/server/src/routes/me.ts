@@ -1,14 +1,20 @@
 import { randomBytes } from "node:crypto";
 import { controlSchema, idSchema } from "@simitless/core";
 import { isValidZone } from "@simitless/plugin-sdk";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { currentUserId, hashApiToken, requireUser } from "../auth/session";
+import { ATTEMPT_WINDOW_MS, stepUpAttemptBuckets } from "../auth/attemptLimits";
+import {
+  currentUserId,
+  hashApiToken,
+  refuseApiTokenWhereSessionOnly,
+  requireUser,
+} from "../auth/session";
 import { OIDC_PROVIDER_ID } from "../auth/auth";
 import { configuredOidcProvider } from "../auth/oidcProvider";
-import { recordStepUp, stepUpStateFor, verifyStepUp } from "../auth/stepUp";
+import { recordStepUp, requireStepUp, stepUpStateFor, verifyStepUp } from "../auth/stepUp";
 import {
   authorizeUrl,
   decodeState,
@@ -22,9 +28,14 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
-import { unsubscribeSignature } from "../modules/emailTemplates";
+import { sendTemplated, unsubscribeSignatureMatches } from "../modules/emailTemplates";
 import { geocodeHits, geocodeUrl } from "../modules/geocode";
-import { escapeHtml } from "../modules/html";
+import { escapeHtml, htmlPage, PLATFORM_PAGE_CSP } from "../modules/html";
+import { tooManyAttempts } from "../modules/rateLimit";
+import { verifyLinkExpiry } from "../modules/secondaryEmails";
+
+/** P-S3 — spread into a route's options to refuse API tokens there. See `sessionOnly`. */
+const SESSION_ONLY = { config: { sessionOnly: true } } as const;
 
 const { apiTokens, termsAcceptances, userActions, userEmails, users, workspaces } = controlSchema;
 
@@ -148,6 +159,7 @@ async function sendEmailVerification(address: string, token: string): Promise<vo
 export default async function meRoutes(app: FastifyInstance) {
   await app.register(async (scoped) => {
     scoped.addHook("preHandler", requireUser);
+    scoped.addHook("preHandler", refuseApiTokenWhereSessionOnly);
 
     /**
      * B58 — the browsers this account has signed in from.
@@ -180,7 +192,7 @@ export default async function meRoutes(app: FastifyInstance) {
      * lending a laptop, and what "that was not me" amounts to for a browser
      * they cannot reach.
      */
-    scoped.delete("/me/devices/:deviceId", async (request, reply) => {
+    scoped.delete("/me/devices/:deviceId", SESSION_ONLY, async (request, reply) => {
       const userId = currentUserId(request);
       const { deviceId } = request.params as { deviceId: string };
       const [gone] = await controlDb
@@ -364,6 +376,13 @@ export default async function meRoutes(app: FastifyInstance) {
       const userId = currentUserId(request);
       const token = request.sessionToken;
       if (!token) return reply.code(400).send({ error: "step-up needs a session" });
+      // L1 — this answers "is that the password?" to anybody holding the
+      // session cookie, which makes it a password oracle for a stolen one.
+      const buckets = stepUpAttemptBuckets(
+        { ip: request.ip, userId },
+        { perIp: env.RATE_LIMIT_SIGNIN_PER_IP, perAccount: env.RATE_LIMIT_SIGNIN_PER_ACCOUNT },
+      );
+      if (await tooManyAttempts(reply, buckets, ATTEMPT_WINDOW_MS)) return reply;
       const { password, code } = (request.body ?? {}) as { password?: string; code?: string };
       const result = await verifyStepUp(request, userId, { password, code });
       if (!result.ok) return reply.code(400).send({ error: result.reason });
@@ -516,7 +535,10 @@ export default async function meRoutes(app: FastifyInstance) {
     );
 
     // ---- personal API tokens (M33) ----------------------------------------
-    scoped.get("/me/tokens", async (request) => {
+    // All of them session-only: a token listing, minting or revoking tokens
+    // is a credential managing credentials, and a leaked one should not be
+    // able to mint itself a sturdier successor or revoke the owner's others.
+    scoped.get("/me/tokens", SESSION_ONLY, async (request) => {
       return controlDb
         .select({
           id: apiTokens.id,
@@ -535,6 +557,7 @@ export default async function meRoutes(app: FastifyInstance) {
     scoped.post(
       "/me/tokens",
       {
+        ...SESSION_ONLY,
         schema: {
           summary: "Create an API token",
           description:
@@ -545,9 +568,6 @@ export default async function meRoutes(app: FastifyInstance) {
       },
       async (request, reply) => {
         const { name, workspaceId, readOnly } = createTokenSchema.parse(request.body);
-        // Sessions only: a token must not be able to mint more tokens.
-        if (request.viaApiToken)
-          return reply.code(403).send({ error: "tokens cannot create tokens — use the web app" });
         if (workspaceId) {
           const member = await controlDb
             .select({ userId: controlSchema.workspaceMembers.userId })
@@ -583,7 +603,7 @@ export default async function meRoutes(app: FastifyInstance) {
       },
     );
 
-    scoped.delete("/me/tokens/:tokenId", async (request, reply) => {
+    scoped.delete("/me/tokens/:tokenId", SESSION_ONLY, async (request, reply) => {
       const { tokenId } = request.params as { tokenId: string };
       const deleted = await controlDb
         .delete(apiTokens)
@@ -594,7 +614,11 @@ export default async function meRoutes(app: FastifyInstance) {
     });
 
     // ---- secondary emails (B22, legacy multi-email) ------------------------
-    scoped.get("/me/emails", async (request) => {
+    // Session-only throughout (P-S3), and the two writes that decide where a
+    // password reset goes — adding an address and promoting one — want a
+    // fresh step-up too: a session cookie lifted from an unlocked laptop is
+    // otherwise enough to redirect the account's recovery to somebody else.
+    scoped.get("/me/emails", SESSION_ONLY, async (request) => {
       return controlDb
         .select({
           id: userEmails.id,
@@ -610,6 +634,8 @@ export default async function meRoutes(app: FastifyInstance) {
     scoped.post(
       "/me/emails",
       {
+        ...SESSION_ONLY,
+        preHandler: requireStepUp,
         schema: {
           summary: "Add a secondary email address",
           zodBody: addEmailSchema,
@@ -639,7 +665,12 @@ export default async function meRoutes(app: FastifyInstance) {
         const token = randomBytes(24).toString("hex");
         const [created] = await controlDb
           .insert(userEmails)
-          .values({ userId, email: address, verifyToken: token })
+          .values({
+            userId,
+            email: address,
+            verifyToken: token,
+            verifyExpiresAt: verifyLinkExpiry(),
+          })
           .returning({
             id: userEmails.id,
             email: userEmails.email,
@@ -651,25 +682,30 @@ export default async function meRoutes(app: FastifyInstance) {
       },
     );
 
-    scoped.post("/me/emails/:emailId/resend", async (request, reply) => {
+    // A fresh link rather than the old one again: the old one may be the very
+    // thing that went astray, and it would carry its old expiry anyway.
+    scoped.post("/me/emails/:emailId/resend", SESSION_ONLY, async (request, reply) => {
       const { emailId } = request.params as { emailId: string };
       const [row] = await controlDb
         .select({
           email: userEmails.email,
           verifiedAt: userEmails.verifiedAt,
-          verifyToken: userEmails.verifyToken,
         })
         .from(userEmails)
         .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, currentUserId(request))))
         .limit(1);
       if (!row) return reply.code(404).send({ error: "email not found" });
-      if (row.verifiedAt || !row.verifyToken)
-        return reply.code(400).send({ error: "already verified" });
-      await sendEmailVerification(row.email, row.verifyToken);
+      if (row.verifiedAt) return reply.code(400).send({ error: "already verified" });
+      const token = randomBytes(24).toString("hex");
+      await controlDb
+        .update(userEmails)
+        .set({ verifyToken: token, verifyExpiresAt: verifyLinkExpiry() })
+        .where(eq(userEmails.id, emailId));
+      await sendEmailVerification(row.email, token);
       return { ok: true };
     });
 
-    scoped.delete("/me/emails/:emailId", async (request, reply) => {
+    scoped.delete("/me/emails/:emailId", SESSION_ONLY, async (request, reply) => {
       const { emailId } = request.params as { emailId: string };
       const deleted = await controlDb
         .delete(userEmails)
@@ -683,40 +719,77 @@ export default async function meRoutes(app: FastifyInstance) {
      * Promote a verified secondary to primary: the two addresses swap, so
      * the old primary stays reachable (and removable) as a secondary.
      * Password login follows `users.email`, so it moves with the promotion.
+     *
+     * The address being replaced is told (P-S3). It is the one place the real
+     * owner is still certain to be reading, and after this the password-reset
+     * mail goes elsewhere — if the change was not theirs, this message is the
+     * only chance they get to notice before recovery stops reaching them.
      */
-    scoped.post("/me/emails/:emailId/primary", async (request, reply) => {
-      const { emailId } = request.params as { emailId: string };
-      const userId = currentUserId(request);
-      const [row] = await controlDb
-        .select({ email: userEmails.email, verifiedAt: userEmails.verifiedAt })
-        .from(userEmails)
-        .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, userId)))
-        .limit(1);
-      if (!row) return reply.code(404).send({ error: "email not found" });
-      if (!row.verifiedAt)
-        return reply.code(400).send({ error: "verify this address before making it primary" });
-      const [previous] = await controlDb
-        .select({ email: users.email, emailVerified: users.emailVerified })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1);
-      if (!previous) return reply.code(404).send({ error: "user not found" });
-      await controlDb.transaction(async (tx) => {
-        await tx
-          .update(users)
-          .set({ email: row.email, emailVerified: true, updatedAt: new Date() })
-          .where(eq(users.id, userId));
-        await tx
-          .update(userEmails)
-          .set({
-            email: previous.email,
-            verifiedAt: previous.emailVerified ? new Date() : null,
-            verifyToken: previous.emailVerified ? null : randomBytes(24).toString("hex"),
+    scoped.post(
+      "/me/emails/:emailId/primary",
+      { ...SESSION_ONLY, preHandler: requireStepUp },
+      async (request, reply) => {
+        const { emailId } = request.params as { emailId: string };
+        const userId = currentUserId(request);
+        const [row] = await controlDb
+          .select({ email: userEmails.email, verifiedAt: userEmails.verifiedAt })
+          .from(userEmails)
+          .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, userId)))
+          .limit(1);
+        if (!row) return reply.code(404).send({ error: "email not found" });
+        if (!row.verifiedAt)
+          return reply.code(400).send({ error: "verify this address before making it primary" });
+        const [previous] = await controlDb
+          .select({
+            email: users.email,
+            emailVerified: users.emailVerified,
+            name: users.name,
+            locale: users.locale,
           })
-          .where(eq(userEmails.id, emailId));
-      });
-      return { ok: true, primary: row.email };
-    });
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        if (!previous) return reply.code(404).send({ error: "user not found" });
+        await controlDb.transaction(async (tx) => {
+          await tx
+            .update(users)
+            .set({ email: row.email, emailVerified: true, updatedAt: new Date() })
+            .where(eq(users.id, userId));
+          await tx
+            .update(userEmails)
+            .set({
+              email: previous.email,
+              verifiedAt: previous.emailVerified ? new Date() : null,
+              verifyToken: previous.emailVerified ? null : randomBytes(24).toString("hex"),
+              verifyExpiresAt: previous.emailVerified ? null : verifyLinkExpiry(),
+            })
+            .where(eq(userEmails.id, emailId));
+        });
+        logAction({
+          userId,
+          workspaceId: null,
+          kind: "auth.primaryEmailChanged",
+          detail: { from: previous.email, to: row.email },
+        });
+        // After the commit, and never failing the request: the change has
+        // happened, and a mail server hiccup must not report it as undone.
+        await sendTemplated(
+          "primaryEmailChanged",
+          {
+            id: userId,
+            email: previous.email,
+            name: previous.name,
+            locale: previous.locale ?? "en",
+          },
+          {
+            name: previous.name || previous.email,
+            newEmail: row.email,
+            url: `${env.WEB_URL}/account`,
+          },
+        ).catch((error) => request.log.error({ err: error }, "primary-change notice failed"));
+        return { ok: true, primary: row.email };
+      },
+    );
 
     /**
      * Address → coordinates (legacy tools/maps geocoder), through whichever
@@ -755,15 +828,18 @@ export default async function meRoutes(app: FastifyInstance) {
   /** Verification landing for secondary emails (token link, no session). */
   app.get("/me/emails/verify", async (request, reply) => {
     const { token } = request.query as { token?: string };
-    reply.header("Content-Type", "text/html; charset=utf-8");
+    htmlPage(reply, PLATFORM_PAGE_CSP);
     const page = (title: string, body: string) =>
       `<!doctype html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;text-align:center"><h2>${title}</h2><p>${body}</p></body></html>`;
     if (!token || !/^[a-f0-9]{48}$/.test(token))
       return reply.code(400).send(page("Invalid link", "This verification link is not valid."));
+    // Expiry in the WHERE rather than read-then-check, so a link cannot be
+    // spent in the gap between the two; `verifyLinkUsable` states the same
+    // rule for the unit test.
     const updated = await controlDb
       .update(userEmails)
-      .set({ verifiedAt: new Date(), verifyToken: null })
-      .where(eq(userEmails.verifyToken, token))
+      .set({ verifiedAt: new Date(), verifyToken: null, verifyExpiresAt: null })
+      .where(and(eq(userEmails.verifyToken, token), gt(userEmails.verifyExpiresAt, new Date())))
       .returning({ email: userEmails.email });
     if (updated.length === 0)
       return reply
@@ -784,7 +860,7 @@ export default async function meRoutes(app: FastifyInstance) {
       typeof u === "string" &&
       (c === "notifications" || c === "product") &&
       typeof sig === "string" &&
-      sig === unsubscribeSignature(u, c);
+      unsubscribeSignatureMatches(u, c, sig);
     if (!valid) return reply.code(400).send({ error: "invalid unsubscribe link" });
     const [user] = await controlDb
       .select({ emailPrefs: users.emailPrefs })
@@ -799,7 +875,7 @@ export default async function meRoutes(app: FastifyInstance) {
         })
         .where(eq(users.id, u));
     }
-    reply.header("Content-Type", "text/html; charset=utf-8");
+    htmlPage(reply, PLATFORM_PAGE_CSP);
     return reply.send(
       `<!doctype html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;text-align:center"><h2>Unsubscribed</h2><p>You will no longer receive ${c} emails. You can re-enable them any time from your account settings.</p></body></html>`,
     );

@@ -16,6 +16,7 @@ import {
   useSession,
 } from "../auth-client";
 import { Avatar } from "../components/Avatar";
+import { useStepUpGate } from "../components/StepUpGate";
 import {
   type DisplayPrefs,
   type DisplayPrefsUpdate,
@@ -271,6 +272,10 @@ function SecondaryEmails() {
   const [newEmail, setNewEmail] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const emails = useQuery({ queryKey: ["me", "emails"], queryFn: api.meEmails });
+  // Adding an address and promoting one decide where password resets go, so
+  // the server wants a fresh proof first (P-S3); asking up front turns what
+  // would be a 403 into the same prompt the export links use.
+  const stepUp = useStepUpGate("identity");
   const add = useMutation({
     mutationFn: () => api.addMeEmail(newEmail.trim()),
     onSuccess: () => {
@@ -323,7 +328,7 @@ function SecondaryEmails() {
                   className="text-blue-600 hover:underline"
                   type="button"
                   disabled={makePrimary.isPending}
-                  onClick={() => makePrimary.mutate(row.id)}
+                  onClick={() => stepUp.ensure(() => makePrimary.mutate(row.id))}
                 >
                   Make primary
                 </button>
@@ -344,7 +349,7 @@ function SecondaryEmails() {
         onSubmit={(event) => {
           event.preventDefault();
           setNotice(null);
-          add.mutate();
+          stepUp.ensure(() => add.mutate());
         }}
       >
         <input
@@ -365,6 +370,7 @@ function SecondaryEmails() {
       </form>
       {notice && <p className="mt-2 text-sm text-gray-500">{notice}</p>}
       {error && <p className="mt-2 text-sm text-red-600">{(error as Error).message}</p>}
+      {stepUp.dialog}
     </div>
   );
 }

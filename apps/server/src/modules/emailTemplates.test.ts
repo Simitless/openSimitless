@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { EMAIL_TEMPLATES, layout, unsubscribeSignature } from "./emailTemplates";
+import {
+  EMAIL_TEMPLATES,
+  layout,
+  unsubscribeSignature,
+  unsubscribeSignatureMatches,
+} from "./emailTemplates";
 
 describe("email template registry (M23)", () => {
   it("every template renders EN and FR with a subject and body", () => {
@@ -68,5 +73,28 @@ describe("email template registry (M23)", () => {
     expect(sig).not.toBe(unsubscribeSignature("user-1", "product"));
     expect(sig).not.toBe(unsubscribeSignature("user-2", "notifications"));
     expect(sig).toHaveLength(32);
+  });
+
+  it("checks an unsubscribe signature without leaking where it differs (L5)", () => {
+    const sig = unsubscribeSignature("user-1", "notifications");
+    expect(unsubscribeSignatureMatches("user-1", "notifications", sig)).toBe(true);
+    expect(unsubscribeSignatureMatches("user-1", "product", sig)).toBe(false);
+    expect(unsubscribeSignatureMatches("user-1", "notifications", `${sig.slice(0, 31)}x`)).toBe(
+      false,
+    );
+    // A wrong length is a refusal, not the exception timingSafeEqual throws.
+    expect(unsubscribeSignatureMatches("user-1", "notifications", "short")).toBe(false);
+    expect(unsubscribeSignatureMatches("user-1", "notifications", "")).toBe(false);
+  });
+
+  it("tells the old primary address which address replaced it (P-S3)", () => {
+    const rendered = EMAIL_TEMPLATES.primaryEmailChanged!.render.en({
+      name: "Jane",
+      newEmail: "<b>new@evil.test</b>",
+      url: "https://x/account",
+    });
+    expect(EMAIL_TEMPLATES.primaryEmailChanged!.category).toBe("system");
+    expect(rendered.body).toContain("&lt;b&gt;new@evil.test&lt;/b&gt;");
+    expect(rendered.body).toContain('href="https://x/account"');
   });
 });

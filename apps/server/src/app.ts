@@ -7,15 +7,18 @@ import { controlSchema } from "@simitless/core";
 import { fromNodeHeaders } from "better-auth/node";
 import Fastify, { type FastifyInstance } from "fastify";
 import { ZodError } from "zod";
-import { auth } from "./auth/auth";
+import { ATTEMPT_WINDOW_MS, authAttemptBuckets } from "./auth/attemptLimits";
+import { auth, CLIENT_IP_HEADER } from "./auth/auth";
 import { env } from "./config";
 import { authorizeCollabJoin } from "./modules/collabAuth";
-import { isAllowedOrigin } from "./modules/domainOrigins";
+import { allowedOrigins, isAllowedOrigin, webSocketOriginAllowed } from "./modules/domainOrigins";
 import { recordEgress } from "./modules/egress";
+import { parseFilesPath, servesAuthorisedPath } from "./modules/filesPath";
 import { verifyFileSig } from "./modules/fileUrls";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
-import { HOUR_MS, MINUTE_MS, tooManyRequests } from "./modules/rateLimit";
+import { HOUR_MS, MINUTE_MS, tooManyAttempts, tooManyRequests } from "./modules/rateLimit";
 import { SITE_LOCALES } from "./modules/seo";
+import { trustProxyOption } from "./modules/trustProxy";
 import { bus, loadWorkspaceIds } from "./realtime";
 import adminRoutes from "./routes/admin";
 import aiRoutes, { aiAppRoutes } from "./routes/ai";
@@ -23,7 +26,6 @@ import applicationRoutes from "./routes/applications";
 import backupRoutes from "./routes/backups";
 import collabRoutes from "./routes/collab";
 import commentRoutes from "./routes/comments";
-import linkedFromRoutes from "./routes/linkedFrom";
 import configHistoryRoutes from "./routes/configHistory";
 import connectorRoutes from "./routes/connectors";
 import createLinkRoutes from "./routes/createLinks";
@@ -33,14 +35,14 @@ import docTemplateRoutes from "./routes/docTemplates";
 import domainRoutes from "./routes/domains";
 import entryRoutes from "./routes/entries";
 import feedbackRoutes from "./routes/feedback";
-import telemetryRoutes from "./routes/telemetry";
 import fileAccessRoutes from "./routes/fileAccess";
 import fileRoutes, { uploadsRoot } from "./routes/files";
+import guestClaimRoutes from "./routes/guestClaim";
 import inboundHookRoutes from "./routes/inboundHooks";
 import ioRoutes from "./routes/io";
-import guestClaimRoutes from "./routes/guestClaim";
 import joinRequestRoutes from "./routes/joinRequests";
 import legacyImportRoutes from "./routes/legacyImport";
+import linkedFromRoutes from "./routes/linkedFrom";
 import marketplaceRoutes from "./routes/marketplace";
 import meRoutes from "./routes/me";
 import memberRoutes from "./routes/members";
@@ -51,32 +53,16 @@ import perspectiveRoutes from "./routes/perspectives";
 import portalRoutes from "./routes/portal";
 import publicRoutes from "./routes/public";
 import roleRoutes from "./routes/roles";
+import scimRoutes from "./routes/scim";
 import searchRoutes from "./routes/search";
 import seoRoutes from "./routes/seo";
+import telemetryRoutes from "./routes/telemetry";
 import templateRoutes from "./routes/templates";
 import typeRoutes from "./routes/types";
 import wizardRoutes from "./routes/wizards";
 import workflowRoutes from "./routes/workflows";
-import scimRoutes from "./routes/scim";
 import workspacePluginRoutes from "./routes/workspacePlugins";
 import workspaceRoutes from "./routes/workspaces";
-
-/**
- * How to read `X-Forwarded-For`, from `TRUST_PROXY`: unset = trust nobody,
- * a number = that many proxy hops, `true` = the whole chain, anything else =
- * a comma-separated list of trusted addresses/CIDRs. Every per-IP limit
- * depends on this being right for the deployment (see modules/rateLimit).
- */
-function trustProxyOption(): boolean | number | string[] {
-  const raw = env.TRUST_PROXY.trim();
-  if (raw === "") return false;
-  if (raw === "true") return true;
-  if (/^\d+$/.test(raw)) return Number(raw);
-  return raw
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-}
 
 /**
  * Which workspace a response should be billed to, or null.
@@ -102,7 +88,7 @@ export function workspaceOfRequest(request: { params?: unknown; url?: string }):
 }
 
 export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: true, trustProxy: trustProxyOption() });
+  const app = Fastify({ logger: true, trustProxy: trustProxyOption(env.TRUST_PROXY) });
 
   // Record every route registration so the OpenAPI document describes what the
   // server actually serves (see modules/openapi). Must be added before the
@@ -141,6 +127,14 @@ export async function buildApp(): Promise<FastifyInstance> {
     }
   });
 
+  // No response from this server is ever meant to be sniffed into a type it
+  // did not declare — JSON read as HTML is how an echoed value becomes markup.
+  // One hook rather than a header per route, so a new route cannot forget it.
+  app.addHook("onSend", async (_request, reply, payload) => {
+    reply.header("X-Content-Type-Options", "nosniff");
+    return payload;
+  });
+
   await app.register(cors, {
     // Same allow-list Better Auth trusts: the configured origins plus every
     // verified custom domain, refreshed on a short TTL so revoking a domain
@@ -170,18 +164,16 @@ export async function buildApp(): Promise<FastifyInstance> {
   // readable. Access is granted to (a) a signed, expiring URL — how public /
   // portal / share pages expose an image to logged-out viewers — OR (b) a
   // logged-in member of the file's workspace (their session cookie). Anything
-  // else is 403. The path is /files/<workspaceId>/<fileName>.
+  // else is 403. The path is /files/<workspaceId>/<fileName>, read by
+  // `parseFilesPath`, which refuses traversal rather than normalising it — see
+  // modules/filesPath.ts for the cross-workspace read that used to get through.
   app.addHook("onRequest", async (request, reply) => {
     if (!request.url.startsWith("/files/")) return;
-    const parts = request.url.slice("/files/".length).split("?");
-    const path = decodeURIComponent(parts[0] ?? "");
-    const rawQuery = parts[1] ?? "";
-    const slash = path.indexOf("/");
-    if (slash <= 0) return reply.code(404).send({ error: "not found" });
-    const workspaceId = path.slice(0, slash);
-    const fileName = path.slice(slash + 1);
+    const parsed = parseFilesPath(request.url);
+    if (!parsed) return reply.code(404).send({ error: "not found" });
+    const { workspaceId, fileName } = parsed;
     // Parse from the raw URL — request.query isn't guaranteed populated at onRequest.
-    const query = new URLSearchParams(rawQuery);
+    const query = new URLSearchParams(request.url.split("?")[1] ?? "");
 
     if (
       verifyFileSig(
@@ -206,15 +198,19 @@ export async function buildApp(): Promise<FastifyInstance> {
     root: uploadsRoot,
     prefix: "/files/",
     decorateReply: false,
+    // Serve only the path the hook above authorised. Redundant while the two
+    // agree, which is the point: if the router or `send` ever reads a URL
+    // differently, this turns the disagreement into a 404.
+    allowedPath: (pathname, _root, request) => servesAuthorisedPath(pathname, request.url),
     // Uploads are user-controlled bytes served same-origin. An uploaded SVG or
     // HTML file would otherwise execute script in our origin when opened
     // directly (stored XSS). Force download on direct navigation, forbid MIME
     // sniffing, and sandbox — none of which affects <img>/<video> embedding,
     // so icons and image fields still render inline.
-    setHeaders: (res) => {
-      res.setHeader("Content-Disposition", "attachment");
-      res.setHeader("X-Content-Type-Options", "nosniff");
-      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    setHeaders: (reply) => {
+      reply.header("Content-Disposition", "attachment");
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header("Content-Security-Policy", "default-src 'none'; sandbox");
     },
   });
 
@@ -229,8 +225,8 @@ export async function buildApp(): Promise<FastifyInstance> {
    * Deliberately NOT covered: `/api/auth/*` (its minting paths have their own
    * tighter limit above, and session reads must stay unthrottled), `/files/*`
    * (already authorised per request, and one page can legitimately pull
-   * dozens of images), and `/api/health` (infrastructure health checks must
-   * never be throttled). `/api/openapi.json` and `/api/meta/*` are also left
+   * dozens of images), and `/api/health` and `/api/ready` (infrastructure
+   * health checks must never be throttled; readiness costs one `SELECT 1`). `/api/openapi.json` and `/api/meta/*` are also left
    * out — registry listings, not database reads.
    */
   const PUBLIC_PREFIXES = [
@@ -363,6 +359,12 @@ export async function buildApp(): Promise<FastifyInstance> {
        */
       async preHandler(request, reply) {
         const path = request.url.split("?")[0] ?? "";
+        // L1 — credential guesses, per address and per account.
+        const attempts = authAttemptBuckets(
+          { path, ip: request.ip, body: request.body, cookie: request.headers.cookie },
+          { perIp: env.RATE_LIMIT_SIGNIN_PER_IP, perAccount: env.RATE_LIMIT_SIGNIN_PER_ACCOUNT },
+        );
+        if (await tooManyAttempts(reply, attempts, ATTEMPT_WINDOW_MS)) return reply;
         const mints =
           path.includes("/sign-up") ||
           path.includes("/sign-in/anonymous") ||
@@ -387,6 +389,10 @@ export async function buildApp(): Promise<FastifyInstance> {
         // it then tries to read as a form, and every field would be absent —
         // which presents as "the IdP sent nothing", not as an encoding bug.
         if (request.body) headers.set("content-type", "application/json");
+        // The client address as Fastify resolved it under TRUST_PROXY — set,
+        // never forwarded, so a caller cannot choose what Better Auth records
+        // on the session or keys its own limiter by. See CLIENT_IP_HEADER.
+        headers.set(CLIENT_IP_HEADER, request.ip);
         const webRequest = new Request(url.toString(), {
           method: request.method,
           headers,
@@ -404,19 +410,35 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   // Realtime invalidation stream — authenticated at upgrade, events scoped
   // to the user's workspace memberships.
-  app.get("/ws", { websocket: true }, async (socket, request) => {
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(request.headers),
-    });
-    if (!session) {
-      socket.close(1008, "authentication required");
-      return;
+  // L6 — refused before the upgrade, so a foreign page gets an HTTP 403
+  // rather than an open socket carrying its visitor's session. See
+  // `webSocketOriginAllowed` for why a missing Origin is not refused.
+  const refuseForeignOrigin = async (
+    request: { headers: { origin?: string } },
+    reply: { code: (status: number) => { send: (body: unknown) => unknown } },
+  ) => {
+    if (!webSocketOriginAllowed(request.headers.origin, await allowedOrigins())) {
+      return reply.code(403).send({ error: "this origin may not open a socket here" });
     }
-    bus.add(socket, {
-      userId: session.user.id,
-      workspaceIds: await loadWorkspaceIds(session.user.id),
-    });
-  });
+  };
+
+  app.get(
+    "/ws",
+    { websocket: true, preValidation: refuseForeignOrigin },
+    async (socket, request) => {
+      const session = await auth.api.getSession({
+        headers: fromNodeHeaders(request.headers),
+      });
+      if (!session) {
+        socket.close(1008, "authentication required");
+        return;
+      }
+      bus.add(socket, {
+        userId: session.user.id,
+        workspaceIds: await loadWorkspaceIds(session.user.id),
+      });
+    },
+  );
 
   // Rich-text collaborative editing (Mβ): a Yjs sync server over the same WS.
   // The Yjs doc is schema-agnostic CRDT state kept in memory (y-websocket
@@ -489,6 +511,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     {
       websocket: true,
       preValidation: async (request, reply) => {
+        if (!webSocketOriginAllowed(request.headers.origin, await allowedOrigins()))
+          return reply.code(403).send({ error: "this origin may not open a socket here" });
         const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
         if (!session) return reply.code(401).send({ error: "authentication required" });
         const { workspaceId, appId, typeId, entryId, fieldId } = request.query;

@@ -4,6 +4,7 @@ import {
   isEntryHoldingKind,
   OBJECT_KIND,
   PAGE_KIND,
+  scopedCapabilities,
   typeSchema,
   updateTypeSchema,
 } from "@simitless/core";
@@ -20,6 +21,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import {
   currentRole,
   currentUserId,
+  hasCapability,
   requireCapability,
   requireUser,
   requireWorkspaceMember,
@@ -31,6 +33,7 @@ import { logAction, recordEntryHistory, schemaActionKind } from "../modules/audi
 import { markOrphans } from "../modules/orphanObjects";
 import { fileUrlsIn } from "../modules/storageKeys";
 import { recordConfigHistory } from "../modules/configHistory";
+import { redactTypeSecrets } from "../modules/typeSecrets";
 import { scrubEntryData } from "../modules/entries/acl";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import {
@@ -200,11 +203,18 @@ export default async function typeRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const connection = await dataDbForWorkspace(workspaceId);
       const { db } = connection;
-      return db
+      const rows = await db
         .select()
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)))
         .orderBy(asc(types.sortOrder), asc(types.createdAt));
+      // Every member who can open the app reads this tree; only the people who
+      // could mint a table's create link or inbound hook may read its secret
+      // (modules/typeSecrets.ts). Per table, since the grant can be.
+      const mayManage = (typeId: string) =>
+        hasCapability(request, "schema.edit") ||
+        scopedCapabilities(request.scopedGrants, { appId, typeIds: [typeId] }).has("schema.edit");
+      return redactTypeSecrets(rows, mayManage);
     },
   );
 

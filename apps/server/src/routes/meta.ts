@@ -1,19 +1,31 @@
+import { createHash } from "node:crypto";
 import fastifyStatic from "@fastify/static";
 import { OPEN_CAPABILITIES } from "@simitless/core";
 import type { FastifyInstance } from "fastify";
 import { absolutePath as swaggerUiPath } from "swagger-ui-dist";
 import { env } from "../config";
+import { htmlPage } from "../modules/html";
+import { checkReadiness } from "../modules/lifecycle";
 import { buildOpenApiDocument } from "../modules/openapi";
+import { SERVER_VERSION } from "../modules/version";
 import { registry } from "../plugins";
 
 export default async function metaRoutes(app: FastifyInstance) {
+  // Liveness: touches nothing, so a database blip never gets every instance
+  // restarted at once. Readiness is `/ready` below — see modules/lifecycle.ts.
   app.get("/health", async () => ({
     ok: true,
     service: "simitless-server",
     // Deploy identification (legacy lastDeployedDate).
-    version: process.env.npm_package_version ?? "dev",
+    version: SERVER_VERSION,
     sha: process.env.GIT_SHA ?? null,
   }));
+
+  /** Readiness: control database (and Redis) reachable, and not shutting down. */
+  app.get("/ready", async (_request, reply) => {
+    const { status, body } = await checkReadiness();
+    return reply.code(status).send(body);
+  });
 
   /**
    * The machine-readable API contract (OpenAPI 3.1), derived from the routes
@@ -28,7 +40,7 @@ export default async function metaRoutes(app: FastifyInstance) {
       ?.trim();
     const origin = `${forwardedProto ?? request.protocol}://${request.headers.host ?? "localhost"}`;
     return buildOpenApiDocument({
-      version: process.env.npm_package_version ?? "dev",
+      version: SERVER_VERSION,
       serverUrl: origin,
       // Per-kind value and config components (DESIGN-FIELD-TYPES.md §6). Read
       // from the live registry, so a deployment with extra plugins documents
@@ -180,7 +192,7 @@ export default async function metaRoutes(app: FastifyInstance) {
     decorateReply: false,
   });
   app.get("/docs", async (_request, reply) => {
-    reply.header("Content-Type", "text/html; charset=utf-8");
+    htmlPage(reply, SWAGGER_CSP);
     return `<!doctype html>
 <html>
   <head>
@@ -194,16 +206,37 @@ export default async function metaRoutes(app: FastifyInstance) {
     <div id="swagger-ui"></div>
     <script src="/api/docs/assets/swagger-ui-bundle.js"></script>
     <script src="/api/docs/assets/swagger-ui-standalone-preset.js"></script>
-    <script>
+    <script>${SWAGGER_INIT}</script>
+  </body>
+</html>
+`;
+  });
+}
+
+const SWAGGER_INIT = `
       window.ui = SwaggerUIBundle({
         url: "/api/openapi.json",
         dom_id: "#swagger-ui",
         presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
         layout: "StandaloneLayout",
       });
-    </script>
-  </body>
-</html>
-`;
-  });
-}
+    `;
+
+/**
+ * The reference page's policy. Scripts only from this origin plus the one
+ * inline block above, admitted by its hash — computed from the same constant
+ * the page prints, so the two cannot drift, and `'unsafe-inline'` (which would
+ * admit any injected script too) is never needed. Swagger UI styles itself
+ * inline and draws its icons from data: URLs; everything else, the spec and
+ * "try it out" included, is this origin.
+ */
+const SWAGGER_CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'sha256-${createHash("sha256").update(SWAGGER_INIT).digest("base64")}'`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");

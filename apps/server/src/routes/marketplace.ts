@@ -20,9 +20,16 @@ import {
   remapDefinition,
 } from "../modules/appBundle";
 import { logAction } from "../modules/audit";
-import { marketplaceCommerceInfo, marketplaceInstallDecision } from "../modules/marketplaceHooks";
+import { recordInstall, republishRefusal } from "../modules/marketplaceCommerce";
+import {
+  marketplaceCommerceInfoForDisplay,
+  marketplaceInstallRefusal,
+  priceStateOf,
+} from "../modules/marketplaceHooks";
+import { listingOfAppWhere } from "../modules/marketplaceListing";
 import { appQuotaError } from "../modules/quota";
 import { templatePreview } from "../modules/templatePreview";
+import { definitionWithoutSecrets } from "../modules/typeSecrets";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -112,8 +119,12 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
       publishedAt: row.publishedAt,
       preview: templatePreview(row.definition),
       // B29 P2: pricing, when a commercial module owns it (null in the
-      // open build — see modules/marketplaceHooks.ts).
-      commerce: await marketplaceCommerceInfo(row.id),
+      // open build — see modules/marketplaceHooks.ts). A failing lookup
+      // shows the page without a price rather than a 500; the install
+      // below stays gated either way.
+      commerce: await marketplaceCommerceInfoForDisplay(row.id, (error) =>
+        request.log.error({ err: error, listingId: row.id }, "commerce lookup failed"),
+      ),
     };
   });
 
@@ -128,11 +139,11 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
     scoped.get(
       "/workspaces/:workspaceId/applications/:appId/marketplace/listing",
       async (request) => {
-        const { appId } = request.params as { workspaceId: string; appId: string };
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
         const [row] = await controlDb
           .select()
           .from(marketplaceListings)
-          .where(eq(marketplaceListings.appId, appId))
+          .where(listingOfAppWhere(workspaceId, appId))
           .limit(1);
         if (!row) return { published: false as const };
         return {
@@ -165,11 +176,19 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
         const { db } = await dataDbForWorkspace(workspaceId);
         const built = await buildAppDefinition(db, workspaceId, appId);
         if (!built) return reply.code(404).send({ error: "application not found" });
+        // C-S7: a copy installed from a paid listing is not its installer's
+        // to give away — republishing it free is reselling somebody's work.
+        const provenanceRefusal = await republishRefusal(workspaceId, appId);
+        if (provenanceRefusal)
+          return reply.code(provenanceRefusal.status).send({ error: provenanceRefusal.error });
+        // Every buyer installs this snapshot; none of them may hold the
+        // publisher's create link or webhook secret (modules/typeSecrets.ts).
+        const definition = definitionWithoutSecrets(built.definition);
 
         const [existing] = await controlDb
           .select({ id: marketplaceListings.id })
           .from(marketplaceListings)
-          .where(eq(marketplaceListings.appId, appId))
+          .where(listingOfAppWhere(workspaceId, appId))
           .limit(1);
         if (existing) {
           await controlDb
@@ -178,7 +197,7 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
               title: body.title,
               description: body.description,
               category: body.category,
-              definition: built.definition,
+              definition,
               updatedAt: new Date(),
             })
             .where(eq(marketplaceListings.id, existing.id));
@@ -189,7 +208,7 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
             title: body.title,
             description: body.description,
             category: body.category,
-            definition: built.definition,
+            definition,
             publishedBy: currentUserId(request),
           });
         }
@@ -209,7 +228,7 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
         const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
         const deleted = await controlDb
           .delete(marketplaceListings)
-          .where(eq(marketplaceListings.appId, appId))
+          .where(listingOfAppWhere(workspaceId, appId))
           .returning({ id: marketplaceListings.id });
         if (deleted.length === 0) return reply.code(404).send({ error: "not published" });
         logAction({
@@ -255,18 +274,17 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
         if (!listing) return reply.code(404).send({ error: "listing not found" });
 
         // B29 P2: a commercial module may gate this install behind a
-        // purchase. The open build has no gate — every install is allowed.
-        const decision = await marketplaceInstallDecision({
+        // purchase. The open build has no gate — every install is allowed —
+        // unless a gate was registered here before and is now missing (C-S6).
+        const refusal = await marketplaceInstallRefusal({
           workspaceId,
           listingId,
           userId: currentUserId(request),
         });
-        if (!decision.allowed)
-          return reply.code(402).send({
-            error: decision.reason ?? "this listing requires a purchase",
-            needsPurchase: true,
-            checkoutPath: decision.checkoutPath ?? null,
-          });
+        if (refusal) return reply.code(refusal.status).send(refusal.body);
+        // The price as the commerce module states it, recorded unchanged
+        // beside the new app (C-S7).
+        const priceAtInstall = await priceStateOf(listingId);
 
         const definition = definitionSchema.parse(listing.definition);
         const graphError = definitionGraphError(definition, registry);
@@ -284,6 +302,13 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
           currentUserId(request),
           remapped,
         );
+        await recordInstall({
+          workspaceId,
+          appId: application.id,
+          listingId,
+          priceAtInstall,
+          installedBy: currentUserId(request),
+        });
 
         await controlDb
           .update(marketplaceListings)

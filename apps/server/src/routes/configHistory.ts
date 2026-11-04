@@ -20,6 +20,7 @@ import {
   dropTypeTableStatement,
   RELATIONS_PER_TYPE,
 } from "../modules/entries/typeTables";
+import { withSecretsOf } from "../modules/typeSecrets";
 import { bus } from "../realtime";
 
 const { applications, configHistory, dashboards, types, workflows } = dataSchema;
@@ -185,6 +186,18 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
         );
       }
 
+      // Credentials are not configuration: a rollback to last month must not
+      // resurrect the create link or hook secret somebody rotated since because
+      // it had leaked. Each table keeps whatever it holds now.
+      const liveConfigs = new Map(
+        (
+          await db
+            .select({ id: types.id, config: types.config })
+            .from(types)
+            .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)))
+        ).map((row) => [row.id, row.config]),
+      );
+
       await db.transaction(async (tx) => {
         // 1. Drop what the snapshot doesn't have (fields and tables alike);
         //    records of removed tables go with them — dropping the table is
@@ -216,7 +229,7 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
             parentId: (node.parentId as string | null) ?? null,
             kind: String(node.kind),
             name: String(node.name),
-            config: (node.config ?? {}) as Record<string, unknown>,
+            config: withSecretsOf(node.config, liveConfigs.get(String(node.id))),
             // M61: a rollback restores the snapshot's storage keys, so values
             // already written under them keep resolving to the same field.
             storageKey: (node.storageKey as string | null) ?? null,

@@ -1,5 +1,6 @@
 import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { anonymous, genericOAuth, magicLink, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
@@ -72,6 +73,16 @@ const passkeyRelyingParty = relyingPartyOf(env.WEB_URL);
 export function passkeysAvailable(): boolean {
   return passkeyRelyingParty !== null;
 }
+
+/**
+ * The header the `/api/auth/*` route writes the resolved client address into
+ * (`app.ts`). Overwritten on every request, so whatever a caller sent under
+ * this name never reaches Better Auth.
+ */
+export const CLIENT_IP_HEADER = "x-simitless-client-ip";
+
+/** Every field Better Auth reads a post-auth destination from. */
+const REDIRECT_FIELDS = ["callbackURL", "redirectTo", "errorCallbackURL", "newUserCallbackURL"];
 
 export const auth = betterAuth({
   plugins: [
@@ -219,11 +230,21 @@ export const auth = betterAuth({
       // providers are — it has proved the email it hands over — and with a
       // stronger claim: for enterprise SSO, the directory being the authority
       // on who someone is IS the feature being bought.
-      trustedProviders: [
-        ...portalSocialProviders(),
-        ...(oidcProvider ? [OIDC_PROVIDER_ID] : []),
-        "email-password",
-      ],
+      //
+      // Identity providers only. `"email-password"` used to sit here too; no
+      // provider has that id (the password one is `credential`), so it
+      // matched nothing — but a list that reads as "a typed-in, never-proved
+      // address is as good as Google's word" is one refactor from meaning it.
+      trustedProviders: [...portalSocialProviders(), ...(oidcProvider ? [OIDC_PROVIDER_ID] : [])],
+      // Pinned rather than inherited, because it is the half of the
+      // pre-account hijack Better Auth closes for us: an OAuth sign-in never
+      // attaches itself to a local account whose address nobody has proved.
+      // Otherwise somebody registers `victim@x` with a password, the victim
+      // later "Signs in with Google", the two are linked — and the squatter's
+      // password still opens the victim's account. The victim is refused
+      // instead and recovers through a password reset, which proves the
+      // address and discards what the squatter enrolled (`onPasswordReset`).
+      requireLocalEmailVerified: true,
     },
   },
   baseURL: env.BETTER_AUTH_URL,
@@ -234,9 +255,41 @@ export const auth = betterAuth({
   // environment, and an expired or deleted domain has to lose that trust
   // without a restart. Cookies stay host-only regardless — see
   // modules/domainOrigins.ts for why that matters.
+  //
+  // That trust is for *requests* — which pages may carry a session. Where an
+  // emailed link may send its token is a narrower list, enforced in
+  // `hooks.before` below (P-S9).
   trustedOrigins: async () => {
     const { allowedOrigins } = await import("../modules/domainOrigins");
     return allowedOrigins();
+  },
+  /**
+   * P-S9 — auth redirects land on the platform, never on a tenant's domain.
+   *
+   * Better Auth checks `callbackURL` / `redirectTo` against `trustedOrigins`,
+   * which includes every tenant-verified custom domain; a tenant could then
+   * ask for a stranger's password reset with `redirectTo` on their own domain
+   * and receive the token when the stranger clicked. Rewriting here, before
+   * Better Auth's own check runs, keeps its validation as the second line.
+   */
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const { platformOrigins, platformRedirectTarget } = await import("../modules/domainOrigins");
+      const own = platformOrigins();
+      const rewrite = (source: Record<string, unknown> | undefined) => {
+        if (!source || typeof source !== "object") return undefined;
+        let changed: Record<string, unknown> | undefined;
+        for (const field of REDIRECT_FIELDS) {
+          const moved = platformRedirectTarget(source[field], own, env.WEB_URL);
+          if (moved !== undefined) changed = { ...(changed ?? source), [field]: moved };
+        }
+        return changed;
+      };
+      const body = rewrite(ctx.body as Record<string, unknown> | undefined);
+      const query = rewrite(ctx.query as Record<string, unknown> | undefined);
+      if (!body && !query) return;
+      return { context: { ...(body ? { body } : {}), ...(query ? { query } : {}) } };
+    }),
   },
   emailAndPassword: {
     enabled: true,
@@ -244,6 +297,23 @@ export const auth = betterAuth({
       const { emailProfileOf, sendTemplated } = await import("../modules/emailTemplates");
       const profile = (await emailProfileOf(user.id)) ?? { email: user.email, name: user.name };
       await sendTemplated("passwordReset", profile, { name: user.name || "", url });
+    },
+    // A reset is somebody proving they read this address's mail, so whoever
+    // was signed in before it — possibly the person who guessed or squatted
+    // the old password — is signed out.
+    revokeSessionsOnPasswordReset: true,
+    /**
+     * A reset on an account whose address was never proved is the owner
+     * arriving for the first time — the recovery path `requireLocalEmailVerified`
+     * sends a refused Google sign-in down. Whoever registered the account
+     * before them may have linked their own provider or enrolled a token, a
+     * passkey or a TOTP; all of it goes, and the address is marked proved,
+     * which is what the reset link just demonstrated.
+     */
+    onPasswordReset: async ({ user }) => {
+      if (user.emailVerified) return;
+      const { claimUnprovenAccount } = await import("./unprovenAccess");
+      await claimUnprovenAccount(user.id, { keepPassword: true });
     },
   },
   user: {
@@ -295,6 +365,23 @@ export const auth = betterAuth({
    * must not be refused because an email bounced.
    */
   databaseHooks: {
+    /**
+     * The magic-link half of the pre-account hijack. Better Auth's verify
+     * has already stripped the unproven account's credentials and sessions
+     * by the time it flips the verified flag; what it cannot know about are
+     * the platform's own enrolments — see `unprovenAccess.ts`.
+     */
+    user: {
+      update: {
+        after: async (user, context) => {
+          const { provesUnprovenAccount, revokePlatformEnrolments } = await import(
+            "./unprovenAccess"
+          );
+          if (!user.emailVerified || !provesUnprovenAccount(context?.path)) return;
+          await revokePlatformEnrolments(user.id);
+        },
+      },
+    },
     session: {
       create: {
         after: async (session, context) => {
@@ -315,8 +402,16 @@ export const auth = betterAuth({
      * costs the ability to trust the value at all if anything can reach the
      * server directly — which is why it is a deployment's explicit choice
      * rather than a default.
+     *
+     * L1 — so the address is the one Fastify already resolved under
+     * `TRUST_PROXY`, handed over in a header the `/api/auth/*` route sets
+     * itself. Pointing Better Auth at `X-Forwarded-For` was a second, looser
+     * reading of the same fact: it takes the header's single value whatever
+     * `TRUST_PROXY` says — and with no `ipAddressHeaders` at all it read that
+     * header anyway, by default — so a caller could name any address they
+     * liked on their own session and in Better Auth's limiter.
      */
-    ...(env.TRUST_PROXY.trim() ? { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } } : {}),
+    ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     database: {
       // Typed ids per model (TypeID); unknown models get the opaque prefix.
       generateId: ({ model }) => {

@@ -4,7 +4,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import type { DataDb } from "../db/routing";
 import { emailProfileOf, sendTemplated } from "./emailTemplates";
-import { limitFor } from "./entitlements";
+import { invalidateEntitlementsCache, limitFor, userLimitFor } from "./entitlements";
 import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "./entries/typeScope";
 import { rateLimit } from "./rateLimit";
 
@@ -47,6 +47,18 @@ const OVERRIDE_TTL_MS = 30_000;
 export function invalidateQuotaCache(workspaceId?: string): void {
   if (workspaceId) overrideCache.delete(workspaceId);
   else overrideCache.clear();
+}
+
+/**
+ * Forget everything cached about a workspace's limits — the operator
+ * override here AND the plan in `entitlements.ts`. The admin route used to
+ * clear only the first, so a plan change reached the entry quota at once and
+ * every other limit half a minute later: an upgrade that worked for records
+ * and still refused the app the customer had just paid to create.
+ */
+export function invalidateLimitCaches(workspaceId?: string): void {
+  invalidateQuotaCache(workspaceId);
+  invalidateEntitlementsCache(workspaceId);
 }
 
 async function quotaFor(workspaceId: string): Promise<number> {
@@ -141,6 +153,39 @@ export async function appQuotaError(
     return `workspace app quota reached (${total}/${quota}) — delete an app or ask an admin to raise the limit`;
   }
   return null;
+}
+
+/**
+ * Per-user workspace cap — what makes a "one free workspace" tier mean
+ * anything. Every quota above is per workspace, so without this one they
+ * multiply: a second workspace is a second allowance, obtainable in a click.
+ *
+ * Counts the workspaces the user OWNS, not the ones they belong to: being
+ * invited into somebody else's workspace costs its owner, not the guest, and
+ * an agency's client must not be locked out of making their own because the
+ * agency added them to three. The address rate limit on creation stays the
+ * guard against a mint-accounts-and-create loop, which a per-account cap
+ * cannot see.
+ */
+export async function workspaceQuotaError(userId: string): Promise<string | null> {
+  const owned = await controlDb
+    .select({ workspaceId: controlSchema.workspaceMembers.workspaceId })
+    .from(controlSchema.workspaceMembers)
+    .where(
+      and(
+        eq(controlSchema.workspaceMembers.userId, userId),
+        eq(controlSchema.workspaceMembers.role, "owner"),
+      ),
+    );
+  const ids = owned.map((row) => row.workspaceId);
+  const cap = await userLimitFor(ids, "maxWorkspacesPerUser", env.MAX_WORKSPACES_PER_USER);
+  return workspaceCapError(ids.length, cap);
+}
+
+/** The refusal for owning `owned` workspaces under `cap` (0 = unlimited). */
+export function workspaceCapError(owned: number, cap: number): string | null {
+  if (cap <= 0 || owned < cap) return null;
+  return `you already own ${owned} workspace${owned === 1 ? "" : "s"}, the most your plan allows (${cap}) — delete one or upgrade a workspace's plan`;
 }
 
 /**

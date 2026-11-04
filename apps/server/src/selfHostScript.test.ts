@@ -188,6 +188,9 @@ describe("the self-host bootstrap", () => {
     const withAdmin = sandbox();
     const named = withAdmin.run("--admin", "ops@example.com");
     expect(named).toMatch(/ops@example\.com can open \/admin/);
+    // Listed is not enough since P-S5: the notice has to say how to prove the
+    // address on a box that has no SMTP to send the link with.
+    expect(named).toMatch(/pnpm admin:verify ops@example\.com/);
     expect(named, "an operator who has already answered must not be told to answer").not.toMatch(
       /Add ADMIN_EMAILS/,
     );

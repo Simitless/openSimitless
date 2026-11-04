@@ -8,7 +8,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { readAccessOfType } from "../modules/entries/read";
-import { escapeHtml } from "../modules/html";
+import { escapeHtml, htmlPage, TENANT_DOCUMENT_CSP } from "../modules/html";
 import {
   docTemplatesOf,
   renderDocTemplate,
@@ -88,8 +88,9 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/doc-templates/:templateId",
     { schema: { zodBody: updateTemplateSchema } },
     async (request, reply) => {
-      const { workspaceId, templateId } = request.params as {
+      const { workspaceId, appId, templateId } = request.params as {
         workspaceId: string;
+        appId: string;
         templateId: string;
       };
       const body = updateTemplateSchema.parse(request.body);
@@ -102,7 +103,13 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
           updatedBy: currentUserId(request),
           updatedAt: new Date(),
         })
-        .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
+        .where(
+          and(
+            eq(docTemplates.workspaceId, workspaceId),
+            eq(docTemplates.appId, appId),
+            eq(docTemplates.id, templateId),
+          ),
+        )
         .returning();
       if (!updated) return reply.code(404).send({ error: "template not found" });
       return updated;
@@ -112,14 +119,21 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
   app.delete(
     "/workspaces/:workspaceId/applications/:appId/doc-templates/:templateId",
     async (request, reply) => {
-      const { workspaceId, templateId } = request.params as {
+      const { workspaceId, appId, templateId } = request.params as {
         workspaceId: string;
+        appId: string;
         templateId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
       const deleted = await db
         .delete(docTemplates)
-        .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
+        .where(
+          and(
+            eq(docTemplates.workspaceId, workspaceId),
+            eq(docTemplates.appId, appId),
+            eq(docTemplates.id, templateId),
+          ),
+        )
         .returning({ id: docTemplates.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "template not found" });
       return reply.code(204).send();
@@ -130,8 +144,9 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
   app.get(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/document/:templateId",
     async (request, reply) => {
-      const { workspaceId, entryId, templateId } = request.params as {
+      const { workspaceId, appId, entryId, templateId } = request.params as {
         workspaceId: string;
+        appId: string;
         entryId: string;
         templateId: string;
       };
@@ -144,7 +159,13 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
           body: docTemplates.body,
         })
         .from(docTemplates)
-        .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
+        .where(
+          and(
+            eq(docTemplates.workspaceId, workspaceId),
+            eq(docTemplates.appId, appId),
+            eq(docTemplates.id, templateId),
+          ),
+        )
         .limit(1);
       if (!template) return reply.code(404).send({ error: "template not found" });
       // The template names its table, so the record is read from that one —
@@ -166,7 +187,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
         reader,
       );
       const page = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(template.name)}</title><style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;line-height:1.5}@media print{body{margin:0;max-width:none}}</style></head><body>${html}</body></html>`;
-      reply.header("Content-Type", "text/html; charset=utf-8");
+      htmlPage(reply, TENANT_DOCUMENT_CSP);
       return reply.send(page);
     },
   );
@@ -184,8 +205,9 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/doc-templates/:templateId/bulk",
     { preHandler: requireStepUp },
     async (request, reply) => {
-      const { workspaceId, templateId } = request.params as {
+      const { workspaceId, appId, templateId } = request.params as {
         workspaceId: string;
+        appId: string;
         templateId: string;
       };
       const { entryIds } = request.query as { entryIds?: string };
@@ -204,7 +226,13 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
           body: docTemplates.body,
         })
         .from(docTemplates)
-        .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
+        .where(
+          and(
+            eq(docTemplates.workspaceId, workspaceId),
+            eq(docTemplates.appId, appId),
+            eq(docTemplates.id, templateId),
+          ),
+        )
         .limit(1);
       if (!template) return reply.code(404).send({ error: "template not found" });
       const reader = { role: currentRole(request), userId: currentUserId(request) };
@@ -232,7 +260,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
         .map((html) => `<section style="break-after: page">${html}</section>`)
         .join("\n");
       const page = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(template.name)} × ${documents.length}</title><style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;line-height:1.5}@media print{body{margin:0;max-width:none}}</style></head><body>${body}</body></html>`;
-      reply.header("Content-Type", "text/html; charset=utf-8");
+      htmlPage(reply, TENANT_DOCUMENT_CSP);
       return reply.send(page);
     },
   );

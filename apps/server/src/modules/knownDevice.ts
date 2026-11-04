@@ -79,10 +79,16 @@ export function signInDecision(input: {
  * /48) answers that without keeping a precise location history of somebody's
  * movements. Returns null for anything unparseable rather than inventing a
  * network — an unknown network must not compare equal to another unknown one.
+ *
+ * Loopback is unknown too. It used to arrive here only by accident; since the
+ * address comes from Fastify's `TRUST_PROXY`-aware reading (L1), a request
+ * from the same host is honestly `127.0.0.1` — which says nothing about where
+ * a person is, and would make every local sign-in "the same network".
  */
 export function networkOf(ip: string | null | undefined): string | null {
   const address = (ip ?? "").trim();
   if (!address) return null;
+  if (/^127\./.test(address) || address === "::1" || /^::ffff:127\./i.test(address)) return null;
   const v4 = address.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
   if (v4) {
     const parts = v4.slice(1, 4).map(Number);

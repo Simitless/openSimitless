@@ -870,4 +870,8 @@ export const fr: Record<TranslationKey, string> = {
 
   // B76 - the row-actions column header, read out by a screen reader and by nobody else. Every other column announces its name when a cell in it is reached; this one announced nothing.
   "data.rowActionsColumn": "Actions",
+
+  // P-S3 step-up in front of changing the account's email addresses
+  "stepUp.bodyIdentity":
+    "Ceci change l'adresse où arrivent vos connexions et vos réinitialisations de mot de passe, alors nous vous le redemandons d'abord. Votre réponse reste valable {minutes} minutes.",
 };

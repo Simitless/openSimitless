@@ -2,6 +2,7 @@ import { controlSchema, dataSchema, idSchema } from "@simitless/core";
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { requireAppAccess } from "../auth/appAccess";
 import { auth, portalSocialProviders } from "../auth/auth";
 import {
   currentUserId,
@@ -1165,6 +1166,7 @@ export default async function portalRoutes(app: FastifyInstance) {
   app.register(async (maker) => {
     maker.addHook("preHandler", requireUser);
     maker.addHook("preHandler", requireWorkspaceMember);
+    maker.addHook("preHandler", requireAppAccess);
     maker.addHook("preHandler", requireCapability("portal.manage"));
 
     /** Who holds a portal grant for this app. */

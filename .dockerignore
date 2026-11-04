@@ -9,3 +9,7 @@ tests/e2e/test-results
 tests/e2e/playwright-report
 docker-compose*.yml
 .env
+# The archived legacy source is reference for people, not input to either
+# image: nothing at build or run time reads it, and it is nearly half of the
+# build context.
+legacy

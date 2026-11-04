@@ -1,3 +1,4 @@
+import { sanitizeForRender } from "@simitless/field-richtext/render";
 import { embedSrc, splitPageBody } from "../publishedPage";
 
 /**
@@ -23,14 +24,16 @@ export default function PublishedPageBody({
           immutable string, with no identity of their own, and the same embed
           may legitimately appear twice. The prose goes in as HTML because it
           is sanitised server-side on save — the same value the editor reads
-          back — and the embeds are rendered beside it rather than
-          concatenated into it. */}
+          back — and sanitised again here, because strangers open this page
+          and "every save went through the plugin" was once untrue (the v1
+          importer skipped it). The embeds are rendered beside the prose
+          rather than concatenated into it. */}
       {splitPageBody(body).map((segment, index) =>
         segment.kind === "html" ? (
           <div
             key={index}
             className="prose max-w-none dark:prose-invert"
-            dangerouslySetInnerHTML={{ __html: segment.html }}
+            dangerouslySetInnerHTML={{ __html: sanitizeForRender(segment.html) }}
           />
         ) : (
           <PageEmbed key={index} src={embedSrc(embeds, segment)} />

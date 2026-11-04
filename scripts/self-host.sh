@@ -181,7 +181,12 @@ NOTICE
 admin_notice() {
   configured=$(grep -E '^ADMIN_EMAILS=.+' "$ENV_FILE" | head -1 | cut -d= -f2- || true)
   if [ -n "$configured" ]; then
-    echo "self-host: $configured can open /admin — sign up with that address and it is a platform admin from the first sign-in."
+    # Listed is not enough on its own: whoever signs up first with a listed
+    # address would otherwise win the role, so the address has to be proved
+    # too. Without SMTP there is no link to click, and a shell on this box is
+    # the one channel a stranger cannot reach.
+    echo "self-host: $configured can open /admin once the address is proved — sign up with it, then either follow the verification email or run:"
+    echo "  docker compose -f $COMPOSE_FILE exec server pnpm admin:verify $configured"
   else
     echo "self-host: nobody can open /admin yet. Add ADMIN_EMAILS=you@example.com to $(pwd)/$ENV_FILE and restart, or re-run this with --admin you@example.com."
   fi
@@ -195,19 +200,31 @@ if [ "$START" = no ]; then
 fi
 
 echo "self-host: building and starting (first run pulls images and compiles — several minutes)"
-docker compose -f "$COMPOSE_FILE" up -d --build
+# The compose file does the ordering: its one-shot `migrate` service brings
+# every workspace schema up to date and must exit 0 before the server starts,
+# and Caddy waits for the server to report ready. So a stack that answers
+# below is also a stack whose schema is current — which is what makes the
+# upgrade path in docs/SELF-HOSTING.md a re-run rather than a procedure.
+#
+# `up` itself fails when a step it waits on does, and under `set -e` that
+# would end the script on compose's own last line. Say where to look instead:
+# a migration that failed is the one failure here the server's logs do not
+# contain.
+if ! docker compose -f "$COMPOSE_FILE" up -d --build; then
+  echo "self-host: the stack did not start. Look at the migration step first, then the server:" >&2
+  echo "  docker compose -f $COMPOSE_FILE logs --tail 50 migrate" >&2
+  echo "  docker compose -f $COMPOSE_FILE logs --tail 50 server" >&2
+  exit 1
+fi
 
-# Migrations run inside the server container before it listens, so a healthy
-# /api/health is also "the schema is up to date" — which is what makes the
-# upgrade path in docs/SELF-HOSTING.md a restart rather than a procedure.
 scheme=https
 [ "$DOMAIN" = localhost ] && scheme=https # Caddy issues a local cert for localhost too
 url="$scheme://$DOMAIN"
 
-echo "self-host: waiting for $url/api/health"
+echo "self-host: waiting for $url/api/ready"
 i=0
 while [ "$i" -lt 90 ]; do
-  if curl -fsS -k "$url/api/health" >/dev/null 2>&1; then
+  if curl -fsS -k "$url/api/ready" >/dev/null 2>&1; then
     echo "self-host: up — open $url"
     admin_notice
     outgoing_notice

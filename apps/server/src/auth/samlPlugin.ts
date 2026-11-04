@@ -46,6 +46,7 @@ import { controlSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
 import { type LoginResponseExtract, saml } from "./samlifyModule";
 import { emailFromAssertion, type SamlProvider } from "./samlProvider";
+import { claimUnprovenAccount } from "./unprovenAccess";
 
 /** Where the browser lands once it is signed in. */
 const AFTER_SIGN_IN = "/";
@@ -238,10 +239,17 @@ export function samlPlugin(provider: SamlProvider, baseUrl: string): BetterAuthP
             );
             user = created;
           } else if (!user.emailVerified) {
-            // Same claim OIDC's `trustedProviders` makes: an IdP that has just
-            // proved this address should not leave the person hunting for a
-            // confirmation mail.
-            user = await adapter.updateUser(user.id, { emailVerified: true });
+            // The IdP has just proved this address, so the person should not
+            // be left hunting for a confirmation mail — but the account was
+            // registered by somebody who never proved it, and that may not be
+            // this person. Marking it verified alone handed the directory's
+            // user an account whose squatter still held a working password
+            // (the pre-account hijack). The claim discards every credential,
+            // session and enrolment the account had, then marks it proved.
+            await claimUnprovenAccount(user.id, { keepPassword: false });
+            const claimed = await adapter.findUserById(user.id);
+            if (!claimed) throw await refuse("the account disappeared while being claimed");
+            user = claimed;
           }
 
           const session = await adapter.createSession(user.id);

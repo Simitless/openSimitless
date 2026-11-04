@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { createWorkspace, signUp } from "./helpers";
+import { createWorkspace, markEmailVerified, signUp } from "./helpers";
 
 /**
  * B32 — the aggregate `/invitations` screen.
@@ -16,6 +16,9 @@ async function invite(
   invitee: Awaited<ReturnType<typeof signUp>>,
   role = "member",
 ) {
+  // "Mine" means an address this account has proved — the sign-in address
+  // included — so the invitee proves it the way the suite can without SMTP.
+  await markEmailVerified(invitee.email);
   const invited = await owner.api.post(`/api/workspaces/${workspaceId}/invitations`, {
     data: { email: invitee.email, role },
   });
@@ -118,6 +121,25 @@ test("an invitation to somebody else's address is not mine to see or accept", as
   // …and knowing the token is not enough to make it theirs to decline.
   const rows = (await (await target.api.get("/api/invitations")).json()) as { token: string }[];
   expect(rows).toHaveLength(1);
+});
+
+test("an unproved sign-in address does not collect the invitations sent to it", async () => {
+  // Sign-up never proves the address, so whoever registers bob@ first must
+  // not be handed the invitations meant for Bob — neither in the list nor as
+  // an in-app notice carrying the token.
+  const owner = await signUp();
+  const workspace = await createWorkspace(owner.api);
+  const squatter = await signUp();
+  const invited = await owner.api.post(`/api/workspaces/${workspace.id}/invitations`, {
+    data: { email: squatter.email, role: "member" },
+  });
+  expect(invited.ok(), await invited.text()).toBeTruthy();
+
+  expect(await (await squatter.api.get("/api/invitations")).json()).toEqual([]);
+  const notices = (await (await squatter.api.get("/api/notifications")).json()) as {
+    kind: string;
+  }[];
+  expect(notices.some((row) => row.kind === "invitation")).toBe(false);
 });
 
 test("the screen shows what is waiting, and the header link appears with it", async ({
