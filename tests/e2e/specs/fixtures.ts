@@ -70,9 +70,9 @@ const ALLOWED: { pattern: RegExp; reason: string }[] = [
       "the collaboration socket caught mid-handshake by a page closing at the end of a test; a connection that never opened is teardown, not a defect",
   },
   {
-    pattern: /^flushSync was called from inside a lifecycle method/,
+    pattern: /^TextSelection endpoint not pointing into a node with inline content \(doc\)$/,
     reason:
-      "@tiptap/react flushes synchronously while React is rendering. It is the library's call, not ours, and React skips the flush rather than losing it — it goes away with a TipTap upgrade, not with a change at any call site we own",
+      "@tiptap/y-tiptap resets the selection to position 0 every time it loads the shared document into the editor. A page whose first block is an embed atom has no text at position 0, so ProseMirror warns — and sets the selection anyway. It is the binding's call, not ours, and avoiding it would mean changing the stored document (a leading paragraph on every page that opens with an embed); it goes away when the binding stops assuming the first block holds text",
   },
 ];
 
