@@ -9,7 +9,6 @@ packages:
 # already uses — a floor, not a jump, so nothing upstream sees an API change.
 # Remove an entry once every dependant's own range has moved past it.
 overrides:
-  fast-uri@>=3.0.0 <3.1.6: ^3.1.6
   find-my-way@<9.7.0: ^9.7.0
   "@xmldom/xmldom@>=0.8.0 <0.8.15": ^0.8.15
   "@xmldom/xmldom@>=0.9.0 <0.9.12": ^0.9.12
@@ -17,7 +16,24 @@ overrides:
   brace-expansion@>=5.0.0 <5.0.9: ^5.0.9
   nanoid@>=3.0.0 <3.3.18: ^3.3.18
   postcss@>=8.0.0 <8.5.23: ^8.5.23
-  ip-address@>=10.0.0 <10.3.1: ^10.3.1
-  qs@>=6.0.0 <6.16.0: ^6.16.0
-  hono@>=4.0.0 <4.13.5: ^4.13.5
+  "@fastify/busboy@>=1.0.0 <3.2.1": ^3.2.1
+  # Audit 2026-11: same-major floors only. A transitive dependency is never
+  # pushed across a major here — that is a decision for its dependant, not a
+  # side effect of a lockfile.
+  # One @opentelemetry/api for the whole tree: drizzle-orm lists it as an
+  # optional peer, and pnpm builds one drizzle-orm per peer set, so two api
+  # versions give two drizzle-orm copies whose table types do not match.
+  "@opentelemetry/api": ^1.10.0
+  "@grpc/grpc-js@<1.14.5": ^1.14.5
+  baseline-browser-mapping@<2.11.0: ^2.11.0
+  body-parser@>=2.0.0 <2.4.0: ^2.4.0
+  browserslist@>=4.0.0 <4.28.7: ^4.28.7
+  fast-uri@>=3.0.0 <3.1.9: ^3.1.9
+  hono@>=4.0.0 <4.13.11: ^4.13.11
+  ip-address@>=10.0.0 <10.7.4: ^10.7.4
+  markdown-it@>=14.0.0 <14.3.3: ^14.3.3
+  proxy-addr@>=2.0.0 <2.0.8: ^2.0.8
+  qs@>=6.0.0 <6.16.1: ^6.16.1
+  source-map-js@>=1.0.0 <1.2.2: ^1.2.2
+  systeminformation@>=5.0.0 <5.33.16: ^5.33.16
   "@hono/node-server@>=1.0.0 <1.19.15": ^1.19.15

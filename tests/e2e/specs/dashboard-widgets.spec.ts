@@ -158,7 +158,7 @@ test("a heatmap widget takes a second dimension, and the wide preset spans the r
   await page.getByTestId("widget-groupby2").selectOption(channel.id);
   await page.getByRole("button", { name: "Add widget" }).click();
 
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas").first()).toBeVisible();
 
   // "Wide" is a grid fact: the card's box reaches (nearly) the grid's own
   // width, which a medium widget in the two-column layout never does.
@@ -239,7 +239,7 @@ test("a histogram widget bins two numeric fields over their own range", async ({
   await page.getByTestId("widget-bins").selectOption("2");
   await page.getByRole("button", { name: "Add widget" }).click();
 
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas").first()).toBeVisible();
 
   const stored = (await (
     await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`)
