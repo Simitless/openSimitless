@@ -28,7 +28,7 @@ alike. It looks exactly like a catastrophic failure and is nothing of the kind.
 A red ✗ on a PR means only that, so do not go hunting for a code cause — check
 whether `main` is failing the same way first.
 
-That makes **a local full run the gate**. Four things about it will cost you
+That makes **a local full run the gate**. Five things about it will cost you
 an afternoon if you meet them without warning:
 
 1. **Reset the database before every full run, including a re-run of one you
@@ -55,6 +55,16 @@ an afternoon if you meet them without warning:
    the suite dies at *import* with `Cannot find package` — after the fifteen
    minutes it took to reach the spec that needs it. Reads as a broken spec and
    is a missing `node_modules`.
+
+5. **A cloud container is suspended between turns and its processes do not
+   come back.** The filesystem survives, so the database is intact but Postgres
+   is not running when the next message arrives, and the SessionStart hook does
+   not fire again because the session never ended. It reads as six server tests
+   failing with "Failed query", or as every e2e spec dying in forty milliseconds
+   — both look like a regression. `.claude/hooks/ensure-db.sh` runs on every
+   prompt and starts it if it is down; by hand, `pg_ctlcluster 16 main start`.
+   Postgres's log says `not properly shut down; automatic recovery` when this
+   was the cause.
 
 The `/ship` skill runs the whole gate in order. Use it rather than reassembling
 the sequence by hand.
