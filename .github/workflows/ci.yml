@@ -12,9 +12,14 @@ jobs:
     # rewrites stored history in place, and asserting what it produces means
     # running it. They skip themselves when nothing is reachable, so without
     # this service they would pass here by not running at all.
+    # The same image dev and production run (docker-compose.*.yml), not Debian's
+    # `postgres:16`. The two sort text differently — glibc's en_US.utf8 ignores
+    # punctuation, musl effectively sorts by byte — and filterOps.ts documents
+    # that difference as an accepted one, so a suite run on the other image
+    # fails on `-1.5` sorting after `1` and says nothing about what ships.
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: simitless
           POSTGRES_PASSWORD: simitless
@@ -59,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: simitless
           POSTGRES_PASSWORD: simitless
@@ -78,6 +83,11 @@ jobs:
       - name: Create data database
         run: |
           PGPASSWORD=simitless psql -h localhost -p 5433 -U simitless -d simitless_control             -c 'CREATE DATABASE simitless_data;'
+      # playwright.config.ts starts its own redis-server on :6390 for the realtime
+      # and lock paths (B45). The runner image does not ship one, and the job
+      # died at "redis-server: not found" before a single spec ran.
+      - name: Install redis-server
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
       - run: pnpm --filter @simitless/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @simitless/e2e run e2e
         env:
