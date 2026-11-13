@@ -14,7 +14,7 @@
   "dependencies": {
     "@simitless/field-calculation": "workspace:*",
     "@simitless/plugin-sdk": "workspace:*",
-    "zod": "^4.0.0"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "react": "^19.0.0"
@@ -28,6 +28,6 @@
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "typescript": "^5.8.3",
-    "vitest": "^3.1.0"
+    "vitest": "^5.1.0"
   }
 }

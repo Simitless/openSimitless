@@ -1,0 +1,14 @@
+-- Better Auth 1.7.3 stopped keying an identity by (issuer, account_id).
+--
+-- 0049 made `issuer` NOT NULL because 1.7.0 through 1.7.2 wrote it on every
+-- new account and looked accounts up by it. From 1.7.3 an account is found by
+-- (provider_id, account_id) again, as it was in 1.6, and new rows no longer
+-- carry an issuer at all — so with the constraint left in place every sign-up
+-- and every OAuth link fails on a NULL, which Better Auth reports at start-up
+-- as a "Drizzle schema mismatch" (see the 1.7 upgrade guide).
+--
+-- Relaxed rather than dropped: the column and its backfilled values are
+-- harmless, nothing reads them, and keeping them makes this migration trivially
+-- reversible. Dropping the column and `accounts_issuer_account` is a separate
+-- decision for a release that no longer needs a way back to 1.7.0-1.7.2.
+ALTER TABLE accounts ALTER COLUMN issuer DROP NOT NULL;

@@ -255,12 +255,12 @@ export const accounts = pgTable("accounts", {
     .references(() => users.id, { onDelete: "cascade" }),
   accountId: text("account_id").notNull(),
   providerId: text("provider_id").notNull(),
-  // Better Auth 1.7 keys an identity by (issuer, accountId) rather than by
-  // (providerId, accountId). The issuer is the OIDC one where a provider has
-  // a real one — Google's is `https://accounts.google.com` — and a synthetic
-  // `local:…` namespace otherwise, so a provider id can never collide with an
-  // internal method. Migration 0049 backfills it.
-  issuer: text("issuer").notNull(),
+  // Only Better Auth 1.7.0-1.7.2 keyed an identity by (issuer, accountId) and
+  // wrote this column; from 1.7.3 it looks accounts up by (providerId,
+  // accountId) again and writes no issuer, so it has to be nullable or every
+  // sign-up fails. Migration 0049 backfilled it and 0055 relaxed it; nothing
+  // reads it now.
+  issuer: text("issuer"),
   accessToken: text("access_token"),
   refreshToken: text("refresh_token"),
   idToken: text("id_token"),
