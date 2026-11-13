@@ -146,10 +146,19 @@ export const EmbedNode = Node.create({
       insertEmbed:
         (target: EmbedTarget) =>
         ({ commands }) =>
-          commands.insertContent({
-            type: this.name,
-            attrs: { kind: target.kind, id: target.id, typeId: target.typeId ?? null },
-          }),
+          commands.insertContent(
+            {
+              type: this.name,
+              attrs: { kind: target.kind, id: target.id, typeId: target.typeId ?? null },
+            },
+            // TipTap 3 otherwise moves the selection to the end of what it just
+            // inserted. After a block atom that is a position between two
+            // top-level blocks — not inside text — and ProseMirror warns that a
+            // TextSelection cannot go there. The alternative, a trailing
+            // paragraph to put it in, would change what is stored for every page
+            // that ends in an embed.
+            { updateSelection: false },
+          ),
     };
   },
 });
