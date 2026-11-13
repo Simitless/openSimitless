@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@simitless/plugin-sdk": "workspace:*",
-    "xlsx": "^0.18.5"
+    "xlsx": "file:../../vendor/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "typescript": "^5.8.3",

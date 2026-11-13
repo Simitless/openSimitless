@@ -2203,6 +2203,79 @@ volumes. A backup nobody has restored is a hypothesis.
   them again; rotating one is a documented operation the platform does not
   have yet.
 
+## November audit follow-up — dependencies, the editor, and CI (2026-11-13)
+
+_`pnpm audit` reported 92 findings, 7 of them critical. It now reports 4
+moderate ones, none high or critical. Along the way CI, which had not run since
+the Actions minutes ran out in August, came back and was found to have drifted
+from the repository._
+
+What it decided, beyond "bump the versions":
+
+- **Three kinds of dependency, three rules.** A patched release inside the
+  major in use is taken. A fix that exists only in a newer major is taken for
+  test-only packages (`vitest`, `happy-dom`) and for those the suite exercises
+  (`nodemailer`, `echarts`, the OpenTelemetry bundle). A *transitive* package
+  is pinned by a workspace override to the patched floor **within its current
+  major, and never across one**: the generated list also wanted `@tiptap/core`
+  3, `glob` 14 and `@hono/node-server` 2 under parents written for the old
+  major, and forcing that is a side effect of a lockfile, not a decision.
+- **`accounts.issuer` is optional again (migration 0055).** Better Auth
+  1.7.0–1.7.2 keyed an identity by `(issuer, account_id)` and wrote the column;
+  1.7.3 went back to `(provider_id, account_id)` and writes no issuer, so
+  0049's `NOT NULL` would have failed every new sign-up on 1.7.20. Relaxed, not
+  dropped: nothing reads the column, and keeping it leaves a way back. The
+  e2e suite caught it; the unit suite could not have.
+- **`xlsx` is vendored, not installed by URL (`vendor/`).** The npm package
+  stopped at 0.18.5 (two high advisories); the patched build ships only from
+  SheetJS's server. pnpm records no integrity hash for a URL tarball, so a URL
+  install would trust whatever the host serves on the day and fail whenever it
+  is down. A tarball in the repository is hashed in the lockfile. `exceljs`
+  and `read-excel-file` were the alternatives: the first is slower to read and
+  a rewrite, the second reads `.xlsx` only. The cost is that `pnpm audit`
+  cannot see a vendored package, written down in `vendor/README.md`. Both
+  Dockerfiles copy `vendor/` before `pnpm fetch`, which reads a `file:`
+  dependency before the source is copied in.
+- **TipTap 3 changes the library and not the data.** StarterKit 3 turns on
+  `link`, `underline` and `trailingNode`; each would change what is stored, so
+  each is held off. `immediatelyRender: false` stops the collaborative editor
+  reporting its first sync as a state update during render. The embed insert
+  keeps the selection where it was instead of placing it between top-level
+  blocks. One console warning is allow-listed in the e2e guard, with its cause:
+  `@tiptap/y-tiptap` resets the selection to position 0 on every load, which is
+  not inside text on a page that starts with an embed. The `flushSync`
+  allowance came out, since its own comment said this upgrade would make it
+  unnecessary.
+- **A suspended container keeps its disk and loses its processes.** Postgres
+  was down at the start of most turns of a cloud session, which read as six
+  failing server tests, or as every e2e spec dying in forty milliseconds. A
+  `UserPromptSubmit` hook (`.claude/hooks/ensure-db.sh`) starts it when it is
+  not running and costs a few milliseconds when it is.
+- **CI runs what ships.** Its Postgres was Debian's `postgres:16`; dev and
+  production run `postgres:17-alpine`. The two sort text differently (glibc's
+  `en_US` ignores punctuation, musl sorts bytes), which `filterOps.ts` already
+  documents as an accepted divergence, so `filterDifferential` failed on `-1.5`
+  sorting after `1` and said nothing about what ships. The suite was made to
+  run on production's database rather than the test being bent. The e2e job
+  also gained the `redis-server` the Playwright config has started since
+  September, and the CPU-bound OpenAPI test got a limit (60 s, one named
+  constant) that a runner compiling the web build beside it can meet.
+- **A test that fails for the wrong reason is not evidence.** "Two clients
+  editing one field still see each other" failed on every run in the sandbox
+  and read as a sync defect. Typed text went to the tab that was not in front
+  and never reached the document; `bringToFront()` fixed the test and the
+  product was unchanged.
+
+What this deliberately does not do:
+
+- **Four moderate findings stay open** (`@hono/node-server` via the MCP SDK;
+  `glob` and `minimatch` via the OpenTelemetry GCP detector). Each waits on a
+  release from its parent.
+- **No stacked pull requests.** Three changes were opened as a chain, each
+  based on the one below. When the bottom one merged and its branch was
+  deleted, GitHub closed the next, and the two above it merged into the
+  branch beneath them, not into `main`. They are one pull request now.
+
 ## September audit — the fix pass (2026-09-26)
 
 _The commercial build (Commercial repo) and the platform underneath it were

@@ -5,6 +5,9 @@ WORKDIR /repo
 
 # pnpm fetch needs only the lockfile — dependency download stays cached
 # across source changes, and the workspace install below runs offline.
+# vendor/ travels with the lockfile because a dependency installed from a
+# local tarball is read during fetch, before the source is copied in.
+COPY vendor ./vendor
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm fetch
 

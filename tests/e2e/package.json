@@ -16,7 +16,7 @@
     "fflate": "^0.8.3",
     "postgres": "^3.4.5",
     "samlify": "^2.13.1",
-    "xlsx": "^0.18.5",
+    "xlsx": "file:../../vendor/xlsx-0.20.3.tgz",
     "yaml": "^2.9.0",
     "zod": "^4.6.7"
   }

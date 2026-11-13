@@ -7,12 +7,12 @@ import {
 } from "@simitless/plugin-sdk/client";
 import { getSchema } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
-import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
+import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { prosemirrorToYXmlFragment } from "y-prosemirror";
+import { prosemirrorToYXmlFragment } from "@tiptap/y-tiptap";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 import { EmbedNode } from "./embedNode";
@@ -93,17 +93,28 @@ const EDITOR_CLASS =
   "prose prose-sm min-h-20 max-w-none rounded border px-3 py-2 focus:outline-blue-500";
 
 /**
+ * TipTap 3's StarterKit turns on three things 2's did not, and each would
+ * change what is STORED, not just how it looks: `link` and `underline` add
+ * marks (so `<a>`/`<u>` could start appearing in saved HTML, past an allow-list
+ * written for the old vocabulary), and `trailingNode` appends an empty
+ * paragraph to every document, which would make a blank page read as
+ * non-empty to `isEmpty`. Held off so the upgrade changes the library and not
+ * the data.
+ */
+const STARTER_KIT = { link: false, underline: false, trailingNode: false } as const;
+
+/**
  * The nodes and marks a collaborative editor understands, and the schema they
  * make. Shared so the seed parses stored HTML with exactly the vocabulary the
  * editor will read it back with — an embed parsed by a schema that lacked
  * `EmbedNode` would be silently dropped on open, which is the same data loss
  * this whole path exists to prevent.
  *
- * History is Collaboration's (shared, per-room), so StarterKit's own is off.
+ * Undo/redo is Collaboration's (shared, per-room), so StarterKit's own is off.
  * The collaboration extensions themselves add plugins rather than nodes, so
  * they contribute nothing to the schema and are added per editor instance.
  */
-const SCHEMA_EXTENSIONS = [StarterKit.configure({ history: false }), EmbedNode];
+const SCHEMA_EXTENSIONS = [StarterKit.configure({ ...STARTER_KIT, undoRedo: false }), EmbedNode];
 const EDITOR_SCHEMA = getSchema(SCHEMA_EXTENSIONS);
 
 /**
@@ -116,7 +127,8 @@ const SYNC_DEADLINE_MS = 5000;
 /** Single-user editor (create forms, or fields without a collaboration room). */
 function PlainRichText({ value, onChange }: FieldInputProps) {
   const editor = useEditor({
-    extensions: [StarterKit, EmbedNode],
+    extensions: [StarterKit.configure(STARTER_KIT), EmbedNode],
+    immediatelyRender: false,
     content: typeof value === "string" ? value : "",
     editorProps: { attributes: { class: EDITOR_CLASS } },
     onUpdate: ({ editor: instance }) => onChange(instance.isEmpty ? null : instance.getHTML()),
@@ -175,7 +187,7 @@ function CollabRichText(props: FieldInputProps) {
   // Seed the shared document BEFORE the editor is allowed to bind to it.
   //
   // This ordering is the whole fix. Seeding used to happen with the editor
-  // already mounted, which put the write in competition with y-prosemirror's
+  // already mounted, which put the write in competition with y-tiptap's
   // binding: through `setContent` the sync render simply replaced it, and
   // writing the fragment underneath a live binding corrupted it more often
   // still. Neither is a timing bug that a longer wait would settle — they are
@@ -293,8 +305,14 @@ function CollabEditor({
         // Collaboration provides its own (shared) history — disable StarterKit's.
         ...SCHEMA_EXTENSIONS,
         Collaboration.configure({ document: doc }),
-        CollaborationCursor.configure({ provider, user }),
+        CollaborationCaret.configure({ provider, user }),
       ],
+      // TipTap 3 builds the editor during render by default, and a collaborative
+      // editor reports the document it has just synced through `onUpdate` — which
+      // is the parent's `onChange`, a setState on a component that is mid-render.
+      // Built in an effect instead, that update lands outside render, where React
+      // permits it.
+      immediatelyRender: false,
       editorProps: { attributes: { class: EDITOR_CLASS } },
       onUpdate: ({ editor: instance }) => onChange(instance.isEmpty ? null : instance.getHTML()),
     },
