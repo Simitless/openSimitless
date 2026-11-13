@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { colorForUser, hslHex } from "./userColor";
 
 /**
- * The exact expression y-prosemirror tests the colour against
+ * The exact expression y-prosemirror (and its fork, y-tiptap) tests the colour against
  * (`rxValidColor`, cursor-plugin.js). Copied rather than imported because the
  * point is to fail here if the library's contract and ours ever drift — an
  * import would just agree with whatever the library currently says.

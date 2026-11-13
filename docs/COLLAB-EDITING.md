@@ -83,9 +83,9 @@ CRDT document:
 
 - `yjs` (MIT) doc per `entry:field`.
 - `@tiptap/extension-collaboration` binds the editor to the Yjs doc
-  (`y-prosemirror` under the hood).
-- `@tiptap/extension-collaboration-cursor` renders each peer's live caret +
-  name/colour (awareness).
+  (`@tiptap/y-tiptap` under the hood — TipTap 3's fork of `y-prosemirror`).
+- `@tiptap/extension-collaboration-caret` renders each peer's live caret +
+  name/colour (awareness). It was `-collaboration-cursor` before TipTap 3.
 
 All MIT / AGPL-compatible. The paid TipTap product is only their *hosted* sync
 backend — **we self-host**, so no paid dependency and no fair-code trap (contrast
@@ -153,7 +153,7 @@ being explicit about how it is enforced, because the default is the opposite:
 stored HTML is written into the Y fragment (`prosemirrorToYXmlFragment`, parsed
 against the editor's own schema so embeds survive) *before* the editor mounts.
 Seeding through `editor.commands.setContent` instead makes the seed and
-y-prosemirror's sync render two writers to one document with no ordering between
+y-tiptap's sync render two writers to one document with no ordering between
 them, and the render wins often enough to show an empty editor on a record that
 has content.
 
@@ -165,8 +165,8 @@ immediately — that message is dropped, and `provider.synced` then stays false 
 the life of the connection. Edits still flow, so this fails quietly: only code
 that asks "has this room synced yet?" notices, and seeding is exactly that.
 
-**Effort:** medium. New client deps (`yjs`, `y-prosemirror`,
-`@tiptap/extension-collaboration`, `-collaboration-cursor`); a WS room-relay on
+**Effort:** medium. New client deps (`yjs`, `@tiptap/y-tiptap`,
+`@tiptap/extension-collaboration`, `-collaboration-caret`); a WS room-relay on
 the server; snapshot-on-save/leave.
 
 ## 4. Coexistence

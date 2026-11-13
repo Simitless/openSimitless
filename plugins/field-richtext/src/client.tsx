@@ -187,7 +187,7 @@ function CollabRichText(props: FieldInputProps) {
   // Seed the shared document BEFORE the editor is allowed to bind to it.
   //
   // This ordering is the whole fix. Seeding used to happen with the editor
-  // already mounted, which put the write in competition with y-prosemirror's
+  // already mounted, which put the write in competition with y-tiptap's
   // binding: through `setContent` the sync render simply replaced it, and
   // writing the fragment underneath a live binding corrupted it more often
   // still. Neither is a timing bug that a longer wait would settle — they are

@@ -3,6 +3,7 @@
  * read.
  *
  * Six digits of hex, and not the `hsl()` this used to be. y-prosemirror
+ * (and `@tiptap/y-tiptap`, TipTap 3's fork of it, which keeps the check)
  * accepts `#rrggbb` only (`rxValidColor` in its cursor plugin), and it builds
  * a peer's *selection* highlight by appending an alpha byte to whatever string
  * it was given: `hsl(210 70% 45%)70` is not a colour, so the highlight
