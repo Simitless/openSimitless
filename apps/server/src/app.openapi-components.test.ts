@@ -5,6 +5,21 @@ import { buildApp } from "./app";
 import { registry } from "./plugins";
 
 /**
+ * The limit for the two pieces of work here that are CPU-bound and synchronous:
+ * building the app, and compiling every component as a JSON Schema.
+ *
+ * Each takes about a quarter of a second alone, and the default is five. That is
+ * a wide margin on a developer's machine and not on CI, where `turbo run
+ * typecheck test build` runs the web build, sixty typechecks and the whole unit
+ * suite at once on a small runner: the same test passed on one run and timed
+ * out on the next, on identical code, and four busy loops per core is enough to
+ * make it five times slower locally. The test asserts that the schemas compile,
+ * not how fast, so the limit only has to be longer than a loaded machine needs
+ * and shorter than a hang.
+ */
+const SLOW_UNDER_LOAD = 60_000;
+
+/**
  * The per-kind components of DESIGN-FIELD-TYPES.md §6, checked by compiling
  * them and running real values through them rather than by reading them.
  *
@@ -30,7 +45,7 @@ describe("field-type components in the OpenAPI document", () => {
     ajv = new Ajv2020({ strict: false, allErrors: false });
     for (const [name, schema] of Object.entries(schemas))
       ajv.addSchema(schema as object, `#/components/schemas/${name}`);
-  });
+  }, SLOW_UNDER_LOAD);
 
   /** Compile against the shared instance; ajv caches by `$ref`. */
   function compile(root: unknown) {
@@ -47,17 +62,21 @@ describe("field-type components in the OpenAPI document", () => {
     expect(missing).toEqual([]);
   });
 
-  it("compiles every component as JSON Schema 2020-12", () => {
-    const broken = Object.keys(schemas).filter((name) => {
-      try {
-        compile({ $ref: `#/components/schemas/${name}` });
-        return false;
-      } catch {
-        return true;
-      }
-    });
-    expect(broken).toEqual([]);
-  });
+  it(
+    "compiles every component as JSON Schema 2020-12",
+    () => {
+      const broken = Object.keys(schemas).filter((name) => {
+        try {
+          compile({ $ref: `#/components/schemas/${name}` });
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      expect(broken).toEqual([]);
+    },
+    SLOW_UNDER_LOAD,
+  );
 
   it("leaves no $ref dangling and no component unreachable", () => {
     const document = JSON.stringify(schemas);
