@@ -96,6 +96,13 @@ test("two clients editing one field still see each other", async ({ browser }) =
   await openForEditing(first, url, "shared");
   await openForEditing(second, url, "shared");
 
+  // Both pages share one browser context, and only one of them is in front: the
+  // second was opened last. Keystrokes sent to the page that is not in front are
+  // not applied by the editor in every Chromium build — in this sandbox's the
+  // text never reached the document at all, and the test read as a sync failure
+  // when sync was never asked to do anything. A person types in the tab they are
+  // looking at, so the test does the same.
+  await first.bringToFront();
   await first.locator(".ProseMirror").first().click();
   await first.keyboard.press("End");
   await first.keyboard.type(" and typed live");
