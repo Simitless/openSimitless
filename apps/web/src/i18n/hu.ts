@@ -871,4 +871,12 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "schema.fieldDefault": "Alapértelmezett érték az új rekordokhoz",
   "schema.moveEarlier": "Előrébb",
   "schema.moveLater": "Hátrébb",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "A módosítások menet közben mentődnek.",
+  "autosave.pending": "Mentés hamarosan…",
+  "autosave.saving": "Mentés…",
+  "autosave.saved": "Minden módosítás mentve.",
+  "autosave.failed": "Még nincs mentve.",
+  "autosave.done": "Kész",
 };

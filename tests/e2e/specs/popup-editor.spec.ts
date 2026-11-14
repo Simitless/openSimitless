@@ -46,27 +46,29 @@ test("editing in the popup keeps the underlying search applied, and updates the 
     .getByRole("button", { name: "Edit", exact: true })
     .click();
 
-  // The popup is up — table.name in its header, a Save button from
-  // EntryFormPanel — and the list is still there, dimmed, underneath.
-  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  // The popup is up — table.name in its header, EntryFormPanel's Done button
+  // (an existing record saves as it is edited, B82) — and the list is still
+  // there, dimmed, underneath.
+  await expect(page.getByTestId("autosave-done")).toBeVisible();
   await expect(page).toHaveURL(/[?&]entry=/);
   await expect(page).toHaveURL(/[?&]mode=edit/);
 
   await page.getByLabel("Title").fill("Alpha-edited");
-  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
+  await page.getByTestId("autosave-done").click();
 
-  // Saving returns to view mode within the SAME popup (not forced edit) —
-  // wait for that transition (the Save button unmounting) rather than for
+  // Done returns to view mode within the SAME popup (not forced edit) —
+  // wait for that transition (the button unmounting) rather than for
   // "Alpha-edited" text, which is ambiguous here: the record's <h2> title
   // mirrors this table's only text field, so it shows twice inside the
   // popup alone (header + field value) before the row underneath even
   // refetches.
-  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await expect(page.getByTestId("autosave-done")).toHaveCount(0);
   await page.getByTitle("Close").click();
 
   // The popup is gone, the URL's popup params are gone, and — the actual
   // point — the search box still reads "Alpha": the table never remounted.
-  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await expect(page.getByTestId("autosave-done")).toHaveCount(0);
   await expect(page).not.toHaveURL(/[?&]entry=/);
   await expect(page.getByPlaceholder("Search…")).toHaveValue("Alpha");
   await expect(page.getByText("Alpha-edited")).toBeVisible();

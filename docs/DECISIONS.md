@@ -2328,6 +2328,79 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B82 — An existing record saves as it is edited ✅ shipped (2026-11-14)
+
+_The part of B81 that was held back for its own design. Legacy saved each
+field as it was left. The reboot had a Save button, and somebody who typed
+into a record and followed a link had changed nothing and was not told._
+
+**The decision: edits autosave, new records do not.** Asked of the owner and
+answered. A new record that saved itself would exist half-filled from the
+first keystroke, in everybody's list, and `required` could not be enforced
+until somebody decided they were finished — which is what a Save button is.
+So creation keeps Save and Cancel. An existing record has no such moment:
+every state it passes through while being edited is a record that was already
+valid a second ago.
+
+**Where.** The record's page and popup (`EntryDetail`) and the form that
+unfolds between a table's rows. Not the notebook page, the wizard step, or the
+edit form of the non-table views, which still send a whole object rather than
+the touched fields and need that fixed first.
+
+**When a save happens.** After 800 ms without typing; at once on leaving a
+field; and on the form closing by any route. One request at a time — a change
+made while one is in flight marks that another is owed rather than starting a
+race in which the older could land last.
+
+**What is sent** is what B44 already sent on Save: only the fields this
+session touched. So two people in one record still each keep their field, now
+without either pressing anything. A field stops being "touched" only if its
+draft is still what was sent, which is what lets a colleague's later edit to
+it appear here.
+
+**What is not sent.** A draft the form can already see is invalid stays a
+draft, with the reason on the field: a value its kind rejects, or a required
+field this session emptied. Only fields this session emptied — a required
+field somebody else left empty is not this edit's to be stopped by, and the
+server has the last word either way.
+
+**There is no Cancel.** There is nothing unsaved to throw away. Undoing a
+change is the record history's job. The button is Done, and beside it a line
+that says which of five things is true: saved as you go, saving shortly,
+saving, all saved, not saved yet. It is `aria-live`, because it changes with
+nobody's focus on it.
+
+**No connection.** The write fails, the line says so, the draft stays, and it
+goes again when the browser reports a connection. Deliberately not the offline
+capture queue (B77): that holds *new* records, and B77's own reasoning for
+excluding edits — a queued edit replays a snapshot of values that have moved
+on — applies unchanged.
+
+**Found on the way: a claim nobody released.** A field's lock was released in
+exactly two places: on blur if the field had no draft, and when the form
+unmounted. A drafted field kept its claim across blur on purpose and gave it
+up at unmount, after the Save. Autosave makes the third case ordinary — the
+field is left, its edit saves a moment later, the form is still open — and in
+that case nothing released the lock: it sat for its 30-second TTL on a field
+nobody was in. `LockableField` now watches the claim itself and lets go when
+it ends, whatever ended it; a revoked claim is the exception, being no longer
+this session's to release. A spec written for "refresh before unlock" found
+it, by failing.
+
+**What changed for the lock specs.** "Drafted, blurred, uncommitted" — the
+state B44 and B47 were written around — now lasts only as long as a save
+takes. What holds a field for any length of time is somebody being in it, or
+a draft the record may not have. `realtime-merge.spec.ts` and
+`lock-admin.spec.ts` were rewritten to those two cases rather than deleted:
+the guarantees are the same, the way to reach the state is not.
+
+**Proved by.** e2e `autosave.spec.ts` (an edit stored with no Save pressed and
+none on screen; leaving a field saves at once; a required field emptied is
+held, not sent; two people each keep their field and see the other's; an edit
+made offline is kept, said, and sent on reconnect; a new record does not save
+itself), `realtime-merge.spec.ts`, `lock-admin.spec.ts`,
+`inline-editing.spec.ts`, `popup-editor.spec.ts`.
+
 ## B81 — The record form: a form, and words on it ✅ P1 shipped (2026-11-14)
 
 _Third piece out of the 2026-11-13 audit, and the one about the person who

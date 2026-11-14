@@ -870,6 +870,14 @@ export const en = {
   "schema.fieldDefault": "Default value for new records",
   "schema.moveEarlier": "Earlier",
   "schema.moveLater": "Later",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Changes are saved as you make them.",
+  "autosave.pending": "Saving shortly…",
+  "autosave.saving": "Saving…",
+  "autosave.saved": "All changes saved.",
+  "autosave.failed": "Not saved yet.",
+  "autosave.done": "Done",
 } as const;
 
 export type TranslationKey = keyof typeof en;

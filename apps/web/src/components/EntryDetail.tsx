@@ -605,7 +605,7 @@ export default function EntryDetail({
                 {editing
                   ? noBtnLabel
                     ? "✕"
-                    : t("entry.cancelEdit")
+                    : t("autosave.done")
                   : noBtnLabel
                     ? "✏️"
                     : t("entry.edit")}
@@ -640,6 +640,14 @@ export default function EntryDetail({
           paused={update.isPaused}
           error={update.error}
           onSave={(data) => update.mutate(data)}
+          // B82 — an existing record saves as it is edited. Not through
+          // `update` above: that mutation closes the form when it succeeds,
+          // which is right for a Save button and wrong for a save the reader
+          // did not ask for. The form stays open until they press Done.
+          onAutosave={async (data) => {
+            await api.updateEntry(workspaceId, appId, typeId, entryId, data);
+            void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
+          }}
           onCancel={() => (forceEdit ? undefined : setEditing(false))}
           context={buildInputContext(workspaceId, appId, typeId)}
           lockScope={{ workspaceId, appId, typeId, entryId }}

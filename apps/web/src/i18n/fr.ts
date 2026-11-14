@@ -895,4 +895,12 @@ export const fr: Record<TranslationKey, string> = {
   "schema.fieldDefault": "Valeur par défaut des nouveaux enregistrements",
   "schema.moveEarlier": "Plus tôt",
   "schema.moveLater": "Plus tard",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Les modifications sont enregistrées au fur et à mesure.",
+  "autosave.pending": "Enregistrement dans un instant…",
+  "autosave.saving": "Enregistrement…",
+  "autosave.saved": "Toutes les modifications sont enregistrées.",
+  "autosave.failed": "Pas encore enregistré.",
+  "autosave.done": "Terminé",
 };

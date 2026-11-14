@@ -871,4 +871,12 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "schema.fieldDefault": "Valor predeterminado para los registros nuevos",
   "schema.moveEarlier": "Antes",
   "schema.moveLater": "Después",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Los cambios se guardan a medida que los haces.",
+  "autosave.pending": "Se guardará en un momento…",
+  "autosave.saving": "Guardando…",
+  "autosave.saved": "Todos los cambios guardados.",
+  "autosave.failed": "Aún no se ha guardado.",
+  "autosave.done": "Listo",
 };

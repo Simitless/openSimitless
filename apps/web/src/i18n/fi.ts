@@ -865,4 +865,12 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "schema.fieldDefault": "Oletusarvo uusille tietueille",
   "schema.moveEarlier": "Aiemmaksi",
   "schema.moveLater": "Myöhemmäksi",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Muutokset tallentuvat sitä mukaa kuin teet niitä.",
+  "autosave.pending": "Tallennetaan hetken kuluttua…",
+  "autosave.saving": "Tallennetaan…",
+  "autosave.saved": "Kaikki muutokset tallennettu.",
+  "autosave.failed": "Ei vielä tallennettu.",
+  "autosave.done": "Valmis",
 };

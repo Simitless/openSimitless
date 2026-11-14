@@ -7,6 +7,7 @@ import { draftValueErrors, type LocalFieldError, missingRequired } from "../fiel
 import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { useSaveError } from "../saveError";
+import { useOnlineStatus } from "../useOnlineStatus";
 import { colorForUser } from "../userColor";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import { ExternalWidgetFrame, useExternalWidgets } from "./ExternalFieldWidget";
@@ -24,6 +25,11 @@ function hash64(input: string): string {
   return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
 }
 
+/** How long typing has to stop before an edit is saved on its own. */
+const AUTOSAVE_PAUSE_MS = 800;
+
+type AutosaveState = "idle" | "saving" | "saved" | "failed";
+
 /** Standalone (non-table) entry editor used by plugin views. */
 export default function EntryFormPanel({
   fields,
@@ -33,6 +39,7 @@ export default function EntryFormPanel({
   notice,
   error,
   onSave,
+  onAutosave,
   onCancel,
   context,
   lockScope,
@@ -57,6 +64,21 @@ export default function EntryFormPanel({
   notice?: string | null;
   error: Error | null;
   onSave: (data: Record<string, unknown>) => void;
+  /**
+   * B82 — save an existing record as it is edited, with no Save button.
+   *
+   * Given this (and a `lockScope`, i.e. a record that exists), the form sends
+   * the fields this session touched shortly after each change and on leaving
+   * a field, and the footer becomes a status line and a Done button. It must
+   * reject when the write did not happen: that is how the form knows to keep
+   * the draft and say so.
+   *
+   * Existing records only, by design. A new record that saved itself would
+   * exist half-filled from the first keystroke, and `required` could not be
+   * enforced until somebody decided they had finished — which is what the
+   * Save button is. So creation keeps `onSave`.
+   */
+  onAutosave?: (data: Record<string, unknown>) => Promise<unknown>;
   onCancel: () => void;
   context?: FieldInputContext;
   /** When editing an existing entry: enables per-field locks (legacy fieldLocker). */
@@ -98,7 +120,15 @@ export default function EntryFormPanel({
   // 422 remains the authority — its messages take precedence below.
   const [requiredErrors, setRequiredErrors] = useState<LocalFieldError[]>([]);
   const localErrors = draftValueErrors(fields, data);
-  const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
+  const autosaving = Boolean(onAutosave && lockScope);
+  const [autosave, setAutosave] = useState<{ state: AutosaveState; error: Error | null }>({
+    state: "idle",
+    error: null,
+  });
+  // In autosave the caller's `error` describes nothing — the form made the
+  // write itself — so the failure to show is the form's own.
+  const shownError = autosaving ? autosave.error : error;
+  const fieldErrors = shownError instanceof ApiError ? shownError.fieldErrors : [];
   const stillEmpty = (fieldId: string): boolean => {
     const value = data[fieldId];
     return (
@@ -135,6 +165,103 @@ export default function EntryFormPanel({
       onSave(data);
     }
   };
+  // Everything `flush` reads lives in refs: it runs from a timer, a blur and
+  // an unmount, none of which re-create it, and a closure over this render's
+  // state would send the draft as it was when the timer was set.
+  const latest = useRef({ data, touched, fields, onAutosave });
+  latest.current = { data, touched, fields, onAutosave };
+  const inFlight = useRef(false);
+  const changedMeanwhile = useRef(false);
+  /**
+   * Send what this session has touched, now.
+   *
+   * One write at a time. A change made while one is in flight does not start
+   * a second — two PATCHes racing would let the older land last — it marks
+   * that another is owed, and that one goes when the first returns.
+   *
+   * A field is un-touched again only if its draft is still what was sent.
+   * That is what releases its lock, and what lets a colleague's later edit to
+   * it show up here; a field typed into again during the request stays
+   * touched and goes out with the next one.
+   */
+  const flush = useCallback(async (): Promise<void> => {
+    const { data: draft, touched: dirty, fields: currentFields, onAutosave: send } = latest.current;
+    if (!send || dirty.size === 0) return;
+    if (inFlight.current) {
+      changedMeanwhile.current = true;
+      return;
+    }
+    // Do not send what the server will refuse for a reason this form can
+    // already see. The draft stays, the reason is on the field, and the next
+    // change tries again. `required` only for fields this session emptied —
+    // a field somebody else left empty is not this edit's to be stopped by.
+    const emptied = missingRequired(currentFields, draft).filter((candidate) =>
+      dirty.has(candidate.fieldId),
+    );
+    setRequiredErrors(emptied);
+    if (emptied.length > 0 || draftValueErrors(currentFields, draft).length > 0) return;
+
+    const sent = Object.fromEntries(
+      [...dirty].map((fieldId) => [fieldId, draft[fieldId] === undefined ? null : draft[fieldId]]),
+    );
+    inFlight.current = true;
+    setAutosave({ state: "saving", error: null });
+    try {
+      await send(sent);
+      const landed = Object.entries(sent)
+        .filter(([fieldId, value]) => {
+          const now = latest.current.data[fieldId];
+          return JSON.stringify(now === undefined ? null : now) === JSON.stringify(value);
+        })
+        .map(([fieldId]) => fieldId);
+      setTouched((previous) => {
+        const next = new Set(previous);
+        for (const fieldId of landed) next.delete(fieldId);
+        return next;
+      });
+      // The ref as well as the state: Done flushes and then unmounts the
+      // form, and the unmount flushes too. With no render in between, the
+      // second would read the set as it was and send everything again.
+      const remaining = new Set(latest.current.touched);
+      for (const fieldId of landed) remaining.delete(fieldId);
+      latest.current = { ...latest.current, touched: remaining };
+      setAutosave({ state: "saved", error: null });
+    } catch (failure) {
+      setAutosave({
+        state: "failed",
+        error: failure instanceof Error ? failure : new Error(String(failure)),
+      });
+    } finally {
+      inFlight.current = false;
+      if (changedMeanwhile.current) {
+        changedMeanwhile.current = false;
+        void flush();
+      }
+    }
+  }, []);
+
+  // A pause in typing saves. Long enough not to send a request per keystroke,
+  // short enough that "I typed it and closed the tab" is not a lost edit.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `data` is listed on purpose — every keystroke has to restart the pause, and `touched` alone only changes on the first one
+  useEffect(() => {
+    if (!autosaving || touched.size === 0) return;
+    const timer = setTimeout(() => void flush(), AUTOSAVE_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [autosaving, touched, data, flush]);
+
+  // Leaving the form by any route — Done, Back, a link, the popup's backdrop —
+  // must not strand a draft waiting on the pause above.
+  useEffect(() => {
+    if (!autosaving) return;
+    return () => void flush();
+  }, [autosaving, flush]);
+
+  // A write that failed for want of a connection goes again when there is one.
+  const online = useOnlineStatus();
+  useEffect(() => {
+    if (autosaving && online && autosave.state === "failed") void flush();
+  }, [autosaving, online, autosave.state, flush]);
+
   /**
    * B47 — an admin took this session's claim on a field. The draft for that
    * field is dropped (back to what is stored) and named in a notice: keeping
@@ -218,7 +345,13 @@ export default function EntryFormPanel({
           })}
         </p>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {/* Leaving a field saves it at once rather than after the pause: the
+          moment somebody tabs on is the moment they consider it written. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: nothing here is interactive — it listens for focus leaving the inputs inside it, which bubbles, so that one handler serves every field kind including the ones a plugin draws */}
+      <div
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        onBlur={autosaving ? () => void flush() : undefined}
+      >
         {/* B15 — a helper field holds a value for a formula or an import; it
             is not something to fill in, so it is not on the form. Not a
             permission: see `isHelperField`. */}
@@ -367,28 +500,78 @@ export default function EntryFormPanel({
             );
           })}
       </div>
-      <div className="mt-3 flex items-center gap-3">
-        <button
-          className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
-          disabled={pending || localErrors.length > 0}
-          type="button"
-          onClick={trySave}
-        >
-          Save
-        </button>
-        <button className="text-sm text-gray-500 hover:underline" type="button" onClick={onCancel}>
-          Cancel
-        </button>
-        {paused && <span className="text-amber-700 text-sm">{t("save.queued")}</span>}
-        {notice && (
-          <span className="text-amber-700 text-sm" data-testid="capture-notice">
-            {notice}
+      {autosaving ? (
+        <div className="mt-3 flex items-center gap-3">
+          {/* No Cancel: there is nothing unsaved to throw away. What was
+              changed is in the record's history, which is where undoing it
+              belongs. */}
+          <button
+            className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white"
+            type="button"
+            data-testid="autosave-done"
+            onClick={() => {
+              void flush();
+              onCancel();
+            }}
+          >
+            {t("autosave.done")}
+          </button>
+          {/* `aria-live`: the status changes with nobody's focus on it, and a
+              screen reader's user needs "saved" exactly as much as a sighted
+              one does. Polite — it must not talk over what is being typed. */}
+          <span
+            className={`text-sm ${
+              autosave.state === "failed" ? "text-red-600" : "text-gray-500 dark:text-gray-400"
+            }`}
+            data-testid="autosave-status"
+            data-state={
+              touched.size > 0 && autosave.state !== "saving" && autosave.state !== "failed"
+                ? "pending"
+                : autosave.state
+            }
+            aria-live="polite"
+          >
+            {autosave.state === "saving"
+              ? t("autosave.saving")
+              : autosave.state === "failed"
+                ? fieldErrors.length > 0
+                  ? t("autosave.failed")
+                  : `${t("autosave.failed")} ${saveError(autosave.error) ?? ""}`
+                : touched.size > 0
+                  ? t("autosave.pending")
+                  : autosave.state === "saved"
+                    ? t("autosave.saved")
+                    : t("autosave.idle")}
           </span>
-        )}
-        {!paused && error && fieldErrors.length === 0 && (
-          <span className="text-red-600 text-sm">{saveError(error)}</span>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="mt-3 flex items-center gap-3">
+          <button
+            className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+            disabled={pending || localErrors.length > 0}
+            type="button"
+            onClick={trySave}
+          >
+            Save
+          </button>
+          <button
+            className="text-sm text-gray-500 hover:underline"
+            type="button"
+            onClick={onCancel}
+          >
+            Cancel
+          </button>
+          {paused && <span className="text-amber-700 text-sm">{t("save.queued")}</span>}
+          {notice && (
+            <span className="text-amber-700 text-sm" data-testid="capture-notice">
+              {notice}
+            </span>
+          )}
+          {!paused && error && fieldErrors.length === 0 && (
+            <span className="text-red-600 text-sm">{saveError(error)}</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

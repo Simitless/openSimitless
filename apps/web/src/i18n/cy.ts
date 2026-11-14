@@ -870,4 +870,12 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "schema.fieldDefault": "Gwerth rhagosodedig ar gyfer cofnodion newydd",
   "schema.moveEarlier": "Yn gynt",
   "schema.moveLater": "Yn hwyrach",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Caiff newidiadau eu cadw wrth i chi eu gwneud.",
+  "autosave.pending": "Yn cadw mewn eiliad…",
+  "autosave.saving": "Yn cadw…",
+  "autosave.saved": "Mae pob newid wedi'i gadw.",
+  "autosave.failed": "Heb ei gadw eto.",
+  "autosave.done": "Gorffen",
 };

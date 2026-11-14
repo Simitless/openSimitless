@@ -883,4 +883,12 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "schema.fieldDefault": "Standardwert für neue Datensätze",
   "schema.moveEarlier": "Früher",
   "schema.moveLater": "Später",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Änderungen werden laufend gespeichert.",
+  "autosave.pending": "Wird gleich gespeichert…",
+  "autosave.saving": "Wird gespeichert…",
+  "autosave.saved": "Alle Änderungen gespeichert.",
+  "autosave.failed": "Noch nicht gespeichert.",
+  "autosave.done": "Fertig",
 };

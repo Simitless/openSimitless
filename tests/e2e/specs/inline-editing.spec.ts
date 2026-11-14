@@ -69,19 +69,22 @@ test("the accordion form edits the full record between rows", async ({ browser }
   await page.getByRole("button", { name: /^🗂/ }).first().click();
   await expect(page.getByText("Row one")).toBeVisible();
 
-  // Unfold, edit through the full form, save — accordion closes, row updates.
+  // Unfold and edit through the full form. An existing record saves as it is
+  // edited (B82), so there is no Save: Done closes the accordion, and the row
+  // already carries the change.
   await page.getByRole("button", { name: /Form/ }).click();
-  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  const done = page.getByTestId("autosave-done");
+  await expect(done).toBeVisible();
   await page.getByLabel("Title").fill("Row one, expanded");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Row one, expanded")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await done.click();
+  await expect(done).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "Row one, expanded" })).toBeVisible();
 
   // The toggle also just closes it.
   await page.getByRole("button", { name: /Form/ }).click();
-  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  await expect(done).toBeVisible();
   await page.getByRole("button", { name: /Form/ }).click();
-  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await expect(done).toHaveCount(0);
 
   await context.close();
 });

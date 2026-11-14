@@ -187,7 +187,8 @@ test("the maker's screens", async ({ browser }) => {
     .getByRole("row", { name: /Ada/ })
     .getByRole("button", { name: "Edit", exact: true })
     .click();
-  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  // An existing record saves as it is edited (B82): Done, not Save.
+  await expect(page.getByTestId("autosave-done")).toBeVisible();
   await scan(page, "record-popup");
   // Escape rather than the form's Cancel, which only leaves edit mode: the
   // popup would stay up and take the clicks meant for the screen below.

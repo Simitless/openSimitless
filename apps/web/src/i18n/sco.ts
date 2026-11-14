@@ -864,4 +864,12 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "schema.fieldDefault": "Default value for new records",
   "schema.moveEarlier": "Earlier",
   "schema.moveLater": "Later",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Chynges are saved as ye mak them.",
+  "autosave.pending": "Savin in a meenit…",
+  "autosave.saving": "Savin…",
+  "autosave.saved": "Aw chynges saved.",
+  "autosave.failed": "No saved yet.",
+  "autosave.done": "Duin",
 };

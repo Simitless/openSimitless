@@ -44,7 +44,7 @@ test("a lock taken through the OTHER instance reaches this one's browsers as a p
   await page.getByRole("button", { name: /Form/ }).click();
   // Guard: the accordion is actually open before anything is asserted about
   // its contents — a count-of-zero on a form that never mounted proves nothing.
-  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  await expect(page.getByTestId("autosave-done")).toBeVisible();
   const betaBlock = page.locator("label", { hasText: "Beta" });
   await expect(betaBlock.getByTestId("field-locked")).toHaveCount(0);
 

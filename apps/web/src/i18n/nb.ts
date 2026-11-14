@@ -866,4 +866,12 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "schema.fieldDefault": "Standardverdi for nye poster",
   "schema.moveEarlier": "Tidligere",
   "schema.moveLater": "Senere",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Endringer lagres etter hvert som du gjør dem.",
+  "autosave.pending": "Lagres straks…",
+  "autosave.saving": "Lagrer…",
+  "autosave.saved": "Alle endringer er lagret.",
+  "autosave.failed": "Ikke lagret ennå.",
+  "autosave.done": "Ferdig",
 };

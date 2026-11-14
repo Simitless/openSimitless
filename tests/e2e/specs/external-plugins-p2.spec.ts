@@ -303,8 +303,10 @@ test("a widget replaces a field's editor, and what it stores is still the base k
     // down, which would reset a widget mid-interaction.
     await expect(widget.locator("#seen")).toHaveText('text:"Ada"');
 
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+    // An existing record saves as it is edited (B82) — a widget's value goes
+    // the same way as a built-in input's, which is the point of this test.
+    await expect(page.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
+    await page.getByTestId("autosave-done").click();
 
     const rows = (await (
       await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`)

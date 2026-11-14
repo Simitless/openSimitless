@@ -1746,6 +1746,12 @@ export default function EntriesTable({
                             { onSuccess: () => setExpandedId(null) },
                           )
                         }
+                        // B82 — the same record, the same form, the same rule
+                        // as the record's own page: it saves as it is edited.
+                        onAutosave={async (data) => {
+                          await api.updateEntry(workspaceId, appId, table.id, entry.id, data);
+                          void invalidate();
+                        }}
                         onCancel={() => setExpandedId(null)}
                         context={inputContext}
                         lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
