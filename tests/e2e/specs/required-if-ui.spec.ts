@@ -27,7 +27,10 @@ test("building a requiredIf condition through the schema editor gates writes acc
 
   const { context, page } = await openSchema(browser, api, `/w/${workspaceId}/a/${appId}`);
 
-  await page.getByRole("button", { name: /^Reason\(text\)/ }).click();
+  await page
+    .getByTitle(/Edit this field/)
+    .filter({ hasText: "Reason" })
+    .click();
   const editor = page.getByTestId("field-editor");
   await expect(editor.getByText("required if")).toBeVisible();
 

@@ -857,4 +857,12 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "build.done": "Lopeta muokkaus",
   "build.banner": "Muokkaat tätä sovellusta. Sen käyttäjät eivät näe näitä hallintatoimintoja.",
   "app.nothingYet": "Täällä ei ole vielä määritetty mitään.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Kuvaus – näkyy kentän nimen alla",
+  "schema.fieldUnit": "Yksikkö (kg, €, h)",
+  "schema.fieldHelp": "Ohje – pidempi opastus, näkyy syöttökentän alla",
+  "schema.fieldDefault": "Oletusarvo uusille tietueille",
+  "schema.moveEarlier": "Aiemmaksi",
+  "schema.moveLater": "Myöhemmäksi",
 };

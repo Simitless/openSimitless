@@ -883,4 +883,12 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "build.banner":
     "Tha thu a' deasachadh na h-aplacaid seo. Chan fhaic na daoine a chleachdas i na h-uidheaman-smachd seo.",
   "app.nothingYet": "Cha deach dad a chur air dòigh an seo fhathast.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Tuairisgeul — ga shealltainn fo ainm an raoin",
+  "schema.fieldUnit": "Aonad (kg, €, h)",
+  "schema.fieldHelp": "Cobhair — stiùireadh nas fhaide, ga shealltainn fon raon-inntrigidh",
+  "schema.fieldDefault": "Luach bunaiteach airson chlàran ùra",
+  "schema.moveEarlier": "Nas tràithe",
+  "schema.moveLater": "Nas fhaide air adhart",
 };

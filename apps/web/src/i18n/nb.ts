@@ -858,4 +858,12 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "build.done": "Ferdig med redigering",
   "build.banner": "Du redigerer denne appen. De som bruker den, ser ikke disse kontrollene.",
   "app.nothingYet": "Ingenting er satt opp her ennå.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Beskrivelse – vises under feltets navn",
+  "schema.fieldUnit": "Enhet (kg, €, t)",
+  "schema.fieldHelp": "Hjelp – lengre veiledning, vises under inndatafeltet",
+  "schema.fieldDefault": "Standardverdi for nye poster",
+  "schema.moveEarlier": "Tidligere",
+  "schema.moveLater": "Senere",
 };

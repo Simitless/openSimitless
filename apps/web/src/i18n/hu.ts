@@ -863,4 +863,12 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "build.banner":
     "Ön most szerkeszti ezt az alkalmazást. Akik csak használják, nem látják ezeket a vezérlőket.",
   "app.nothingYet": "Itt még semmi sincs beállítva.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Leírás — a mező neve alatt jelenik meg",
+  "schema.fieldUnit": "Mértékegység (kg, €, h)",
+  "schema.fieldHelp": "Súgó — hosszabb útmutatás, a beviteli mező alatt",
+  "schema.fieldDefault": "Alapértelmezett érték az új rekordokhoz",
+  "schema.moveEarlier": "Előrébb",
+  "schema.moveLater": "Hátrébb",
 };

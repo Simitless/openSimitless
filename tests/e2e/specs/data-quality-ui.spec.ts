@@ -100,7 +100,10 @@ test("the field editor warns before an edit strands records", async ({ browser }
   await page.getByRole("button", { name: /^🗂/ }).first().click();
   await page.getByRole("button", { name: /schema/i }).click();
   // The field chip in the schema drawer, not the column header of the same name.
-  await page.getByRole("button", { name: /^Stage\(dropdownselect\)/ }).click();
+  await page
+    .getByTitle(/Edit this field/)
+    .filter({ hasText: "Stage" })
+    .click();
 
   const editor = page.getByTestId("field-editor");
   const warning = page.getByTestId("config-impact");

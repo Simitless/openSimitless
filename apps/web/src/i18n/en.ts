@@ -862,6 +862,14 @@ export const en = {
   "build.done": "Done editing",
   "build.banner": "You're editing this app. The people who use it don't see these controls.",
   "app.nothingYet": "Nothing has been set up here yet.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Description — shown under the field's name",
+  "schema.fieldUnit": "Unit (kg, €, h)",
+  "schema.fieldHelp": "Help — longer guidance, shown under the input",
+  "schema.fieldDefault": "Default value for new records",
+  "schema.moveEarlier": "Earlier",
+  "schema.moveLater": "Later",
 } as const;
 
 export type TranslationKey = keyof typeof en;

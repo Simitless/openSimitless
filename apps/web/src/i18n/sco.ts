@@ -856,4 +856,12 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "build.done": "Duin editin",
   "build.banner": "Ye're editin this app. The fowk that uise it dinnae see thir controls.",
   "app.nothingYet": "Naethin's been set up here yet.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Description — shawn unner the field's name",
+  "schema.fieldUnit": "Unit (kg, €, h)",
+  "schema.fieldHelp": "Help — langer guidance, shawn unner the input",
+  "schema.fieldDefault": "Default value for new records",
+  "schema.moveEarlier": "Earlier",
+  "schema.moveLater": "Later",
 };

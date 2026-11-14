@@ -862,4 +862,12 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "build.banner":
     "Rydych chi'n golygu'r ap hwn. Dydy'r bobl sy'n ei ddefnyddio ddim yn gweld y rheolyddion hyn.",
   "app.nothingYet": "Does dim wedi'i osod yma eto.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Disgrifiad — yn ymddangos o dan enw'r maes",
+  "schema.fieldUnit": "Uned (kg, €, h)",
+  "schema.fieldHelp": "Cymorth — arweiniad hirach, yn ymddangos o dan y mewnbwn",
+  "schema.fieldDefault": "Gwerth rhagosodedig ar gyfer cofnodion newydd",
+  "schema.moveEarlier": "Yn gynt",
+  "schema.moveLater": "Yn hwyrach",
 };

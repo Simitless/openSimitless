@@ -16,13 +16,18 @@ async function openFieldEditor(
   browser: Browser,
   api: APIRequestContext,
   url: string,
-  fieldLabel: RegExp = /title\s*\(text\)/i,
+  // The field's own name. The chip also prints the kind's label, which is
+  // the platform's wording and not something a spec about help should pin.
+  fieldName = "Title",
 ) {
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
   await page.goto(url);
   await page.getByRole("button", { name: /schema/i }).click();
-  await page.getByRole("button", { name: fieldLabel }).click();
+  await page
+    .getByTitle(/Edit this field/)
+    .filter({ hasText: fieldName })
+    .click();
   // Scoped to the field EDITOR: the same settings (and so the same help)
   // also live in the add-field form above it, which is the point — help
   // belongs on both — but a page-wide locator would match two buttons.
@@ -91,7 +96,7 @@ test("a plugin's own field settings carry the same help", async ({ browser }) =>
     browser,
     api,
     `/w/${workspaceId}/a/${appId}`,
-    /reference\s*\(identicode\)/i,
+    "Reference",
   );
 
   const help = editor.getByRole("button", { name: "Help about sequential numbering" });

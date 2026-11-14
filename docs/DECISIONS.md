@@ -2328,6 +2328,71 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B81 — The record form: a form, and words on it ✅ P1 shipped (2026-11-14)
+
+_Third piece out of the 2026-11-13 audit, and the one about the person who
+spends their day entering records. Legacy's form autosaved, could be laid out
+field by field, and carried a description, a unit and a help line on each
+field. Ours had none of that, and in the table view was not a form at all._
+
+**"New entry" opens a form, in every view.** In the table it used to add a row
+of inputs, one under each column. That is fine for three fields; at seven it
+scrolled sideways with no label in sight, no room for a description, and a
+text area the width of a column. It was also the only place a record was
+created that way — every other view, the record page and the public forms
+already used `EntryFormPanel`. Editing an existing row in place stays: there
+the column headers are the labels and the point is to change one cell.
+
+**A field can say what it is for.** `config.description` (one line under the
+name), `config.unit` (beside the name, and in the column header) and
+`config.help` (a longer line under the input). The v1 importer has written all
+three since B36 and nothing read them: a field called "Weight" arrived with
+its "kg" and was shown without it. Read through `fieldText.ts`, which treats
+anything that is not a non-empty string as absent — config is JSON that has
+been through imports.
+
+**The description goes above the input, the help below.** A description is
+read before typing. Under the input is where a validation error appears, and
+two different kinds of small grey text in one place would make the error the
+one that gets missed.
+
+**Fields can be reordered.** The API always accepted `sortOrder`; nothing sent
+one, so a field's place was the moment it was created. "Earlier" and "Later"
+buttons in the field editor rather than drag-and-drop: they work from a
+keyboard and a phone, and a wrapping row of chips is a poor thing to drag
+across. The list is renumbered rather than two neighbours swapped, because
+fields made in the designer all carry order 0 and differ only by creation
+time — swapping two zeroes moves nothing.
+
+**A default can be changed, and is shown.** It could be set when a field was
+created and never again. It is editable in the field editor now, and a new
+record's form opens with defaults filled in rather than blank: the server
+applied them either way, so a blank form was making a choice for the reader
+without showing it.
+
+**Kinds have names.** The schema panel printed the internal kind beside each
+field — `objectselect`, `dropdownselect`, `textblock`. It prints the label the
+kind picker already used.
+
+**Found on the way: Bold was called "Body I •".** A `<label>` wraps each field
+so that a click on the name focuses the input. Around a rich-text editor it
+names the *first toolbar button* with the label's whole text and leaves the
+editor unnamed. Rich text is a named group now. A spec found it by asking for
+the Bold button by name.
+
+**Not in this piece.** Autosave — legacy saved each field as it was left; ours
+has a Save button, and changing that touches field locks, co-editing and the
+offline capture queue, so it wants its own design. Per-field layout (width,
+side by side, separators). Dynamic defaults ("today", "me"). Translating a
+field's name and these new words per language. Units beside a value in a
+cell, rather than only in the header.
+
+**Proved by.** Unit `fieldText.test.ts` · e2e `record-form.spec.ts` (a new
+record through the form, with description, unit and help on screen and the
+unit in the column header; a maker setting description, unit and default and
+a record picking the default up; a field moved two places with every field at
+the default order) and `smoke.spec.ts`.
+
 ## B80 — Using an app and building it are two screens ✅ shipped (2026-11-14)
 
 _Out of the same audit as B79. Legacy kept editing behind an edit drawer; the

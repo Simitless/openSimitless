@@ -1218,6 +1218,9 @@ export default function SchemaPanel({
   const t = useT();
   const queryClient = useQueryClient();
   const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
+  /** "Link to record", not `objectselect`: a kind's name is ours, its label is the maker's. */
+  const kindLabel = (kind: string) =>
+    fieldTypes.data?.find((candidate) => candidate.kind === kind)?.name ?? kind;
   /**
    * The live index state of every field in the app, read from the catalog.
    *
@@ -1521,6 +1524,37 @@ export default function SchemaPanel({
       void invalidateIndexes();
     },
   });
+  /**
+   * Move a field one place earlier or later.
+   *
+   * The API has always accepted a `sortOrder`; nothing sent one, so a field's
+   * place was the moment it was created, for ever. The whole list is
+   * renumbered rather than two neighbours swapped, because fields made
+   * through the designer all carry the default order 0 and are told apart
+   * only by creation time — swapping two zeroes moves nothing. Only the rows
+   * whose number actually changes are written, so after the first move it is
+   * two requests.
+   */
+  const moveField = useMutation({
+    mutationFn: async ({ fieldId, by }: { fieldId: string; by: -1 | 1 }) => {
+      const order = fields.map((field) => field.id);
+      const from = order.indexOf(fieldId);
+      const to = from + by;
+      if (from < 0 || to < 0 || to >= order.length) return;
+      order.splice(to, 0, ...order.splice(from, 1));
+      await Promise.all(
+        order.map((id, index) =>
+          fields.find((field) => field.id === id)?.sortOrder === index
+            ? null
+            : api.updateType(workspaceId, appId, id, { sortOrder: index }),
+        ),
+      );
+    },
+    // Returned, so the mutation stays pending until the new order has been
+    // read back. The buttons are disabled while it is, and a second press
+    // computed from the order before the first one landed moves nothing.
+    onSuccess: () => invalidateTypes(),
+  });
   const deleteField = useMutation({
     mutationFn: (fieldId: string) => api.deleteType(workspaceId, appId, fieldId),
     onSuccess: () => {
@@ -1582,7 +1616,9 @@ export default function SchemaPanel({
               onClick={() => startEditField(field)}
             >
               {field.name}
-              <span className="ml-1 text-gray-600 dark:text-gray-400">({field.kind})</span>
+              <span className="ml-1 text-gray-600 dark:text-gray-400">
+                ({kindLabel(field.kind)})
+              </span>
               {field.config.required === true && (
                 <span className="ml-1 text-red-600 dark:text-red-400">*</span>
               )}
@@ -1627,10 +1663,38 @@ export default function SchemaPanel({
               className="mb-4 rounded-lg border border-blue-200 bg-blue-50/40 p-3"
               data-testid="field-editor"
             >
-              <p className="mb-2 text-sm font-medium text-gray-600">
-                Edit field <span className="font-semibold">{field.name}</span>{" "}
-                <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>
-              </p>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-gray-600">
+                  Edit field <span className="font-semibold">{field.name}</span>{" "}
+                  <span className="text-gray-500 dark:text-gray-400">
+                    ({kindLabel(field.kind)})
+                  </span>
+                </p>
+                {/* The order here is the order of the form and of the table's
+                    columns. Two buttons rather than drag-and-drop: they work
+                    from a keyboard and on a phone, and a list of chips that
+                    wraps over several lines is a poor thing to drag across. */}
+                <span className="flex items-center gap-1 text-sm">
+                  <button
+                    type="button"
+                    className="rounded border px-2 py-0.5 disabled:opacity-40"
+                    data-testid="field-move-earlier"
+                    disabled={moveField.isPending || fields[0]?.id === field.id}
+                    onClick={() => moveField.mutate({ fieldId: field.id, by: -1 })}
+                  >
+                    ← {t("schema.moveEarlier")}
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded border px-2 py-0.5 disabled:opacity-40"
+                    data-testid="field-move-later"
+                    disabled={moveField.isPending || fields[fields.length - 1]?.id === field.id}
+                    onClick={() => moveField.mutate({ fieldId: field.id, by: 1 })}
+                  >
+                    {t("schema.moveLater")} →
+                  </button>
+                </span>
+              </div>
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <input
                   className="rounded-lg border px-3 py-1.5"
@@ -1883,6 +1947,77 @@ export default function SchemaPanel({
                   {t("schema.delete")}
                 </button>
               </div>
+              {/* What the people filling the field in are told (fieldText.ts),
+                  and what it starts as. Plain keys on the same working copy as
+                  everything else here, so Save and the impact preview see them. */}
+              <div className="mt-3 grid max-w-xl grid-cols-1 gap-2 text-sm sm:grid-cols-[1fr_8rem]">
+                <label className="block">
+                  <span className="text-gray-500">{t("schema.fieldDescription")}</span>
+                  <input
+                    className="mt-0.5 w-full rounded-lg border px-3 py-1.5"
+                    data-testid="field-description"
+                    value={typeof efConfig.description === "string" ? efConfig.description : ""}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        description: event.target.value || undefined,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-gray-500">{t("schema.fieldUnit")}</span>
+                  <input
+                    className="mt-0.5 w-full rounded-lg border px-3 py-1.5"
+                    data-testid="field-unit"
+                    value={typeof efConfig.unit === "string" ? efConfig.unit : ""}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        unit: event.target.value || undefined,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="text-gray-500">{t("schema.fieldHelp")}</span>
+                  <input
+                    className="mt-0.5 w-full rounded-lg border px-3 py-1.5"
+                    data-testid="field-help"
+                    value={typeof efConfig.help === "string" ? efConfig.help : ""}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        help: event.target.value || undefined,
+                      }))
+                    }
+                  />
+                </label>
+                {/* A default could be set when a field was created and never
+                    again: changing your mind meant deleting the field. */}
+                <label className="block sm:col-span-2">
+                  <span className="text-gray-500">{t("schema.fieldDefault")}</span>
+                  <input
+                    className="mt-0.5 w-full rounded-lg border px-3 py-1.5"
+                    data-testid="field-default"
+                    value={
+                      typeof efConfig.defaultValue === "string" ||
+                      typeof efConfig.defaultValue === "number"
+                        ? String(efConfig.defaultValue)
+                        : ""
+                    }
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        defaultValue: event.target.value || undefined,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+              {moveField.isError && (
+                <p className="mt-1 text-xs text-red-600">{moveField.error.message}</p>
+              )}
               {(() => {
                 const EditEditor = clientRegistry.getFieldType(field.kind)?.ConfigEditor;
                 if (!EditEditor) return null;

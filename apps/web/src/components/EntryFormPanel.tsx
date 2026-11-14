@@ -2,6 +2,7 @@ import { type FieldInputContext, HelpTip, isHelperField } from "@simitless/plugi
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type TypeNode } from "../api";
 import { authClient } from "../auth-client";
+import { fieldText } from "../fieldText";
 import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
 import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
@@ -227,6 +228,7 @@ export default function EntryFormPanel({
             const fieldType = clientRegistry.getFieldType(field.kind);
             const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
             const Input = fieldType?.Input;
+            const words = fieldText(field.config);
             // Each field's Input is a plugin-provided widget. For the large
             // majority of kinds it renders exactly one native control, and a
             // wrapping <label> correctly associates with it (both for browser
@@ -244,15 +246,35 @@ export default function EntryFormPanel({
             // control inside, so `getByLabel` (and most AT) stopped resolving
             // simple single-input fields at all. Suppressed with this
             // reasoning instead of shipping that.
+            // Rich text is the exception to all of that: its Input is a toolbar
+            // of buttons above an editor, and a <label> around it names the
+            // *first button* with the whole label — "Body I •" for Bold — while
+            // the editor itself gets no name. A group named by the field's
+            // name is what that control is.
+            const Field = field.kind === "richtext" ? "div" : "label";
+            const grouped =
+              Field === "div"
+                ? ({ role: "group", "aria-labelledby": `field-name-${field.id}` } as const)
+                : {};
             return (
-              // biome-ignore lint/a11y/noLabelWithoutControl: see above
-              <label key={field.id} className="block text-sm">
-                <span className="text-gray-500">
+              <Field key={field.id} className="block text-sm" {...grouped}>
+                <span className="text-gray-500" id={`field-name-${field.id}`}>
                   {field.name}
+                  {words.unit && (
+                    <span className="ml-1 text-gray-500 dark:text-gray-400">({words.unit})</span>
+                  )}
                   {field.config.required === true && (
                     <span className="text-red-600 dark:text-red-400">*</span>
                   )}
                 </span>
+                {/* What the maker says goes here (fieldText.ts). Above the
+                    input rather than under it: it is read before typing, and
+                    under the input is where an error appears. */}
+                {words.description && (
+                  <span className="block text-xs text-gray-500 dark:text-gray-400">
+                    {words.description}
+                  </span>
+                )}
                 <div className="mt-1">
                   {field.config.readOnly === true && lockScope ? (
                     // Read-only fields (legacy `ro`) are write-once: settable at
@@ -326,6 +348,9 @@ export default function EntryFormPanel({
                     </span>
                   )}
                 </div>
+                {words.help && (
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{words.help}</p>
+                )}
                 {fieldError ? (
                   <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>
                 ) : (
@@ -338,7 +363,7 @@ export default function EntryFormPanel({
                     ) : null;
                   })()
                 )}
-              </label>
+              </Field>
             );
           })}
       </div>

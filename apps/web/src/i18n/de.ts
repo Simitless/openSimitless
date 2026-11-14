@@ -875,4 +875,12 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "build.done": "Bearbeitung beenden",
   "build.banner": "Sie bearbeiten diese App. Wer sie nur nutzt, sieht diese Bedienelemente nicht.",
   "app.nothingYet": "Hier wurde noch nichts eingerichtet.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Beschreibung — wird unter dem Feldnamen angezeigt",
+  "schema.fieldUnit": "Einheit (kg, €, h)",
+  "schema.fieldHelp": "Hilfe — ausführlichere Hinweise, unter dem Eingabefeld",
+  "schema.fieldDefault": "Standardwert für neue Datensätze",
+  "schema.moveEarlier": "Früher",
+  "schema.moveLater": "Später",
 };

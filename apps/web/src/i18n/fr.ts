@@ -887,4 +887,12 @@ export const fr: Record<TranslationKey, string> = {
   "build.banner":
     "Vous modifiez cette application. Les personnes qui l'utilisent ne voient pas ces commandes.",
   "app.nothingYet": "Rien n'a encore été configuré ici.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Description — affichée sous le nom du champ",
+  "schema.fieldUnit": "Unité (kg, €, h)",
+  "schema.fieldHelp": "Aide — indications plus détaillées, affichées sous la saisie",
+  "schema.fieldDefault": "Valeur par défaut des nouveaux enregistrements",
+  "schema.moveEarlier": "Plus tôt",
+  "schema.moveLater": "Plus tard",
 };

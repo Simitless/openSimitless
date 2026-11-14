@@ -33,6 +33,7 @@ import EntriesTable, { type TableViewState } from "./EntriesTable";
 import { ExternalViewFrame } from "./ExternalViewFrame";
 import PresenceStack from "./PresenceStack";
 import FilterGroupBuilder, { countConditions, EMPTY_TREE } from "./FilterBuilder";
+import { defaultsOf } from "../fieldText";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
 
@@ -533,6 +534,9 @@ export default function EntriesArea({
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] }),
   });
 
+  // See the same line in EntriesTable: memoised so the form does not take a
+  // fresh object for a changed record.
+  const newRecordDefaults = useMemo(() => defaultsOf(fields), [fields]);
   const editingEntry = useMemo(
     () => entries.data?.find((entry) => entry.id === editingId),
     [entries.data, editingId],
@@ -1203,7 +1207,7 @@ export default function EntriesArea({
               <EntryFormPanel
                 context={buildInputContext(workspaceId, appId, table.id)}
                 fields={fields}
-                initial={{}}
+                initial={newRecordDefaults}
                 pending={createEntry.isPending}
                 paused={createEntry.isPaused}
                 error={createEntry.error}

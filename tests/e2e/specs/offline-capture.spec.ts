@@ -31,7 +31,7 @@ test("a record captured offline survives a reload and lands on reconnect", async
 
   await context.setOffline(true);
   await page.getByRole("button", { name: /new entry/i }).click();
-  await page.locator('tbody input[type="text"]').first().fill("Counted in the basement");
+  await page.getByLabel(/^Name/).fill("Counted in the basement");
   await page.getByRole("button", { name: /^save$/i }).click();
 
   // Captured, not saved — the word on screen is the promise being made.
@@ -98,7 +98,7 @@ test("a capture the server refuses is held with its reason, and can be thrown aw
 
   await context.setOffline(true);
   await page.getByRole("button", { name: /new entry/i }).click();
-  await page.locator('tbody input[type="text"]').first().fill("Recorded before the rule existed");
+  await page.getByLabel(/^Name/).fill("Recorded before the rule existed");
   await page.getByRole("button", { name: /^save$/i }).click();
   await expect(page.getByTestId("captures-waiting")).toContainText("1");
 

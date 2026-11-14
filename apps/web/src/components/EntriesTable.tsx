@@ -15,6 +15,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -38,6 +39,7 @@ import { useOnlineStatus } from "../useOnlineStatus";
 import { useSaveError } from "../saveError";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
+import { defaultsOf, fieldText } from "../fieldText";
 import EntryFormPanel from "./EntryFormPanel";
 import EntryPopup from "./EntryPopup";
 import { ExternalWidgetFrame, useExternalWidget } from "./ExternalFieldWidget";
@@ -641,9 +643,16 @@ function ColumnMenu({
         className="flex items-center gap-1 font-medium hover:text-blue-600"
         type="button"
         onClick={() => (open ? setOpen(false) : openAt())}
-        title={t("data.columnOptions")}
+        // The maker's description of the column, where there is one: hovering
+        // a header is how somebody asks what it means.
+        title={fieldText(field.config).description ?? t("data.columnOptions")}
       >
         {field.name}
+        {fieldText(field.config).unit && (
+          <span className="font-normal text-gray-500 dark:text-gray-400">
+            ({fieldText(field.config).unit})
+          </span>
+        )}
         {field.config.required === true && (
           <span className="text-red-600 dark:text-red-400">*</span>
         )}
@@ -1072,6 +1081,9 @@ export default function EntriesTable({
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
 
   const inputContext: FieldInputContext = buildInputContext(workspaceId, appId, table.id);
+  // Memoised on the fields: the form treats a new `initial` object as "the
+  // record changed underneath you" and folds it into what has been typed.
+  const newRecordDefaults = useMemo(() => defaultsOf(fields), [fields]);
 
   /**
    * B77 — with no connection this is a *capture* rather than a save.
@@ -1480,6 +1492,26 @@ export default function EntriesTable({
         />
       </div>
 
+      {/* A new record is entered in a form, not in a row of the table. The
+          row put one input under each column: fine for three fields, and at
+          seven it scrolled sideways with no labels in sight, no room for a
+          description or a unit, and a text area squeezed to a column's width.
+          It was also the only place a record was created this way — every
+          other view, the record page and the public forms use this form.
+          Editing an existing row in place stays: there the columns are the
+          labels, and the point is to change one cell without leaving. */}
+      {adding && (
+        <EntryFormPanel
+          context={inputContext}
+          fields={fields}
+          initial={newRecordDefaults}
+          pending={create.isPending}
+          paused={create.isPaused}
+          error={create.error}
+          onSave={(data) => create.mutate(data)}
+          onCancel={() => setAdding(false)}
+        />
+      )}
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left">
@@ -1543,20 +1575,6 @@ export default function EntriesTable({
             </tr>
           </thead>
           <tbody className="divide-y">
-            {adding && (
-              <EntryEditorRow
-                context={inputContext}
-                fields={fields}
-                initial={{}}
-                pending={create.isPending}
-                paused={create.isPaused}
-                error={create.error}
-                onSave={(data) => create.mutate(data)}
-                onCancel={() => setAdding(false)}
-                trailingEmptyCols={shownMeta.length}
-                leadingCheckboxCol={!noBulk}
-              />
-            )}
             {orderedEntries.map((entry: Entry) => (
               <Fragment key={entry.id}>
                 {groupHeaders[entry.id] !== undefined && (

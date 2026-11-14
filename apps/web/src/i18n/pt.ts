@@ -859,4 +859,12 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "build.banner":
     "Está a editar esta aplicação. As pessoas que a utilizam não veem estes controlos.",
   "app.nothingYet": "Ainda não foi configurado nada aqui.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Descrição — apresentada sob o nome do campo",
+  "schema.fieldUnit": "Unidade (kg, €, h)",
+  "schema.fieldHelp": "Ajuda — orientação mais longa, apresentada sob o campo de entrada",
+  "schema.fieldDefault": "Valor predefinido para novos registos",
+  "schema.moveEarlier": "Antes",
+  "schema.moveLater": "Depois",
 };
