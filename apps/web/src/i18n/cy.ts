@@ -849,4 +849,10 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "Mae hyn yn newid i ble mae eich mewngofnodi a'ch ailosod cyfrinair yn mynd, felly rydym yn gofyn eto yn gyntaf. Mae eich ateb yn dal am {minutes} munud.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "Allwn ni ddim dod o hyd i'r dudalen honno",
+  "notFound.body":
+    "Efallai fod y cyfeiriad wedi'i gamdeipio, fod y dudalen wedi'i hailenwi neu ei dileu, neu nad oes gennych fynediad iddi.",
+  "notFound.home": "Mynd i'm mannau gwaith",
 };

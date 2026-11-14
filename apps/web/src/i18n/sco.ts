@@ -844,4 +844,10 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "This chynges whaur yer sign-in an passwird resets gang, sae we speir again first. Yer answer staunds for {minutes} minutes.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "We cannae find that page",
+  "notFound.body":
+    "The address micht be mistyped, the page micht hae been renamed or taen awa, or ye michtna hae access tae it.",
+  "notFound.home": "Gang tae ma wirkspaces",
 };

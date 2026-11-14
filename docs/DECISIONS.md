@@ -2328,6 +2328,95 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B79 — Addresses a person can read ✅ shipped (2026-11-14)
+
+_Out of the 2026-11-13 legacy-vs-new audit. Legacy's address for an app was
+`/en/a/my-crm`; ours was `/w/ws_01m7bhnnnmer79r6m8pt8crgv7/a/app_01m7bhpg2zfevr9nq74gs0xe4s`,
+and a record's ran to about 135 characters. Workspaces and apps had carried an
+editable slug, with uniqueness and a rename history, since the schema was
+mapped — and no URL had ever used it._
+
+**What an address looks like now.**
+
+| | |
+|---|---|
+| Workspace | `/w/acme` |
+| App | `/w/acme/a/crm` |
+| Table | `/w/acme/a/crm/t/projects` |
+| Record | `/w/acme/a/crm/t/projects/e/rec_…` |
+| Dashboard | `/w/acme/a/crm/dashboards/sales-overview` |
+
+**The decision: two spellings, translated in one place.** Routes, links,
+`navigate()` calls and the API all still speak typed ids. The router's
+`rewrite` option translates between that and the names in the address bar,
+at the one point where the router meets the browser's history
+(`apps/web/src/addresses.ts`). Rejected: making every route param "a slug or
+an id" and resolving it in each page — forty-two link sites and ten pages to
+change, every one of them a place to forget. Rejected too: a server-side
+resolve endpoint. The lists that name things (workspaces, a workspace's apps,
+an app's types and dashboards) are ones the client fetches anyway and is
+already allowed to see, so the API client teaches the registry as a side
+effect and there is no new surface to authorise.
+
+**Ids keep working, permanently.** An address in ids is accepted whatever the
+thing is now called, and is rewritten in place once the name is known. That is
+what lets the server go on minting links without knowing a slug, and it is the
+answer to "what happens to a shared link after a rename".
+
+**Tables and dashboards have no stored slug.** Theirs is derived from the name
+(`projects`, and `projects-2` for a second one), any script, accents folded.
+The accepted cost: rename a table and its readable address changes; the id
+address does not. Workspaces and apps do have stored slugs with a history, so
+a previous one still resolves and moves to the current one.
+
+**A table is a path, not `?table=`.** M43 put the selection in the query
+string, which made it linkable; as a path it can also be trimmed back to the
+app, is the parent of a record's address, and gives the breadcrumb a table
+crumb that is a link — on the record's page too. The record's own "← Projects"
+link went to the app's front page under the table's name, there being no table
+address to go to; it goes to the table now.
+
+**Three things that were broken and are not a matter of taste.**
+
+- _A slug could be shared._ Applications had no uniqueness rule on create, so
+  two apps in a workspace could have one slug — harmless while no address used
+  it. Creation now numbers the second (`crm-2`) for workspaces and apps alike,
+  rather than refusing: "that name is taken" is not something a person naming
+  a workspace "Test" should be told. Templates and imports no longer end in
+  eight random hex digits.
+- _A name with no Latin letters could not be used._ The web client derived the
+  slug, got the empty string for `顧客管理`, and the server answered 400. The
+  slug is optional on create now and the server derives it, with a fallback.
+- _An address that named nothing rendered anyway._ An unknown workspace id
+  showed the workspace screen — empty, titled "Workspace", with Create buttons
+  that then failed — and an unknown route printed the router's bare "Not
+  Found". Both are one page now, which deliberately does not distinguish
+  "does not exist" from "you are not a member".
+
+**Found on the way: the sitemap advertised pages the app refused.**
+`sitemap.xml` lists `/fr/templates`, `/fr/security` and the rest for search
+engines, and the client stripped a locale prefix on five routes only — so
+each of those was "Not Found" to anybody who followed one. The prefix list now
+covers every public page.
+
+**Found on the way: names would have reached the telemetry.** Page timings
+store a route *pattern*, masking whatever looks like an id. `acme` and `crm`
+look like route words. They are masked by position now (`pageTimings.ts`).
+
+**Not done, and why.** List state — search, sort, grouping, page — is still
+component state and is lost on reload unless saved as a perspective; it is the
+next piece. Notebook pages and workflows keep ids. `/portal/…` and `/open/…`
+still take ids: those are reached without a session, so resolving a name there
+needs a public lookup and a decision about what it may confirm exists. And the
+table buttons in the app sidebar are still buttons rather than links, pending
+the sidebar's rework for the build/use split.
+
+**Proved by.** Unit `addresses.test.ts` (the translation, both directions,
+partial knowledge, renames, non-Latin names), `slugs.test.ts`,
+`pageTimings.test.ts` · e2e `addresses.spec.ts` (an id address shown in names;
+a pasted address resolved cold; not-found at every level; two apps of one
+name).
+
 ## B78 — The first run told you to do what it had just done ✅ shipped (2026-09-12)
 
 _A one-line fix, and the reason it is written down is what it says about how a

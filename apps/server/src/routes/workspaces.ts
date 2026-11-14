@@ -24,7 +24,7 @@ import { purgeWorkspace } from "../modules/purge";
 import { workspaceQuotaError } from "../modules/quota";
 import { invalidateZoneCache } from "../modules/requestZone";
 import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
-import { nextPastSlugs } from "../modules/slugs";
+import { firstFreeSlug, nextPastSlugs, pastSlugsOf, slugBase } from "../modules/slugs";
 import { storageQuotaMbFor, usageOf } from "../modules/storageUsage";
 import { bus } from "../realtime";
 
@@ -216,11 +216,29 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         .where(eq(users.id, userId))
         .limit(1);
 
+      // The slug is the workspace's address, unique across the deployment. A
+      // name somebody else already has gets a number, not a refusal. `base` is
+      // `[a-z0-9-]` only, so it carries no LIKE wildcard of its own.
+      const base = body.slug ?? slugBase(body.name, "workspace");
+      const similar = await controlDb
+        .select({ slug: workspaces.slug, pastSlugs: workspaces.pastSlugs })
+        .from(workspaces)
+        .where(
+          or(
+            sql`${workspaces.slug} LIKE ${`${base}%`}`,
+            sql`${workspaces.pastSlugs}::text LIKE ${`%"${base}%`}`,
+          ),
+        );
+      const slug = firstFreeSlug(
+        base,
+        new Set(similar.flatMap((row) => [row.slug, ...pastSlugsOf(row.pastSlugs)])),
+      );
+
       const [workspace] = await controlDb
         .insert(workspaces)
         .values({
           name: body.name,
-          slug: body.slug,
+          slug,
           createdBy: userId,
           ...(creator?.schemaTelemetry === true ? { settings: { schemaTelemetry: true } } : {}),
         })

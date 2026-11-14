@@ -10,6 +10,9 @@ import { useCallback, useSyncExternalStore } from "react";
  * Back — or rather does not, since Back leaves the app entirely while a panel
  * is open, which is the worst of the three.
  *
+ * (The selected table was the other user of this, as `?table=`. It is part of
+ * the path since B79 — see `addresses.ts` — which leaves the panels.)
+ *
  * Deliberately plain `URLSearchParams` and `history`, not the router's typed
  * search params: `?ppv=` (B17's shareable perspective link) already works this
  * way, and one mechanism for "state in the query string" is better than two —

@@ -38,6 +38,17 @@ describe("routePattern", () => {
     expect(routePattern("/order/1234567")).toBe("/order/:id");
   });
 
+  it("masks a workspace, app, table or dashboard by position, since they are names now", () => {
+    // `acme` and `crm` are short lowercase words — indistinguishable from a
+    // route word by looking, and exactly what must not be archived.
+    expect(routePattern("/w/acme")).toBe("/w/:id");
+    expect(routePattern("/w/acme/settings")).toBe("/w/:id/settings");
+    expect(routePattern("/w/acme/a/crm/t/projects")).toBe("/w/:id/a/:id/t/:id");
+    expect(routePattern("/w/acme/a/crm/dashboards/sales")).toBe("/w/:id/a/:id/dashboards/:id");
+    expect(routePattern("/w/acme/a/crm/dashboards")).toBe("/w/:id/a/:id/dashboards");
+    expect(routePattern("/w/acme/a/crm/workflows")).toBe("/w/:id/a/:id/workflows");
+  });
+
   it("bounds the depth", () => {
     expect(routePattern(`/${Array(20).fill("seg").join("/")}`).split("/").length - 1).toBe(8);
   });

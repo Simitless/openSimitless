@@ -1,6 +1,6 @@
 import { CommercialLanding } from "@commercial";
 import { DateFormatProvider } from "@simitless/plugin-sdk/client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createRootRoute,
   createRoute,
@@ -10,8 +10,15 @@ import {
   Outlet,
   useRouterState,
 } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import AuthForm from "./AuthForm";
+import {
+  canonicalAddress,
+  firstUnresolvedRef,
+  onAddressesLearned,
+  toInternalPath,
+  toPublicPath,
+} from "./addresses";
 import { api } from "./api";
 import { signOut, useSession } from "./auth-client";
 import Breadcrumbs from "./components/Breadcrumbs";
@@ -38,6 +45,7 @@ import SecurityPage from "./pages/SecurityPage";
 import YourDataPage from "./pages/YourDataPage";
 import MarketplaceListingPage from "./pages/MarketplaceListingPage";
 import MarketplacePage from "./pages/MarketplacePage";
+import NotFoundPage from "./pages/NotFoundPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import OpenAppPage from "./pages/OpenAppPage";
 import OpenLegalPage from "./pages/OpenLegalPage";
@@ -386,12 +394,107 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
           </div>
         </div>
       </header>
-      <Breadcrumbs />
-      <main className="px-4 pb-16 sm:px-6">
-        <Outlet />
-      </main>
+      <AddressGate>
+        <Breadcrumbs />
+        <main className="px-4 pb-16 sm:px-6">
+          <Outlet />
+        </main>
+      </AddressGate>
     </div>
   );
+}
+
+/**
+ * Fetch whatever turns the names in `internalPath` into ids.
+ *
+ * One list per step, left to right, because each scope is only known once the
+ * one before it is: the workspace list names the workspace, that workspace's
+ * applications name the app, the app's types name the table. `api.*` teaches
+ * `addresses.ts` as it returns, so "did that help" is simply translating
+ * again. Through the query client rather than bare calls so the page that
+ * renders next finds the same lists already in the cache.
+ *
+ * Null means the address names something that does not exist — or that this
+ * account cannot see, which the reader is deliberately not told apart.
+ */
+async function resolveAddress(
+  internalPath: string,
+  queryClient: QueryClient,
+): Promise<string | null> {
+  let path = internalPath;
+  // Three named levels at most; the bound is against a mistake, not a need.
+  for (let step = 0; step < 4; step += 1) {
+    const ref = firstUnresolvedRef(path);
+    if (!ref) return path;
+    const { workspaceId, applicationId } = ref;
+    try {
+      if (ref.kind === "workspace") {
+        await queryClient.fetchQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
+      } else if (ref.kind === "application" && workspaceId) {
+        await queryClient.fetchQuery({
+          queryKey: ["applications", workspaceId],
+          queryFn: () => api.applications(workspaceId),
+        });
+      } else if (ref.kind === "table" && workspaceId && applicationId) {
+        await queryClient.fetchQuery({
+          queryKey: ["types", workspaceId, applicationId],
+          queryFn: () => api.types(workspaceId, applicationId),
+        });
+      } else if (ref.kind === "dashboard" && workspaceId && applicationId) {
+        await queryClient.fetchQuery({
+          queryKey: ["dashboards", workspaceId, applicationId],
+          queryFn: () => api.dashboards(workspaceId, applicationId),
+        });
+      } else {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+    const next = toInternalPath(path);
+    if (next === path) return null;
+    path = next;
+  }
+  return firstUnresolvedRef(path) ? null : path;
+}
+
+/**
+ * Hold the page back while an address written in names is turned into ids.
+ *
+ * A pasted or reloaded `/w/acme/a/crm` reaches the router before anything has
+ * been fetched, so the route matches with `acme` where every page below
+ * expects `ws_…` (see `addresses.ts`). Rendering the page anyway would send
+ * that name to the API as an id. So the gate stands where the page would be,
+ * resolves, and then asks the router to read the same address again — which
+ * now translates, and the page renders with ids as it always has.
+ *
+ * In the signed-in shell only. Signed out, the same address shows the sign-in
+ * form, and this runs once there is a session to ask with.
+ */
+function AddressGate({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const unresolved = firstUnresolvedRef(pathname) !== null;
+  const [missing, setMissing] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!unresolved) return;
+    let cancelled = false;
+    void resolveAddress(pathname, queryClient).then((resolved) => {
+      if (cancelled) return;
+      if (resolved === null) setMissing(pathname);
+      // Same address, read again: the names in it are known now.
+      else router.history.replace(router.history.location.href);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, unresolved, queryClient]);
+
+  if (!unresolved) return <>{children}</>;
+  if (missing === pathname) return <NotFoundPage />;
+  return <div className="p-8 text-gray-500 dark:text-gray-400">{t("shell.loading")}</div>;
 }
 
 const rootRoute = createRootRoute({ component: RootShell });
@@ -414,10 +517,30 @@ const appRoute = createRoute({
   component: AppPage,
 });
 
+/**
+ * One table of an app. The same screen as the app itself with a table
+ * selected — which used to be `?table=`, a query parameter on the app's
+ * address. As a path it can be trimmed back to the app, reads as what it is
+ * (`/w/acme/a/crm/t/projects`), and is the natural parent of a record's
+ * address just below.
+ */
+const tableRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId/t/$typeId",
+  component: AppPage,
+});
+
 const dashboardsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$workspaceId/a/$appId/dashboards",
   // Lazy: keeps ECharts (M40) out of the main bundle.
+  component: lazyRouteComponent(() => import("./pages/DashboardsPage")),
+});
+
+/** One dashboard, by address — so a dashboard is something that can be sent. */
+const dashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId/dashboards/$dashboardId",
   component: lazyRouteComponent(() => import("./pages/DashboardsPage")),
 });
 
@@ -617,7 +740,9 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   workspaceRoute,
   appRoute,
+  tableRoute,
   dashboardsRoute,
+  dashboardRoute,
   workflowsRoute,
   inviteRoute,
   claimRoute,
@@ -651,7 +776,47 @@ const routeTree = rootRoute.addChildren([
 // stripped before the router reads the location.
 applyLocalePrefix();
 
-export const router = createRouter({ routeTree });
+export const router = createRouter({
+  routeTree,
+  // Names in the address bar, ids in the router — see `addresses.ts`.
+  rewrite: {
+    input: ({ url }) => {
+      url.pathname = toInternalPath(url.pathname);
+      return url;
+    },
+    output: ({ url }) => {
+      url.pathname = toPublicPath(url.pathname);
+      return url;
+    },
+  },
+  // An address that matches no route. Inside the shell when signed in, so the
+  // way back is the header it already has.
+  defaultNotFoundComponent: NotFoundPage,
+});
+
+/**
+ * Bring the address bar up to date with what is known.
+ *
+ * The router writes the best address it can at the moment of navigating, and
+ * that moment is often too early: a link built from ids is followed before
+ * the list that names them has arrived, so the bar shows `/w/ws_…`. This
+ * rewrites it in place once the name is known. Replacing rather than
+ * navigating — it is the same page, and Back must not have to step over an
+ * entry that only ever differed in spelling.
+ */
+function tidyAddress(): void {
+  const canonical = canonicalAddress(window.location.pathname);
+  if (canonical === null) return;
+  window.history.replaceState(
+    window.history.state,
+    "",
+    canonical + window.location.search + window.location.hash,
+  );
+}
+if (typeof window !== "undefined") {
+  onAddressesLearned(tidyAddress);
+  router.subscribe("onResolved", tidyAddress);
+}
 
 declare module "@tanstack/react-router" {
   interface Register {

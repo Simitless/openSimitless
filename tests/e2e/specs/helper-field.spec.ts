@@ -64,7 +64,7 @@ test("a helper field is off the form and out of the table", async ({ browser }) 
   const { api, workspaceId, appId, tableId } = await aTableWithAHelper();
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
-  await page.goto(`/w/${workspaceId}/a/${appId}?table=${tableId}`);
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}`);
 
   // The control field — same kind, same table, flag not set — is a column.
   // Without it, "Working total is absent" would also pass if no number field

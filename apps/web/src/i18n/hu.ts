@@ -850,4 +850,10 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "Ez megváltoztatja, hová mennek a bejelentkezések és a jelszó-visszaállítások, ezért előbb újra megkérdezzük. A válaszod {minutes} percig érvényes.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "Nem találjuk ezt az oldalt",
+  "notFound.body":
+    "Lehet, hogy elírta a címet, az oldalt átnevezték vagy eltávolították, vagy nincs hozzáférése.",
+  "notFound.home": "Ugrás a munkaterületeimhez",
 };

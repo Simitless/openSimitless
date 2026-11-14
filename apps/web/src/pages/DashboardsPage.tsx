@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, type Dashboard, type DashboardWidget, OBJECT_KIND, type TypeNode } from "../api";
 import { Widget, widgetSpanClass } from "../components/dashboardRender";
 import { clientRegistry } from "../plugins";
 import "../widgetsPlugin";
+import NotFoundPage from "./NotFoundPage";
 
 /**
  * Add-a-widget form: kind picker from the registry (M44 Phase 2), a shared
@@ -113,7 +114,23 @@ function WidgetForm({
 }
 
 export default function DashboardsPage() {
-  const { workspaceId, appId } = useParams({ from: "/w/$workspaceId/a/$appId/dashboards" });
+  // Two routes: the list (which shows the first dashboard) and one dashboard
+  // by address. The selection is the address, so a dashboard can be sent.
+  const {
+    workspaceId,
+    appId,
+    dashboardId: selectedId = null,
+  } = useParams({ strict: false }) as {
+    workspaceId: string;
+    appId: string;
+    dashboardId?: string;
+  };
+  const navigate = useNavigate();
+  const setSelectedId = (dashboardId: string) =>
+    void navigate({
+      to: "/w/$workspaceId/a/$appId/dashboards/$dashboardId",
+      params: { workspaceId, appId, dashboardId },
+    });
   const queryClient = useQueryClient();
 
   const types = useQuery({
@@ -130,9 +147,9 @@ export default function DashboardsPage() {
     queryKey: ["dashboards", workspaceId, appId],
     queryFn: () => api.dashboards(workspaceId, appId),
   });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const dashboard: Dashboard | undefined =
-    dashboards.data?.find((candidate) => candidate.id === selectedId) ?? dashboards.data?.[0];
+  const dashboard: Dashboard | undefined = selectedId
+    ? dashboards.data?.find((candidate) => candidate.id === selectedId)
+    : dashboards.data?.[0];
 
   const [name, setName] = useState("");
   const invalidate = () =>
@@ -150,6 +167,8 @@ export default function DashboardsPage() {
       api.updateDashboard(workspaceId, appId, dashboard!.id, { widgets }),
     onSuccess: () => void invalidate(),
   });
+
+  if (selectedId && dashboards.isSuccess && !dashboard) return <NotFoundPage />;
 
   return (
     <div className="mx-auto max-w-5xl">

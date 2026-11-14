@@ -13,9 +13,12 @@ import { useUrlParam } from "../urlState";
  * The **table** crumb and the app's **[⋮] menu** are M43's follow-ups 3, and
  * they arrived together for one reason: both need the screen's state to be in
  * the address bar. The breadcrumb lives in the shell, above every page, and
- * cannot see a `useState` inside one — so the table is `?table=` and the edit
- * panels are `?edit=` (see `urlState.ts`), which also makes each of them a link
- * somebody can send.
+ * cannot see a `useState` inside one — so the table is part of the path
+ * (`…/t/projects`, once `?table=`) and the edit panels are `?edit=` (see
+ * `urlState.ts`), which also makes each of them a link somebody can send.
+ *
+ * The table crumb is a link, and it shows on a record's page too: the record's
+ * address is the table's with `/e/…` on the end, so "up one" is always there.
  *
  * The menu is legacy's app hub: the shortcuts that belong to an application
  * rather than to whatever is on screen. It is on the crumb because that is
@@ -23,11 +26,16 @@ import { useUrlParam } from "../urlState";
  * is always about the app you are in.
  */
 export default function Breadcrumbs() {
-  const params = useParams({ strict: false }) as { workspaceId?: string; appId?: string };
+  const params = useParams({ strict: false }) as {
+    workspaceId?: string;
+    appId?: string;
+    typeId?: string;
+    entryId?: string;
+  };
+  const tableId = params.typeId ?? null;
   const navigate = useNavigate();
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [tableId] = useUrlParam("table", { push: false });
   const [, setDrawer] = useUrlParam("edit");
 
   const workspaces = useQuery({
@@ -181,14 +189,24 @@ export default function Breadcrumbs() {
       {table && (
         <>
           <span>/</span>
-          <span className="text-gray-500 dark:text-gray-300">
+          <Link
+            className={`text-gray-500 dark:text-gray-300 ${link}`}
+            to="/w/$workspaceId/a/$appId/t/$typeId"
+            params={{
+              workspaceId: params.workspaceId,
+              appId: params.appId as string,
+              typeId: table.id,
+            }}
+            // On the table itself the crumb is where you are, not somewhere to go.
+            aria-current={params.entryId ? undefined : "page"}
+          >
             <EntityIcon
               icon={table.config?.icon as string | undefined}
               size={16}
               className="mr-1"
             />
             {table.name}
-          </span>
+          </Link>
         </>
       )}
     </nav>

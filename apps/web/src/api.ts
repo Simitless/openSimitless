@@ -1,3 +1,9 @@
+import {
+  rememberApplications,
+  rememberDashboards,
+  rememberTables,
+  rememberWorkspaces,
+} from "./addresses";
 import type { DisplayPrefs, DisplayPrefsUpdate } from "./displayPrefs";
 import { uploadFile as uploadOne, type UploadOptions } from "./upload";
 
@@ -14,6 +20,8 @@ export interface LegacyImportReport {
 export interface Workspace {
   id: string;
   slug: string;
+  /** Slugs this one used to have; an address written with one still finds it. */
+  pastSlugs?: string[];
   name: string;
   settings?: {
     icon?: string;
@@ -33,6 +41,8 @@ export interface Application {
   id: string;
   workspaceId: string;
   slug: string;
+  /** Slugs this one used to have; an address written with one still finds it. */
+  pastSlugs?: string[];
   name: string;
   icon?: string | null;
   /** Category labels for grouping/filtering the workspace app list. */
@@ -953,8 +963,17 @@ export const api = {
   health: () => request<{ ok: boolean }>("/api/health"),
   fieldTypes: () => request<FieldTypeMeta[]>("/api/meta/field-types"),
 
-  workspaces: () => request<Workspace[]>("/api/workspaces"),
-  createWorkspace: (input: { name: string; slug: string }) =>
+  // The four lists below also teach `addresses.ts` what things are called,
+  // which is what lets the address bar show `/w/acme/a/crm` — see that file.
+  // Here rather than in the pages that call them so that no caller can
+  // forget, and so that a list fetched for any reason keeps the names fresh.
+  workspaces: () =>
+    request<Workspace[]>("/api/workspaces").then((list) => {
+      rememberWorkspaces(list);
+      return list;
+    }),
+  /** `slug` is optional: the server derives the address from the name. */
+  createWorkspace: (input: { name: string; slug?: string }) =>
     request<Workspace>("/api/workspaces", json(input)),
   clearWebhookLogs: () =>
     request<{ deleted: number }>("/api/admin/webhook-logs", { method: "DELETE" }),
@@ -981,7 +1000,10 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}`, { method: "DELETE" }),
 
   applications: (workspaceId: string) =>
-    request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
+    request<Application[]>(`/api/workspaces/${workspaceId}/applications`).then((list) => {
+      rememberApplications(workspaceId, list);
+      return list;
+    }),
   /** App count vs. the quota in force (quota 0 = unlimited). */
   // Configuration history (config counterpart of entry history).
   configHistory: (workspaceId: string, appId: string) =>
@@ -997,7 +1019,7 @@ export const api = {
     ),
   appUsage: (workspaceId: string) =>
     request<{ total: number; quota: number }>(`/api/workspaces/${workspaceId}/app-usage`),
-  createApplication: (workspaceId: string, input: { name: string; slug: string }) =>
+  createApplication: (workspaceId: string, input: { name: string; slug?: string }) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications`, json(input)),
   geocode: (query: string) =>
     request<{ lat: number; lng: number; label: string }[]>(
@@ -1541,7 +1563,15 @@ export const api = {
     ),
 
   types: (workspaceId: string, appId: string) =>
-    request<TypeNode[]>(`/api/workspaces/${workspaceId}/applications/${appId}/types`),
+    request<TypeNode[]>(`/api/workspaces/${workspaceId}/applications/${appId}/types`).then(
+      (nodes) => {
+        rememberTables(
+          appId,
+          nodes.filter((node) => node.kind === OBJECT_KIND && node.parentId === null),
+        );
+        return nodes;
+      },
+    ),
   createType: (
     workspaceId: string,
     appId: string,
@@ -1859,7 +1889,12 @@ export const api = {
     ),
 
   dashboards: (workspaceId: string, appId: string) =>
-    request<Dashboard[]>(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`),
+    request<Dashboard[]>(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`).then(
+      (list) => {
+        rememberDashboards(appId, list);
+        return list;
+      },
+    ),
   createDashboard: (workspaceId: string, appId: string, input: { name: string }) =>
     request<Dashboard>(
       `/api/workspaces/${workspaceId}/applications/${appId}/dashboards`,

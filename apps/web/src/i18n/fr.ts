@@ -874,4 +874,10 @@ export const fr: Record<TranslationKey, string> = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "Ceci change l'adresse où arrivent vos connexions et vos réinitialisations de mot de passe, alors nous vous le redemandons d'abord. Votre réponse reste valable {minutes} minutes.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "Cette page est introuvable",
+  "notFound.body":
+    "L'adresse est peut-être mal saisie, la page a peut-être été renommée ou supprimée, ou vous n'y avez peut-être pas accès.",
+  "notFound.home": "Aller à mes espaces de travail",
 };

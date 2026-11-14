@@ -1,0 +1,117 @@
+import { expect, test } from "@playwright/test";
+import { createApp, createTable, createWorkspace, signUp } from "./helpers";
+
+/**
+ * Addresses a person can read (apps/web/src/addresses.ts).
+ *
+ * The unit tests cover the translation. What only a browser can show is the
+ * part that goes wrong in practice: that a *pasted* address — nothing fetched
+ * yet, nothing known — still arrives, that the bar catches up when the app is
+ * entered by id, and that an address which names nothing says so instead of
+ * rendering a screen around the gap.
+ */
+
+async function clinic() {
+  const { api } = await signUp();
+  // Unique per run: a workspace's slug is unique across the deployment, and
+  // the suite's database is shared by every spec in it.
+  const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const workspace = await createWorkspace(api, `Clinic ${stamp}`);
+  const application = await createApp(api, workspace.id, "Patients");
+  const table = await createTable(api, workspace.id, application.id, "Home Visits");
+  return {
+    api,
+    workspaceId: workspace.id,
+    appId: application.id,
+    tableId: table.id,
+    workspaceSlug: `clinic-${stamp}`,
+  };
+}
+
+test("an address written in ids is shown in names, and a table is part of the path", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, workspaceSlug } = await clinic();
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+
+  // By id — what the server puts in an email, what an old bookmark holds.
+  await page.goto(`/w/${workspaceId}/a/${appId}`);
+  await expect(page).toHaveURL(new RegExp(`/w/${workspaceSlug}/a/patients$`));
+
+  const tour = page.getByRole("button", { name: /got it/i });
+  if (await tour.isVisible().catch(() => false)) await tour.click();
+  await page
+    .getByRole("button", { name: /Home Visits/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/w/${workspaceSlug}/a/patients/t/home-visits$`));
+
+  // Back is the app, not out of it: a table is a place of its own.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/w/${workspaceSlug}/a/patients$`));
+
+  await context.close();
+});
+
+test("a pasted address in names opens what it names", async ({ browser }) => {
+  const { api, workspaceId, appId, workspaceSlug } = await clinic();
+  const created = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/dashboards`,
+    { data: { name: "Weekly numbers" } },
+  );
+  expect(created.ok()).toBeTruthy();
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+
+  // Cold: this browser has fetched nothing, so every name has to be resolved.
+  await page.goto(`/w/${workspaceSlug}/a/patients/t/home-visits`);
+  await expect(page.getByTestId("breadcrumbs").getByText("Home Visits")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/w/${workspaceSlug}/a/patients/t/home-visits$`));
+
+  await page.goto(`/w/${workspaceSlug}/a/patients/dashboards/weekly-numbers`);
+  await expect(page.getByRole("button", { name: "Weekly numbers" })).toBeVisible();
+
+  await context.close();
+});
+
+test("an address that names nothing says so, at every level", async ({ browser }) => {
+  const { api, workspaceId, workspaceSlug } = await clinic();
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+
+  for (const address of [
+    "/w/no-such-workspace-anywhere",
+    `/w/${workspaceSlug}/a/no-such-app`,
+    `/w/${workspaceSlug}/a/patients/t/no-such-table`,
+    `/w/${workspaceSlug}/a/patients/dashboards/no-such-dashboard`,
+    // A well-formed id that is nobody's. This one used to render the
+    // workspace screen regardless — empty, with Create buttons.
+    `/w/${workspaceId.slice(0, -1)}${workspaceId.endsWith("0") ? "1" : "0"}`,
+    "/no/such/route",
+  ]) {
+    await page.goto(address);
+    await expect(page.getByTestId("not-found"), address).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create" }), address).toHaveCount(0);
+  }
+
+  await context.close();
+});
+
+test("two things with one name get two addresses", async () => {
+  const { api, workspaceId } = await clinic();
+  // No slug sent: the server derives it, and numbers the second.
+  const first = await api.post(`/api/workspaces/${workspaceId}/applications`, {
+    data: { name: "Stock" },
+  });
+  const second = await api.post(`/api/workspaces/${workspaceId}/applications`, {
+    data: { name: "Stock" },
+  });
+  expect(((await first.json()) as { slug: string }).slug).toBe("stock");
+  expect(((await second.json()) as { slug: string }).slug).toBe("stock-2");
+
+  // A name with no Latin letters used to be refused outright (empty slug).
+  const named = await api.post("/api/workspaces", { data: { name: "顧客管理" } });
+  expect(named.status()).toBe(201);
+  expect(((await named.json()) as { slug: string }).slug).toMatch(/^workspace(-\d+)?$/);
+});

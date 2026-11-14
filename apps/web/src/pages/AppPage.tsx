@@ -18,7 +18,8 @@ import { useT } from "../i18n";
 import { EntityIcon } from "../icons";
 import { getLicence } from "../licences";
 import { clientRegistry } from "../plugins";
-import { useUrlEnum, useUrlParam } from "../urlState";
+import { useUrlEnum } from "../urlState";
+import NotFoundPage from "./NotFoundPage";
 
 // Lazy so ECharts (used by the `dash` app view) stays out of the main bundle.
 const DashboardInline = lazy(() => import("../components/dashboardRender"));
@@ -40,7 +41,17 @@ const DRAWERS = ["schema", "documents", "email", "settings"] as const;
  * slide-overs.
  */
 export default function AppPage() {
-  const { workspaceId, appId } = useParams({ from: "/w/$workspaceId/a/$appId" });
+  // Two routes render this screen — the app, and one table of it — so the
+  // params are read loosely and the table's id is simply absent on the first.
+  const {
+    workspaceId,
+    appId,
+    typeId: selectedTableId = null,
+  } = useParams({ strict: false }) as {
+    workspaceId: string;
+    appId: string;
+    typeId?: string;
+  };
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const t = useT();
@@ -65,10 +76,27 @@ export default function AppPage() {
   const allTypes = types.data ?? [];
   const tables = allTypes.filter((node) => node.kind === OBJECT_KIND && node.parentId === null);
   // null = show the app main view (the landing); otherwise the table's data.
-  // M43 follow-up 3 — the selected table is in the address bar, which is what
-  // lets the breadcrumb name it and what makes a table a link somebody can
-  // send. Replaced rather than pushed: see `urlState.ts`.
-  const [selectedTableId, setSelectedTableId] = useUrlParam("table", { push: false });
+  // M43 follow-up 3 put the selected table in the address bar as `?table=`,
+  // which is what let the breadcrumb name it and made a table a link somebody
+  // can send. It is a path now (`…/t/projects`, router.tsx): a table is a
+  // place, and a query parameter on the app's address said it was an option.
+  //
+  // `panel` opens an edit drawer on arrival. It travels in the navigation
+  // itself rather than as a `setDrawer` afterwards, because `setDrawer` writes
+  // to the address of the page being *left* and the navigation then replaces
+  // that address — the drawer would open and close in one frame.
+  const setSelectedTableId = (typeId: string | null, panel?: DrawerSurface) => {
+    const search = panel ? { edit: panel } : {};
+    if (typeId === null) {
+      void navigate({ to: "/w/$workspaceId/a/$appId", params: { workspaceId, appId }, search });
+    } else {
+      void navigate({
+        to: "/w/$workspaceId/a/$appId/t/$typeId",
+        params: { workspaceId, appId, typeId },
+        search,
+      });
+    }
+  };
   const selectedTable = selectedTableId
     ? tables.find((table) => table.id === selectedTableId)
     : undefined;
@@ -105,10 +133,7 @@ export default function AppPage() {
         table={node}
         fields={fieldsOf(typeId)}
         subTables={subTablesOf(typeId)}
-        onEditSchema={() => {
-          setSelectedTableId(typeId);
-          setDrawer("schema");
-        }}
+        onEditSchema={() => setSelectedTableId(typeId, "schema")}
       />
     );
   };
@@ -339,6 +364,12 @@ export default function AppPage() {
   // still drives the rest of the palette — a header that reads better without
   // the tint is not a request to give up the colour everywhere else.
   const greyHeader = application?.config?.greyHeader === true;
+
+  // A stale or mistyped address: say so, rather than render an app screen
+  // around nothing. Only once the lists have answered — until then "not in
+  // the list" just means "not loaded".
+  if (applications.isSuccess && !application) return <NotFoundPage />;
+  if (selectedTableId && types.isSuccess && !selectedTable) return <NotFoundPage />;
 
   return (
     <div className={`mx-auto max-w-6xl ${brandColor ? "app-brand" : ""}`}>

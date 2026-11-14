@@ -341,8 +341,9 @@ renaming existing columns.
    workspaces (control migration 0016) and applications (data migration 0019),
    with uniqueness enforced against other current AND past slugs (clean 409) and
    the prior slug retained in `past_slugs`. Edit UI in workspace + app settings.
-   Slug→id *routing* redirects plug in when/if slugs enter URLs (today the SPA
-   addresses everything by typed id, so a slug change breaks nothing).
+   Slugs entered URLs with B79 (2026-11-14, `apps/web/src/addresses.ts`): a
+   previous slug resolves and the address moves to the current one, and an
+   address in typed ids still works whatever the slug is.
 4. ✅ **Extended user profile** — `phone`, `bio`, `employer`, `position`
    (`users.profile.*`). **DONE**: `users.profile jsonb` (control migration
    0015), edited via `/me/prefs` and the account page.

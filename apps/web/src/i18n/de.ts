@@ -863,4 +863,10 @@ export const de: Partial<Record<TranslationKey, string>> = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "Das ändert, wohin Anmeldung und Passwort-Zurücksetzungen gehen, deshalb fragen wir vorher noch einmal. Ihre Antwort gilt {minutes} Minuten.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "Diese Seite wurde nicht gefunden",
+  "notFound.body":
+    "Vielleicht ist die Adresse falsch geschrieben, die Seite wurde umbenannt oder entfernt, oder Sie haben keinen Zugriff darauf.",
+  "notFound.home": "Zu meinen Arbeitsbereichen",
 };

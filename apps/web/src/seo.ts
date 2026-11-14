@@ -12,8 +12,29 @@ import { isLanguage, LANG_STORAGE_KEY, LOCALES, type Language } from "./i18n";
  * the explicit-locale variants, locale-less as x-default.
  */
 
-/** Route prefixes that are public and accept a locale segment. */
-export const PUBLIC_PREFIXES = ["welcome", "p", "open", "create", "portal"] as const;
+/**
+ * Route prefixes that are public and accept a locale segment.
+ *
+ * Every public page belongs here, not only the ones that existed when the
+ * prefix was introduced. The server's `sitemap.xml` lists `/fr/templates`,
+ * `/fr/security` and the rest as the addresses for a search engine to index
+ * (routes/seo.ts), and for as long as this list stopped at the first five,
+ * each of those was an address the app itself answered with "Not Found".
+ */
+export const PUBLIC_PREFIXES = [
+  "welcome",
+  "p",
+  "open",
+  "create",
+  "portal",
+  "templates",
+  "marketplace",
+  "security",
+  "your-data",
+  "how-to-compare",
+  "terms",
+  "privacy",
+] as const;
 
 export function consumeLocalePrefix(pathname: string): {
   locale: Language | null;

@@ -845,4 +845,10 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "Tämä muuttaa sen, minne kirjautuminen ja salasanan palautukset menevät, joten kysymme ensin uudelleen. Vastauksesi on voimassa {minutes} minuuttia.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "Emme löydä tätä sivua",
+  "notFound.body":
+    "Osoitteessa voi olla kirjoitusvirhe, sivu on voitu nimetä uudelleen tai poistaa, tai sinulla ei ehkä ole pääsyä siihen.",
+  "notFound.home": "Siirry työtiloihini",
 };

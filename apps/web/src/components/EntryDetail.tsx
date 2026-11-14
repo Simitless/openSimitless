@@ -545,10 +545,13 @@ export default function EntryDetail({
         <div className="mb-4 flex items-baseline justify-between">
           <div>
             {!embedded && (
+              // To the table it names. It used to go to the app's front
+              // page under the table's name, there being no address for a
+              // table to go to.
               <Link
                 className="text-sm text-blue-600 hover:underline"
-                to="/w/$workspaceId/a/$appId"
-                params={{ workspaceId, appId }}
+                to="/w/$workspaceId/a/$appId/t/$typeId"
+                params={{ workspaceId, appId, typeId }}
               >
                 ← {table.name}
               </Link>

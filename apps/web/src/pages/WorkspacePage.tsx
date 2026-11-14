@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, type LegacyImportReport, slugify } from "../api";
+import { api, type LegacyImportReport } from "../api";
 import { useSession } from "../auth-client";
 import BuildWithAiPanel from "../components/BuildWithAiPanel";
 import EditDrawer from "../components/EditDrawer";
@@ -10,6 +10,7 @@ import TemplateGallery from "../components/TemplateGallery";
 import { EntityIcon } from "../icons";
 import { useT } from "../i18n";
 import { useUrlEnum } from "../urlState";
+import NotFoundPage from "./NotFoundPage";
 import { WorkspaceSettingsPanel } from "./WorkspaceSettingsPage";
 
 export default function WorkspacePage() {
@@ -51,8 +52,7 @@ export default function WorkspacePage() {
 
   const [name, setName] = useState("");
   const create = useMutation({
-    mutationFn: () =>
-      api.createApplication(workspaceId, { name: name.trim(), slug: slugify(name) }),
+    mutationFn: () => api.createApplication(workspaceId, { name: name.trim() }),
     onSuccess: () => {
       setName("");
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
@@ -105,6 +105,12 @@ export default function WorkspacePage() {
     };
     input.click();
   };
+
+  // The list answered and this workspace is not in it: it does not exist, or
+  // this account is not a member. Either way there is nothing here to show —
+  // and before this check the screen rendered regardless, as an empty
+  // "Workspace" with Create buttons that could only fail.
+  if (workspaces.isSuccess && !workspace) return <NotFoundPage />;
 
   return (
     <div className="mx-auto max-w-2xl">

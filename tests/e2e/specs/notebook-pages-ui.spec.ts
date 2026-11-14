@@ -42,7 +42,9 @@ test("creating a page from the sidebar, editing it, and nesting a sub-page", asy
 
   // Back on the app screen, the sidebar tree lists both pages.
   await page.getByRole("link", { name: /back to app/i }).click();
-  await expect(page).toHaveURL(new RegExp(`/w/${workspaceId}/a/${appId}$`));
+  // The address is written in names once they are known, so match its shape
+  // rather than the ids the spec holds.
+  await expect(page).toHaveURL(/\/w\/[^/]+\/a\/[^/]+$/);
   await expect(page.getByRole("link", { name: /Handbook/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Onboarding/ })).toBeVisible();
 
