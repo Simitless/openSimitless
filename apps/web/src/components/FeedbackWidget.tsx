@@ -1,3 +1,4 @@
+import { toInternalPath } from "../addresses";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
@@ -22,7 +23,11 @@ export default function FeedbackWidget() {
       api.sendFeedback({
         message,
         kind: "general",
-        context: `${window.location.pathname}${window.location.search}`,
+        // In ids, not as the address bar spells it (addresses.ts): this goes
+        // to whoever runs the deployment, who looks a screen up by id — and a
+        // customer's workspace name is not something to copy into a report
+        // they did not write it into.
+        context: `${toInternalPath(window.location.pathname)}${window.location.search}`,
       }),
     onSuccess: () => {
       setMessage("");

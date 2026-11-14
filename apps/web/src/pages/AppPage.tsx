@@ -86,7 +86,12 @@ export default function AppPage() {
   // to the address of the page being *left* and the navigation then replaces
   // that address — the drawer would open and close in one frame.
   const setSelectedTableId = (typeId: string | null, panel?: DrawerSurface) => {
-    const search = panel ? { edit: panel } : {};
+    // `?ppv=` — the saved view a link names (B17) — rides along. On the app's
+    // front page the tables are drawn inline with that view applied, and
+    // opening one of them properly must not quietly drop it. A view that
+    // belongs to some other table is ignored by the table that receives it.
+    const view = new URLSearchParams(window.location.search).get("ppv");
+    const search = { ...(view ? { ppv: view } : {}), ...(panel ? { edit: panel } : {}) };
     if (typeId === null) {
       void navigate({ to: "/w/$workspaceId/a/$appId", params: { workspaceId, appId }, search });
     } else {
