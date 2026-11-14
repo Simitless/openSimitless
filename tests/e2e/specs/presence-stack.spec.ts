@@ -189,7 +189,7 @@ test("the stack says where a colleague is, and reading is not editing", async ({
   // Now the colleague puts the cursor in Notes, which claims that field's
   // lock. B44 already showed the claim as a chip beside the field; the same
   // fact now reaches the person who is looking at the top of the record.
-  await memberPage.getByRole("button", { name: "Edit" }).click();
+  await memberPage.getByRole("button", { name: "Edit", exact: true }).click();
   await memberPage.getByLabel("Notes").click();
 
   await expect(ownerStack.getByTestId("presence-editing")).toHaveCount(1, { timeout: 35_000 });

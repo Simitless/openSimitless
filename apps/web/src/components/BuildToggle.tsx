@@ -32,7 +32,9 @@ export default function BuildToggle({
       aria-pressed={building}
       className={
         building
-          ? "shrink-0 rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600"
+          ? // Dark on amber, not white: white on amber-500 is 2.1:1, well short
+            // of the 4.5:1 the a11y spec holds every screen to.
+            "shrink-0 rounded-lg bg-amber-300 px-3 py-1.5 text-sm font-medium text-amber-950 hover:bg-amber-400"
           : "shrink-0 rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
       }
       onClick={() => {

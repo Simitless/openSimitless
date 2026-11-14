@@ -14,6 +14,7 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -596,6 +597,20 @@ function ColumnMenu({
     }
     setOpen(true);
   };
+
+  // Keep the whole menu on screen. It is `fixed` at the trigger, and a column
+  // header is not always near the top: on a short window, or below a tall
+  // toolbar, the lower items hung off the bottom edge — and could not be
+  // scrolled to, because scrolling is one of the things that closes the menu.
+  // Measured after it renders, since its height depends on the field's kind.
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!open || !menu) return;
+    const overflow = menu.getBoundingClientRect().bottom - (window.innerHeight - 8);
+    if (overflow > 0) {
+      setPos((current) => current && { ...current, top: Math.max(8, current.top - overflow) });
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
