@@ -8,9 +8,16 @@ export const slugSchema = z
   .max(64)
   .regex(/^[a-z0-9][a-z0-9-]*$/, "lowercase letters, digits and dashes only");
 
+/**
+ * `slug` is a suggestion. The server derives one from the name when it is
+ * absent, and in either case appends `-2`, `-3`… rather than refuse a name
+ * somebody else already has — the slug is the workspace's address, and "that
+ * name is taken" is not something a person creating a workspace called "Test"
+ * should ever be told.
+ */
 export const createWorkspaceSchema = z.object({
   name: z.string().min(1).max(200),
-  slug: slugSchema,
+  slug: slugSchema.optional(),
 });
 
 /** `GET /workspaces/:id` and `POST /workspaces`'s response — the stored row. */
@@ -31,9 +38,10 @@ export const workspaceWithRoleSchema = workspaceSchema
   .extend({ role: z.string() })
   .meta({ id: "WorkspaceWithRole" });
 
+/** `slug` is a suggestion here too — see `createWorkspaceSchema`. */
 export const createApplicationSchema = z.object({
   name: z.string().min(1).max(200),
-  slug: slugSchema,
+  slug: slugSchema.optional(),
 });
 
 /** `POST /workspaces/:id/applications`'s response — the stored row, unredacted. */

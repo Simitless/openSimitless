@@ -11,6 +11,17 @@ describe("locale URL prefix (B25)", () => {
     expect(consumeLocalePrefix("/sv/welcome")).toEqual({ locale: "sv", path: "/welcome" });
   });
 
+  it("accepts the prefix on every page the sitemap advertises with one", () => {
+    // routes/seo.ts lists these as `/{locale}/…`; each used to be Not Found.
+    for (const page of ["templates", "security", "your-data", "how-to-compare", "marketplace"]) {
+      expect(consumeLocalePrefix(`/fr/${page}`)).toEqual({ locale: "fr", path: `/${page}` });
+    }
+    expect(consumeLocalePrefix("/de/templates/crm")).toEqual({
+      locale: "de",
+      path: "/templates/crm",
+    });
+  });
+
   it("leaves locale-less and private paths untouched", () => {
     expect(consumeLocalePrefix("/p/abc123")).toEqual({ locale: null, path: "/p/abc123" });
     expect(consumeLocalePrefix("/w/my-workspace/app")).toEqual({

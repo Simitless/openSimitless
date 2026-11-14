@@ -56,7 +56,7 @@ test("the breadcrumb names the table you are looking at", async ({ browser }) =>
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
 
-  await page.goto(`/w/${workspaceId}/a/${appId}?table=${table.id}`);
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${table.id}`);
   await expect(page.getByTestId("breadcrumbs").getByText("Invoices")).toBeVisible();
 
   await context.close();

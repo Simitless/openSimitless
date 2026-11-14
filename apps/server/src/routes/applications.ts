@@ -41,7 +41,7 @@ import { encryptSecret } from "../modules/credentials";
 import { PLAN_FEATURE_REFUSALS, planAllowsFeature } from "../modules/entitlements";
 import { purgeApp } from "../modules/purge";
 import { appQuotaError, appUsage } from "../modules/quota";
-import { nextPastSlugs } from "../modules/slugs";
+import { nextPastSlugs, takenAppSlugs, firstFreeSlug, slugBase } from "../modules/slugs";
 import { SERVER_VERSION } from "../modules/version";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
@@ -211,12 +211,19 @@ export default async function applicationRoutes(app: FastifyInstance) {
       const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
       if (quotaError) return reply.code(403).send({ error: quotaError });
 
+      // Unique within the workspace, because it is the app's address there —
+      // and there was no such rule before: two apps could share a slug.
+      const slug = firstFreeSlug(
+        body.slug ?? slugBase(body.name, "app"),
+        await takenAppSlugs(db, workspaceId),
+      );
+
       const [application] = await db
         .insert(applications)
         .values({
           workspaceId,
           name: body.name,
-          slug: body.slug,
+          slug,
           createdBy: currentUserId(request),
         })
         .returning();

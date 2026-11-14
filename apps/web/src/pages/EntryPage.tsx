@@ -20,8 +20,13 @@ export default function EntryPage() {
       appId={appId}
       typeId={typeId}
       entryId={entryId}
+      // Up one: a record's address is its table's with `/e/…` on the end, so
+      // closing it lands on that table rather than on the app's front page.
       onClose={() =>
-        void navigate({ to: "/w/$workspaceId/a/$appId", params: { workspaceId, appId } })
+        void navigate({
+          to: "/w/$workspaceId/a/$appId/t/$typeId",
+          params: { workspaceId, appId, typeId },
+        })
       }
       onNavigate={(newEntryId) =>
         void navigate({

@@ -5,6 +5,7 @@ import { api, OBJECT_KIND } from "../api";
 import { useT } from "../i18n";
 import { EntityIcon } from "../icons";
 import { useUrlParam } from "../urlState";
+import { useAppBuilding } from "../appBuilding";
 
 /**
  * M43 (legacy pageBreadcrumbs): workspace / app / table trail under the header.
@@ -13,9 +14,12 @@ import { useUrlParam } from "../urlState";
  * The **table** crumb and the app's **[⋮] menu** are M43's follow-ups 3, and
  * they arrived together for one reason: both need the screen's state to be in
  * the address bar. The breadcrumb lives in the shell, above every page, and
- * cannot see a `useState` inside one — so the table is `?table=` and the edit
- * panels are `?edit=` (see `urlState.ts`), which also makes each of them a link
- * somebody can send.
+ * cannot see a `useState` inside one — so the table is part of the path
+ * (`…/t/projects`, once `?table=`) and the edit panels are `?edit=` (see
+ * `urlState.ts`), which also makes each of them a link somebody can send.
+ *
+ * The table crumb is a link, and it shows on a record's page too: the record's
+ * address is the table's with `/e/…` on the end, so "up one" is always there.
  *
  * The menu is legacy's app hub: the shortcuts that belong to an application
  * rather than to whatever is on screen. It is on the crumb because that is
@@ -23,11 +27,17 @@ import { useUrlParam } from "../urlState";
  * is always about the app you are in.
  */
 export default function Breadcrumbs() {
-  const params = useParams({ strict: false }) as { workspaceId?: string; appId?: string };
+  const params = useParams({ strict: false }) as {
+    workspaceId?: string;
+    appId?: string;
+    typeId?: string;
+    entryId?: string;
+  };
+  const tableId = params.typeId ?? null;
+  const { building } = useAppBuilding(params.workspaceId, params.appId);
   const navigate = useNavigate();
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [tableId] = useUrlParam("table", { push: false });
   const [, setDrawer] = useUrlParam("edit");
 
   const workspaces = useQuery({
@@ -104,91 +114,106 @@ export default function Breadcrumbs() {
             />
             {application?.name ?? "…"}
           </Link>
-          <div className="relative">
-            <button
-              type="button"
-              aria-label={t("breadcrumbs.appMenu")}
-              aria-expanded={menuOpen}
-              className="px-1 hover:text-gray-600 dark:hover:text-gray-200"
-              data-testid="crumb-app-menu"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              ⋮
-            </button>
-            {menuOpen && (
-              <>
-                {/* Click anywhere to dismiss: a menu that only closes on its own
+          {/* The hub is all build shortcuts but two, so it is a builder's
+              menu and shows while building. Dashboards and workflows are in
+              the app's own sidebar for everybody else. */}
+          {building && (
+            <div className="relative">
+              <button
+                type="button"
+                aria-label={t("breadcrumbs.appMenu")}
+                aria-expanded={menuOpen}
+                className="px-1 hover:text-gray-600 dark:hover:text-gray-200"
+                data-testid="crumb-app-menu"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                ⋮
+              </button>
+              {menuOpen && (
+                <>
+                  {/* Click anywhere to dismiss: a menu that only closes on its own
                     button is one people leave open by accident. */}
-                <button
-                  type="button"
-                  aria-hidden
-                  tabIndex={-1}
-                  className="fixed inset-0 z-10 cursor-default"
-                  onClick={() => setMenuOpen(false)}
-                />
-                <div className="absolute left-0 z-20 mt-1 w-48 rounded-lg border bg-white py-1 shadow-lg dark:bg-gray-900">
-                  <button type="button" className={menuItem} onClick={shortcut("schema")}>
-                    {t("app.schema")}
-                  </button>
-                  <button type="button" className={menuItem} onClick={shortcut("documents")}>
-                    {t("app.documents")}
-                  </button>
-                  <button type="button" className={menuItem} onClick={shortcut("email")}>
-                    {t("app.email")}
-                  </button>
-                  <button type="button" className={menuItem} onClick={shortcut("settings")}>
-                    {t("workspace.settings")}
-                  </button>
-                  <div className="my-1 border-t" />
                   <button
                     type="button"
-                    className={menuItem}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void navigate({
-                        to: "/w/$workspaceId/a/$appId/dashboards",
-                        params: {
-                          workspaceId: params.workspaceId as string,
-                          appId: params.appId as string,
-                        },
-                      });
-                    }}
-                  >
-                    {t("app.dashboards")}
-                  </button>
-                  <button
-                    type="button"
-                    className={menuItem}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void navigate({
-                        to: "/w/$workspaceId/a/$appId/workflows",
-                        params: {
-                          workspaceId: params.workspaceId as string,
-                          appId: params.appId as string,
-                        },
-                      });
-                    }}
-                  >
-                    {t("app.workflows")}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+                    aria-hidden
+                    tabIndex={-1}
+                    className="fixed inset-0 z-10 cursor-default"
+                    onClick={() => setMenuOpen(false)}
+                  />
+                  <div className="absolute left-0 z-20 mt-1 w-48 rounded-lg border bg-white py-1 shadow-lg dark:bg-gray-900">
+                    <button type="button" className={menuItem} onClick={shortcut("schema")}>
+                      {t("app.schema")}
+                    </button>
+                    <button type="button" className={menuItem} onClick={shortcut("documents")}>
+                      {t("app.documents")}
+                    </button>
+                    <button type="button" className={menuItem} onClick={shortcut("email")}>
+                      {t("app.email")}
+                    </button>
+                    <button type="button" className={menuItem} onClick={shortcut("settings")}>
+                      {t("workspace.settings")}
+                    </button>
+                    <div className="my-1 border-t" />
+                    <button
+                      type="button"
+                      className={menuItem}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void navigate({
+                          to: "/w/$workspaceId/a/$appId/dashboards",
+                          params: {
+                            workspaceId: params.workspaceId as string,
+                            appId: params.appId as string,
+                          },
+                        });
+                      }}
+                    >
+                      {t("app.dashboards")}
+                    </button>
+                    <button
+                      type="button"
+                      className={menuItem}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void navigate({
+                          to: "/w/$workspaceId/a/$appId/workflows",
+                          params: {
+                            workspaceId: params.workspaceId as string,
+                            appId: params.appId as string,
+                          },
+                        });
+                      }}
+                    >
+                      {t("app.workflows")}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
       {table && (
         <>
           <span>/</span>
-          <span className="text-gray-500 dark:text-gray-300">
+          <Link
+            className={`text-gray-500 dark:text-gray-300 ${link}`}
+            to="/w/$workspaceId/a/$appId/t/$typeId"
+            params={{
+              workspaceId: params.workspaceId,
+              appId: params.appId as string,
+              typeId: table.id,
+            }}
+            // On the table itself the crumb is where you are, not somewhere to go.
+            aria-current={params.entryId ? undefined : "page"}
+          >
             <EntityIcon
               icon={table.config?.icon as string | undefined}
               size={16}
               className="mr-1"
             />
             {table.name}
-          </span>
+          </Link>
         </>
       )}
     </nav>

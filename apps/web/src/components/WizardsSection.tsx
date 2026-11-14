@@ -513,10 +513,13 @@ export default function WizardsSection({
   workspaceId,
   appId,
   types,
+  canEdit = true,
 }: {
   workspaceId: string;
   appId: string;
   types: TypeNode[];
+  /** False leaves a list of wizards to run: no editing, no adding, no deleting. */
+  canEdit?: boolean;
 }) {
   const queryClient = useQueryClient();
   const wizardsQuery = useQuery({
@@ -605,13 +608,15 @@ export default function WizardsSection({
             >
               ▶ Run
             </button>
-            <button
-              className="text-gray-500 hover:underline"
-              type="button"
-              onClick={() => setEditingId(wizard.id)}
-            >
-              Edit
-            </button>
+            {canEdit && (
+              <button
+                className="text-gray-500 hover:underline"
+                type="button"
+                onClick={() => setEditingId(wizard.id)}
+              >
+                Edit
+              </button>
+            )}
             <button
               className="text-gray-500 hover:underline"
               type="button"
@@ -619,21 +624,25 @@ export default function WizardsSection({
             >
               {runsOpenId === wizard.id ? "Hide runs" : "Runs"}
             </button>
-            <label className="flex items-center gap-1 text-xs text-gray-500">
-              <input
-                type="checkbox"
-                checked={wizard.enabled}
-                onChange={() => toggle.mutate(wizard)}
-              />
-              active
-            </label>
-            <button
-              className="text-xs text-red-600 hover:underline"
-              type="button"
-              onClick={() => remove.mutate(wizard.id)}
-            >
-              delete
-            </button>
+            {canEdit && (
+              <>
+                <label className="flex items-center gap-1 text-xs text-gray-500">
+                  <input
+                    type="checkbox"
+                    checked={wizard.enabled}
+                    onChange={() => toggle.mutate(wizard)}
+                  />
+                  active
+                </label>
+                <button
+                  className="text-xs text-red-600 hover:underline"
+                  type="button"
+                  onClick={() => remove.mutate(wizard.id)}
+                >
+                  delete
+                </button>
+              </>
+            )}
             {runsOpenId === wizard.id && (
               <RunsList
                 workspaceId={workspaceId}
@@ -650,23 +659,25 @@ export default function WizardsSection({
       </ul>
       {start.isError && <p className="mt-2 text-sm text-red-600">{start.error.message}</p>}
 
-      <form
-        className="mt-3 flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (name.trim()) create.mutate();
-        }}
-      >
-        <input
-          className="rounded-lg border px-3 py-1.5 text-sm"
-          placeholder="New wizard name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
-          Add wizard
-        </button>
-      </form>
+      {canEdit && (
+        <form
+          className="mt-3 flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (name.trim()) create.mutate();
+          }}
+        >
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            placeholder="New wizard name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
+            Add wizard
+          </button>
+        </form>
+      )}
     </section>
   );
 }

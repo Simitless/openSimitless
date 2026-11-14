@@ -846,4 +846,17 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "Isto muda para onde vão o início de sessão e as redefinições de palavra-passe, por isso pedimos de novo primeiro. A sua resposta é válida durante {minutes} minutos.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "Não encontrámos essa página",
+  "notFound.body":
+    "O endereço pode estar mal escrito, a página pode ter sido renomeada ou removida, ou pode não ter acesso a ela.",
+  "notFound.home": "Ir para os meus espaços de trabalho",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Editar a aplicação",
+  "build.done": "Concluir edição",
+  "build.banner":
+    "Está a editar esta aplicação. As pessoas que a utilizam não veem estes controlos.",
+  "app.nothingYet": "Ainda não foi configurado nada aqui.",
 };

@@ -113,7 +113,7 @@ test("restricting a wizard to a specific member gates start, independent of the 
     api,
     `/w/${workspaceId}/a/${appId}/workflows`,
   );
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.getByTestId("wizard-editor");
   await editor.getByTestId("wizard-restrict-toggle").check();
   await editor.getByTestId(`wizard-restrict-member-${allowedUserId}`).check();

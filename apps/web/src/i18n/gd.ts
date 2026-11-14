@@ -870,4 +870,17 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "Atharraichidh seo càite an tèid do chlàradh a-steach agus ath-shuidheachadh an fhacail-fhaire, mar sin faighnichidh sinn a-rithist an toiseach. Seasaidh do fhreagairt fad {minutes} mionaidean.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "Chan urrainn dhuinn an duilleag sin a lorg",
+  "notFound.body":
+    "Dh'fhaodadh gu bheil an seòladh air a thaipeadh ceàrr, gun deach an duilleag ath-ainmeachadh no a thoirt air falbh, no nach eil cead agad a faicinn.",
+  "notFound.home": "Rach gu na h-àitichean-obrach agam",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Deasaich an aplacaid",
+  "build.done": "Deiseil a' deasachadh",
+  "build.banner":
+    "Tha thu a' deasachadh na h-aplacaid seo. Chan fhaic na daoine a chleachdas i na h-uidheaman-smachd seo.",
+  "app.nothingYet": "Cha deach dad a chur air dòigh an seo fhathast.",
 };

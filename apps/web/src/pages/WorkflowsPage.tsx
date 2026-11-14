@@ -1,3 +1,5 @@
+import { useAppBuilding } from "../appBuilding";
+import BuildToggle from "../components/BuildToggle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -71,6 +73,10 @@ function AiWorkflowDraftPanel({
 export default function WorkflowsPage() {
   const { workspaceId, appId } = useParams({ from: "/w/$workspaceId/a/$appId/workflows" });
   const queryClient = useQueryClient();
+  // Running a workflow or a wizard is using the app; defining one is building
+  // it. In use this page is a list of things to run.
+  const { access, building } = useAppBuilding(workspaceId, appId);
+  const editing = building && access.can("workflow.edit", { appId });
 
   const types = useQuery({
     queryKey: ["types", workspaceId, appId],
@@ -237,13 +243,16 @@ export default function WorkflowsPage() {
     <div className="mx-auto max-w-4xl">
       <div className="mb-4 flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">Workflows</h2>
-        <Link
-          className="text-sm text-blue-600 hover:underline"
-          to="/w/$workspaceId/a/$appId"
-          params={{ workspaceId, appId }}
-        >
-          ← Back to data
-        </Link>
+        <span className="flex items-center gap-3">
+          <Link
+            className="text-sm text-blue-600 hover:underline"
+            to="/w/$workspaceId/a/$appId"
+            params={{ workspaceId, appId }}
+          >
+            ← Back to data
+          </Link>
+          <BuildToggle workspaceId={workspaceId} appId={appId} onDone={() => setOpen(false)} />
+        </span>
       </div>
 
       <ul className="mb-4 divide-y rounded-lg border">
@@ -271,27 +280,31 @@ export default function WorkflowsPage() {
                   Run
                 </button>
               )}
-              <button
-                className="text-blue-600 hover:underline"
-                type="button"
-                onClick={() => openEdit(workflow)}
-              >
-                Edit
-              </button>
-              <button
-                className="text-blue-600 hover:underline"
-                type="button"
-                onClick={() => toggle.mutate(workflow)}
-              >
-                {workflow.enabled ? "Disable" : "Enable"}
-              </button>
-              <button
-                className="text-red-600 dark:text-red-400 hover:underline"
-                type="button"
-                onClick={() => remove.mutate(workflow.id)}
-              >
-                Delete
-              </button>
+              {editing && (
+                <>
+                  <button
+                    className="text-blue-600 hover:underline"
+                    type="button"
+                    onClick={() => openEdit(workflow)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    className="text-blue-600 hover:underline"
+                    type="button"
+                    onClick={() => toggle.mutate(workflow)}
+                  >
+                    {workflow.enabled ? "Disable" : "Enable"}
+                  </button>
+                  <button
+                    className="text-red-600 dark:text-red-400 hover:underline"
+                    type="button"
+                    onClick={() => remove.mutate(workflow.id)}
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
             </div>
           </li>
         ))}
@@ -300,7 +313,7 @@ export default function WorkflowsPage() {
         )}
       </ul>
 
-      {!open && (
+      {editing && !open && (
         <div className="mb-6 flex gap-2">
           <button
             className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
@@ -312,13 +325,15 @@ export default function WorkflowsPage() {
         </div>
       )}
 
-      <AiWorkflowDraftPanel
-        workspaceId={workspaceId}
-        appId={appId}
-        onCreated={() => void invalidate()}
-      />
+      {editing && (
+        <AiWorkflowDraftPanel
+          workspaceId={workspaceId}
+          appId={appId}
+          onCreated={() => void invalidate()}
+        />
+      )}
 
-      {open && (
+      {editing && open && (
         <div className="rounded-lg border p-4">
           <div className="mb-3 flex items-center justify-between">
             <input
@@ -359,7 +374,12 @@ export default function WorkflowsPage() {
         </div>
       )}
 
-      <WizardsSection workspaceId={workspaceId} appId={appId} types={types.data ?? []} />
+      <WizardsSection
+        workspaceId={workspaceId}
+        appId={appId}
+        types={types.data ?? []}
+        canEdit={editing}
+      />
     </div>
   );
 }

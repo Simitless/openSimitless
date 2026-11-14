@@ -850,6 +850,18 @@ export const en = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "This changes where your sign-in and password resets go, so we ask again first. Your answer stands for {minutes} minutes.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "We can't find that page",
+  "notFound.body":
+    "The address may be mistyped, the page may have been renamed or removed, or you may not have access to it.",
+  "notFound.home": "Go to my workspaces",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Edit app",
+  "build.done": "Done editing",
+  "build.banner": "You're editing this app. The people who use it don't see these controls.",
+  "app.nothingYet": "Nothing has been set up here yet.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

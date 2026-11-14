@@ -120,6 +120,43 @@ function watch(context: BrowserContext, sink: () => Finding[]): void {
   });
 }
 
+/**
+ * Open every app in build mode, in this suite.
+ *
+ * An app opens in *use* — tables, pages, dashboards — and somebody allowed to
+ * build it presses "Edit app" for the rest (apps/web/src/buildMode.ts). Nearly
+ * every spec here drives the product as the person who built the app: it
+ * reaches for Schema, adds a data type, opens Settings. One line here stands
+ * in for that button press in each of them.
+ *
+ * It grants nothing. The switch only reveals controls to an account that may
+ * already use them, so a spec about what a *member* cannot do still proves it.
+ * `build-use.spec.ts` is the one that must see the product as it ships, and it
+ * removes this again with `asShipped`.
+ */
+const BUILD_DEFAULT = "simitless.buildDefault";
+
+async function buildByDefault(context: BrowserContext): Promise<void> {
+  await context.addInitScript((key) => {
+    try {
+      window.localStorage.setItem(key, "on");
+    } catch {
+      // An opaque origin (about:blank, a data: URL) has no storage to set.
+    }
+  }, BUILD_DEFAULT);
+}
+
+/** Undo `buildByDefault` for one context: apps open the way they do for a person. */
+export async function asShipped(context: BrowserContext): Promise<void> {
+  await context.addInitScript((key) => {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // as above
+    }
+  }, BUILD_DEFAULT);
+}
+
 const PATCHED = new WeakSet<Browser>();
 
 /**
@@ -138,6 +175,7 @@ function patchBrowser(browser: Browser, sink: () => Finding[]): void {
   browser.newContext = async (...args: Parameters<Browser["newContext"]>) => {
     const context = await original(...args);
     watch(context, sink);
+    await buildByDefault(context);
     return context;
   };
 }
@@ -178,6 +216,7 @@ export const test = base.extend<{ browserSpeaks: void }, { browserPatched: void 
 
   context: async ({ context }, use) => {
     watch(context, sink);
+    await buildByDefault(context);
     await use(context);
   },
 

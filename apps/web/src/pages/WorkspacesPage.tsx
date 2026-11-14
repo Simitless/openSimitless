@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, slugify } from "../api";
+import { api } from "../api";
 import { EntityIcon } from "../icons";
 import { useT } from "../i18n";
 
@@ -12,7 +12,7 @@ export default function WorkspacesPage() {
   const [name, setName] = useState("");
 
   const create = useMutation({
-    mutationFn: () => api.createWorkspace({ name: name.trim(), slug: slugify(name) }),
+    mutationFn: () => api.createWorkspace({ name: name.trim() }),
     onSuccess: () => {
       setName("");
       void queryClient.invalidateQueries({ queryKey: ["workspaces"] });

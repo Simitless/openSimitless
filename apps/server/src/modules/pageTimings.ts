@@ -33,6 +33,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPAQUE = /^[A-Za-z0-9_-]{16,}$/;
 
 /**
+ * Route words whose next segment names a thing: `/w/acme/a/crm/t/projects`.
+ *
+ * Those segments used to be typed ids, which the patterns above catch on
+ * sight. They are names now (apps/web/src/addresses.ts) — a customer's
+ * workspace, their app, their table — and a short lowercase name looks exactly
+ * like a route word. So these are masked by *position*, whatever they contain.
+ */
+const NAMES_WHAT_FOLLOWS = new Set(["w", "a", "t", "e", "dashboards", "pages"]);
+
+/**
  * Reduce a path to the pattern the archive stores. Anything that identifies a
  * thing becomes `:id`, so a timing says *which screen* was slow and never
  * *whose data* was on it.
@@ -47,7 +57,8 @@ export function routePattern(rawPath: string): string {
   const path = rawPath.split("?")[0]?.split("#")[0] ?? "/";
   const segments = path.split("/").filter(Boolean).slice(0, 8);
   if (segments.length === 0) return "/";
-  const masked = segments.map((segment) => {
+  const masked = segments.map((segment, index) => {
+    if (index > 0 && NAMES_WHAT_FOLLOWS.has(segments[index - 1]!.toLowerCase())) return ":id";
     if (TYPED_ID.test(segment) || UUID.test(segment) || OPAQUE.test(segment)) return ":id";
     // Anything with a digit run is likely a key of some kind; and anything long
     // enough to be a slug of somebody's data is not a route name.

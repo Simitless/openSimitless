@@ -10,6 +10,7 @@ import {
   RELATIONS_PER_TYPE,
 } from "./entries/typeTables";
 import { remapIdsInJson } from "./remapIds";
+import { firstFreeSlug, slugBase, takenAppSlugs } from "./slugs";
 import { withFreshTypeSecrets } from "./typeSecrets";
 
 const { applications, dashboards, perspectives, types, workflows } = dataSchema;
@@ -326,13 +327,10 @@ export async function insertAppFromDefinition(
       tableNodes.length * RELATIONS_PER_TYPE,
     );
   }
-  const slug = `${
-    remapped.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 80) || "app"
-  }-${crypto.randomUUID().slice(0, 8)}`;
+  // The app's address in this workspace. This used to end in eight random
+  // hex digits, always — a cheap way never to collide, paid for by every
+  // template and every import arriving as `crm-74ae5420`.
+  const slug = firstFreeSlug(slugBase(remapped.name, "app"), await takenAppSlugs(db, workspaceId));
   return db.transaction(async (tx) => {
     const [created] = await tx
       .insert(applications)

@@ -40,6 +40,29 @@ export default async function memberRoutes(app: FastifyInstance) {
     scoped.addHook("preHandler", requireUser);
     scoped.addHook("preHandler", requireWorkspaceMember);
 
+    /**
+     * What the caller may do in this workspace.
+     *
+     * For the screen, not for security: every route enforces its own
+     * capability, and did so long before anything asked this. But the screen
+     * showed everybody everything — a member was offered "New data type",
+     * Schema and Settings, and found out by a 403 that none of it was theirs
+     * to use. A client cannot hide what it cannot ask about.
+     *
+     * `scoped` goes out raw (`{"app:<id>": […], "type:<id>": […]}`) rather
+     * than resolved, because which of them applies depends on the screen the
+     * reader is on, and that is the client's to know.
+     */
+    scoped.get(
+      "/workspaces/:workspaceId/access",
+      { schema: { summary: "What the caller may do in this workspace" } },
+      async (request) => ({
+        role: currentRole(request),
+        capabilities: [...(request.capabilities ?? [])].sort(),
+        scoped: request.scopedGrants ?? {},
+      }),
+    );
+
     scoped.get("/workspaces/:workspaceId/members", async (request) => {
       const { workspaceId } = request.params as { workspaceId: string };
       return controlDb

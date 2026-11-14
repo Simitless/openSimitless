@@ -167,7 +167,7 @@ test("editing an existing workflow loads its stored trigger and action config ba
     api,
     `/w/${workspaceId}/a/${appId}/workflows`,
   );
-  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
 
   await expect(page.getByTestId("workflow-trigger-kind")).toHaveValue("schedule");
   await expect(

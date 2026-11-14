@@ -111,7 +111,7 @@ test("the catalogue and demo pages render, and the CTA lands in a real app", asy
     .getByRole("button", { name: /try this template free/i })
     .first()
     .click();
-  await page.waitForURL(/\/w\/ws_[a-z0-9]+\/a\/app_[a-z0-9]+/, { timeout: 30_000 });
+  await page.waitForURL(/\/w\/[^/]+\/a\/[^/]+/, { timeout: 30_000 });
 });
 
 test("one click from a demo page: guest session → workspace → working app", async () => {

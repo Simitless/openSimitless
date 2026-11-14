@@ -846,4 +846,16 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   // P-S3 step-up in front of changing the account's email addresses
   "stepUp.bodyIdentity":
     "Dette endrer hvor pålogging og tilbakestilling av passord går, så vi spør igjen først. Svaret ditt gjelder i {minutes} minutter.",
+
+  // Not found — an address that leads nowhere, or somewhere this account cannot see
+  "notFound.title": "Vi finner ikke den siden",
+  "notFound.body":
+    "Adressen kan være feilskrevet, siden kan ha fått nytt navn eller blitt fjernet, eller du har kanskje ikke tilgang til den.",
+  "notFound.home": "Gå til arbeidsområdene mine",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Rediger appen",
+  "build.done": "Ferdig med redigering",
+  "build.banner": "Du redigerer denne appen. De som bruker den, ser ikke disse kontrollene.",
+  "app.nothingYet": "Ingenting er satt opp her ennå.",
 };
