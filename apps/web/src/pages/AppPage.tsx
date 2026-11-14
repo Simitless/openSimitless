@@ -1,11 +1,12 @@
 import type { AppViewContext } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { lazy, Suspense, useState } from "react";
-import { api, OBJECT_KIND } from "../api";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { api, OBJECT_KIND, PAGE_KIND } from "../api";
 import { appColorsCss } from "../appColors";
 import AppSettingsPanel from "../components/AppSettingsPanel";
 import AppSmtpPanel from "../components/AppSmtpPanel";
+import BuildToggle from "../components/BuildToggle";
 import AskAiPanel from "../components/AskAiPanel";
 import DocTemplatesPanel from "../components/DocTemplatesPanel";
 import EditDrawer from "../components/EditDrawer";
@@ -19,6 +20,7 @@ import { EntityIcon } from "../icons";
 import { getLicence } from "../licences";
 import { clientRegistry } from "../plugins";
 import { useUrlEnum } from "../urlState";
+import { useAppBuilding } from "../appBuilding";
 import NotFoundPage from "./NotFoundPage";
 
 // Lazy so ECharts (used by the `dash` app view) stays out of the main bundle.
@@ -75,6 +77,42 @@ export default function AppPage() {
 
   const allTypes = types.data ?? [];
   const tables = allTypes.filter((node) => node.kind === OBJECT_KIND && node.parentId === null);
+  // Use or build — see buildMode.ts. Everything below that changes the app
+  // rather than its data asks `building`, and asks `access` which part.
+  const { access, canBuild, building, setBuilding } = useAppBuilding(workspaceId, appId);
+  const maySchema = (typeId?: string) =>
+    building && access.can("schema.edit", { appId, typeId: typeId ?? null });
+  const mayApp = (capability: string) => building && access.can(capability, { appId });
+  /**
+   * Whether a table's records screen offers its schema.
+   *
+   * While building, yes. In use, only for a table with no fields: that table
+   * cannot be used at all yet, and telling the one person who can fix it to
+   * "ask somebody with access" would be wrong twice. Opening the panel is a
+   * `?edit=` link like any other, so it switches to build on the way.
+   */
+  const offersSchema = (typeId: string) =>
+    access.can("schema.edit", { appId, typeId }) &&
+    (building || !allTypes.some((node) => node.parentId === typeId && node.kind !== OBJECT_KIND));
+  const hasPageType = allTypes.some((node) => node.kind === PAGE_KIND && node.parentId === null);
+  // Workflows is where a guided wizard is started, which is *using* the app —
+  // so the link stays in use mode when there is one to start. Only asked
+  // then: a builder sees the link regardless.
+  const wizards = useQuery({
+    queryKey: ["wizards", workspaceId, appId],
+    queryFn: () => api.wizards(workspaceId, appId),
+    enabled: !building,
+  });
+  const showDashboards = building || (dashboards.data?.length ?? 0) > 0;
+  const showWorkflows = building || (wizards.data?.length ?? 0) > 0;
+  // In use mode the "App" heading can have nothing under it; a heading over
+  // nothing is a question the reader cannot answer.
+  const showAppMenu =
+    building ||
+    showDashboards ||
+    showWorkflows ||
+    Boolean(application?.config?.termsUrl) ||
+    Boolean(getLicence(application?.config?.licence));
   // null = show the app main view (the landing); otherwise the table's data.
   // M43 follow-up 3 put the selected table in the address bar as `?table=`,
   // which is what let the breadcrumb name it and made a table a link somebody
@@ -124,7 +162,20 @@ export default function AppPage() {
     },
   });
 
-  const [drawer, setDrawer] = useUrlEnum<DrawerSurface>("edit", DRAWERS);
+  const [requestedDrawer, setDrawer] = useUrlEnum<DrawerSurface>("edit", DRAWERS);
+  // `?edit=schema` is a link into build. For somebody who may build, following
+  // one *is* asking to — so it switches the mode on rather than opening a
+  // panel over a screen that otherwise says "use". For anybody else the
+  // parameter is somebody else's link and opens nothing.
+  const drawer = canBuild ? requestedDrawer : null;
+  // On a panel *arriving*, not on one being open: "Done" closes the panel by
+  // walking history back, which lands a moment after the mode has changed —
+  // and a rule that said "a panel is open, so build" would switch it back on.
+  const lastDrawer = useRef<DrawerSurface | null>(null);
+  useEffect(() => {
+    if (drawer && lastDrawer.current !== drawer && !building) setBuilding(true);
+    lastDrawer.current = drawer;
+  }, [drawer, building, setBuilding]);
   const [navOpen, setNavOpen] = useState(false);
 
   // Context handed to the app main view plugin.
@@ -138,7 +189,7 @@ export default function AppPage() {
         table={node}
         fields={fieldsOf(typeId)}
         subTables={subTablesOf(typeId)}
-        onEditSchema={() => setSelectedTableId(typeId, "schema")}
+        onEditSchema={offersSchema(typeId) ? () => setSelectedTableId(typeId, "schema") : undefined}
       />
     );
   };
@@ -231,27 +282,29 @@ export default function AppPage() {
             </li>
           ))}
         </ul>
-        <form
-          className="mt-2 flex gap-1 px-1"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (newTableName.trim()) createTable.mutate();
-          }}
-        >
-          <input
-            className="min-w-0 flex-1 rounded-lg border px-2 py-1 text-sm"
-            placeholder={t("app.newTablePlaceholder")}
-            value={newTableName}
-            onChange={(event) => setNewTableName(event.target.value)}
-          />
-          <button
-            className="rounded-lg border px-2 py-1 text-sm"
-            type="submit"
-            title={t("app.addTable")}
+        {maySchema() && (
+          <form
+            className="mt-2 flex gap-1 px-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (newTableName.trim()) createTable.mutate();
+            }}
           >
-            +
-          </button>
-        </form>
+            <input
+              className="min-w-0 flex-1 rounded-lg border px-2 py-1 text-sm"
+              placeholder={t("app.newTablePlaceholder")}
+              value={newTableName}
+              onChange={(event) => setNewTableName(event.target.value)}
+            />
+            <button
+              className="rounded-lg border px-2 py-1 text-sm"
+              type="submit"
+              title={t("app.addTable")}
+            >
+              +
+            </button>
+          </form>
+        )}
         {createTable.isError && (
           <p className="mt-1 px-3 text-xs text-red-600">{createTable.error.message}</p>
         )}
@@ -263,104 +316,123 @@ export default function AppPage() {
         allTypes={allTypes}
         navItem={navItem}
         onNavigate={() => setNavOpen(false)}
+        // The first page creates the app's page type, which is a schema
+        // change; after that a page is content like any record.
+        canCreate={hasPageType ? access.can("data.create", { appId }) : maySchema()}
       />
 
-      <div>
-        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-          {t("app.appMenu")}
-        </p>
-        <ul className="flex flex-col gap-0.5">
-          <li>
-            <Link
-              className={navItem}
-              to="/w/$workspaceId/a/$appId/dashboards"
-              params={{ workspaceId, appId }}
-            >
-              📊 {t("app.dashboards")}
-            </Link>
-          </li>
-          <li>
-            <Link
-              className={navItem}
-              to="/w/$workspaceId/a/$appId/workflows"
-              params={{ workspaceId, appId }}
-            >
-              ⚡ {t("app.workflows")}
-            </Link>
-          </li>
-          <li>
-            <button
-              className={navItem}
-              type="button"
-              onClick={() => setDrawer("schema")}
-              disabled={!drawerTable}
-            >
-              🛠 {t("app.schema")}
-            </button>
-          </li>
-          <li>
-            <button
-              className={navItem}
-              type="button"
-              onClick={() => setDrawer("documents")}
-              disabled={!drawerTable}
-            >
-              📄 {t("app.documents")}
-            </button>
-          </li>
-          <li>
-            <button className={navItem} type="button" onClick={() => setDrawer("email")}>
-              ✉️ {t("app.email")}
-            </button>
-          </li>
-          <li>
-            <button className={navItem} type="button" onClick={() => setDrawer("settings")}>
-              ⚙️ {t("workspace.settings")}
-            </button>
-          </li>
-          <li>
-            {/* B57: a whole app in one zip goes through the step-up gate. */}
-            <a
-              className={navItem}
-              href={`/api/workspaces/${workspaceId}/applications/${appId}/export.zip`}
-              onClick={(event) =>
-                stepUp.guard(
-                  event,
-                  `/api/workspaces/${workspaceId}/applications/${appId}/export.zip`,
-                )
-              }
-              data-testid="export-zip"
-            >
-              🗜 {t("app.exportZip")}
-            </a>
-          </li>
-          {application?.config?.termsUrl && (
-            <li>
-              <a
-                className={navItem}
-                href={application.config.termsUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                📜 {t("app.terms")}
-              </a>
-            </li>
-          )}
-          {appLicence && (
-            <li>
-              {appLicence.url ? (
-                <a className={navItem} href={appLicence.url} target="_blank" rel="noreferrer">
-                  © {t("app.dataLicence")}
+      {showAppMenu && (
+        <div>
+          <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            {t("app.appMenu")}
+          </p>
+          <ul className="flex flex-col gap-0.5">
+            {showDashboards && (
+              <li>
+                <Link
+                  className={navItem}
+                  to="/w/$workspaceId/a/$appId/dashboards"
+                  params={{ workspaceId, appId }}
+                >
+                  📊 {t("app.dashboards")}
+                </Link>
+              </li>
+            )}
+            {showWorkflows && (
+              <li>
+                <Link
+                  className={navItem}
+                  to="/w/$workspaceId/a/$appId/workflows"
+                  params={{ workspaceId, appId }}
+                >
+                  ⚡ {t("app.workflows")}
+                </Link>
+              </li>
+            )}
+            {maySchema(drawerTable?.id) && (
+              <li>
+                <button
+                  className={navItem}
+                  type="button"
+                  onClick={() => setDrawer("schema")}
+                  disabled={!drawerTable}
+                >
+                  🛠 {t("app.schema")}
+                </button>
+              </li>
+            )}
+            {mayApp("app.edit") && (
+              <li>
+                <button
+                  className={navItem}
+                  type="button"
+                  onClick={() => setDrawer("documents")}
+                  disabled={!drawerTable}
+                >
+                  📄 {t("app.documents")}
+                </button>
+              </li>
+            )}
+            {mayApp("app.smtp") && (
+              <li>
+                <button className={navItem} type="button" onClick={() => setDrawer("email")}>
+                  ✉️ {t("app.email")}
+                </button>
+              </li>
+            )}
+            {mayApp("app.edit") && (
+              <li>
+                <button className={navItem} type="button" onClick={() => setDrawer("settings")}>
+                  ⚙️ {t("workspace.settings")}
+                </button>
+              </li>
+            )}
+            {mayApp("data.export") && (
+              <li>
+                {/* B57: a whole app in one zip goes through the step-up gate. */}
+                <a
+                  className={navItem}
+                  href={`/api/workspaces/${workspaceId}/applications/${appId}/export.zip`}
+                  onClick={(event) =>
+                    stepUp.guard(
+                      event,
+                      `/api/workspaces/${workspaceId}/applications/${appId}/export.zip`,
+                    )
+                  }
+                  data-testid="export-zip"
+                >
+                  🗜 {t("app.exportZip")}
                 </a>
-              ) : (
-                <span className={`${navItem} cursor-default`} title={appLicence.label}>
-                  © {t("app.dataLicence")}
-                </span>
-              )}
-            </li>
-          )}
-        </ul>
-      </div>
+              </li>
+            )}
+            {application?.config?.termsUrl && (
+              <li>
+                <a
+                  className={navItem}
+                  href={application.config.termsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  📜 {t("app.terms")}
+                </a>
+              </li>
+            )}
+            {appLicence && (
+              <li>
+                {appLicence.url ? (
+                  <a className={navItem} href={appLicence.url} target="_blank" rel="noreferrer">
+                    © {t("app.dataLicence")}
+                  </a>
+                ) : (
+                  <span className={`${navItem} cursor-default`} title={appLicence.label}>
+                    © {t("app.dataLicence")}
+                  </span>
+                )}
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
     </nav>
   );
 
@@ -381,7 +453,9 @@ export default function AppPage() {
       {/* B16: one brand colour → the full legacy custom-property palette. */}
       {brandColor && <style>{appColorsCss(brandColor)}</style>}
       {application?.customCss && <style>{application.customCss}</style>}
-      <QuickTour />
+      {/* The tour is a builder's: its first line sends the reader to the
+          Schema panel, which somebody using the app does not have. */}
+      {building && <QuickTour />}
       {brandColor && !greyHeader && (
         <div className="mb-3 h-1 rounded" style={{ backgroundColor: brandColor }} />
       )}
@@ -420,7 +494,22 @@ export default function AppPage() {
             )}
           </span>
         </span>
+        <BuildToggle
+          workspaceId={workspaceId}
+          appId={appId}
+          onDone={() => {
+            if (drawer) setDrawer(null);
+          }}
+        />
       </div>
+      {building && (
+        <p
+          className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+          data-testid="build-banner"
+        >
+          {t("build.banner")}
+        </p>
+      )}
 
       <div className="flex gap-6">
         <div className={`${navOpen ? "block" : "hidden"} lg:block`}>{navigation}</div>
@@ -434,7 +523,9 @@ export default function AppPage() {
                 table={selectedTable}
                 fields={fieldsOf(selectedTable.id)}
                 subTables={subTablesOf(selectedTable.id)}
-                onEditSchema={() => setDrawer("schema")}
+                onEditSchema={
+                  offersSchema(selectedTable.id) ? () => setDrawer("schema") : undefined
+                }
               />
               <AskAiPanel
                 workspaceId={workspaceId}
@@ -444,7 +535,10 @@ export default function AppPage() {
               />
             </div>
           ) : tables.length === 0 && !types.isLoading ? (
-            <p className="text-gray-500 dark:text-gray-400">{t("app.noTables")}</p>
+            <p className="text-gray-500 dark:text-gray-400">
+              {/* "Add one" is an instruction only a builder can follow. */}
+              {maySchema() ? t("app.noTables") : t("app.nothingYet")}
+            </p>
           ) : MainView ? (
             <MainView config={application?.mainView?.config ?? {}} context={appViewContext} />
           ) : (

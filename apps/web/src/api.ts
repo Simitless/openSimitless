@@ -37,6 +37,15 @@ export interface Workspace {
   role?: string;
 }
 
+/** `GET /workspaces/:id/access` — what the caller may do there (access.ts). */
+export interface WorkspaceAccess {
+  role: string;
+  /** Held across the whole workspace. */
+  capabilities: string[];
+  /** Held inside one app or table only: `{"app:<id>": […], "type:<id>": […]}`. */
+  scoped: Record<string, string[]>;
+}
+
 export interface Application {
   id: string;
   workspaceId: string;
@@ -973,6 +982,8 @@ export const api = {
       return list;
     }),
   /** `slug` is optional: the server derives the address from the name. */
+  workspaceAccess: (workspaceId: string) =>
+    request<WorkspaceAccess>(`/api/workspaces/${workspaceId}/access`),
   createWorkspace: (input: { name: string; slug?: string }) =>
     request<Workspace>("/api/workspaces", json(input)),
   clearWebhookLogs: () =>

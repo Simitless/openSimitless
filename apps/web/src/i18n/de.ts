@@ -869,4 +869,10 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "notFound.body":
     "Vielleicht ist die Adresse falsch geschrieben, die Seite wurde umbenannt oder entfernt, oder Sie haben keinen Zugriff darauf.",
   "notFound.home": "Zu meinen Arbeitsbereichen",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "App bearbeiten",
+  "build.done": "Bearbeitung beenden",
+  "build.banner": "Sie bearbeiten diese App. Wer sie nur nutzt, sieht diese Bedienelemente nicht.",
+  "app.nothingYet": "Hier wurde noch nichts eingerichtet.",
 };

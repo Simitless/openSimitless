@@ -850,4 +850,10 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "notFound.body":
     "The address micht be mistyped, the page micht hae been renamed or taen awa, or ye michtna hae access tae it.",
   "notFound.home": "Gang tae ma wirkspaces",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Edit app",
+  "build.done": "Duin editin",
+  "build.banner": "Ye're editin this app. The fowk that uise it dinnae see thir controls.",
+  "app.nothingYet": "Naethin's been set up here yet.",
 };

@@ -855,4 +855,11 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "notFound.body":
     "Efallai fod y cyfeiriad wedi'i gamdeipio, fod y dudalen wedi'i hailenwi neu ei dileu, neu nad oes gennych fynediad iddi.",
   "notFound.home": "Mynd i'm mannau gwaith",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Golygu'r ap",
+  "build.done": "Gorffen golygu",
+  "build.banner":
+    "Rydych chi'n golygu'r ap hwn. Dydy'r bobl sy'n ei ddefnyddio ddim yn gweld y rheolyddion hyn.",
+  "app.nothingYet": "Does dim wedi'i osod yma eto.",
 };

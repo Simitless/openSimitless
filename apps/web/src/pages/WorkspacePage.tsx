@@ -10,6 +10,7 @@ import TemplateGallery from "../components/TemplateGallery";
 import { EntityIcon } from "../icons";
 import { useT } from "../i18n";
 import { useUrlEnum } from "../urlState";
+import { useAccess } from "../access";
 import NotFoundPage from "./NotFoundPage";
 import { WorkspaceSettingsPanel } from "./WorkspaceSettingsPage";
 
@@ -20,6 +21,8 @@ export default function WorkspacePage() {
   const t = useT();
 
   const [drawer, setDrawer] = useUrlEnum("edit", ["settings"] as const);
+  // What this person may do here — so the screen offers that and no more.
+  const access = useAccess(workspaceId);
 
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
   const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
@@ -122,13 +125,15 @@ export default function WorkspacePage() {
             rather than navigating away from the list somebody is working in.
             `/w/:id/settings` remains its own address for anyone holding a link
             to it. */}
-        <button
-          type="button"
-          className="text-sm text-blue-600 hover:underline"
-          onClick={() => setDrawer("settings")}
-        >
-          {t("workspace.settings")}
-        </button>
+        {access.can("workspace.edit") && (
+          <button
+            type="button"
+            className="text-sm text-blue-600 hover:underline"
+            onClick={() => setDrawer("settings")}
+          >
+            {t("workspace.settings")}
+          </button>
+        )}
       </div>
       {/* Search + label filter appear only once there are enough apps to need them. */}
       {(allApps.length > 5 || allLabels.length > 0) && (
@@ -201,7 +206,10 @@ export default function WorkspacePage() {
           </li>
         ))}
         {allApps.length === 0 && (
-          <li className="px-4 py-3 text-gray-500 dark:text-gray-400">{t("workspace.noApps")}</li>
+          <li className="px-4 py-3 text-gray-500 dark:text-gray-400">
+            {/* "Create one below" is only true for somebody who can. */}
+            {access.can("workspace.createApp") ? t("workspace.noApps") : t("app.nothingYet")}
+          </li>
         )}
         {allApps.length > 0 && visibleApps.length === 0 && (
           <li className="px-4 py-3 text-gray-500 dark:text-gray-400">
@@ -226,96 +234,106 @@ export default function WorkspacePage() {
           </p>
         )}
 
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (name.trim()) create.mutate();
-        }}
-      >
-        <input
-          className="flex-1 rounded-lg border px-3 py-2"
-          placeholder={t("workspace.newAppPlaceholder")}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button
-          className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
-          disabled={create.isPending}
-          type="submit"
-        >
-          {t("workspace.create")}
-        </button>
-        <button
-          className="rounded-lg border px-4 py-2 disabled:opacity-50"
-          disabled={importApp.isPending}
-          type="button"
-          title="Create an app from an exported .simitless.json definition"
-          onClick={pickDefinitionFile}
-        >
-          Import .json
-        </button>
-        <button
-          className="rounded-lg border px-4 py-2 disabled:opacity-50"
-          data-testid="import-v1"
-          disabled={importLegacy.isPending}
-          type="button"
-          title="Bring an app over from Simitless v1 (a .simitless.zip export)"
-          onClick={pickLegacyExport}
-        >
-          {importLegacy.isPending ? t("importV1.working") : t("importV1.button")}
-        </button>
-      </form>
-      {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
-      {importApp.isError && <p className="mt-2 text-sm text-red-600">{importApp.error.message}</p>}
-      {importLegacy.isError && (
-        <p className="mt-2 text-sm text-red-600">{importLegacy.error.message}</p>
-      )}
-      {legacyReport && (
-        <section
-          className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm"
-          data-testid="import-v1-report"
-        >
-          <p className="font-medium">
-            {t("importV1.done", {
-              tables: String(legacyReport.tables),
-              fields: String(legacyReport.fields),
-              records: String(legacyReport.records),
-            })}
-          </p>
-          {legacyReport.skipped.length > 0 && (
-            <>
-              {/* Named, not buried: somebody moving years of work has to be
+      {/* Everything that makes a new app, together, for the people who may
+          make one. A member opening a workspace is there to open an app; they
+          were shown a name box, two import buttons, sixty-eight templates
+          and an AI prompt, none of which they were allowed to use. */}
+      {access.can("workspace.createApp") && (
+        <>
+          <form
+            className="flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (name.trim()) create.mutate();
+            }}
+          >
+            <input
+              className="flex-1 rounded-lg border px-3 py-2"
+              placeholder={t("workspace.newAppPlaceholder")}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <button
+              className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+              disabled={create.isPending}
+              type="submit"
+            >
+              {t("workspace.create")}
+            </button>
+            <button
+              className="rounded-lg border px-4 py-2 disabled:opacity-50"
+              disabled={importApp.isPending}
+              type="button"
+              title="Create an app from an exported .simitless.json definition"
+              onClick={pickDefinitionFile}
+            >
+              Import .json
+            </button>
+            <button
+              className="rounded-lg border px-4 py-2 disabled:opacity-50"
+              data-testid="import-v1"
+              disabled={importLegacy.isPending}
+              type="button"
+              title="Bring an app over from Simitless v1 (a .simitless.zip export)"
+              onClick={pickLegacyExport}
+            >
+              {importLegacy.isPending ? t("importV1.working") : t("importV1.button")}
+            </button>
+          </form>
+          {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
+          {importApp.isError && (
+            <p className="mt-2 text-sm text-red-600">{importApp.error.message}</p>
+          )}
+          {importLegacy.isError && (
+            <p className="mt-2 text-sm text-red-600">{importLegacy.error.message}</p>
+          )}
+          {legacyReport && (
+            <section
+              className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm"
+              data-testid="import-v1-report"
+            >
+              <p className="font-medium">
+                {t("importV1.done", {
+                  tables: String(legacyReport.tables),
+                  fields: String(legacyReport.fields),
+                  records: String(legacyReport.records),
+                })}
+              </p>
+              {legacyReport.skipped.length > 0 && (
+                <>
+                  {/* Named, not buried: somebody moving years of work has to be
                   able to see what is missing before they throw the old one
                   away. */}
-              <p className="mt-2 text-gray-600">{t("importV1.notCarried")}</p>
-              <ul className="mt-1 list-disc pl-5 text-gray-600">
-                {legacyReport.skipped.map((skip) => (
-                  <li key={skip.kind}>
-                    {skip.detail} ({skip.count})
-                  </li>
-                ))}
-              </ul>
-            </>
+                  <p className="mt-2 text-gray-600">{t("importV1.notCarried")}</p>
+                  <ul className="mt-1 list-disc pl-5 text-gray-600">
+                    {legacyReport.skipped.map((skip) => (
+                      <li key={skip.kind}>
+                        {skip.detail} ({skip.count})
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
           )}
-        </section>
+
+          <TemplateGallery
+            workspaceId={workspaceId}
+            onCreated={(application) => {
+              void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
+              void navigate({
+                to: "/w/$workspaceId/a/$appId",
+                params: { workspaceId, appId: application.id },
+              });
+            }}
+          />
+
+          <BuildWithAiPanel
+            workspaceId={workspaceId}
+            isAdmin={workspace?.role === "admin" || workspace?.role === "owner"}
+          />
+        </>
       )}
-
-      <TemplateGallery
-        workspaceId={workspaceId}
-        onCreated={(application) => {
-          void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
-          void navigate({
-            to: "/w/$workspaceId/a/$appId",
-            params: { workspaceId, appId: application.id },
-          });
-        }}
-      />
-
-      <BuildWithAiPanel
-        workspaceId={workspaceId}
-        isAdmin={workspace?.role === "admin" || workspace?.role === "owner"}
-      />
 
       <MembersPanel
         workspaceId={workspaceId}

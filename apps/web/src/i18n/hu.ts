@@ -856,4 +856,11 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "notFound.body":
     "Lehet, hogy elírta a címet, az oldalt átnevezték vagy eltávolították, vagy nincs hozzáférése.",
   "notFound.home": "Ugrás a munkaterületeimhez",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Alkalmazás szerkesztése",
+  "build.done": "Szerkesztés befejezése",
+  "build.banner":
+    "Ön most szerkeszti ezt az alkalmazást. Akik csak használják, nem látják ezeket a vezérlőket.",
+  "app.nothingYet": "Itt még semmi sincs beállítva.",
 };

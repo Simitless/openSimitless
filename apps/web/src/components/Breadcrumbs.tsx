@@ -5,6 +5,7 @@ import { api, OBJECT_KIND } from "../api";
 import { useT } from "../i18n";
 import { EntityIcon } from "../icons";
 import { useUrlParam } from "../urlState";
+import { useAppBuilding } from "../appBuilding";
 
 /**
  * M43 (legacy pageBreadcrumbs): workspace / app / table trail under the header.
@@ -33,6 +34,7 @@ export default function Breadcrumbs() {
     entryId?: string;
   };
   const tableId = params.typeId ?? null;
+  const { building } = useAppBuilding(params.workspaceId, params.appId);
   const navigate = useNavigate();
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -112,78 +114,83 @@ export default function Breadcrumbs() {
             />
             {application?.name ?? "…"}
           </Link>
-          <div className="relative">
-            <button
-              type="button"
-              aria-label={t("breadcrumbs.appMenu")}
-              aria-expanded={menuOpen}
-              className="px-1 hover:text-gray-600 dark:hover:text-gray-200"
-              data-testid="crumb-app-menu"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              ⋮
-            </button>
-            {menuOpen && (
-              <>
-                {/* Click anywhere to dismiss: a menu that only closes on its own
+          {/* The hub is all build shortcuts but two, so it is a builder's
+              menu and shows while building. Dashboards and workflows are in
+              the app's own sidebar for everybody else. */}
+          {building && (
+            <div className="relative">
+              <button
+                type="button"
+                aria-label={t("breadcrumbs.appMenu")}
+                aria-expanded={menuOpen}
+                className="px-1 hover:text-gray-600 dark:hover:text-gray-200"
+                data-testid="crumb-app-menu"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                ⋮
+              </button>
+              {menuOpen && (
+                <>
+                  {/* Click anywhere to dismiss: a menu that only closes on its own
                     button is one people leave open by accident. */}
-                <button
-                  type="button"
-                  aria-hidden
-                  tabIndex={-1}
-                  className="fixed inset-0 z-10 cursor-default"
-                  onClick={() => setMenuOpen(false)}
-                />
-                <div className="absolute left-0 z-20 mt-1 w-48 rounded-lg border bg-white py-1 shadow-lg dark:bg-gray-900">
-                  <button type="button" className={menuItem} onClick={shortcut("schema")}>
-                    {t("app.schema")}
-                  </button>
-                  <button type="button" className={menuItem} onClick={shortcut("documents")}>
-                    {t("app.documents")}
-                  </button>
-                  <button type="button" className={menuItem} onClick={shortcut("email")}>
-                    {t("app.email")}
-                  </button>
-                  <button type="button" className={menuItem} onClick={shortcut("settings")}>
-                    {t("workspace.settings")}
-                  </button>
-                  <div className="my-1 border-t" />
                   <button
                     type="button"
-                    className={menuItem}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void navigate({
-                        to: "/w/$workspaceId/a/$appId/dashboards",
-                        params: {
-                          workspaceId: params.workspaceId as string,
-                          appId: params.appId as string,
-                        },
-                      });
-                    }}
-                  >
-                    {t("app.dashboards")}
-                  </button>
-                  <button
-                    type="button"
-                    className={menuItem}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void navigate({
-                        to: "/w/$workspaceId/a/$appId/workflows",
-                        params: {
-                          workspaceId: params.workspaceId as string,
-                          appId: params.appId as string,
-                        },
-                      });
-                    }}
-                  >
-                    {t("app.workflows")}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+                    aria-hidden
+                    tabIndex={-1}
+                    className="fixed inset-0 z-10 cursor-default"
+                    onClick={() => setMenuOpen(false)}
+                  />
+                  <div className="absolute left-0 z-20 mt-1 w-48 rounded-lg border bg-white py-1 shadow-lg dark:bg-gray-900">
+                    <button type="button" className={menuItem} onClick={shortcut("schema")}>
+                      {t("app.schema")}
+                    </button>
+                    <button type="button" className={menuItem} onClick={shortcut("documents")}>
+                      {t("app.documents")}
+                    </button>
+                    <button type="button" className={menuItem} onClick={shortcut("email")}>
+                      {t("app.email")}
+                    </button>
+                    <button type="button" className={menuItem} onClick={shortcut("settings")}>
+                      {t("workspace.settings")}
+                    </button>
+                    <div className="my-1 border-t" />
+                    <button
+                      type="button"
+                      className={menuItem}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void navigate({
+                          to: "/w/$workspaceId/a/$appId/dashboards",
+                          params: {
+                            workspaceId: params.workspaceId as string,
+                            appId: params.appId as string,
+                          },
+                        });
+                      }}
+                    >
+                      {t("app.dashboards")}
+                    </button>
+                    <button
+                      type="button"
+                      className={menuItem}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void navigate({
+                          to: "/w/$workspaceId/a/$appId/workflows",
+                          params: {
+                            workspaceId: params.workspaceId as string,
+                            appId: params.appId as string,
+                          },
+                        });
+                      }}
+                    >
+                      {t("app.workflows")}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
       {table && (

@@ -856,6 +856,12 @@ export const en = {
   "notFound.body":
     "The address may be mistyped, the page may have been renamed or removed, or you may not have access to it.",
   "notFound.home": "Go to my workspaces",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Edit app",
+  "build.done": "Done editing",
+  "build.banner": "You're editing this app. The people who use it don't see these controls.",
+  "app.nothingYet": "Nothing has been set up here yet.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

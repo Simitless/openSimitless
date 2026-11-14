@@ -857,4 +857,10 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "notFound.body":
     "Puede que la dirección esté mal escrita, que la página se haya renombrado o eliminado, o que no tengas acceso a ella.",
   "notFound.home": "Ir a mis espacios de trabajo",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Editar la aplicación",
+  "build.done": "Terminar de editar",
+  "build.banner": "Estás editando esta aplicación. Quienes la usan no ven estos controles.",
+  "app.nothingYet": "Aquí todavía no se ha configurado nada.",
 };

@@ -880,4 +880,11 @@ export const fr: Record<TranslationKey, string> = {
   "notFound.body":
     "L'adresse est peut-être mal saisie, la page a peut-être été renommée ou supprimée, ou vous n'y avez peut-être pas accès.",
   "notFound.home": "Aller à mes espaces de travail",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Modifier l'application",
+  "build.done": "Terminer la modification",
+  "build.banner":
+    "Vous modifiez cette application. Les personnes qui l'utilisent ne voient pas ces commandes.",
+  "app.nothingYet": "Rien n'a encore été configuré ici.",
 };

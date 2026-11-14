@@ -851,4 +851,10 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "notFound.body":
     "Osoitteessa voi olla kirjoitusvirhe, sivu on voitu nimetä uudelleen tai poistaa, tai sinulla ei ehkä ole pääsyä siihen.",
   "notFound.home": "Siirry työtiloihini",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Muokkaa sovellusta",
+  "build.done": "Lopeta muokkaus",
+  "build.banner": "Muokkaat tätä sovellusta. Sen käyttäjät eivät näe näitä hallintatoimintoja.",
+  "app.nothingYet": "Täällä ei ole vielä määritetty mitään.",
 };

@@ -851,4 +851,10 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "notFound.body":
     "Adressen kan vara felskriven, sidan kan ha bytt namn eller tagits bort, eller så har du inte åtkomst till den.",
   "notFound.home": "Gå till mina arbetsytor",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Redigera appen",
+  "build.done": "Klar med redigeringen",
+  "build.banner": "Du redigerar den här appen. De som använder den ser inte de här kontrollerna.",
+  "app.nothingYet": "Inget har ställts in här ännu.",
 };

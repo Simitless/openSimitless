@@ -876,4 +876,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "notFound.body":
     "Dh'fhaodadh gu bheil an seòladh air a thaipeadh ceàrr, gun deach an duilleag ath-ainmeachadh no a thoirt air falbh, no nach eil cead agad a faicinn.",
   "notFound.home": "Rach gu na h-àitichean-obrach agam",
+
+  // Build / use — the switch between using an app and changing it (buildMode.ts)
+  "build.edit": "Deasaich an aplacaid",
+  "build.done": "Deiseil a' deasachadh",
+  "build.banner":
+    "Tha thu a' deasachadh na h-aplacaid seo. Chan fhaic na daoine a chleachdas i na h-uidheaman-smachd seo.",
+  "app.nothingYet": "Cha deach dad a chur air dòigh an seo fhathast.",
 };

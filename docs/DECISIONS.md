@@ -2328,6 +2328,86 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B80 — Using an app and building it are two screens ✅ shipped (2026-11-14)
+
+_Out of the same audit as B79. Legacy kept editing behind an edit drawer; the
+reboot put it all on one screen, so somebody entering a record sat beside a
+"New data type name" box, a Schema button, Settings and an export. The owner's
+brief: most people who open an app will never change it and are not allowed
+to; switching to build should be easy for those who are._
+
+**The decision.** An app opens in **use**: its tables, pages and dashboards.
+**Build** adds what changes it — new data types, schema, documents, email,
+settings, export, the breadcrumb's hub menu, and editing on the dashboards and
+workflows screens. One button, "Edit app", switches; "Done editing" switches
+back; an amber line says which mode this is, because the two differ by what is
+*absent* and absence is hard to notice.
+
+**Use is the default for the builder too.** The person who made an app should
+see what the people using it see, and should have to say so before changing
+it. The one exception is an app with no tables, which opens in build: there is
+nothing in it to use. That exception is computed, not stored — add a table and
+the app opens in use.
+
+**Remembered per app, in the browser.** Somebody building is building for a
+while, across tables and reloads; per app because building one says nothing
+about the next. Not on the account: it is a state of work on a screen, not a
+preference. An earlier note said the mode would live in the address. It does
+not need to: `?edit=schema` is already a link into build, and following one
+switches the mode on for somebody who may build — and opens nothing for
+anybody else.
+
+**The screen now asks what the reader may do.** This was half correctness.
+The server has enforced capabilities since M56; the client never knew them,
+so a member was shown every build control and learned from a 403 that none
+was theirs. `GET /workspaces/:id/access` returns the caller's role, their
+workspace-wide capabilities and their scoped grants; `access.ts` answers
+"may they do this here". Controls the reader cannot use are not rendered —
+not disabled: a disabled "Edit app" tells a person about a thing they will
+never have. The workspace screen follows the same rule without any mode: the
+name box, both import buttons, the template gallery and the AI prompt appear
+only for `workspace.createApp`, Settings only for `workspace.edit`.
+
+**Display only, and said so.** Hiding a button is not a permission. Nothing
+that writes consults `access.ts`; the routes decide as before. The spec that
+proves a member sees no build control runs with the suite's build-by-default
+still on, to show the mode is not what withholds them.
+
+**What "builder" means.** Holding any of `schema.edit`, `app.edit`,
+`dashboard.edit`, `workflow.edit`, `app.smtp`, `portal.manage`,
+`connector.manage` in the app — workspace-wide, scoped to the app, or scoped
+to one of its tables. Listed rather than derived: `data.import` is scoped to
+data and is not building.
+
+**Three judgement calls.**
+
+- _Workflows stays in use when there is a wizard._ Starting a guided wizard is
+  using the app, and that screen is the only place to start one. In use it is
+  a list of things to run.
+- _A table with no fields offers its schema in use._ It cannot be used at all
+  yet, and the empty state telling the one person who can fix it to "ask
+  somebody with access" would be wrong twice.
+- _"New page" follows data rights, not the mode_, once the app has pages: a
+  notebook page is content. Creating the *first* one creates a type, which is
+  a schema change, so that is build.
+
+**The suite runs as a builder.** Nearly every spec reaches for Schema or adds
+a data type, so `fixtures.ts` sets a browser-level "open apps in build"
+(`simitless.buildDefault`) that nothing in the product sets. One line there
+against a click added to five hundred specs. It can only reveal controls to an
+account already allowed to use them.
+
+**Not done.** The record form (autosave, layout, help text, units), the
+density of the list toolbar, and the phone layout are the rest of the
+usability work and are separate pieces. The table items in the sidebar are
+still buttons rather than links.
+
+**Proved by.** Unit `access.test.ts`, `buildMode.test.ts` · e2e
+`build-use.spec.ts` (a builder lands in use and switches; an empty app opens
+in build; an `?edit=` link switches a builder and opens nothing for a member;
+a member sees no build control on the app, workspace or dashboards screens;
+the access endpoint against the role floors).
+
 ## B79 — Addresses a person can read ✅ shipped (2026-11-14)
 
 _Out of the 2026-11-13 legacy-vs-new audit. Legacy's address for an app was
