@@ -92,7 +92,7 @@ test("Delete asks first, and No means no", async ({ browser }) => {
   await context.close();
 });
 
-test("on a phone, the record's name opens it and the app's menu says where you are", async ({
+test("on a phone a record is a card, its name opens it, and the app's menu says where you are", async ({
   browser,
 }) => {
   const { api, address } = await shortList(2);
@@ -110,10 +110,54 @@ test("on a phone, the record's name opens it and the app's menu says where you a
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(toggle).not.toHaveText("☰");
 
-  // The row's actions are a table's width off to the right on this screen.
-  // The name is not.
+  // B85 — at this width a record is a card, not a row of a table that
+  // scrolls sideways: one record whole, its fields by name, one menu.
+  await expect(page.getByTestId("record-card")).toHaveCount(2);
+  await expect(page.locator("table")).toHaveCount(0);
+  const card = page.getByTestId("record-card").first();
+  await card.getByTestId("row-menu").click();
+  await expect(page.getByRole("menuitem", { name: /Form/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Delete/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // The page is no wider than the phone: nothing to swipe sideways for.
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+
+  // The card's heading opens the record.
   await page.getByTestId("open-record").first().click();
   await expect(page).toHaveURL(/[?&]entry=|\/e\//);
+
+  await context.close();
+});
+
+test("a card unfolds the record's whole form, and edits made there are saved", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId, name, address } = await shortList(1);
+  const context = await browser.newContext({
+    ...devices["iPhone 13"],
+    storageState: await api.storageState(),
+  });
+  const page = await context.newPage();
+  await page.goto(address);
+
+  await page.getByTestId("row-menu").first().click();
+  await page.getByRole("menuitem", { name: /Form/ }).click();
+  await page.getByLabel(/^Name/).fill("Row 01, from a phone");
+  await expect(page.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
+
+  await expect
+    .poll(async () => {
+      const rows = (await (
+        await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`)
+      ).json()) as { data: Record<string, { value?: unknown }> }[];
+      return rows[0]?.data[name.id]?.value;
+    })
+    .toBe("Row 01, from a phone");
 
   await context.close();
 });

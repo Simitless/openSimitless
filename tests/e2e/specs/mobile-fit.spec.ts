@@ -44,7 +44,7 @@ async function sidewaysScroll(page: Page) {
   });
 }
 
-test("the maker's table screen fits a phone, table scrolling and all", async ({ browser }) => {
+test("the maker's table screen fits a phone, as cards", async ({ browser }) => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   // Four columns and long names, which is what makes this fail: the trail,
   // the header and the toolbar all grew with the content they were given.
@@ -86,12 +86,16 @@ test("the maker's table screen fits a phone, table scrolling and all", async ({ 
   expect(box, "the new-entry button should be on screen").not.toBeNull();
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(PHONE.width);
 
-  // The records table itself is allowed to be wider — inside its own
-  // scroller. Asserting this keeps the fix honest: the cheap way to make the
-  // page fit would have been to squash the table, which helps nobody.
-  const scroller = page.locator("div.overflow-x-auto", { has: page.locator("table") }).first();
-  const scrolls = await scroller.evaluate((el) => el.scrollWidth > el.clientWidth + 2);
-  expect(scrolls, "the data table should scroll horizontally inside its own box").toBe(true);
+  // At this width the records are cards (B85), not a table scrolling sideways
+  // in its own box — which is what this used to assert, as the honest
+  // alternative to squashing a table to fit. A card needs neither: every
+  // field it shows is on screen. `sidewaysScroll` above already holds the
+  // page to the phone's width; this holds the records to being readable.
+  await expect(page.locator("table")).toHaveCount(0);
+  const card = page.getByTestId("record-card").first();
+  await expect(card).toBeVisible();
+  const cardBox = await card.boundingBox();
+  expect((cardBox?.x ?? 0) + (cardBox?.width ?? 0)).toBeLessThanOrEqual(PHONE.width);
 
   await context.close();
 });

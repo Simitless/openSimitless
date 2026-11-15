@@ -2328,6 +2328,57 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B85 — On a phone a record is a card ✅ shipped (2026-11-15)
+
+_What B84 left as "the real answer". A table on a 390-pixel screen shows two
+and a half columns of every record, scrolls sideways to show the rest, and
+keeps what can be done with a record a screen's width to the right._
+
+**Below `sm` the list is cards.** One record each: its name as a heading that
+opens it, then its first four non-empty fields by name (with the unit, where
+the field has one), a checkbox where bulk actions are on, and one "⋯" menu
+with Form and Delete. Four, because enough to tell two records apart is the
+job; a card that lists fifteen fields is a form.
+
+**One or the other is rendered, never both.** The two layouts are different
+markup, not different styling of the same markup, so this is a media query
+read in script (`useMediaQuery`) rather than a pair of `hidden` classes.
+Rendering both and hiding one would put every record on the page twice: twice
+the DOM, and two of everything a screen reader or a test can find.
+
+**What a card does not do, on purpose.** There are no column headers, so no
+sorting from one; a saved view still sorts, and an address can
+(`?sort=-due-date`). There is no row, so no editing a row in place; Form
+unfolds the record's whole form inside the card, saving as it goes (B82),
+which is the better editor at this width anyway.
+
+**The first toolbar row fits on one line.** View, perspective and filter
+spelled their names out, which is what sent the row onto a second line. Below
+`sm` they show their icon alone while at their default — still read out
+(`sr-only`) — and their name in full the moment one holds a choice worth
+naming.
+
+**Found on the way: a menu that closed before it was seen.** `FloatingMenu`
+closes on scroll, because a fixed panel does not travel with the row it
+belongs to. But a scroll event is delivered a frame after the scrolling, so
+the scroll that brought the button into view arrived just after the click
+that opened the menu, and closed it. On a phone that is a tap at the end of a
+flick. It ignores scrolls for the first quarter second.
+
+**What `mobile-fit.spec.ts` asserts now.** It held the table to scrolling
+"inside its own box", as the honest alternative to squashing it. With cards
+there is no table to hold; it asserts there is none, and that a card fits.
+
+**Not done.** The sub-tables inside a record follow the same rule (they are
+the same component) but have not been looked at on a phone in their own
+right. Grouping shows as a heading between cards and has had the same amount
+of looking.
+
+**Proved by.** e2e `list-screen.spec.ts` (two records as two cards and no
+table; the card's menu; the page no wider than the phone; the heading opening
+the record; a card unfolding the form and the edit being saved),
+`mobile-fit.spec.ts`.
+
 ## B84 — The list screen, with less on it ✅ shipped (2026-11-15)
 
 _From the audit's "an empty table shows eleven controls". With records in it
