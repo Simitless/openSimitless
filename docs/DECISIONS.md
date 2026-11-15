@@ -2342,10 +2342,22 @@ So creation keeps Save and Cancel. An existing record has no such moment:
 every state it passes through while being edited is a record that was already
 valid a second ago.
 
-**Where.** The record's page and popup (`EntryDetail`) and the form that
-unfolds between a table's rows. Not the notebook page, the wizard step, or the
-edit form of the non-table views, which still send a whole object rather than
-the touched fields and need that fixed first.
+**Where.** The record's page and popup (`EntryDetail`), the form that unfolds
+between a table's rows, the edit form of the non-table views (cards, kanban,
+calendar and the rest), and the notebook page. Not the wizard step: a step is
+submitted, and the wizard moves on when it is.
+
+The non-table views came in a second pass, the same day, because they needed
+a fix first. Their edit form was the one caller that never passed a
+`lockScope`, so it sent the *whole* record on Save — the last path on which a
+colleague's change to another field, made while the form was open, was put
+back to what the form had opened with. That is the clobber B44 removed
+everywhere else. It now sends the touched fields and claims the field
+somebody is in, like every other edit.
+
+A form that *is* the screen — a notebook page, a table set to open records
+straight into edit — shows the status line and no Done: there is nothing for
+Done to return to.
 
 **When a save happens.** After 800 ms without typing; at once on leaving a
 field; and on the form closing by any route. One request at a time — a change
@@ -2398,8 +2410,10 @@ the guarantees are the same, the way to reach the state is not.
 none on screen; leaving a field saves at once; a required field emptied is
 held, not sent; two people each keep their field and see the other's; an edit
 made offline is kept, said, and sent on reconnect; a new record does not save
-itself), `realtime-merge.spec.ts`, `lock-admin.spec.ts`,
-`inline-editing.spec.ts`, `popup-editor.spec.ts`.
+itself; a record edited from a card view saving only the field it touched,
+over a colleague's concurrent change to another), `realtime-merge.spec.ts`,
+`lock-admin.spec.ts`, `inline-editing.spec.ts`, `popup-editor.spec.ts`,
+`notebook-pages-ui.spec.ts`, `page-embeds.spec.ts`.
 
 ## B81 — The record form: a form, and words on it ✅ P1 shipped (2026-11-14)
 

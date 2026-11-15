@@ -60,7 +60,8 @@ test("a table embedded in a page renders its rows, and survives a save", async (
   // Rendered, not described: the row itself is on screen inside the body.
   await expect(page.getByText("Sprocket")).toBeVisible();
 
-  await page.getByRole("button", { name: "Save" }).click();
+  // No Save: a page saves as it is edited (B82), an inserted embed included.
+  await expect(page.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
 
   // What the *server* kept is the claim worth making, and the screen cannot
   // make it: a collaborative body renders from its Yjs room, which survives a

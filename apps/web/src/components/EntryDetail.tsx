@@ -648,6 +648,9 @@ export default function EntryDetail({
             await api.updateEntry(workspaceId, appId, typeId, entryId, data);
             void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
           }}
+          // A table set to open its records straight into edit has no view
+          // mode for Done to go back to.
+          alwaysOpen={forceEdit}
           onCancel={() => (forceEdit ? undefined : setEditing(false))}
           context={buildInputContext(workspaceId, appId, typeId)}
           lockScope={{ workspaceId, appId, typeId, entryId }}

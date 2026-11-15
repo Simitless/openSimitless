@@ -166,3 +166,43 @@ test("a new record does not save itself", async ({ browser }) => {
 
   await context.close();
 });
+
+test("a record edited from a card view saves as it goes, and sends only what was touched", async ({
+  browser,
+}) => {
+  // The edit form of the non-table views was the last one that sent the whole
+  // record on Save — so a colleague's change to another field, made while the
+  // form was open, was put back to what the form had opened with.
+  const { api, workspaceId, appId, tableId, title, owner, entryId, stored } = await ticket();
+  const perspective = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/perspectives`,
+    { data: { typeId: tableId, name: "Cards", viewKind: "cards", config: {} } },
+  );
+  expect(perspective.ok(), await perspective.text()).toBeTruthy();
+  const { id: perspectiveId } = (await perspective.json()) as { id: string };
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}?ppv=${perspectiveId}`);
+  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+  await expect(page.getByTestId("autosave-status")).toHaveAttribute("data-state", "idle");
+
+  // Somebody else changes Owner while this form is open…
+  const wrote = await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
+    data: { data: { [owner.id]: "elsewhere" } },
+  });
+  expect(wrote.ok(), await wrote.text()).toBeTruthy();
+
+  // …and this form changes Title only.
+  await page.getByLabel(/^Title/).fill("Tap, from a card");
+  await expect(page.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
+
+  await expect
+    .poll(async () => await stored())
+    .toMatchObject({
+      [title.id]: "Tap, from a card",
+      [owner.id]: "elsewhere",
+    });
+
+  await context.close();
+});

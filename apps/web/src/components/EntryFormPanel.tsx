@@ -40,6 +40,7 @@ export default function EntryFormPanel({
   error,
   onSave,
   onAutosave,
+  alwaysOpen = false,
   onCancel,
   context,
   lockScope,
@@ -79,6 +80,12 @@ export default function EntryFormPanel({
    * Save button is. So creation keeps `onSave`.
    */
   onAutosave?: (data: Record<string, unknown>) => Promise<unknown>;
+  /**
+   * With `onAutosave`: this form is the screen rather than something opened
+   * over one — a notebook page, a record that is always in edit. There is
+   * then nothing for Done to return to, so only the status line is shown.
+   */
+  alwaysOpen?: boolean;
   onCancel: () => void;
   context?: FieldInputContext;
   /** When editing an existing entry: enables per-field locks (legacy fieldLocker). */
@@ -505,17 +512,19 @@ export default function EntryFormPanel({
           {/* No Cancel: there is nothing unsaved to throw away. What was
               changed is in the record's history, which is where undoing it
               belongs. */}
-          <button
-            className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white"
-            type="button"
-            data-testid="autosave-done"
-            onClick={() => {
-              void flush();
-              onCancel();
-            }}
-          >
-            {t("autosave.done")}
-          </button>
+          {!alwaysOpen && (
+            <button
+              className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white"
+              type="button"
+              data-testid="autosave-done"
+              onClick={() => {
+                void flush();
+                onCancel();
+              }}
+            >
+              {t("autosave.done")}
+            </button>
+          )}
           {/* `aria-live`: the status changes with nobody's focus on it, and a
               screen reader's user needs "saved" exactly as much as a sighted
               one does. Polite — it must not talk over what is being typed. */}

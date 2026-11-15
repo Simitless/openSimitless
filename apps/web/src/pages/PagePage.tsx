@@ -127,6 +127,14 @@ export default function PagePage() {
               pending={update.isPending}
               error={update.error}
               onSave={(data) => update.mutate(data)}
+              // B82 P2 — a page is written, not submitted. It saves as it is
+              // typed, like every other existing record; the form is the
+              // page, so there is no Done.
+              onAutosave={async (data) => {
+                await api.updateEntry(workspaceId, appId, pageType!.id, pageId, data);
+                invalidateEntries();
+              }}
+              alwaysOpen
               onCancel={() => setResetKey((key) => key + 1)}
               lockScope={{ workspaceId, appId, typeId: pageType!.id, entryId: pageId }}
             />

@@ -1254,6 +1254,21 @@ export default function EntriesArea({
                 paused={updateEntry.isPaused}
                 error={updateEntry.error}
                 onSave={(data) => updateEntry.mutate({ entryId: editingEntry.id, data })}
+                // B82 P2 — the same record edited from a card, a kanban column
+                // or a calendar day behaves as it does on its own page: it
+                // saves as it is edited, sends only the fields touched, and
+                // claims the field somebody is in. Until this, the form here
+                // sent the *whole* record on Save — the one edit path left
+                // where a colleague's change to another field was silently
+                // put back to what this form had opened with (B44), because
+                // it was the one caller that never passed a `lockScope`.
+                onAutosave={async (data) => {
+                  await api.updateEntry(workspaceId, appId, table.id, editingEntry.id, data);
+                  void queryClient.invalidateQueries({
+                    queryKey: ["entries", workspaceId, appId, table.id],
+                  });
+                }}
+                lockScope={{ workspaceId, appId, typeId: table.id, entryId: editingEntry.id }}
                 onCancel={() => setEditingId(null)}
               />
             )}
