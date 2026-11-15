@@ -523,6 +523,9 @@ export default function AppPage() {
                 table={selectedTable}
                 fields={fieldsOf(selectedTable.id)}
                 subTables={subTablesOf(selectedTable.id)}
+                // The table that is the screen: its list state is in the
+                // address. The front page's inline tables are not.
+                addressed
                 onEditSchema={
                   offersSchema(selectedTable.id) ? () => setDrawer("schema") : undefined
                 }

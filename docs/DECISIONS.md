@@ -2328,6 +2328,56 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B83 — A list as somebody left it, in the address ✅ shipped (2026-11-15)
+
+_The piece B79 named as next. Legacy kept `search`, `sort`, `skip` and `limit`
+in the query string. The reboot kept them in component state: reload and the
+list was back on its first page, unsorted, and "look at the overdue ones"
+could only be said by saving a perspective first._
+
+```
+/w/acme/a/crm/t/projects?q=harbour&sort=-due-date,name&group=status&page=3
+```
+
+**What is in the address.** The search, the sort (several fields, `-` for
+descending), the grouping, the page and the page size, for the table that is
+the screen. Fields are written by name, like the rest of the address since
+B79, and accepted by name or id; a name that no longer matches a field is
+dropped rather than guessed at.
+
+**A perspective keeps a view; the address points at one.** They compose: a
+parameter overrides what the perspective says, and its absence leaves the
+perspective alone. That needs "no sort" to be sayable over a perspective that
+has one, which is the empty parameter (`sort=`), written only when there is
+something for it to override. An untouched list has an untouched address.
+
+**Picking a saved view clears them.** Choosing a view is asking for that view.
+Yesterday's search left in the address would be laid over it, and the reader
+would be looking at something that is not what they picked.
+
+**Replaced, not pushed.** Back leaves the list; it does not replay every sort
+somebody tried on the way. Same rule `?ppv=` already followed.
+
+**Only the table that is the screen.** An app's front page can draw several
+tables and a notebook page can embed more. Each would be writing `?sort=` to
+an address that belongs to none of them, so the behaviour is a prop the app
+screen sets for the one selected table.
+
+**Found on the way: every page reset on mount.** The table went back to its
+first page "whenever the query shape changes", implemented as an effect — and
+an effect also runs on mount. Harmless while a table always mounted on page
+one; it would have sent every `?page=3` link to page one. It compares against
+the last shape seen now.
+
+**Not done.** The view kind (cards, kanban) and the filter builder's tree are
+not in the address; a perspective carries both. `/portal/…` and `/open/…`
+still take ids.
+
+**Proved by.** Unit `listAddress.test.ts` · e2e `list-address.spec.ts` (sort
+and search surviving a reload; a pasted address opening on page two of ten,
+and grouped, by field name; a stale field name dropped; a new search going
+back to page one; picking a saved view clearing the address's leftovers).
+
 ## B82 — An existing record saves as it is edited ✅ shipped (2026-11-14)
 
 _The part of B81 that was held back for its own design. Legacy saved each

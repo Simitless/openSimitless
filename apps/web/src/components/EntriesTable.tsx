@@ -40,6 +40,7 @@ import { useSaveError } from "../saveError";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
 import { defaultsOf, fieldText } from "../fieldText";
+import { readListAddress, writeListAddress } from "../listAddress";
 import EntryFormPanel from "./EntryFormPanel";
 import EntryPopup from "./EntryPopup";
 import { ExternalWidgetFrame, useExternalWidget } from "./ExternalFieldWidget";
@@ -854,6 +855,7 @@ export default function EntriesTable({
   onViewChange,
   selected: hostSelected,
   onSelectedChange,
+  addressed = false,
 }: {
   workspaceId: string;
   appId: string;
@@ -888,11 +890,26 @@ export default function EntriesTable({
    */
   selected?: string[];
   onSelectedChange?: Dispatch<SetStateAction<string[]>>;
+  /**
+   * B83 — keep this list's search, sort, grouping and page in the address
+   * (listAddress.ts), and start from what the address says.
+   *
+   * Only for the table that *is* the screen. An app's front page draws several
+   * tables at once and a page's prose can embed more; each of those would be
+   * writing `?sort=` to an address that belongs to none of them.
+   */
+  addressed?: boolean;
 }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  // Read once, when the table mounts. It mounts again when a perspective is
+  // applied (the caller re-keys it), which is the other moment the address
+  // should be consulted.
+  const [fromAddress] = useState(() =>
+    addressed ? readListAddress(window.location.search, allFields) : {},
+  );
+  const [search, setSearch] = useState(fromAddress.q ?? "");
+  const [query, setQuery] = useState(fromAddress.q ?? "");
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   /** B15 accordion inline form: which row has the full form unfolded below it. */
@@ -910,7 +927,7 @@ export default function EntriesTable({
   // of falling back to the normal view, which is the wrong failure mode here.
   const [filterToSelection, setFilterToSelection] = useState(false);
   const selectionIds = filterToSelection && selected.length > 0 ? selected : undefined;
-  const [groupBy, setGroupBy] = useState(initialView?.groupBy ?? "");
+  const [groupBy, setGroupBy] = useState(fromAddress.group ?? initialView?.groupBy ?? "");
   // Client-side view controls (legacy dataSort / dataColumns / dataPaginate):
   // multi-field sort, hidden columns, page size. Seeded from a loaded
   // perspective's saved view state when present.
@@ -919,11 +936,13 @@ export default function EntriesTable({
   // something to read. Filtered once here so everything below — including the
   // accordion form and the inline editor — agrees without each remembering.
   const fields = allFields.filter((field) => !isHelperField(field.config));
-  const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 }[]>(initialView?.sort ?? []);
+  const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 }[]>(
+    fromAddress.sort ?? initialView?.sort ?? [],
+  );
   const [hidden, setHidden] = useState<string[]>(initialView?.hidden ?? []);
   const [metaCols, setMetaCols] = useState<string[]>(initialView?.metaCols ?? []);
   const [pageSizeOverride, setPageSizeOverride] = useState<number | undefined>(
-    initialView?.pageSize,
+    fromAddress.size ?? initialView?.pageSize,
   );
   const visibleFields = fields.filter((field) => !hidden.includes(field.id));
   const shownMeta = META_COLUMNS.filter((meta) => metaCols.includes(meta.key));
@@ -949,7 +968,7 @@ export default function EntriesTable({
     });
 
   const pageSize = pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || 50);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState((fromAddress.page ?? 1) - 1);
 
   // B15 (legacy per-type display-option sweep): chrome a maker can turn off
   // per table. Each is a config-only read — no server enforcement, exactly
@@ -1022,12 +1041,43 @@ export default function EntriesTable({
   const treeKey = JSON.stringify(filterTree ?? null);
   const hasTree = Boolean(filterTree && filterTree.conditions.length > 0);
   // Reset to the first page whenever the query shape changes.
-  // These are watch triggers, not values the effect reads — `setPage(0)` uses
-  // none of them. Listing them is the whole mechanism.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: deps are triggers, see above
+  //
+  // "Changes", compared against the last shape seen, rather than "whenever
+  // this effect runs": an effect also runs when the table mounts, and since
+  // B83 the table can mount already on page three because the address says
+  // so. The unconditional version sent every such link to page one.
+  const shape = JSON.stringify([query, filters, filterMatch, treeKey, sort, pageSize]);
+  const lastShape = useRef(shape);
   useEffect(() => {
+    if (lastShape.current === shape) return;
+    lastShape.current = shape;
     setPage(0);
-  }, [query, JSON.stringify(filters), filterMatch, treeKey, JSON.stringify(sort), pageSize]);
+  }, [shape]);
+
+  // B83 — the address follows the list. Replaced, not pushed: Back should
+  // leave the list, not replay every sort somebody tried on the way.
+  // `initialView` is the perspective's own sort, grouping and page size, and
+  // only what differs from it is written (see listAddress.ts).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `sort` and the baseline are compared by value through `shape` and the stringified view, not by identity
+  useEffect(() => {
+    if (!addressed) return;
+    const next = writeListAddress(
+      window.location.search,
+      { q: query, sort, group: groupBy, page: page + 1, size: pageSizeOverride },
+      {
+        sort: initialView?.sort ?? [],
+        group: initialView?.groupBy ?? "",
+        size: initialView?.pageSize,
+      },
+      allFields,
+    );
+    if (next === window.location.search) return;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      window.location.pathname + next + window.location.hash,
+    );
+  }, [addressed, shape, groupBy, page, pageSizeOverride, JSON.stringify(initialView ?? null)]);
   const offset = page * pageSize;
   // Group-by must order on the server too, else a group's rows scatter across
   // pages (client-side grouping only reorders the loaded page). Sort by the
