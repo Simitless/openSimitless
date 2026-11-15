@@ -891,4 +891,9 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "autosave.saved": "Alle Änderungen gespeichert.",
   "autosave.failed": "Noch nicht gespeichert.",
   "autosave.done": "Fertig",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Anzeige",
+  "data.moreActions": "Weitere Aktionen für diesen Datensatz",
+  "data.confirmDeleteRecord": "Diesen Datensatz löschen?",
 };

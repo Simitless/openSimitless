@@ -899,4 +899,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "autosave.saved": "Chaidh a h-uile atharrachadh a shàbhaladh.",
   "autosave.failed": "Cha deach a shàbhaladh fhathast.",
   "autosave.done": "Deiseil",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Taisbeanadh",
+  "data.moreActions": "Barrachd ghnìomhan airson a' chlàir seo",
+  "data.confirmDeleteRecord": "A bheil thu airson an clàr seo a sguabadh às?",
 };

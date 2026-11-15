@@ -873,4 +873,9 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "autosave.saved": "Alla ändringar sparade.",
   "autosave.failed": "Inte sparat ännu.",
   "autosave.done": "Klar",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Visning",
+  "data.moreActions": "Fler åtgärder för den här posten",
+  "data.confirmDeleteRecord": "Ta bort den här posten?",
 };

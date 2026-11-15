@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { addMember, createField, dataOf, entryPath, freshApp } from "./helpers";
+import { addMember, createField, dataOf, entryPath, freshApp, rowAction } from "./helpers";
 
 /**
  * B44 (#12) — co-editing one record without trampling each other.
@@ -40,8 +40,8 @@ test("two forms on one record: different fields merge, and saves appear live in 
   await openTable(pageB, url);
 
   // Both sessions unfold the record's accordion form.
-  await pageA.getByRole("button", { name: /Form/ }).click();
-  await pageB.getByRole("button", { name: /Form/ }).click();
+  await rowAction(pageA, /Form/);
+  await rowAction(pageB, /Form/);
 
   // A edits Alpha and holds the form open; B edits Beta. Each saves on its
   // own a moment later (B82) — there is no Save to press — and each sends only
@@ -157,12 +157,12 @@ test("a drafted field stays locked for others until its save lands, then refresh
   // its own, so "drafted and blurred but uncommitted" — the state this test
   // was written for — now lasts only as long as the save takes; what holds a
   // field for any length of time is somebody being *in* it.
-  await ownerPage.getByRole("button", { name: /Form/ }).click();
+  await rowAction(ownerPage, /Form/);
   await ownerPage.getByLabel("Alpha").fill("owner-draft");
 
   // The colleague's form: Alpha wears the owner's claim; Gamma — untouched
   // and unfocused — is free.
-  await memberPage.getByRole("button", { name: /Form/ }).click();
+  await rowAction(memberPage, /Form/);
   const alphaBlock = memberPage.locator("label", { hasText: "Alpha" });
   const gammaBlock = memberPage.locator("label", { hasText: "Gamma" });
   await expect(alphaBlock.getByTestId("field-locked")).toBeVisible({ timeout: 15_000 });

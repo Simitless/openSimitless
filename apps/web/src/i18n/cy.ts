@@ -878,4 +878,9 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "autosave.saved": "Mae pob newid wedi'i gadw.",
   "autosave.failed": "Heb ei gadw eto.",
   "autosave.done": "Gorffen",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Dangosiad",
+  "data.moreActions": "Rhagor o gamau ar gyfer y cofnod hwn",
+  "data.confirmDeleteRecord": "Dileu'r cofnod hwn?",
 };

@@ -1,5 +1,13 @@
 import { expect, test } from "./fixtures";
-import { addMember, createField, dataOf, entryPath, freshApp, oneEntryPath } from "./helpers";
+import {
+  addMember,
+  createField,
+  dataOf,
+  entryPath,
+  freshApp,
+  oneEntryPath,
+  rowAction,
+} from "./helpers";
 
 /**
  * B47 — an admin can see who is holding what, and take a field back.
@@ -54,7 +62,7 @@ test("an admin frees a stuck field, and the holder's abandoned draft cannot land
   // not have: here, a required field emptied. It cannot be saved, so it stays
   // a draft, and the claim on it stays with it.
   await openTable(memberPage, url);
-  await memberPage.getByRole("button", { name: /Form/ }).click();
+  await rowAction(memberPage, /Form/);
   await memberPage.getByLabel(/^Alpha/).fill("");
   await memberPage.getByLabel("Beta").click();
 

@@ -903,4 +903,9 @@ export const fr: Record<TranslationKey, string> = {
   "autosave.saved": "Toutes les modifications sont enregistrées.",
   "autosave.failed": "Pas encore enregistré.",
   "autosave.done": "Terminé",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Affichage",
+  "data.moreActions": "Autres actions pour cet enregistrement",
+  "data.confirmDeleteRecord": "Supprimer cet enregistrement ?",
 };

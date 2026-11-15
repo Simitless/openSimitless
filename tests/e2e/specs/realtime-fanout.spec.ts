@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { API_BASE_S3, addMember, createField, entryPath, freshApp } from "./helpers";
+import { addMember, API_BASE_S3, createField, entryPath, freshApp, rowAction } from "./helpers";
 
 /**
  * B45 — the realtime bus across instances.
@@ -41,7 +41,7 @@ test("a lock taken through the OTHER instance reaches this one's browsers as a p
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
   await page.getByRole("button", { name: /^🗂/ }).first().click();
-  await page.getByRole("button", { name: /Form/ }).click();
+  await rowAction(page, /Form/);
   // Guard: the accordion is actually open before anything is asserted about
   // its contents — a count-of-zero on a form that never mounted proves nothing.
   await expect(page.getByTestId("autosave-done")).toBeVisible();

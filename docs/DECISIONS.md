@@ -2328,6 +2328,59 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B84 — The list screen, with less on it ✅ shipped (2026-11-15)
+
+_From the audit's "an empty table shows eleven controls". With records in it
+the count was worse: four rows of chrome above the data, and five links in
+every row. On a phone the toolbar was five rows deep before the first record._
+
+**One menu for how the list is drawn.** Grouping, page size and the column
+picker were three controls in the toolbar's first row, beside the search they
+are used a hundredth as often as. They are one "Display" menu. Its label says
+when something in it is not at its default — "Display · Status · 2 hidden" —
+so a grouped list or a missing column is not a mystery with its cause folded
+away.
+
+**No pager where there is one page.** Eight records sat under «, ‹, "Page 1
+of 1", ›, » — five disabled controls describing their own absence. The count
+stays; the controls appear when there is somewhere to go.
+
+**A row has two actions and a menu.** It had five links: View, Edit, Quick
+edit, Form, Delete — four ways to change a record and one to destroy it,
+repeated down the screen. View and Edit stay. Quick edit, Form and Delete are
+behind "⋯". The menu is `fixed` and portaled (`FloatingMenu`), because the
+table scrolls sideways in its own box and that box cuts off anything hanging
+below its last row, which is where a row's menu opens.
+
+**Delete asks.** It did not. One click on a red word in every row removed the
+record, with Form a slip of the pointer away. It confirms now. Rejected:
+relying on the record history to bring it back — that is a recovery for
+somebody who knows it exists, not a reason to make the mistake easy.
+
+**The record's name opens it.** The first column, when it is plain text, is
+what a record is called and what people press. On a phone it is the only
+route on screen: the actions are a table's width to the right. Plain text
+only — a cell that draws its own links must not be put inside another one.
+
+**The phone's second ☰ says where you are.** Below `lg` the app's tables fold
+behind a button that was a bare ☰, a few lines under the shell's bare ☰. It
+shows the current table's name (or Home) and a caret, which is both what it
+is and what it changes; the heading drops the "· Table" it would repeat.
+
+**What it comes to.** Desktop: two rows of controls and a count above the
+data, where there were four. Phone: three rows and "New entry", where there
+were five.
+
+**Not done.** The first toolbar row (view, perspective, filter, statistics,
+import/export) is untouched and still wraps on a phone. The table is still a
+table on a phone, scrolling sideways; a card layout below `sm` is the real
+answer and is its own piece. The sidebar's table items are still buttons.
+
+**Proved by.** e2e `list-screen.spec.ts` (no pager on one page, one on two;
+a row's menu and what is no longer in the row; Delete refused then accepted;
+on a phone, the name opening the record and the app menu naming the table),
+`chrome-toggles.spec.ts`, `perspective-view-state.spec.ts`.
+
 ## B83 — A list as somebody left it, in the address ✅ shipped (2026-11-15)
 
 _The piece B79 named as next. Legacy kept `search`, `sort`, `skip` and `limit`

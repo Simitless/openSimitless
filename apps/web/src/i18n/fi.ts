@@ -873,4 +873,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "autosave.saved": "Kaikki muutokset tallennettu.",
   "autosave.failed": "Ei vielä tallennettu.",
   "autosave.done": "Valmis",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Näkymä",
+  "data.moreActions": "Lisää toimintoja tälle tietueelle",
+  "data.confirmDeleteRecord": "Poistetaanko tämä tietue?",
 };

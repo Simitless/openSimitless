@@ -88,7 +88,8 @@ test("an address that names a view opens it, in a browser that has fetched nothi
   await expect(firstCell(page)).toHaveText("Task 02");
 
   await page.goto(`${address}?group=work-area`);
-  await expect(page.getByTitle("Group rows by a field")).not.toHaveValue("");
+  // The Display menu's label names the grouping, so it shows without opening.
+  await expect(page.getByTestId("display-menu")).toContainText("Work area");
   await expect(page.getByRole("cell", { name: "Office", exact: true }).first()).toBeVisible();
 
   // A field that does not exist is dropped, not an error and not a blank page.

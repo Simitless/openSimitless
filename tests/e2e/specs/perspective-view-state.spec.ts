@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "./fixtures";
-import { createField, entryPath, freshApp, openTable } from "./helpers";
+import { createField, entryPath, freshApp, openDisplayMenu, openTable } from "./helpers";
 
 /**
  * M18 — "Save as perspective" persists the table's own view state (sort, hidden
@@ -59,6 +59,7 @@ test("a saved perspective restores sort, hidden columns and group-by", async ({ 
   await columnMenu(page, "Owner", /Hide column/);
 
   await expect(header(page, "Owner")).toHaveCount(0);
+  await openDisplayMenu(page);
   await expect(page.getByTitle("Group rows by a field")).toHaveValue(priority.id);
 
   // Save it. The name comes through window.prompt, so the dialog handler has
@@ -73,6 +74,7 @@ test("a saved perspective restores sort, hidden columns and group-by", async ({ 
   await openTable(page, workspaceId, appId);
   await expect(page.getByText("Alpha")).toBeVisible({ timeout: 15_000 });
   await expect(header(page, "Owner")).toHaveCount(1);
+  await openDisplayMenu(page);
   await expect(page.getByTitle("Group rows by a field")).toHaveValue("");
 
   // Load the perspective.
@@ -81,6 +83,7 @@ test("a saved perspective restores sort, hidden columns and group-by", async ({ 
 
   // All three pieces come back.
   await expect(header(page, "Owner")).toHaveCount(0);
+  await openDisplayMenu(page);
   await expect(page.getByTitle("Group rows by a field")).toHaveValue(priority.id);
   await expect(header(page, "Title")).toContainText("↓");
 

@@ -41,6 +41,7 @@ import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
 import { defaultsOf, fieldText } from "../fieldText";
 import { readListAddress, writeListAddress } from "../listAddress";
+import FloatingMenu from "./FloatingMenu";
 import EntryFormPanel from "./EntryFormPanel";
 import EntryPopup from "./EntryPopup";
 import { ExternalWidgetFrame, useExternalWidget } from "./ExternalFieldWidget";
@@ -778,64 +779,69 @@ function Pagination({
           </>
         )}
       </span>
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          className={btn}
-          title={t("data.pageFirst")}
-          disabled={page === 0}
-          onClick={() => onPage(0)}
-        >
-          «
-        </button>
-        <button
-          type="button"
-          className={btn}
-          title={t("data.pagePrevious")}
-          disabled={page === 0}
-          onClick={() => onPage(clamp(page - 1))}
-        >
-          ‹
-        </button>
-        <span className="flex items-center gap-1">
-          {t("data.pagePrefix")}
-          <input
-            type="text"
-            inputMode="numeric"
-            className="w-12 rounded-lg border px-2 py-1 text-center"
-            value={draft}
-            aria-label={t("data.pageNumber")}
-            onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
-            onFocus={(event) => event.target.select()}
-            onBlur={commit}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                commit();
-              }
-            }}
-          />
-          {t("data.pageOfTotal", { total: totalPages.toLocaleString() })}
-        </span>
-        <button
-          type="button"
-          className={btn}
-          title={t("data.pageNext")}
-          disabled={page >= totalPages - 1}
-          onClick={() => onPage(clamp(page + 1))}
-        >
-          ›
-        </button>
-        <button
-          type="button"
-          className={btn}
-          title={t("data.pageLast")}
-          disabled={page >= totalPages - 1}
-          onClick={() => onPage(totalPages - 1)}
-        >
-          »
-        </button>
-      </div>
+      {/* One page needs no way to reach another. Five disabled controls and
+          "Page 1 of 1" above every short list was the pager describing its
+          own absence. */}
+      {totalPages > 1 && (
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            className={btn}
+            title={t("data.pageFirst")}
+            disabled={page === 0}
+            onClick={() => onPage(0)}
+          >
+            «
+          </button>
+          <button
+            type="button"
+            className={btn}
+            title={t("data.pagePrevious")}
+            disabled={page === 0}
+            onClick={() => onPage(clamp(page - 1))}
+          >
+            ‹
+          </button>
+          <span className="flex items-center gap-1">
+            {t("data.pagePrefix")}
+            <input
+              type="text"
+              inputMode="numeric"
+              className="w-12 rounded-lg border px-2 py-1 text-center"
+              value={draft}
+              aria-label={t("data.pageNumber")}
+              onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
+              onFocus={(event) => event.target.select()}
+              onBlur={commit}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  commit();
+                }
+              }}
+            />
+            {t("data.pageOfTotal", { total: totalPages.toLocaleString() })}
+          </span>
+          <button
+            type="button"
+            className={btn}
+            title={t("data.pageNext")}
+            disabled={page >= totalPages - 1}
+            onClick={() => onPage(clamp(page + 1))}
+          >
+            ›
+          </button>
+          <button
+            type="button"
+            className={btn}
+            title={t("data.pageLast")}
+            disabled={page >= totalPages - 1}
+            onClick={() => onPage(totalPages - 1)}
+          >
+            »
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -902,6 +908,7 @@ export default function EntriesTable({
 }) {
   const t = useT();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   // Read once, when the table mounts. It mounts again when a perspective is
   // applied (the caller re-keys it), which is the other moment the address
   // should be consulted.
@@ -1015,6 +1022,17 @@ export default function EntriesTable({
     setPopup({ entryId, mode });
   };
   const closePopup = () => window.history.back();
+  /** Open a record the way this table opens records: its page, or the popup. */
+  const openRecord = (entryId: string) => {
+    if (!popupCapable || openScreen === "full") {
+      void navigate({
+        to: "/w/$workspaceId/a/$appId/t/$typeId/e/$entryId",
+        params: { workspaceId, appId, typeId: table.id, entryId },
+      });
+    } else {
+      openPopup(entryId, popMode === "edit" ? "edit" : "view");
+    }
+  };
   const navigatePopup = (entryId: string) => {
     const url = new URL(window.location.href);
     url.searchParams.set("entry", entryId);
@@ -1338,24 +1356,18 @@ export default function EntriesTable({
             typeId={table.id}
             fields={allFields}
           />
-          <select
-            className="rounded-lg border px-2 py-1.5 text-sm text-gray-600"
-            title={t("data.groupBy")}
-            value={groupBy}
-            onChange={(event) => setGroupBy(event.target.value)}
-          >
-            <option value="">{t("data.groupNone")}</option>
-            {fields.map((field) => (
-              <option key={field.id} value={field.id}>
-                {t("data.groupByField", { name: field.name })}
-              </option>
-            ))}
-          </select>
-          {!noColSelect && (
+          {/* How the list is drawn — grouping, page size, which columns — in
+              one menu. They were three controls in the toolbar's first row,
+              beside the search they are used a hundredth as often as, and on
+              a phone they took two rows of the screen to themselves. The
+              label says when something here is not at its default, so a
+              grouped list or a hidden column is not a mystery. */}
+          {
             <Dropdown
               label={
-                <span title={t("data.toggleColumns")}>
-                  ▦ {t("data.columns")}
+                <span title={t("data.display")} data-testid="display-menu">
+                  ▦ {t("data.display")}
+                  {groupBy ? ` · ${fields.find((field) => field.id === groupBy)?.name ?? ""}` : ""}
                   {hidden.length > 0
                     ? ` · ${t("data.columnsHidden", { count: String(hidden.length) })}`
                     : ""}
@@ -1366,98 +1378,121 @@ export default function EntriesTable({
               {/* biome-ignore lint/a11y/noStaticElementInteractions: not a control of its own — only stops the menu's own click-to-close from firing */}
               {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
               <div className="min-w-56" onClick={(event) => event.stopPropagation()}>
-                <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                    {t("data.columnsData")}
-                  </span>
-                  <span className="flex gap-2 text-xs">
-                    <button
-                      type="button"
-                      className="text-blue-600 hover:underline"
-                      onClick={() => setHidden([])}
+                <div className="flex flex-col gap-2 px-2 py-1">
+                  <select
+                    className="w-full rounded-lg border px-2 py-1.5 text-sm text-gray-600"
+                    title={t("data.groupBy")}
+                    value={groupBy}
+                    onChange={(event) => setGroupBy(event.target.value)}
+                  >
+                    <option value="">{t("data.groupNone")}</option>
+                    {fields.map((field) => (
+                      <option key={field.id} value={field.id}>
+                        {t("data.groupByField", { name: field.name })}
+                      </option>
+                    ))}
+                  </select>
+                  {!noPageSize && (
+                    <label
+                      className="flex items-center gap-1 text-sm text-gray-500"
+                      title={t("data.rowsPerPage")}
                     >
-                      {t("data.columnsAll")}
-                    </button>
-                    <button
-                      type="button"
-                      className="text-blue-600 hover:underline"
-                      onClick={() => setHidden(fields.map((field) => field.id))}
-                    >
-                      {t("data.columnsNone")}
-                    </button>
-                  </span>
+                      {t("data.showRows")}
+                      <select
+                        className="rounded-lg border px-2 py-1.5 text-sm"
+                        value={pageSize}
+                        onChange={(event) => setPageSizeOverride(Number(event.target.value))}
+                      >
+                        {[10, 25, 50, 100, 150].map((size) => (
+                          <option key={size} value={size}>
+                            {size}
+                          </option>
+                        ))}
+                      </select>
+                      {t("data.perPage")}
+                    </label>
+                  )}
                 </div>
-                {fields.map((field) => (
-                  <label key={field.id} className={dropdownItem}>
-                    <input
-                      type="checkbox"
-                      checked={!hidden.includes(field.id)}
-                      onChange={() =>
-                        setHidden((previous) =>
-                          previous.includes(field.id)
-                            ? previous.filter((id) => id !== field.id)
-                            : [...previous, field.id],
-                        )
-                      }
-                    />
-                    <span className="truncate">{field.name}</span>
-                  </label>
-                ))}
-                <hr className="my-1 border-gray-100 dark:border-gray-800" />
-                <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                    {t("data.columnsMetadata")}
-                  </span>
-                  <span className="flex gap-2 text-xs">
-                    <button
-                      type="button"
-                      className="text-blue-600 hover:underline"
-                      onClick={() => setMetaCols(META_COLUMNS.map((meta) => meta.key))}
-                    >
-                      {t("data.columnsAll")}
-                    </button>
-                    <button
-                      type="button"
-                      className="text-blue-600 hover:underline"
-                      onClick={() => setMetaCols([])}
-                    >
-                      {t("data.columnsNone")}
-                    </button>
-                  </span>
-                </div>
-                {META_COLUMNS.map((meta) => (
-                  <label key={meta.key} className={dropdownItem}>
-                    <input
-                      type="checkbox"
-                      checked={metaCols.includes(meta.key)}
-                      onChange={() => toggleMeta(meta.key)}
-                    />
-                    <span className="truncate">{t(meta.labelKey)}</span>
-                  </label>
-                ))}
+                {!noColSelect && (
+                  <>
+                    <hr className="my-1 border-gray-100 dark:border-gray-800" />
+                    <div className="flex items-center justify-between px-2 py-1">
+                      <span
+                        className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                        title={t("data.toggleColumns")}
+                      >
+                        {t("data.columnsData")}
+                      </span>
+                      <span className="flex gap-2 text-xs">
+                        <button
+                          type="button"
+                          className="text-blue-600 hover:underline"
+                          onClick={() => setHidden([])}
+                        >
+                          {t("data.columnsAll")}
+                        </button>
+                        <button
+                          type="button"
+                          className="text-blue-600 hover:underline"
+                          onClick={() => setHidden(fields.map((field) => field.id))}
+                        >
+                          {t("data.columnsNone")}
+                        </button>
+                      </span>
+                    </div>
+                    {fields.map((field) => (
+                      <label key={field.id} className={dropdownItem}>
+                        <input
+                          type="checkbox"
+                          checked={!hidden.includes(field.id)}
+                          onChange={() =>
+                            setHidden((previous) =>
+                              previous.includes(field.id)
+                                ? previous.filter((id) => id !== field.id)
+                                : [...previous, field.id],
+                            )
+                          }
+                        />
+                        <span className="truncate">{field.name}</span>
+                      </label>
+                    ))}
+                    <hr className="my-1 border-gray-100 dark:border-gray-800" />
+                    <div className="flex items-center justify-between px-2 py-1">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                        {t("data.columnsMetadata")}
+                      </span>
+                      <span className="flex gap-2 text-xs">
+                        <button
+                          type="button"
+                          className="text-blue-600 hover:underline"
+                          onClick={() => setMetaCols(META_COLUMNS.map((meta) => meta.key))}
+                        >
+                          {t("data.columnsAll")}
+                        </button>
+                        <button
+                          type="button"
+                          className="text-blue-600 hover:underline"
+                          onClick={() => setMetaCols([])}
+                        >
+                          {t("data.columnsNone")}
+                        </button>
+                      </span>
+                    </div>
+                    {META_COLUMNS.map((meta) => (
+                      <label key={meta.key} className={dropdownItem}>
+                        <input
+                          type="checkbox"
+                          checked={metaCols.includes(meta.key)}
+                          onChange={() => toggleMeta(meta.key)}
+                        />
+                        <span className="truncate">{t(meta.labelKey)}</span>
+                      </label>
+                    ))}
+                  </>
+                )}
               </div>
             </Dropdown>
-          )}
-          {!noPageSize && (
-            <label
-              className="flex items-center gap-1 text-sm text-gray-500"
-              title={t("data.rowsPerPage")}
-            >
-              {t("data.showRows")}
-              <select
-                className="rounded-lg border px-2 py-1.5 text-sm"
-                value={pageSize}
-                onChange={(event) => setPageSizeOverride(Number(event.target.value))}
-              >
-                {[10, 25, 50, 100, 150].map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-              {t("data.perPage")}
-            </label>
-          )}
+          }
         </form>
         <button
           className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
@@ -1667,9 +1702,29 @@ export default function EntriesTable({
                         />
                       </td>
                     )}
-                    {visibleFields.map((field) => (
+                    {visibleFields.map((field, column) => (
                       <td key={field.id} className="px-3 py-2">
-                        {inlineEditable(field) ? (
+                        {column === 0 && field.kind === "text" && !inlineEditable(field) ? (
+                          // The first column is what a record is called, and a
+                          // name is what people press to open the thing. On a
+                          // phone it is also the only way that is on screen:
+                          // the actions are a table's width to the right.
+                          // Plain text only — a cell that draws its own links
+                          // (a URL, a related record) must not be put inside
+                          // another one.
+                          <button
+                            type="button"
+                            className="text-left font-medium hover:underline"
+                            data-testid="open-record"
+                            onClick={() => openRecord(entry.id)}
+                          >
+                            <FieldCell
+                              field={field}
+                              value={entry.data[field.id]}
+                              context={cellContext}
+                            />
+                          </button>
+                        ) : inlineEditable(field) ? (
                           <InlineCell
                             field={field}
                             value={entry.data[field.id]}
@@ -1746,35 +1801,57 @@ export default function EntriesTable({
                           </button>
                         </>
                       )}
-                      <button
-                        className="mr-3 text-sm text-blue-600 hover:underline"
-                        type="button"
-                        title={t("data.editRowInPlace")}
-                        onClick={() => {
-                          update.reset();
-                          setEditingId(entry.id);
-                        }}
+                      {/* The rest of what can be done to a row, behind one
+                          button. A row used to carry five links — View, Edit,
+                          Quick edit, Form, Delete — which is four ways to
+                          change a record and one to destroy it, repeated down
+                          the whole screen, with Delete one slip of the
+                          pointer from Form and asking nothing. */}
+                      <FloatingMenu
+                        label="⋯"
+                        ariaLabel={t("data.moreActions")}
+                        testId="row-menu"
+                        className="rounded px-2 text-base leading-none text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
                       >
-                        {t("data.quickEdit")}
-                      </button>
-                      <button
-                        className="mr-3 text-sm text-blue-600 hover:underline"
-                        type="button"
-                        title={t("data.formAccordionTitle")}
-                        onClick={() => {
-                          update.reset();
-                          setExpandedId((previous) => (previous === entry.id ? null : entry.id));
-                        }}
-                      >
-                        {expandedId === entry.id ? "▴" : "▾"} {t("data.formAccordion")}
-                      </button>
-                      <button
-                        className="text-sm text-red-600 dark:text-red-400 hover:underline"
-                        type="button"
-                        onClick={() => remove.mutate(entry.id)}
-                      >
-                        {t("data.deleteRecord")}
-                      </button>
+                        <button
+                          className={dropdownItem}
+                          type="button"
+                          role="menuitem"
+                          title={t("data.editRowInPlace")}
+                          onClick={() => {
+                            update.reset();
+                            setEditingId(entry.id);
+                          }}
+                        >
+                          {t("data.quickEdit")}
+                        </button>
+                        <button
+                          className={dropdownItem}
+                          type="button"
+                          role="menuitem"
+                          title={t("data.formAccordionTitle")}
+                          onClick={() => {
+                            update.reset();
+                            setExpandedId((previous) => (previous === entry.id ? null : entry.id));
+                          }}
+                        >
+                          {expandedId === entry.id ? "▴" : "▾"} {t("data.formAccordion")}
+                        </button>
+                        <button
+                          className={`${dropdownItem} text-red-600 dark:text-red-400`}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            // It asked nothing before, on a button that sat in
+                            // every row. A record is not a draft.
+                            if (window.confirm(t("data.confirmDeleteRecord"))) {
+                              remove.mutate(entry.id);
+                            }
+                          }}
+                        >
+                          {t("data.deleteRecord")}
+                        </button>
+                      </FloatingMenu>
                     </td>
                   </tr>
                 )}

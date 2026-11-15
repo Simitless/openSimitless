@@ -874,4 +874,9 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "autosave.saved": "Alle endringer er lagret.",
   "autosave.failed": "Ikke lagret ennå.",
   "autosave.done": "Ferdig",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Visning",
+  "data.moreActions": "Flere handlinger for denne posten",
+  "data.confirmDeleteRecord": "Slette denne posten?",
 };

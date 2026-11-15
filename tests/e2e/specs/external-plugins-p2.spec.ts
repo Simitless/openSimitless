@@ -1,7 +1,15 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "./fixtures";
-import { API_BASE, createField, dataOf, entryPath, freshApp, openSettingsSection } from "./helpers";
+import {
+  API_BASE,
+  createField,
+  dataOf,
+  entryPath,
+  freshApp,
+  openSettingsSection,
+  rowAction,
+} from "./helpers";
 
 /**
  * B42 P2 — a plugin that WRITES, a plugin that replaces a field's editor,
@@ -286,7 +294,7 @@ test("a widget replaces a field's editor, and what it stores is still the base k
     const tour = page.getByRole("button", { name: /got it/i });
     if (await tour.isVisible().catch(() => false)) await tour.click();
     await page.getByRole("button", { name: /^🗂/ }).first().click();
-    await page.getByRole("button", { name: /Form/ }).click();
+    await rowAction(page, /Form/);
 
     // The built-in text input is gone; the plugin's page is the editor, and
     // it was pushed the stored value in the base kind's shape.

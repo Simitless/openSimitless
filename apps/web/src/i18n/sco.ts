@@ -872,4 +872,9 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "autosave.saved": "Aw chynges saved.",
   "autosave.failed": "No saved yet.",
   "autosave.done": "Duin",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Display",
+  "data.moreActions": "Mair actions for this record",
+  "data.confirmDeleteRecord": "Delete this record?",
 };

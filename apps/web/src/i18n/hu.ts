@@ -879,4 +879,9 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "autosave.saved": "Minden módosítás mentve.",
   "autosave.failed": "Még nincs mentve.",
   "autosave.done": "Kész",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Megjelenítés",
+  "data.moreActions": "További műveletek ehhez a rekordhoz",
+  "data.confirmDeleteRecord": "Törli ezt a rekordot?",
 };

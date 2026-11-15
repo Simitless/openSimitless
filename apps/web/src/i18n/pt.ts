@@ -875,4 +875,9 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "autosave.saved": "Todas as alterações guardadas.",
   "autosave.failed": "Ainda não foi guardado.",
   "autosave.done": "Concluído",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Apresentação",
+  "data.moreActions": "Mais ações para este registo",
+  "data.confirmDeleteRecord": "Eliminar este registo?",
 };

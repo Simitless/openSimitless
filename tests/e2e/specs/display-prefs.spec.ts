@@ -149,7 +149,8 @@ test("the date-order preference reaches the record table's own date columns", as
     .click();
   await expect(page.getByText("Sprocket")).toBeVisible();
 
-  await page.getByTitle("Show / hide columns").click();
+  // The column picker lives in the Display menu (B84).
+  await page.getByTestId("display-menu").click();
   await page.getByRole("checkbox", { name: "Created" }).check();
   await page.keyboard.press("Escape");
 

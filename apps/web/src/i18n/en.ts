@@ -878,6 +878,11 @@ export const en = {
   "autosave.saved": "All changes saved.",
   "autosave.failed": "Not saved yet.",
   "autosave.done": "Done",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Display",
+  "data.moreActions": "More actions for this record",
+  "data.confirmDeleteRecord": "Delete this record?",
 } as const;
 
 export type TranslationKey = keyof typeof en;
