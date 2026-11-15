@@ -42,12 +42,19 @@ import Dropdown, { dropdownItem } from "./Dropdown";
 import { defaultsOf, fieldText } from "../fieldText";
 import { readListAddress, writeListAddress } from "../listAddress";
 import FloatingMenu from "./FloatingMenu";
+import { useMediaQuery } from "../useMediaQuery";
 import EntryFormPanel from "./EntryFormPanel";
 import EntryPopup from "./EntryPopup";
 import { ExternalWidgetFrame, useExternalWidget } from "./ExternalFieldWidget";
 import LockableField from "./LockableField";
 
 /** The table's client-side view state, persisted into / restored from a perspective. */
+/**
+ * How many fields a card shows under its heading. Enough to tell two records
+ * apart; the rest are one tap away, and a card that lists fifteen is a form.
+ */
+const CARD_FIELDS = 4;
+
 export interface TableViewState {
   sort?: { fieldId: string; dir: 1 | -1 }[];
   hidden?: string[];
@@ -909,6 +916,8 @@ export default function EntriesTable({
   const t = useT();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // `sm` — the same breakpoint the rest of the layout turns at.
+  const wide = useMediaQuery("(min-width: 640px)");
   // Read once, when the table mounts. It mounts again when a perspective is
   // applied (the caller re-keys it), which is the other moment the address
   // should be consulted.
@@ -1262,6 +1271,32 @@ export default function EntriesTable({
   };
   // Rows arrive pre-sorted from the server (see the `sort` query param). Group
   // is applied client-side over the page — a stable sort keeps the server order.
+  /**
+   * The record's full form, unfolded in place — between two rows of the
+   * table, or inside a card on a phone. One definition because it is one
+   * thing: the same fields, the same autosave (B82), the same field locks.
+   */
+  const unfoldedForm = (entry: Entry) => (
+    <EntryFormPanel
+      fields={fields}
+      initial={entry.data}
+      pending={update.isPending}
+      paused={update.isPaused}
+      error={update.error}
+      onSave={(data) =>
+        update.mutate({ entryId: entry.id, data }, { onSuccess: () => setExpandedId(null) })
+      }
+      // B82 — the same record, the same form, the same rule as the record's
+      // own page: it saves as it is edited.
+      onAutosave={async (data) => {
+        await api.updateEntry(workspaceId, appId, table.id, entry.id, data);
+        void invalidate();
+      }}
+      onCancel={() => setExpandedId(null)}
+      context={inputContext}
+      lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
+    />
+  );
   const orderedEntries = [...(entries.data ?? [])];
   if (groupBy) orderedEntries.sort((a, b) => groupKeyOf(a).localeCompare(groupKeyOf(b)));
   const colSpan = visibleFields.length + shownMeta.length + (noBulk ? 1 : 2);
@@ -1597,48 +1632,51 @@ export default function EntriesTable({
           onCancel={() => setAdding(false)}
         />
       )}
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left">
-            <tr>
-              {!noBulk && (
-                <th className="w-8 px-3 py-2">
-                  <input
-                    type="checkbox"
-                    // A checkbox in a bare header cell has nothing to read out:
-                    // an accessible name is the whole of what a screen reader
-                    // has to go on, and there is no visible label to reuse.
-                    aria-label={t("data.selectAllRows")}
-                    checked={wholePageSelected}
-                    onChange={(event) =>
-                      setSelected(event.target.checked ? (entries.data ?? []).map((e) => e.id) : [])
-                    }
-                  />
-                </th>
-              )}
-              {visibleFields.map((field) => (
-                <th key={field.id} className="px-3 py-2">
-                  <ColumnMenu
-                    field={field}
-                    sortDir={sort.find((entry) => entry.fieldId === field.id)?.dir ?? null}
-                    grouped={groupBy === field.id}
-                    onSort={(dir) => setFieldSort(field.id, dir)}
-                    onGroup={(on) => setGroupBy(on ? field.id : "")}
-                    onHide={() => setHidden((previous) => [...previous, field.id])}
-                    onEdit={onEditSchema}
-                  />
-                </th>
-              ))}
-              {shownMeta.map((meta) => (
-                <th
-                  key={meta.key}
-                  className="px-3 py-2 font-medium text-gray-500 dark:text-gray-400"
-                  title={t("data.systemColumn")}
-                >
-                  {t(meta.labelKey)}
-                </th>
-              ))}
-              {/* B76 — a header a screen reader reads and nobody else sees.
+      {wide ? (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 text-left">
+              <tr>
+                {!noBulk && (
+                  <th className="w-8 px-3 py-2">
+                    <input
+                      type="checkbox"
+                      // A checkbox in a bare header cell has nothing to read out:
+                      // an accessible name is the whole of what a screen reader
+                      // has to go on, and there is no visible label to reuse.
+                      aria-label={t("data.selectAllRows")}
+                      checked={wholePageSelected}
+                      onChange={(event) =>
+                        setSelected(
+                          event.target.checked ? (entries.data ?? []).map((e) => e.id) : [],
+                        )
+                      }
+                    />
+                  </th>
+                )}
+                {visibleFields.map((field) => (
+                  <th key={field.id} className="px-3 py-2">
+                    <ColumnMenu
+                      field={field}
+                      sortDir={sort.find((entry) => entry.fieldId === field.id)?.dir ?? null}
+                      grouped={groupBy === field.id}
+                      onSort={(dir) => setFieldSort(field.id, dir)}
+                      onGroup={(on) => setGroupBy(on ? field.id : "")}
+                      onHide={() => setHidden((previous) => [...previous, field.id])}
+                      onEdit={onEditSchema}
+                    />
+                  </th>
+                ))}
+                {shownMeta.map((meta) => (
+                  <th
+                    key={meta.key}
+                    className="px-3 py-2 font-medium text-gray-500 dark:text-gray-400"
+                    title={t("data.systemColumn")}
+                  >
+                    {t(meta.labelKey)}
+                  </th>
+                ))}
+                {/* B76 — a header a screen reader reads and nobody else sees.
                   Every other column announces its name when a cell in it is
                   reached; this one announced nothing, which is what axe's
                   `empty-table-header` was reporting. B75 baselined it saying
@@ -1654,250 +1692,362 @@ export default function EntriesTable({
                   table's full width and `mobile-fit.spec.ts` failed with the
                   html element 14px past a 390px phone. Clipped and
                   one-pixel-wide is not the same as out of the layout. */}
-              <th className="relative w-40 px-3 py-2">
-                <span className="sr-only">{t("data.rowActionsColumn")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {orderedEntries.map((entry: Entry) => (
-              <Fragment key={entry.id}>
-                {groupHeaders[entry.id] !== undefined && (
-                  <tr className="bg-gray-100 dark:bg-gray-800">
-                    <td
-                      className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500"
-                      colSpan={colSpan}
-                    >
-                      {groupHeaders[entry.id]}
-                    </td>
-                  </tr>
-                )}
-                {editingId === entry.id ? (
-                  <EntryEditorRow
-                    context={inputContext}
-                    fields={fields}
-                    initial={entry.data}
-                    pending={update.isPending}
-                    paused={update.isPaused}
-                    error={update.error}
-                    onSave={(data) => update.mutate({ entryId: entry.id, data })}
-                    onCancel={() => setEditingId(null)}
-                    lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
-                    trailingEmptyCols={shownMeta.length}
-                    leadingCheckboxCol={!noBulk}
-                  />
-                ) : (
-                  <tr className="hover:bg-gray-50">
-                    {!noBulk && (
-                      <td className="px-3 py-2">
-                        <input
-                          type="checkbox"
-                          aria-label={t("data.selectRow")}
-                          checked={selected.includes(entry.id)}
-                          onChange={(event) =>
-                            setSelected((previous) =>
-                              toggleSelected(previous, entry.id, event.target.checked),
-                            )
-                          }
-                        />
+                <th className="relative w-40 px-3 py-2">
+                  <span className="sr-only">{t("data.rowActionsColumn")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {orderedEntries.map((entry: Entry) => (
+                <Fragment key={entry.id}>
+                  {groupHeaders[entry.id] !== undefined && (
+                    <tr className="bg-gray-100 dark:bg-gray-800">
+                      <td
+                        className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500"
+                        colSpan={colSpan}
+                      >
+                        {groupHeaders[entry.id]}
                       </td>
-                    )}
-                    {visibleFields.map((field, column) => (
-                      <td key={field.id} className="px-3 py-2">
-                        {column === 0 && field.kind === "text" && !inlineEditable(field) ? (
-                          // The first column is what a record is called, and a
-                          // name is what people press to open the thing. On a
-                          // phone it is also the only way that is on screen:
-                          // the actions are a table's width to the right.
-                          // Plain text only — a cell that draws its own links
-                          // (a URL, a related record) must not be put inside
-                          // another one.
-                          <button
-                            type="button"
-                            className="text-left font-medium hover:underline"
-                            data-testid="open-record"
-                            onClick={() => openRecord(entry.id)}
-                          >
+                    </tr>
+                  )}
+                  {editingId === entry.id ? (
+                    <EntryEditorRow
+                      context={inputContext}
+                      fields={fields}
+                      initial={entry.data}
+                      pending={update.isPending}
+                      paused={update.isPaused}
+                      error={update.error}
+                      onSave={(data) => update.mutate({ entryId: entry.id, data })}
+                      onCancel={() => setEditingId(null)}
+                      lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
+                      trailingEmptyCols={shownMeta.length}
+                      leadingCheckboxCol={!noBulk}
+                    />
+                  ) : (
+                    <tr className="hover:bg-gray-50">
+                      {!noBulk && (
+                        <td className="px-3 py-2">
+                          <input
+                            type="checkbox"
+                            aria-label={t("data.selectRow")}
+                            checked={selected.includes(entry.id)}
+                            onChange={(event) =>
+                              setSelected((previous) =>
+                                toggleSelected(previous, entry.id, event.target.checked),
+                              )
+                            }
+                          />
+                        </td>
+                      )}
+                      {visibleFields.map((field, column) => (
+                        <td key={field.id} className="px-3 py-2">
+                          {column === 0 && field.kind === "text" && !inlineEditable(field) ? (
+                            // The first column is what a record is called, and a
+                            // name is what people press to open the thing. On a
+                            // phone it is also the only way that is on screen:
+                            // the actions are a table's width to the right.
+                            // Plain text only — a cell that draws its own links
+                            // (a URL, a related record) must not be put inside
+                            // another one.
+                            <button
+                              type="button"
+                              className="text-left font-medium hover:underline"
+                              data-testid="open-record"
+                              onClick={() => openRecord(entry.id)}
+                            >
+                              <FieldCell
+                                field={field}
+                                value={entry.data[field.id]}
+                                context={cellContext}
+                              />
+                            </button>
+                          ) : inlineEditable(field) ? (
+                            <InlineCell
+                              field={field}
+                              value={entry.data[field.id]}
+                              cellContext={cellContext}
+                              inputContext={inputContext}
+                              lockScope={{
+                                workspaceId,
+                                appId,
+                                typeId: table.id,
+                                entryId: entry.id,
+                              }}
+                              onSave={(value) =>
+                                update.mutate({ entryId: entry.id, data: { [field.id]: value } })
+                              }
+                            />
+                          ) : (
                             <FieldCell
                               field={field}
                               value={entry.data[field.id]}
                               context={cellContext}
                             />
-                          </button>
-                        ) : inlineEditable(field) ? (
-                          <InlineCell
-                            field={field}
-                            value={entry.data[field.id]}
-                            cellContext={cellContext}
-                            inputContext={inputContext}
-                            lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
-                            onSave={(value) =>
-                              update.mutate({ entryId: entry.id, data: { [field.id]: value } })
-                            }
-                          />
-                        ) : (
-                          <FieldCell
-                            field={field}
-                            value={entry.data[field.id]}
-                            context={cellContext}
-                          />
-                        )}
-                      </td>
-                    ))}
-                    {shownMeta.map((meta) => (
-                      <td
-                        key={meta.key}
-                        className="whitespace-nowrap px-3 py-2 text-xs text-gray-500 dark:text-gray-400"
-                      >
-                        {meta.render(entry, formatMetaDate, metaZone)}
-                      </td>
-                    ))}
-                    <td className="whitespace-nowrap px-3 py-2 text-right">
-                      {/* B15 popup record editor: openScreen="full" keeps the
+                          )}
+                        </td>
+                      ))}
+                      {shownMeta.map((meta) => (
+                        <td
+                          key={meta.key}
+                          className="whitespace-nowrap px-3 py-2 text-xs text-gray-500 dark:text-gray-400"
+                        >
+                          {meta.render(entry, formatMetaDate, metaZone)}
+                        </td>
+                      ))}
+                      <td className="whitespace-nowrap px-3 py-2 text-right">
+                        {/* B15 popup record editor: openScreen="full" keeps the
                           plain navigation link; otherwise "Open" opens a
                           popup over this table instead — the filter/sort/
                           search/scroll state here never unmounts. */}
-                      {!popupCapable || openScreen === "full" ? (
-                        <Link
-                          className="mr-3 text-sm text-blue-600 hover:underline"
-                          to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
-                          params={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
-                        >
-                          {t("data.openRecord")}
-                        </Link>
-                      ) : popMode === "edit" ? (
-                        <button
-                          className="mr-3 text-sm text-blue-600 hover:underline"
-                          type="button"
-                          onClick={() => openPopup(entry.id, "edit")}
-                        >
-                          {t("data.openRecord")}
-                        </button>
-                      ) : popMode === "view" ? (
-                        <button
-                          className="mr-3 text-sm text-blue-600 hover:underline"
-                          type="button"
-                          onClick={() => openPopup(entry.id, "view")}
-                        >
-                          {t("data.openRecord")}
-                        </button>
-                      ) : (
-                        // legacy popMode "combined" split button, as two
-                        // plain controls rather than click-position math.
-                        <>
-                          <button
-                            className="mr-2 text-sm text-blue-600 hover:underline"
-                            type="button"
-                            onClick={() => openPopup(entry.id, "view")}
+                        {!popupCapable || openScreen === "full" ? (
+                          <Link
+                            className="mr-3 text-sm text-blue-600 hover:underline"
+                            to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
+                            params={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
                           >
-                            {t("data.viewRecord")}
-                          </button>
+                            {t("data.openRecord")}
+                          </Link>
+                        ) : popMode === "edit" ? (
                           <button
                             className="mr-3 text-sm text-blue-600 hover:underline"
                             type="button"
                             onClick={() => openPopup(entry.id, "edit")}
                           >
-                            {t("data.editRecord")}
+                            {t("data.openRecord")}
                           </button>
-                        </>
-                      )}
-                      {/* The rest of what can be done to a row, behind one
+                        ) : popMode === "view" ? (
+                          <button
+                            className="mr-3 text-sm text-blue-600 hover:underline"
+                            type="button"
+                            onClick={() => openPopup(entry.id, "view")}
+                          >
+                            {t("data.openRecord")}
+                          </button>
+                        ) : (
+                          // legacy popMode "combined" split button, as two
+                          // plain controls rather than click-position math.
+                          <>
+                            <button
+                              className="mr-2 text-sm text-blue-600 hover:underline"
+                              type="button"
+                              onClick={() => openPopup(entry.id, "view")}
+                            >
+                              {t("data.viewRecord")}
+                            </button>
+                            <button
+                              className="mr-3 text-sm text-blue-600 hover:underline"
+                              type="button"
+                              onClick={() => openPopup(entry.id, "edit")}
+                            >
+                              {t("data.editRecord")}
+                            </button>
+                          </>
+                        )}
+                        {/* The rest of what can be done to a row, behind one
                           button. A row used to carry five links — View, Edit,
                           Quick edit, Form, Delete — which is four ways to
                           change a record and one to destroy it, repeated down
                           the whole screen, with Delete one slip of the
                           pointer from Form and asking nothing. */}
-                      <FloatingMenu
-                        label="⋯"
-                        ariaLabel={t("data.moreActions")}
-                        testId="row-menu"
-                        className="rounded px-2 text-base leading-none text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-                      >
-                        <button
-                          className={dropdownItem}
-                          type="button"
-                          role="menuitem"
-                          title={t("data.editRowInPlace")}
-                          onClick={() => {
-                            update.reset();
-                            setEditingId(entry.id);
-                          }}
+                        <FloatingMenu
+                          label="⋯"
+                          ariaLabel={t("data.moreActions")}
+                          testId="row-menu"
+                          className="rounded px-2 text-base leading-none text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
                         >
-                          {t("data.quickEdit")}
-                        </button>
-                        <button
-                          className={dropdownItem}
-                          type="button"
-                          role="menuitem"
-                          title={t("data.formAccordionTitle")}
-                          onClick={() => {
-                            update.reset();
-                            setExpandedId((previous) => (previous === entry.id ? null : entry.id));
-                          }}
-                        >
-                          {expandedId === entry.id ? "▴" : "▾"} {t("data.formAccordion")}
-                        </button>
-                        <button
-                          className={`${dropdownItem} text-red-600 dark:text-red-400`}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            // It asked nothing before, on a button that sat in
-                            // every row. A record is not a draft.
-                            if (window.confirm(t("data.confirmDeleteRecord"))) {
-                              remove.mutate(entry.id);
-                            }
-                          }}
-                        >
-                          {t("data.deleteRecord")}
-                        </button>
-                      </FloatingMenu>
-                    </td>
-                  </tr>
-                )}
-                {/* The accordion inline form: the record's FULL form (every
+                          <button
+                            className={dropdownItem}
+                            type="button"
+                            role="menuitem"
+                            title={t("data.editRowInPlace")}
+                            onClick={() => {
+                              update.reset();
+                              setEditingId(entry.id);
+                            }}
+                          >
+                            {t("data.quickEdit")}
+                          </button>
+                          <button
+                            className={dropdownItem}
+                            type="button"
+                            role="menuitem"
+                            title={t("data.formAccordionTitle")}
+                            onClick={() => {
+                              update.reset();
+                              setExpandedId((previous) =>
+                                previous === entry.id ? null : entry.id,
+                              );
+                            }}
+                          >
+                            {expandedId === entry.id ? "▴" : "▾"} {t("data.formAccordion")}
+                          </button>
+                          <button
+                            className={`${dropdownItem} text-red-600 dark:text-red-400`}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              // It asked nothing before, on a button that sat in
+                              // every row. A record is not a draft.
+                              if (window.confirm(t("data.confirmDeleteRecord"))) {
+                                remove.mutate(entry.id);
+                              }
+                            }}
+                          >
+                            {t("data.deleteRecord")}
+                          </button>
+                        </FloatingMenu>
+                      </td>
+                    </tr>
+                  )}
+                  {/* The accordion inline form: the record's FULL form (every
                     field, not just visible columns) unfolding between rows —
                     in-context editing without the popup or a navigation. */}
-                {expandedId === entry.id && (
-                  <tr className="bg-indigo-50/30 dark:bg-indigo-950/20">
-                    <td colSpan={colSpan} className="px-4 py-3">
-                      <EntryFormPanel
-                        fields={fields}
-                        initial={entry.data}
-                        pending={update.isPending}
-                        paused={update.isPaused}
-                        error={update.error}
-                        onSave={(data) =>
-                          update.mutate(
-                            { entryId: entry.id, data },
-                            { onSuccess: () => setExpandedId(null) },
+                  {expandedId === entry.id && (
+                    <tr className="bg-indigo-50/30 dark:bg-indigo-950/20">
+                      <td colSpan={colSpan} className="px-4 py-3">
+                        {unfoldedForm(entry)}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+              {entries.data?.length === 0 && !adding && (
+                <tr>
+                  <td className="px-3 py-4 text-gray-500 dark:text-gray-400" colSpan={colSpan}>
+                    {query ? t("data.noResultsFor", { query }) : t("data.noEntriesYet")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        /* B85 — on a phone a record is a card, not a row.
+           A table that scrolls sideways shows two and a half columns of every
+           record and puts what can be done with it a screen's width to the
+           right. A card shows one record whole: what it is called, then its
+           first few fields by name, and one menu.
+
+           Only one of the two is rendered (`useMediaQuery`), never both with
+           one hidden — that would put every record on the page twice.
+
+           What a card leaves out, on purpose: sorting from a column header
+           (there are no headers; the Display menu and a saved view still
+           sort) and editing a row in place (there is no row; Form unfolds the
+           whole record instead, which is the better editor at this width). */
+        <ul className="flex flex-col gap-2" data-testid="record-cards">
+          {orderedEntries.map((entry: Entry) => {
+            const [titleField, ...otherFields] = visibleFields;
+            const shown = otherFields
+              .filter((field) => {
+                const value = entry.data[field.id];
+                return value !== undefined && value !== null && value !== "";
+              })
+              .slice(0, CARD_FIELDS);
+            return (
+              <Fragment key={entry.id}>
+                {groupHeaders[entry.id] !== undefined && (
+                  <li className="mt-2 px-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    {groupHeaders[entry.id]}
+                  </li>
+                )}
+                <li className="rounded-lg border p-3" data-testid="record-card">
+                  <div className="flex items-start gap-2">
+                    {!noBulk && (
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        aria-label={t("data.selectRow")}
+                        checked={selected.includes(entry.id)}
+                        onChange={(event) =>
+                          setSelected((previous) =>
+                            toggleSelected(previous, entry.id, event.target.checked),
                           )
                         }
-                        // B82 — the same record, the same form, the same rule
-                        // as the record's own page: it saves as it is edited.
-                        onAutosave={async (data) => {
-                          await api.updateEntry(workspaceId, appId, table.id, entry.id, data);
-                          void invalidate();
-                        }}
-                        onCancel={() => setExpandedId(null)}
-                        context={inputContext}
-                        lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
                       />
-                    </td>
-                  </tr>
-                )}
+                    )}
+                    {/* The whole heading opens the record: on a touch screen
+                        the target should be the thing, not a word beside it. */}
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 break-words text-left font-medium"
+                      data-testid="open-record"
+                      onClick={() => openRecord(entry.id)}
+                    >
+                      {titleField ? (
+                        <FieldCell
+                          field={titleField}
+                          value={entry.data[titleField.id]}
+                          context={cellContext}
+                        />
+                      ) : (
+                        t("data.openRecord")
+                      )}
+                    </button>
+                    <FloatingMenu
+                      label="⋯"
+                      ariaLabel={t("data.moreActions")}
+                      testId="row-menu"
+                      className="rounded px-2 text-base leading-none text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+                    >
+                      <button
+                        className={dropdownItem}
+                        type="button"
+                        role="menuitem"
+                        title={t("data.formAccordionTitle")}
+                        onClick={() => {
+                          update.reset();
+                          setExpandedId((previous) => (previous === entry.id ? null : entry.id));
+                        }}
+                      >
+                        {expandedId === entry.id ? "▴" : "▾"} {t("data.formAccordion")}
+                      </button>
+                      <button
+                        className={`${dropdownItem} text-red-600 dark:text-red-400`}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          if (window.confirm(t("data.confirmDeleteRecord"))) {
+                            remove.mutate(entry.id);
+                          }
+                        }}
+                      >
+                        {t("data.deleteRecord")}
+                      </button>
+                    </FloatingMenu>
+                  </div>
+                  {shown.length > 0 && (
+                    <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                      {shown.map((field) => (
+                        <Fragment key={field.id}>
+                          <dt className="text-gray-500 dark:text-gray-400">
+                            {field.name}
+                            {fieldText(field.config).unit && ` (${fieldText(field.config).unit})`}
+                          </dt>
+                          <dd className="min-w-0 break-words">
+                            <FieldCell
+                              field={field}
+                              value={entry.data[field.id]}
+                              context={cellContext}
+                            />
+                          </dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  )}
+                  {expandedId === entry.id && <div className="mt-3">{unfoldedForm(entry)}</div>}
+                </li>
               </Fragment>
-            ))}
-            {entries.data?.length === 0 && !adding && (
-              <tr>
-                <td className="px-3 py-4 text-gray-500 dark:text-gray-400" colSpan={colSpan}>
-                  {query ? t("data.noResultsFor", { query }) : t("data.noEntriesYet")}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            );
+          })}
+          {entries.data?.length === 0 && !adding && (
+            <li className="rounded-lg border px-3 py-4 text-gray-500 dark:text-gray-400">
+              {query ? t("data.noResultsFor", { query }) : t("data.noEntriesYet")}
+            </li>
+          )}
+        </ul>
+      )}
 
       {total > pageSize && (
         <div className="mt-3">

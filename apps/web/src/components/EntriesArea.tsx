@@ -93,6 +93,9 @@ function flattenTree(
   return { filters: tree.conditions as EntryFilter[], filterMatch: tree.match };
 }
 
+/** Visually hidden below `sm`, read out at every width. */
+const PHONE_ICON_ONLY = "sr-only sm:not-sr-only";
+
 export default function EntriesArea({
   workspaceId,
   appId,
@@ -744,7 +747,13 @@ export default function EntriesArea({
               label={
                 <span className="inline-flex items-center gap-1.5" title={t("data.displayAs")}>
                   <span className="text-base leading-none">{viewIcon(viewKind)}</span>
-                  <span>
+                  {/* Below `sm` the three buttons of this row say what they
+                      are with their icon alone while they are at their
+                      default — "Table", "Perspective", "Filter" spelled out
+                      is what pushed the row onto a second line of a phone.
+                      Still read out (`sr-only`), and shown in full the moment
+                      one of them holds a choice worth naming. */}
+                  <span className={viewKind === "table" ? PHONE_ICON_ONLY : undefined}>
                     {viewKind === "table"
                       ? t("data.viewTable")
                       : (activeView?.name ?? activeExternalView?.name ?? viewKind)}
@@ -803,7 +812,7 @@ export default function EntriesArea({
             label={
               <span className="inline-flex items-center gap-1.5" title={t("data.perspectiveMenu")}>
                 🔭
-                <span>
+                <span className={activePerspectiveId ? undefined : PHONE_ICON_ONLY}>
                   {activePerspectiveId
                     ? (allPerspectives.find((candidate) => candidate.id === activePerspectiveId)
                         ?.name ?? t("data.perspectiveLabel"))
@@ -871,7 +880,7 @@ export default function EntriesArea({
             title={t("data.filterMenu")}
             onClick={() => setFilterOpen((previous) => !previous)}
           >
-            🔎 {t("data.filter")}
+            🔎 <span className={PHONE_ICON_ONLY}>{t("data.filter")}</span>
             {filterCount > 0 ? ` · ${filterCount}` : ""}
           </button>
           {filterCount > 0 && (

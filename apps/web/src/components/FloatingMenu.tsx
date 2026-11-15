@@ -15,6 +15,9 @@ import { createPortal } from "react-dom";
  * not travel with the row it belongs to, and one left floating over a
  * different row would be offering to delete the wrong record.
  */
+/** How long after opening a scroll is taken to be the tail of an earlier one. */
+const SETTLE_MS = 250;
+
 export default function FloatingMenu({
   label,
   ariaLabel,
@@ -69,14 +72,23 @@ export default function FloatingMenu({
     };
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
     const close = () => setOpen(false);
+    // A scroll closes the menu — but not one that was already under way when
+    // it opened. Scroll events are delivered a frame after the scrolling
+    // itself, so the scroll that brought the button into view (a tap at the
+    // end of a flick, a keyboard focus, a test's click) arrives just *after*
+    // the click that opened the menu, and closed it before it had been seen.
+    const openedAt = performance.now();
+    const onScroll = () => {
+      if (performance.now() - openedAt > SETTLE_MS) close();
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", close);
     };
   }, [open]);
