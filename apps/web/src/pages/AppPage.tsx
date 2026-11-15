@@ -465,12 +465,20 @@ export default function AppPage() {
           a word pushed the page sideways on a phone rather than the name
           wrapping. Found by the 2026-08-14 phone walk. */}
         <span className="flex min-w-0 items-center gap-2">
+          {/* Below `lg` the app's sidebar is folded away behind this. It was a
+              second bare ☰, a few lines under the shell's ☰, and nothing
+              said which of the two held the tables. It names where you are
+              instead — the table, or Home — which is also what it changes. */}
           <button
-            className="shrink-0 rounded-lg border px-2 py-1 text-sm lg:hidden"
+            className="flex max-w-[45vw] shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-sm lg:hidden"
             type="button"
+            aria-label={t("app.tablesNav")}
+            aria-expanded={navOpen}
+            data-testid="app-nav-toggle"
             onClick={() => setNavOpen((previous) => !previous)}
           >
-            ☰
+            <span className="truncate">{selectedTable?.name ?? t("app.home")}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{navOpen ? "▴" : "▾"}</span>
           </button>
           <span className="min-w-0">
             <h1
@@ -484,7 +492,10 @@ export default function AppPage() {
               />
               {application?.name ?? "App"}
               {selectedTable && !selectedTable.config?.noTitleMain && (
-                <span className="ml-1 text-gray-500 dark:text-gray-400">
+                // From `lg` up. Below it the button beside the title already
+                // carries the table's name, and saying it twice wraps the
+                // heading onto a second line of a small screen.
+                <span className="ml-1 hidden text-gray-500 dark:text-gray-400 lg:inline">
                   · {selectedTable.name}
                 </span>
               )}
@@ -523,6 +534,9 @@ export default function AppPage() {
                 table={selectedTable}
                 fields={fieldsOf(selectedTable.id)}
                 subTables={subTablesOf(selectedTable.id)}
+                // The table that is the screen: its list state is in the
+                // address. The front page's inline tables are not.
+                addressed
                 onEditSchema={
                   offersSchema(selectedTable.id) ? () => setDrawer("schema") : undefined
                 }

@@ -2328,6 +2328,261 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B84 — The list screen, with less on it ✅ shipped (2026-11-15)
+
+_From the audit's "an empty table shows eleven controls". With records in it
+the count was worse: four rows of chrome above the data, and five links in
+every row. On a phone the toolbar was five rows deep before the first record._
+
+**One menu for how the list is drawn.** Grouping, page size and the column
+picker were three controls in the toolbar's first row, beside the search they
+are used a hundredth as often as. They are one "Display" menu. Its label says
+when something in it is not at its default — "Display · Status · 2 hidden" —
+so a grouped list or a missing column is not a mystery with its cause folded
+away.
+
+**No pager where there is one page.** Eight records sat under «, ‹, "Page 1
+of 1", ›, » — five disabled controls describing their own absence. The count
+stays; the controls appear when there is somewhere to go.
+
+**A row has two actions and a menu.** It had five links: View, Edit, Quick
+edit, Form, Delete — four ways to change a record and one to destroy it,
+repeated down the screen. View and Edit stay. Quick edit, Form and Delete are
+behind "⋯". The menu is `fixed` and portaled (`FloatingMenu`), because the
+table scrolls sideways in its own box and that box cuts off anything hanging
+below its last row, which is where a row's menu opens.
+
+**Delete asks.** It did not. One click on a red word in every row removed the
+record, with Form a slip of the pointer away. It confirms now. Rejected:
+relying on the record history to bring it back — that is a recovery for
+somebody who knows it exists, not a reason to make the mistake easy.
+
+**The record's name opens it.** The first column, when it is plain text, is
+what a record is called and what people press. On a phone it is the only
+route on screen: the actions are a table's width to the right. Plain text
+only — a cell that draws its own links must not be put inside another one.
+
+**The phone's second ☰ says where you are.** Below `lg` the app's tables fold
+behind a button that was a bare ☰, a few lines under the shell's bare ☰. It
+shows the current table's name (or Home) and a caret, which is both what it
+is and what it changes; the heading drops the "· Table" it would repeat.
+
+**What it comes to.** Desktop: two rows of controls and a count above the
+data, where there were four. Phone: three rows and "New entry", where there
+were five.
+
+**Not done.** The first toolbar row (view, perspective, filter, statistics,
+import/export) is untouched and still wraps on a phone. The table is still a
+table on a phone, scrolling sideways; a card layout below `sm` is the real
+answer and is its own piece. The sidebar's table items are still buttons.
+
+**Proved by.** e2e `list-screen.spec.ts` (no pager on one page, one on two;
+a row's menu and what is no longer in the row; Delete refused then accepted;
+on a phone, the name opening the record and the app menu naming the table),
+`chrome-toggles.spec.ts`, `perspective-view-state.spec.ts`.
+
+## B83 — A list as somebody left it, in the address ✅ shipped (2026-11-15)
+
+_The piece B79 named as next. Legacy kept `search`, `sort`, `skip` and `limit`
+in the query string. The reboot kept them in component state: reload and the
+list was back on its first page, unsorted, and "look at the overdue ones"
+could only be said by saving a perspective first._
+
+```
+/w/acme/a/crm/t/projects?q=harbour&sort=-due-date,name&group=status&page=3
+```
+
+**What is in the address.** The search, the sort (several fields, `-` for
+descending), the grouping, the page and the page size, for the table that is
+the screen. Fields are written by name, like the rest of the address since
+B79, and accepted by name or id; a name that no longer matches a field is
+dropped rather than guessed at.
+
+**A perspective keeps a view; the address points at one.** They compose: a
+parameter overrides what the perspective says, and its absence leaves the
+perspective alone. That needs "no sort" to be sayable over a perspective that
+has one, which is the empty parameter (`sort=`), written only when there is
+something for it to override. An untouched list has an untouched address.
+
+**Picking a saved view clears them.** Choosing a view is asking for that view.
+Yesterday's search left in the address would be laid over it, and the reader
+would be looking at something that is not what they picked.
+
+**Replaced, not pushed.** Back leaves the list; it does not replay every sort
+somebody tried on the way. Same rule `?ppv=` already followed.
+
+**Only the table that is the screen.** An app's front page can draw several
+tables and a notebook page can embed more. Each would be writing `?sort=` to
+an address that belongs to none of them, so the behaviour is a prop the app
+screen sets for the one selected table.
+
+**Found on the way: every page reset on mount.** The table went back to its
+first page "whenever the query shape changes", implemented as an effect — and
+an effect also runs on mount. Harmless while a table always mounted on page
+one; it would have sent every `?page=3` link to page one. It compares against
+the last shape seen now.
+
+**Not done.** The view kind (cards, kanban) and the filter builder's tree are
+not in the address; a perspective carries both. `/portal/…` and `/open/…`
+still take ids.
+
+**Proved by.** Unit `listAddress.test.ts` · e2e `list-address.spec.ts` (sort
+and search surviving a reload; a pasted address opening on page two of ten,
+and grouped, by field name; a stale field name dropped; a new search going
+back to page one; picking a saved view clearing the address's leftovers).
+
+## B82 — An existing record saves as it is edited ✅ shipped (2026-11-14)
+
+_The part of B81 that was held back for its own design. Legacy saved each
+field as it was left. The reboot had a Save button, and somebody who typed
+into a record and followed a link had changed nothing and was not told._
+
+**The decision: edits autosave, new records do not.** Asked of the owner and
+answered. A new record that saved itself would exist half-filled from the
+first keystroke, in everybody's list, and `required` could not be enforced
+until somebody decided they were finished — which is what a Save button is.
+So creation keeps Save and Cancel. An existing record has no such moment:
+every state it passes through while being edited is a record that was already
+valid a second ago.
+
+**Where.** The record's page and popup (`EntryDetail`), the form that unfolds
+between a table's rows, the edit form of the non-table views (cards, kanban,
+calendar and the rest), and the notebook page. Not the wizard step: a step is
+submitted, and the wizard moves on when it is.
+
+The non-table views came in a second pass, the same day, because they needed
+a fix first. Their edit form was the one caller that never passed a
+`lockScope`, so it sent the *whole* record on Save — the last path on which a
+colleague's change to another field, made while the form was open, was put
+back to what the form had opened with. That is the clobber B44 removed
+everywhere else. It now sends the touched fields and claims the field
+somebody is in, like every other edit.
+
+A form that *is* the screen — a notebook page, a table set to open records
+straight into edit — shows the status line and no Done: there is nothing for
+Done to return to.
+
+**When a save happens.** After 800 ms without typing; at once on leaving a
+field; and on the form closing by any route. One request at a time — a change
+made while one is in flight marks that another is owed rather than starting a
+race in which the older could land last.
+
+**What is sent** is what B44 already sent on Save: only the fields this
+session touched. So two people in one record still each keep their field, now
+without either pressing anything. A field stops being "touched" only if its
+draft is still what was sent, which is what lets a colleague's later edit to
+it appear here.
+
+**What is not sent.** A draft the form can already see is invalid stays a
+draft, with the reason on the field: a value its kind rejects, or a required
+field this session emptied. Only fields this session emptied — a required
+field somebody else left empty is not this edit's to be stopped by, and the
+server has the last word either way.
+
+**There is no Cancel.** There is nothing unsaved to throw away. Undoing a
+change is the record history's job. The button is Done, and beside it a line
+that says which of five things is true: saved as you go, saving shortly,
+saving, all saved, not saved yet. It is `aria-live`, because it changes with
+nobody's focus on it.
+
+**No connection.** The write fails, the line says so, the draft stays, and it
+goes again when the browser reports a connection. Deliberately not the offline
+capture queue (B77): that holds *new* records, and B77's own reasoning for
+excluding edits — a queued edit replays a snapshot of values that have moved
+on — applies unchanged.
+
+**Found on the way: a claim nobody released.** A field's lock was released in
+exactly two places: on blur if the field had no draft, and when the form
+unmounted. A drafted field kept its claim across blur on purpose and gave it
+up at unmount, after the Save. Autosave makes the third case ordinary — the
+field is left, its edit saves a moment later, the form is still open — and in
+that case nothing released the lock: it sat for its 30-second TTL on a field
+nobody was in. `LockableField` now watches the claim itself and lets go when
+it ends, whatever ended it; a revoked claim is the exception, being no longer
+this session's to release. A spec written for "refresh before unlock" found
+it, by failing.
+
+**What changed for the lock specs.** "Drafted, blurred, uncommitted" — the
+state B44 and B47 were written around — now lasts only as long as a save
+takes. What holds a field for any length of time is somebody being in it, or
+a draft the record may not have. `realtime-merge.spec.ts` and
+`lock-admin.spec.ts` were rewritten to those two cases rather than deleted:
+the guarantees are the same, the way to reach the state is not.
+
+**Proved by.** e2e `autosave.spec.ts` (an edit stored with no Save pressed and
+none on screen; leaving a field saves at once; a required field emptied is
+held, not sent; two people each keep their field and see the other's; an edit
+made offline is kept, said, and sent on reconnect; a new record does not save
+itself; a record edited from a card view saving only the field it touched,
+over a colleague's concurrent change to another), `realtime-merge.spec.ts`,
+`lock-admin.spec.ts`, `inline-editing.spec.ts`, `popup-editor.spec.ts`,
+`notebook-pages-ui.spec.ts`, `page-embeds.spec.ts`.
+
+## B81 — The record form: a form, and words on it ✅ P1 shipped (2026-11-14)
+
+_Third piece out of the 2026-11-13 audit, and the one about the person who
+spends their day entering records. Legacy's form autosaved, could be laid out
+field by field, and carried a description, a unit and a help line on each
+field. Ours had none of that, and in the table view was not a form at all._
+
+**"New entry" opens a form, in every view.** In the table it used to add a row
+of inputs, one under each column. That is fine for three fields; at seven it
+scrolled sideways with no label in sight, no room for a description, and a
+text area the width of a column. It was also the only place a record was
+created that way — every other view, the record page and the public forms
+already used `EntryFormPanel`. Editing an existing row in place stays: there
+the column headers are the labels and the point is to change one cell.
+
+**A field can say what it is for.** `config.description` (one line under the
+name), `config.unit` (beside the name, and in the column header) and
+`config.help` (a longer line under the input). The v1 importer has written all
+three since B36 and nothing read them: a field called "Weight" arrived with
+its "kg" and was shown without it. Read through `fieldText.ts`, which treats
+anything that is not a non-empty string as absent — config is JSON that has
+been through imports.
+
+**The description goes above the input, the help below.** A description is
+read before typing. Under the input is where a validation error appears, and
+two different kinds of small grey text in one place would make the error the
+one that gets missed.
+
+**Fields can be reordered.** The API always accepted `sortOrder`; nothing sent
+one, so a field's place was the moment it was created. "Earlier" and "Later"
+buttons in the field editor rather than drag-and-drop: they work from a
+keyboard and a phone, and a wrapping row of chips is a poor thing to drag
+across. The list is renumbered rather than two neighbours swapped, because
+fields made in the designer all carry order 0 and differ only by creation
+time — swapping two zeroes moves nothing.
+
+**A default can be changed, and is shown.** It could be set when a field was
+created and never again. It is editable in the field editor now, and a new
+record's form opens with defaults filled in rather than blank: the server
+applied them either way, so a blank form was making a choice for the reader
+without showing it.
+
+**Kinds have names.** The schema panel printed the internal kind beside each
+field — `objectselect`, `dropdownselect`, `textblock`. It prints the label the
+kind picker already used.
+
+**Found on the way: Bold was called "Body I •".** A `<label>` wraps each field
+so that a click on the name focuses the input. Around a rich-text editor it
+names the *first toolbar button* with the label's whole text and leaves the
+editor unnamed. Rich text is a named group now. A spec found it by asking for
+the Bold button by name.
+
+**Not in this piece.** Autosave — legacy saved each field as it was left; ours
+has a Save button, and changing that touches field locks, co-editing and the
+offline capture queue, so it wants its own design. Per-field layout (width,
+side by side, separators). Dynamic defaults ("today", "me"). Translating a
+field's name and these new words per language. Units beside a value in a
+cell, rather than only in the header.
+
+**Proved by.** Unit `fieldText.test.ts` · e2e `record-form.spec.ts` (a new
+record through the form, with description, unit and help on screen and the
+unit in the column header; a maker setting description, unit and default and
+a record picking the default up; a field moved two places with every field at
+the default order) and `smoke.spec.ts`.
+
 ## B80 — Using an app and building it are two screens ✅ shipped (2026-11-14)
 
 _Out of the same audit as B79. Legacy kept editing behind an edit drawer; the

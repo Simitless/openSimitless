@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { addMember, createField, dataOf, entryPath, freshApp } from "./helpers";
+import { addMember, createField, dataOf, entryPath, freshApp, rowAction } from "./helpers";
 
 /**
  * B44 (#12) — co-editing one record without trampling each other.
@@ -40,13 +40,14 @@ test("two forms on one record: different fields merge, and saves appear live in 
   await openTable(pageB, url);
 
   // Both sessions unfold the record's accordion form.
-  await pageA.getByRole("button", { name: /Form/ }).click();
-  await pageB.getByRole("button", { name: /Form/ }).click();
+  await rowAction(pageA, /Form/);
+  await rowAction(pageB, /Form/);
 
-  // A edits Alpha and holds the form open; B edits Beta and saves.
+  // A edits Alpha and holds the form open; B edits Beta. Each saves on its
+  // own a moment later (B82) — there is no Save to press — and each sends only
+  // the field its author touched.
   await pageA.getByLabel("Alpha").fill("from-A");
   await pageB.getByLabel("Beta").fill("from-B");
-  await pageB.getByRole("button", { name: "Save" }).click();
 
   // Live reconciliation: B's save reaches A's OPEN form — the untouched Beta
   // input updates; the touched Alpha keeps A's draft.
@@ -58,10 +59,10 @@ test("two forms on one record: different fields merge, and saves appear live in 
   await expect(pageA.getByLabel("Beta")).toHaveValue("from-B", { timeout: 20_000 });
   await expect(pageA.getByLabel("Alpha")).toHaveValue("from-A");
 
-  // A saves. Under whole-object saves this is the moment Beta would have
+  // A's save. Under whole-object saves this is the moment Beta would have
   // been silently reverted to "b0" — the snapshot A's form opened with.
-  await pageA.getByRole("button", { name: "Save" }).click();
-  await expect(pageA.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await expect(pageA.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
+  await expect(pageB.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
 
   const rows = (await (
     await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`)
@@ -152,25 +153,25 @@ test("a drafted field stays locked for others until its save lands, then refresh
   await openTable(ownerPage, url);
   await openTable(memberPage, url);
 
-  // Owner drafts Alpha, then moves focus into Beta — Alpha is now edited,
-  // blurred, and UNCOMMITTED. This is the moment the first cut released
-  // Alpha's lock.
-  await ownerPage.getByRole("button", { name: /Form/ }).click();
+  // Owner is typing in Alpha and has not left it. Since B82 an edit saves on
+  // its own, so "drafted and blurred but uncommitted" — the state this test
+  // was written for — now lasts only as long as the save takes; what holds a
+  // field for any length of time is somebody being *in* it.
+  await rowAction(ownerPage, /Form/);
   await ownerPage.getByLabel("Alpha").fill("owner-draft");
-  await ownerPage.getByLabel("Beta").click();
 
   // The colleague's form: Alpha wears the owner's claim; Gamma — untouched
   // and unfocused — is free.
-  await memberPage.getByRole("button", { name: /Form/ }).click();
+  await rowAction(memberPage, /Form/);
   const alphaBlock = memberPage.locator("label", { hasText: "Alpha" });
   const gammaBlock = memberPage.locator("label", { hasText: "Gamma" });
   await expect(alphaBlock.getByTestId("field-locked")).toBeVisible({ timeout: 15_000 });
   await expect(gammaBlock.getByTestId("field-locked")).toHaveCount(0);
 
-  // Owner saves. The commit lands before the form closes and releases, so by
-  // the time the colleague's chip lifts, the value it was protecting is
+  // Owner leaves the field. The save lands before the claim is released, so
+  // by the time the colleague's chip lifts, the value it was protecting is
   // already on their screen — legacy's refresh-before-unlock, reproduced.
-  await ownerPage.getByRole("button", { name: "Save" }).click();
+  await ownerPage.getByLabel("Beta").click();
   await expect(alphaBlock.getByTestId("field-locked")).toHaveCount(0, { timeout: 15_000 });
   await expect(memberPage.getByLabel("Alpha")).toHaveValue("owner-draft");
 

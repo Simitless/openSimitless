@@ -857,4 +857,25 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "build.done": "Klar med redigeringen",
   "build.banner": "Du redigerar den här appen. De som använder den ser inte de här kontrollerna.",
   "app.nothingYet": "Inget har ställts in här ännu.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Beskrivning – visas under fältets namn",
+  "schema.fieldUnit": "Enhet (kg, €, h)",
+  "schema.fieldHelp": "Hjälp – längre vägledning, visas under inmatningsfältet",
+  "schema.fieldDefault": "Standardvärde för nya poster",
+  "schema.moveEarlier": "Tidigare",
+  "schema.moveLater": "Senare",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Ändringar sparas allt eftersom du gör dem.",
+  "autosave.pending": "Sparas strax…",
+  "autosave.saving": "Sparar…",
+  "autosave.saved": "Alla ändringar sparade.",
+  "autosave.failed": "Inte sparat ännu.",
+  "autosave.done": "Klar",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Visning",
+  "data.moreActions": "Fler åtgärder för den här posten",
+  "data.confirmDeleteRecord": "Ta bort den här posten?",
 };

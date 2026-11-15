@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { createField, createTable, entryPath, freshApp } from "./helpers";
+import { createField, createTable, entryPath, freshApp, openDisplayMenu } from "./helpers";
 
 /**
  * B15 — the legacy per-type display-option sweep's "list/table chrome"
@@ -38,10 +38,13 @@ test("each chrome flag hides its one piece of UI, and nothing else's absence whe
   await expect(page.getByPlaceholder("Search…")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(2); // header + the one row
   await expect(page.getByTitle("Display as")).toBeVisible();
-  await expect(page.getByTitle("Show / hide columns")).toBeVisible();
   // Pagination renders both above and below the table (same text twice).
   await expect(page.getByText("1 record").first()).toBeVisible();
+  // The column picker and the page size live in the Display menu (B84).
+  await openDisplayMenu(page);
+  await expect(page.getByTitle("Show / hide columns")).toBeVisible();
   await expect(page.getByTitle("Rows per page")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByTitle("Import / export data").click();
   await expect(page.getByText(/export csv/i)).toBeVisible();
   await page.keyboard.press("Escape");
@@ -81,9 +84,13 @@ test("each chrome flag hides its one piece of UI, and nothing else's absence whe
   await expect(page.getByPlaceholder("Search…")).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByTitle("Display as")).toHaveCount(0);
-  await expect(page.getByTitle("Show / hide columns")).toHaveCount(0);
   await expect(page.getByText(/^\d+\+? records?$/)).toHaveCount(0);
+  // The Display menu itself stays — grouping is not one of the toggles — but
+  // the two things the toggles govern are gone from it.
+  await openDisplayMenu(page);
+  await expect(page.getByTitle("Show / hide columns")).toHaveCount(0);
   await expect(page.getByTitle("Rows per page")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   // The import/export dropdown trigger itself still exists (Recalculate can
   // live there too); its two entries must be gone.
   await page.getByTitle("Import / export data").click();

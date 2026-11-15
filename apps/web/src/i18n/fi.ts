@@ -857,4 +857,25 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "build.done": "Lopeta muokkaus",
   "build.banner": "Muokkaat tätä sovellusta. Sen käyttäjät eivät näe näitä hallintatoimintoja.",
   "app.nothingYet": "Täällä ei ole vielä määritetty mitään.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Kuvaus – näkyy kentän nimen alla",
+  "schema.fieldUnit": "Yksikkö (kg, €, h)",
+  "schema.fieldHelp": "Ohje – pidempi opastus, näkyy syöttökentän alla",
+  "schema.fieldDefault": "Oletusarvo uusille tietueille",
+  "schema.moveEarlier": "Aiemmaksi",
+  "schema.moveLater": "Myöhemmäksi",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Muutokset tallentuvat sitä mukaa kuin teet niitä.",
+  "autosave.pending": "Tallennetaan hetken kuluttua…",
+  "autosave.saving": "Tallennetaan…",
+  "autosave.saved": "Kaikki muutokset tallennettu.",
+  "autosave.failed": "Ei vielä tallennettu.",
+  "autosave.done": "Valmis",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Näkymä",
+  "data.moreActions": "Lisää toimintoja tälle tietueelle",
+  "data.confirmDeleteRecord": "Poistetaanko tämä tietue?",
 };

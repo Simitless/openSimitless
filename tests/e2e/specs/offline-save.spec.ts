@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { createField, entryPath, freshApp, openTable } from "./helpers";
+import { createField, entryPath, freshApp, openTable, rowAction } from "./helpers";
 
 /**
  * Pressing Save with no network says something, and the change still lands.
@@ -45,10 +45,8 @@ test("an edit saved with no network is held, announced, and sent on reconnect", 
   const page = await context.newPage();
   await openTable(page, workspaceId, appId, tableId);
 
-  await page
-    .getByRole("button", { name: /quick edit/i })
-    .first()
-    .click();
+  // Quick edit is in the row's menu (B84).
+  await rowAction(page, /quick edit/i);
   // The editor is a row in the table, and the page also has a search box — an
   // unscoped `getByRole("textbox")` finds the search box and fills that
   // instead, which looks like a save that lost its value.

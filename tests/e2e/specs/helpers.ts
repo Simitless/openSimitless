@@ -366,3 +366,25 @@ export function i18nOf(
 ): Record<string, unknown> {
   return dataOf({ data: entry.i18n?.[lang] ?? {} });
 }
+
+/**
+ * Choose something from a row's "⋯" menu — Quick edit, Form, Delete.
+ *
+ * Those were three links in every row until B84 put them behind one button,
+ * so a spec that wants one opens the menu first, as a person does.
+ */
+export async function rowAction(page: Page, item: RegExp | string, row = 0): Promise<void> {
+  await page.getByTestId("row-menu").nth(row).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
+/**
+ * Open the list's Display menu, where grouping, page size and the column
+ * picker live since B84. Idempotent: an open menu is left open.
+ */
+export async function openDisplayMenu(page: Page): Promise<void> {
+  const grouping = page.getByTitle("Group rows by a field");
+  if (await grouping.isVisible().catch(() => false)) return;
+  await page.getByTestId("display-menu").click();
+  await expect(grouping).toBeVisible();
+}

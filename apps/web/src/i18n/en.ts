@@ -862,6 +862,27 @@ export const en = {
   "build.done": "Done editing",
   "build.banner": "You're editing this app. The people who use it don't see these controls.",
   "app.nothingYet": "Nothing has been set up here yet.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Description — shown under the field's name",
+  "schema.fieldUnit": "Unit (kg, €, h)",
+  "schema.fieldHelp": "Help — longer guidance, shown under the input",
+  "schema.fieldDefault": "Default value for new records",
+  "schema.moveEarlier": "Earlier",
+  "schema.moveLater": "Later",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Changes are saved as you make them.",
+  "autosave.pending": "Saving shortly…",
+  "autosave.saving": "Saving…",
+  "autosave.saved": "All changes saved.",
+  "autosave.failed": "Not saved yet.",
+  "autosave.done": "Done",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Display",
+  "data.moreActions": "More actions for this record",
+  "data.confirmDeleteRecord": "Delete this record?",
 } as const;
 
 export type TranslationKey = keyof typeof en;

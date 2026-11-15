@@ -883,4 +883,25 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "build.banner":
     "Tha thu a' deasachadh na h-aplacaid seo. Chan fhaic na daoine a chleachdas i na h-uidheaman-smachd seo.",
   "app.nothingYet": "Cha deach dad a chur air dòigh an seo fhathast.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Tuairisgeul — ga shealltainn fo ainm an raoin",
+  "schema.fieldUnit": "Aonad (kg, €, h)",
+  "schema.fieldHelp": "Cobhair — stiùireadh nas fhaide, ga shealltainn fon raon-inntrigidh",
+  "schema.fieldDefault": "Luach bunaiteach airson chlàran ùra",
+  "schema.moveEarlier": "Nas tràithe",
+  "schema.moveLater": "Nas fhaide air adhart",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Thèid atharraichean a shàbhaladh mar a nì thu iad.",
+  "autosave.pending": "Ga shàbhaladh an ceann greis…",
+  "autosave.saving": "Ga shàbhaladh…",
+  "autosave.saved": "Chaidh a h-uile atharrachadh a shàbhaladh.",
+  "autosave.failed": "Cha deach a shàbhaladh fhathast.",
+  "autosave.done": "Deiseil",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Taisbeanadh",
+  "data.moreActions": "Barrachd ghnìomhan airson a' chlàir seo",
+  "data.confirmDeleteRecord": "A bheil thu airson an clàr seo a sguabadh às?",
 };

@@ -875,4 +875,25 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "build.done": "Bearbeitung beenden",
   "build.banner": "Sie bearbeiten diese App. Wer sie nur nutzt, sieht diese Bedienelemente nicht.",
   "app.nothingYet": "Hier wurde noch nichts eingerichtet.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Beschreibung — wird unter dem Feldnamen angezeigt",
+  "schema.fieldUnit": "Einheit (kg, €, h)",
+  "schema.fieldHelp": "Hilfe — ausführlichere Hinweise, unter dem Eingabefeld",
+  "schema.fieldDefault": "Standardwert für neue Datensätze",
+  "schema.moveEarlier": "Früher",
+  "schema.moveLater": "Später",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Änderungen werden laufend gespeichert.",
+  "autosave.pending": "Wird gleich gespeichert…",
+  "autosave.saving": "Wird gespeichert…",
+  "autosave.saved": "Alle Änderungen gespeichert.",
+  "autosave.failed": "Noch nicht gespeichert.",
+  "autosave.done": "Fertig",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Anzeige",
+  "data.moreActions": "Weitere Aktionen für diesen Datensatz",
+  "data.confirmDeleteRecord": "Diesen Datensatz löschen?",
 };

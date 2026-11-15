@@ -33,6 +33,8 @@ import EntriesTable, { type TableViewState } from "./EntriesTable";
 import { ExternalViewFrame } from "./ExternalViewFrame";
 import PresenceStack from "./PresenceStack";
 import FilterGroupBuilder, { countConditions, EMPTY_TREE } from "./FilterBuilder";
+import { defaultsOf } from "../fieldText";
+import { clearListAddress } from "../listAddress";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
 
@@ -100,6 +102,7 @@ export default function EntriesArea({
   onEditSchema,
   embedded = false,
   initialPerspectiveId,
+  addressed = false,
 }: {
   workspaceId: string;
   appId: string;
@@ -121,6 +124,11 @@ export default function EntriesArea({
   embedded?: boolean;
   /** M60 P2 — the perspective an embed names, in place of the `?ppv=` link. */
   initialPerspectiveId?: string;
+  /**
+   * B83 — this table is the screen, so its search, sort, grouping and page
+   * live in the address. See `EntriesTable`'s prop of the same name.
+   */
+  addressed?: boolean;
 }) {
   const queryClient = useQueryClient();
   const t = useT();
@@ -159,6 +167,7 @@ export default function EntriesArea({
     el?.focus();
   }, []);
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
+  const [viewEpoch, setViewEpoch] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   /**
@@ -533,6 +542,9 @@ export default function EntriesArea({
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] }),
   });
 
+  // See the same line in EntriesTable: memoised so the form does not take a
+  // fresh object for a changed record.
+  const newRecordDefaults = useMemo(() => defaultsOf(fields), [fields]);
   const editingEntry = useMemo(
     () => entries.data?.find((entry) => entry.id === editingId),
     [entries.data, editingId],
@@ -584,7 +596,22 @@ export default function EntriesArea({
           type="button"
           className="min-w-0 flex-1 truncate px-1 py-1 text-left"
           title={t("data.perspectiveLoad")}
-          onClick={() => applyPerspective(perspective.id)}
+          onClick={() => {
+            // Choosing a view is asking for *that* view. A sort or a search
+            // left in the address would be laid over it, and the reader
+            // would be looking at something that is not what they picked.
+            setViewEpoch((epoch) => epoch + 1);
+            if (addressed) {
+              window.history.replaceState(
+                window.history.state,
+                "",
+                window.location.pathname +
+                  clearListAddress(window.location.search) +
+                  window.location.hash,
+              );
+            }
+            applyPerspective(perspective.id);
+          }}
         >
           {perspective.name}
         </button>
@@ -1165,8 +1192,10 @@ export default function EntriesArea({
         {viewKind === "table" ? (
           <EntriesTable
             // Re-mount when a perspective is applied so the saved view state
-            // (sort / columns / group / page size) re-seeds the table.
-            key={activePerspectiveId ?? "none"}
+            // (sort / columns / group / page size) re-seeds the table. The
+            // epoch covers picking the perspective that is *already* active,
+            // which is how somebody says "back to this view as it was saved".
+            key={`${activePerspectiveId ?? "none"}:${viewEpoch}`}
             workspaceId={workspaceId}
             appId={appId}
             table={table}
@@ -1180,6 +1209,7 @@ export default function EntriesArea({
             }}
             selected={selected}
             onSelectedChange={setSelected}
+            addressed={addressed}
           />
         ) : (
           <>
@@ -1203,7 +1233,7 @@ export default function EntriesArea({
               <EntryFormPanel
                 context={buildInputContext(workspaceId, appId, table.id)}
                 fields={fields}
-                initial={{}}
+                initial={newRecordDefaults}
                 pending={createEntry.isPending}
                 paused={createEntry.isPaused}
                 error={createEntry.error}
@@ -1250,6 +1280,21 @@ export default function EntriesArea({
                 paused={updateEntry.isPaused}
                 error={updateEntry.error}
                 onSave={(data) => updateEntry.mutate({ entryId: editingEntry.id, data })}
+                // B82 P2 — the same record edited from a card, a kanban column
+                // or a calendar day behaves as it does on its own page: it
+                // saves as it is edited, sends only the fields touched, and
+                // claims the field somebody is in. Until this, the form here
+                // sent the *whole* record on Save — the one edit path left
+                // where a colleague's change to another field was silently
+                // put back to what this form had opened with (B44), because
+                // it was the one caller that never passed a `lockScope`.
+                onAutosave={async (data) => {
+                  await api.updateEntry(workspaceId, appId, table.id, editingEntry.id, data);
+                  void queryClient.invalidateQueries({
+                    queryKey: ["entries", workspaceId, appId, table.id],
+                  });
+                }}
+                lockScope={{ workspaceId, appId, typeId: table.id, entryId: editingEntry.id }}
                 onCancel={() => setEditingId(null)}
               />
             )}

@@ -1,5 +1,13 @@
 import { expect, test } from "./fixtures";
-import { addMember, createField, dataOf, entryPath, freshApp, oneEntryPath } from "./helpers";
+import {
+  addMember,
+  createField,
+  dataOf,
+  entryPath,
+  freshApp,
+  oneEntryPath,
+  rowAction,
+} from "./helpers";
 
 /**
  * B47 — an admin can see who is holding what, and take a field back.
@@ -26,7 +34,10 @@ test("an admin frees a stuck field, and the holder's abandoned draft cannot land
   browser,
 }) => {
   const { api, workspaceId, appId, tableId } = await freshApp();
-  const alpha = await createField(api, workspaceId, appId, tableId, "text", "Alpha");
+  // Required, so that a draft which empties it cannot be saved — see below.
+  const alpha = await createField(api, workspaceId, appId, tableId, "text", "Alpha", {
+    required: true,
+  });
   const beta = await createField(api, workspaceId, appId, tableId, "text", "Beta");
   const created = await api.post(entryPath(workspaceId, appId), {
     data: { typeId: tableId, data: { [alpha.id]: "a0", [beta.id]: "b0" } },
@@ -45,9 +56,14 @@ test("an admin frees a stuck field, and the holder's abandoned draft cannot land
 
   // The colleague drafts Alpha and walks away — blurred, uncommitted, and
   // (since B44) still claimed. Nothing will expire it while the tab is open.
+  //
+  // Since B82 an edit saves itself, so an ordinary draft does not sit there
+  // uncommitted any more. The one that still does is a draft the record may
+  // not have: here, a required field emptied. It cannot be saved, so it stays
+  // a draft, and the claim on it stays with it.
   await openTable(memberPage, url);
-  await memberPage.getByRole("button", { name: /Form/ }).click();
-  await memberPage.getByLabel("Alpha").fill("abandoned-draft");
+  await rowAction(memberPage, /Form/);
+  await memberPage.getByLabel(/^Alpha/).fill("");
   await memberPage.getByLabel("Beta").click();
 
   // The admin opens "Who is working" and finds them: named, linked to the
@@ -72,7 +88,7 @@ test("an admin frees a stuck field, and the holder's abandoned draft cannot land
   // The holder's screen notices, says so, and drops the draft back to what is
   // stored — a silently-kept draft is what would clobber the next editor.
   await expect(memberPage.getByTestId("revoked-notice")).toBeVisible({ timeout: 20_000 });
-  await expect(memberPage.getByLabel("Alpha")).toHaveValue("a0");
+  await expect(memberPage.getByLabel(/^Alpha/)).toHaveValue("a0");
 
   // Somebody else takes the field and commits a value.
   const wrote = await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
@@ -80,12 +96,11 @@ test("an admin frees a stuck field, and the holder's abandoned draft cannot land
   });
   expect(wrote.ok(), await wrote.text()).toBeTruthy();
 
-  // Now the holder saves the form they still have open. Alpha is no longer
-  // theirs to send, so the save carries only what they still hold.
-  await expect(memberPage.getByLabel("Alpha")).toHaveValue("taken-over", { timeout: 20_000 });
+  // Now the holder goes on editing the form they still have open. Alpha is no
+  // longer theirs to send, so what is saved carries only what they still hold.
+  await expect(memberPage.getByLabel(/^Alpha/)).toHaveValue("taken-over", { timeout: 20_000 });
   await memberPage.getByLabel("Beta").fill("still-mine");
-  await memberPage.getByRole("button", { name: "Save" }).click();
-  await expect(memberPage.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await expect(memberPage.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
 
   const rows = (await (
     await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`)

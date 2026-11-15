@@ -856,4 +856,25 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "build.done": "Duin editin",
   "build.banner": "Ye're editin this app. The fowk that uise it dinnae see thir controls.",
   "app.nothingYet": "Naethin's been set up here yet.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Description — shawn unner the field's name",
+  "schema.fieldUnit": "Unit (kg, €, h)",
+  "schema.fieldHelp": "Help — langer guidance, shawn unner the input",
+  "schema.fieldDefault": "Default value for new records",
+  "schema.moveEarlier": "Earlier",
+  "schema.moveLater": "Later",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Chynges are saved as ye mak them.",
+  "autosave.pending": "Savin in a meenit…",
+  "autosave.saving": "Savin…",
+  "autosave.saved": "Aw chynges saved.",
+  "autosave.failed": "No saved yet.",
+  "autosave.done": "Duin",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Display",
+  "data.moreActions": "Mair actions for this record",
+  "data.confirmDeleteRecord": "Delete this record?",
 };

@@ -859,4 +859,25 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "build.banner":
     "Está a editar esta aplicação. As pessoas que a utilizam não veem estes controlos.",
   "app.nothingYet": "Ainda não foi configurado nada aqui.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Descrição — apresentada sob o nome do campo",
+  "schema.fieldUnit": "Unidade (kg, €, h)",
+  "schema.fieldHelp": "Ajuda — orientação mais longa, apresentada sob o campo de entrada",
+  "schema.fieldDefault": "Valor predefinido para novos registos",
+  "schema.moveEarlier": "Antes",
+  "schema.moveLater": "Depois",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "As alterações são guardadas à medida que as faz.",
+  "autosave.pending": "A guardar dentro de momentos…",
+  "autosave.saving": "A guardar…",
+  "autosave.saved": "Todas as alterações guardadas.",
+  "autosave.failed": "Ainda não foi guardado.",
+  "autosave.done": "Concluído",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Apresentação",
+  "data.moreActions": "Mais ações para este registo",
+  "data.confirmDeleteRecord": "Eliminar este registo?",
 };

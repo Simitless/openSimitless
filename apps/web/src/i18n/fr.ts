@@ -887,4 +887,25 @@ export const fr: Record<TranslationKey, string> = {
   "build.banner":
     "Vous modifiez cette application. Les personnes qui l'utilisent ne voient pas ces commandes.",
   "app.nothingYet": "Rien n'a encore été configuré ici.",
+
+  // Schema — what a field tells the people filling it in, and where it sits (B81)
+  "schema.fieldDescription": "Description — affichée sous le nom du champ",
+  "schema.fieldUnit": "Unité (kg, €, h)",
+  "schema.fieldHelp": "Aide — indications plus détaillées, affichées sous la saisie",
+  "schema.fieldDefault": "Valeur par défaut des nouveaux enregistrements",
+  "schema.moveEarlier": "Plus tôt",
+  "schema.moveLater": "Plus tard",
+
+  // Autosave — editing an existing record saves as you go (B82)
+  "autosave.idle": "Les modifications sont enregistrées au fur et à mesure.",
+  "autosave.pending": "Enregistrement dans un instant…",
+  "autosave.saving": "Enregistrement…",
+  "autosave.saved": "Toutes les modifications sont enregistrées.",
+  "autosave.failed": "Pas encore enregistré.",
+  "autosave.done": "Terminé",
+
+  // List screen — the display menu and a row's own menu (B84)
+  "data.display": "Affichage",
+  "data.moreActions": "Autres actions pour cet enregistrement",
+  "data.confirmDeleteRecord": "Supprimer cet enregistrement ?",
 };

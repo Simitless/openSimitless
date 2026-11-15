@@ -77,6 +77,11 @@ const ENGLISH_ONLY = [
   "components/FeedbackWidget.tsx",
   "components/FilePreview.tsx",
   "components/FilterBuilder.tsx",
+  // Not English-only so much as wordless: a button and a positioned panel,
+  // whose label and items are the caller's (and are translated there). It is
+  // here because the test's notion of a screen is "sixty lines of component",
+  // and positioning a menu inside the window takes about that many.
+  "components/FloatingMenu.tsx",
   "components/GroupRulesEditor.tsx",
   "components/LicenceControls.tsx",
   "components/RecordRulesEditor.tsx",

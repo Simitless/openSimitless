@@ -35,9 +35,11 @@ test("creating a page from the sidebar, editing it, and nesting a sub-page", asy
   await expect(page).toHaveURL(/\/pages\//);
   await expect(page.getByRole("heading", { name: "Untitled" })).toBeVisible();
 
-  // Rename it and save — the standard EntryFormPanel Save button.
+  // Rename it. A page saves as it is typed (B82) — there is nothing to press,
+  // and the heading above the form, which shows what is stored, follows.
   await page.getByLabel("Title").fill("Onboarding");
-  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Onboarding" })).toBeVisible();
 
   // Back on the app screen, the sidebar tree lists both pages.

@@ -84,6 +84,25 @@ export default function LockableField({
     return () => window.clearInterval(timer);
   }, [claimed, heldByOther, fieldId, acquire]);
 
+  // Let go the moment the claim ends, whatever ended it.
+  //
+  // This used to happen in the blur handler alone, guarded by `!holdOpen`: a
+  // drafted field kept its claim across blur and gave it up when the editor
+  // unmounted, after the Save. That left one path with nobody to release —
+  // a draft that stops being a draft while the form is still open — and
+  // since B82 that is the ordinary path: the field is left, its edit saves a
+  // moment later, `holdOpen` drops, and the claim sat there for its full TTL
+  // on a field nobody was in. Watching the claim itself covers blur, a save
+  // landing, and whatever else comes to end one.
+  //
+  // Not after a revocation: that claim was taken away, may already be
+  // somebody else's, and is not this session's to release.
+  const wasClaimed = useRef(false);
+  useEffect(() => {
+    if (wasClaimed.current && !claimed && !revoked) release(fieldId);
+    wasClaimed.current = claimed;
+  }, [claimed, revoked, fieldId, release]);
+
   // Release on unmount if we still hold focus (blur may not fire on teardown).
   // Track `focused` through a ref so the cleanup sees the latest value — an
   // empty-dep cleanup would close over the first render's `focused` (always
@@ -106,12 +125,9 @@ export default function LockableField({
         setRevoked(false);
         setFocused(true);
       }}
-      onBlurCapture={() => {
-        setFocused(false);
-        // A drafted field keeps its claim across blur — the release happens
-        // when the editor unmounts (save or cancel), after any commit.
-        if (!holdOpen) release(fieldId);
-      }}
+      // A drafted field keeps its claim across blur (`holdOpen`); the effect
+      // above releases it when the draft is saved or the claim otherwise ends.
+      onBlurCapture={() => setFocused(false)}
     >
       {revoked && !heldByOther && (
         <span

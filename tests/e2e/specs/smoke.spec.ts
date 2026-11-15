@@ -51,9 +51,10 @@ test("sign up and create a workspace, app, table, field and record", async ({ pa
   // Escape closes the drawer so the data area is clickable again.
   await page.keyboard.press("Escape");
 
-  // Create a record through the table's inline editor row.
+  // Create a record through the form "New entry" opens (a row of inputs in
+  // the table itself, until B81).
   await page.getByRole("button", { name: "New entry" }).click();
-  await page.locator('tbody input[type="text"]').first().fill("First e2e record");
+  await page.getByLabel(/^Title/).fill("First e2e record");
   await page.getByRole("button", { name: /^save$/i }).click();
   await expect(page.getByText("First e2e record")).toBeVisible();
 });
