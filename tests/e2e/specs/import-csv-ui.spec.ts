@@ -24,7 +24,7 @@ test("uploads a CSV through the import button and inserts the rows", async ({ br
 
   // Landing on the app shows its main view, not a table's data — select the
   // (only) table first, same as a maker clicking the sidebar entry.
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
 
   await page.getByTitle("Import / export data").click();
   await page.getByRole("button", { name: "⬆ Import CSV" }).click();

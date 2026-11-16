@@ -28,8 +28,8 @@ test("each chrome flag hides its one piece of UI, and nothing else's absence whe
   // already has its own default table besides — plain-name matching alone
   // is ambiguous on both counts.
   await page
-    .getByRole("navigation")
-    .getByRole("button", { name: /Widgets/ })
+    .getByRole("navigation", { name: /data types/i })
+    .getByRole("link", { name: /Widgets/ })
     .click();
   await expect(page.getByText("Sprocket")).toBeVisible();
 
@@ -75,8 +75,8 @@ test("each chrome flag hides its one piece of UI, and nothing else's absence whe
   // already has its own default table besides — plain-name matching alone
   // is ambiguous on both counts.
   await page
-    .getByRole("navigation")
-    .getByRole("button", { name: /Widgets/ })
+    .getByRole("navigation", { name: /data types/i })
+    .getByRole("link", { name: /Widgets/ })
     .click();
   await expect(page.getByText("Sprocket")).toBeVisible();
 

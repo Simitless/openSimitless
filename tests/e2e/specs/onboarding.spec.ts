@@ -34,7 +34,7 @@ test("a table with no fields offers the way to add one, rather than pointing at 
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
 
   // It used to read "Add a field above to start entering data" — and the only
   // thing above that adds a field is an unlabelled 🛠 at the far right of the
@@ -68,7 +68,7 @@ test("the AI panel returns as soon as the table has a field to ask about", async
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
 
   await expect(page.getByRole("heading", { name: /ask ai/i })).toBeVisible();
   await context.close();

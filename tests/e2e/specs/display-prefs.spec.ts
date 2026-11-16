@@ -144,8 +144,8 @@ test("the date-order preference reaches the record table's own date columns", as
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   await page.getByRole("button", { name: /got it/i }).click();
   await page
-    .getByRole("navigation")
-    .getByRole("button", { name: /Widgets/ })
+    .getByRole("navigation", { name: /data types/i })
+    .getByRole("link", { name: /Widgets/ })
     .click();
   await expect(page.getByText("Sprocket")).toBeVisible();
 

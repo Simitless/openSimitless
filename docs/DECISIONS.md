@@ -2328,6 +2328,62 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B91 — The sitemap, again: a workspace being made took it down ✅ fixed (2026-11-16)
+
+_Found by the full suite on two workers, in a spec the change under test did
+not touch. The second time the sitemap has been found this way (B87)._
+
+B87 read the open apps of every workspace in one `UNION ALL` per hundred
+schemas, after asking the catalogue which schemas have an `applications`
+table — "a half-provisioned workspace must not fail the read for everyone
+else". That check was half of what it claimed. A workspace is provisioned by
+running the data migrations in order, each in its own transaction and each
+visible as it lands. The first creates `applications` with `uuid` ids; a
+later one makes them text. In between, the table exists and is the wrong
+shape, and a `UNION ALL` that includes it fails as a whole: "UNION types text
+and uuid cannot be matched". `/sitemap.xml` answered 500 for every workspace
+whenever a crawler arrived while somebody was signing up.
+
+`readSchemasTolerantly`: a batch that fails is read again a schema at a time,
+and whichever cannot be read is left out. The one left out has nothing to
+report by construction — it is half-made or half-gone. The cost is a
+statement per schema for one batch, on the rare request that meets one.
+
+Rejected: casting the columns in the sitemap's query. It fixes this mismatch
+and not the next migration's, and it leaves every later caller of
+`readAcrossWorkspaces` to learn the same thing. Rejected: provisioning a
+workspace in one transaction. It is the better answer to the cause and a
+larger change to code every signup goes through; worth doing on its own.
+
+CI runs on one worker and cannot see this, which is the second reason — after
+being able to look inside it — that the local run on two is still the gate.
+
+**Proved by.** Unit `routing.test.ts` (`readSchemasTolerantly`: one schema in
+250 that fails any statement touching it is the only one missing from the
+result) · e2e `security-page.spec.ts`, `public-seo.spec.ts`.
+
+## B90 — A table in the sidebar is a link ✅ shipped (2026-11-16)
+
+_The audit's note on the new addresses: a table had an address (B79) and the
+thing you click to reach it was a button._
+
+Home and each table in an app's sidebar are `<a href>` with the readable
+address. So a table opens in a new tab, its address can be copied from the
+menu a browser gives a link, and a screen reader says "link" and marks the
+current one (`aria-current`). A plain click is still handled in the page,
+because that is what carries `?ppv=` along; a middle click or a click with a
+modifier is left to the browser, and the tab it opens arrives cold like any
+pasted address.
+
+**Not done.** The front page's own buttons for a table (the app-view
+plugins) are still buttons: they are given `openTable(id)` by the host and
+would need to be given an address. On a phone, where the sidebar is folded
+away, those are what is on screen.
+
+**Proved by.** e2e `addresses.spec.ts` (the link's `href` is the readable
+address; ctrl-click opens it in a new tab that arrives; a plain click
+navigates in place and marks the link current).
+
 ## B89 — A default that is worked out: today, and whoever is making the record ✅ shipped (2026-11-16)
 
 _The gap B81 left open by name. Legacy had three buttons under a date field's

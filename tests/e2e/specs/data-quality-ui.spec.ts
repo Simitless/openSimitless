@@ -41,7 +41,7 @@ test("the indicator appears only once there is something to say, and filters to 
   const { context, page } = await openTable(browser, api, `/w/${workspaceId}/a/${appId}`);
   // The app opens on its home; the tour panel covers the sidebar until dismissed.
   await page.getByRole("button", { name: /got it/i }).click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await expect(page.getByText("Alpha")).toBeVisible();
 
   // Nothing is wrong yet, so the chip must not be there — a quiet indicator
@@ -56,7 +56,7 @@ test("the indicator appears only once there is something to say, and filters to 
   expect(edited.ok(), await edited.text()).toBeTruthy();
 
   await page.reload();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   const chip = page.getByTitle(/no longer accepts/i);
   await expect(chip, "the indicator appears once a value is stranded").toBeVisible();
   await expect(chip).toContainText("1");
@@ -97,7 +97,7 @@ test("the field editor warns before an edit strands records", async ({ browser }
 
   const { context, page } = await openTable(browser, api, `/w/${workspaceId}/a/${appId}`);
   await page.getByRole("button", { name: /got it/i }).click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await page.getByRole("button", { name: /schema/i }).click();
   // The field chip in the schema drawer, not the column header of the same name.
   await page

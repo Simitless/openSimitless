@@ -18,7 +18,7 @@ async function openTable(
   await page.goto(url);
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   return { context, page };
 }
 
@@ -44,7 +44,7 @@ test("the picker offers a view only once the table has the field it needs", asyn
   // A date field makes the calendar worth offering — and nothing else new.
   await createField(api, workspaceId, appId, tableId, "date", "Due");
   await page.reload();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await page.getByTitle("Display as").click();
   await expect(picker.getByRole("button", { name: /Calendar$/ })).toBeVisible();
   await expect(picker.getByRole("button", { name: /Map$/ })).toHaveCount(0);

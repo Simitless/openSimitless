@@ -40,7 +40,7 @@ test("a lock taken through the OTHER instance reaches this one's browsers as a p
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await rowAction(page, /Form/);
   // Guard: the accordion is actually open before anything is asserted about
   // its contents — a count-of-zero on a form that never mounted proves nothing.

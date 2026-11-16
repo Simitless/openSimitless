@@ -18,7 +18,7 @@ async function openSchema(browser: Browser, api: Parameters<typeof createField>[
   const page = await context.newPage();
   await page.goto(url);
   await page.getByRole("button", { name: /got it/i }).click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await page.getByRole("button", { name: /schema/i }).click();
   return { context, page };
 }
