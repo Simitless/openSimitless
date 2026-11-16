@@ -248,6 +248,54 @@ export function crossSchemaStatements(
 }
 
 /**
+ * Run the batches of `crossSchemaStatements`, and when one fails, read that
+ * batch again a schema at a time and leave out whichever cannot be read.
+ *
+ * A workspace is provisioned by running the data migrations in order, and
+ * each is visible as it lands: for a moment a new workspace has an
+ * `applications` table from the first migration, with the `uuid` ids it was
+ * created with and none of the columns added since. The catalogue says the
+ * table is there. A `UNION ALL` that includes it fails as a whole — "UNION
+ * types text and uuid cannot be matched" — and took the sitemap down with it
+ * for every other workspace, whenever a crawler arrived while somebody was
+ * signing up. Found by the end-to-end suite on two workers, the first time
+ * the two happened to coincide (2026-11-16).
+ *
+ * The workspace left out has, by construction, nothing to report yet: it is
+ * half-made or half-gone. Retrying one at a time costs a statement per schema
+ * for one batch, on the rare request that meets one.
+ *
+ * `run` is the only thing here that touches a database, so the rest can be
+ * tested without one.
+ */
+export async function readSchemasTolerantly<Row>(
+  run: (statement: string) => Promise<Row[]>,
+  schemas: readonly string[],
+  table: string,
+  select: (qualifiedTable: string) => string,
+  batchSize = 100,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let start = 0; start < schemas.length; start += batchSize) {
+    const batch = schemas.slice(start, start + batchSize);
+    try {
+      for (const statement of crossSchemaStatements(batch, table, select, batchSize)) {
+        rows.push(...(await run(statement)));
+      }
+    } catch {
+      for (const statement of crossSchemaStatements(batch, table, select, 1)) {
+        try {
+          rows.push(...(await run(statement)));
+        } catch {
+          // This is the one. Everybody else's rows are still wanted.
+        }
+      }
+    }
+  }
+  return rows;
+}
+
+/**
  * Read one table across **every** workspace, in a few statements rather than
  * one connection per workspace.
  *
@@ -261,8 +309,9 @@ export function crossSchemaStatements(
  *
  * Here: one control query for who lives where, then per data database one
  * connection, one catalogue query for which of those schemas actually have
- * the table (a half-provisioned or half-deleted workspace must not fail the
- * read for everyone else), and a `UNION ALL` over the rest.
+ * the table, and a `UNION ALL` over the rest — read through
+ * `readSchemasTolerantly`, because having the table is not the same as having
+ * it in today's shape.
  *
  * `select` must be a plain `SELECT` with no parameters. It is given the
  * quoted, schema-qualified table to read from.
@@ -296,9 +345,14 @@ export async function readAcrossWorkspaces<Row extends Record<string, unknown>>(
         WHERE table_name = ${table} AND table_schema = ANY(${workspaceIds})
       `;
       const schemas = present.map((row) => row.table_schema);
-      for (const statement of crossSchemaStatements(schemas, table, select)) {
-        rows.push(...((await sql.unsafe(statement)) as unknown as Row[]));
-      }
+      rows.push(
+        ...(await readSchemasTolerantly<Row>(
+          async (statement) => (await sql.unsafe(statement)) as unknown as Row[],
+          schemas,
+          table,
+          select,
+        )),
+      );
     } finally {
       await sql.end().catch(() => {});
     }
