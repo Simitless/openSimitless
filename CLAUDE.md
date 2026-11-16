@@ -25,7 +25,10 @@ Adding a capability usually means adding a plugin, not editing the core.
 **CI runs again** (since 2026-11-13), on every pull request and on every push
 to `main`: a `checks` job (format, lint, typecheck, unit tests, build; about
 seven minutes) and an `e2e` job (the whole Playwright suite on **one worker**,
-about fifty-five minutes). A red ✗ now means something. Read it.
+about fifty-five minutes). A `test` job gathers the two into the one name the
+branch ruleset requires, and `process.yml` adds four checks on the pull
+request itself: its title, its commits, secrets, and its size. A red ✗ now
+means something. Read it.
 
 It was not always so, and old commits and comments say otherwise: the org's
 Actions minutes ran out on 2026-08-07, and for three months every run died in
@@ -165,8 +168,54 @@ short **storage key** (`a`, `b`, …`aa`) rather than by field id — measured a
 roughly half the table size. `modules/entries/storageEncoding.ts` translates,
 and application code above it always speaks field ids.
 
-## Git
+## Git, and how work is claimed
 
-Work on a branch named for the change (`claude/<topic>`), never on `main`.
-Do not open a pull request unless asked. Every comment posted to GitHub ends
-with the Claude Code attribution footer.
+This repo follows its owner's development process, and CI enforces the parts
+a machine can check (`.github/workflows/process.yml`). Until 2026-11-16 this
+section said something else — prose commit subjects, a `claude/<topic>`
+branch, no pull request unless asked — and because a repo's own file wins,
+that is what was done. The result was one branch reused for everything,
+pull requests carrying six topics, and twice, commits pushed after a merge
+that ended up in no pull request at all.
+
+- **Start from an issue.** Find it, or open one with the Task form: outcome,
+  acceptance criteria, likely scope.
+- **Claim before writing code.** List the open draft pull requests — they are
+  the board of who is doing what, and other agents may be working here. If
+  nothing overlaps: branch from an up-to-date `main`, push an empty
+  `chore: claim <description>` commit, and open a **draft** pull request
+  whose body starts with the Claim block in
+  `.github/pull_request_template.md`. Then list the drafts again; where two
+  claims overlap, the lower number keeps it. One claim at a time, and stay
+  inside the Scope it declares.
+- **Branches** are `<type>/<short-description>`, one topic each, never `main`.
+- **Commits are Conventional Commits**: `type(scope): imperative summary`,
+  lowercase, 72 characters or fewer. Types: feat, fix, docs, refactor, perf,
+  test, build, ci, chore, revert. **The body is unchanged**: prose that says
+  why, which alternative was rejected and on what grounds, and what the
+  change deliberately does not do. `git log` is where this project keeps its
+  reasoning, and a subject line with a type in front of it does not replace
+  that. The `commit-msg` hook refuses a subject that is not conventional, and
+  `process / commits` checks every commit in a pull request. An issue number
+  goes in a footer (`Refs: #12`), never in a sentence: commitlint reads a
+  `#12` in the body as the start of the footers and warns about everything
+  after it.
+- **One topic per pull request**, 2,000 changed lines at most (lockfiles
+  excluded), or its "Why this size" section filled in.
+- **The draft becomes ready** when the five required checks pass:
+  `process / title`, `process / commits`, `process / secrets`,
+  `process / size`, and `test` — which is green exactly when `checks` and
+  `e2e` both are.
+- **Never merge your own pull request.** Once review has started, add
+  commits; do not rewrite what is there.
+- Every comment posted to GitHub ends with the Claude Code attribution footer.
+
+Three places where this repo does the process its own way, each on purpose:
+
+- **Decision records are sections of `docs/DECISIONS.md`**, not one file per
+  decision under `docs/decisions/`. Ninety-odd of them are already there and
+  cited by number from code comments.
+- **Git hooks are husky's** (`.husky/`), not `pre-commit`'s. The two cannot
+  both own the hooks directory, and husky was here first.
+- **The process checks are a copy**, not a call to the shared workflow, for
+  the reason at the top of `process.yml`.
