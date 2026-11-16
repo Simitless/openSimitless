@@ -132,3 +132,60 @@ test("a field can be moved, and the form and the table follow", async ({ browser
 
   await context.close();
 });
+
+test("a maker sets a field's width and starts a section, and the form and the record follow", async ({
+  browser,
+}) => {
+  // B86. Item, Weight and Shelf start as three halves of a row.
+  const { api, workspaceId, appId, tableId, name } = await stockroom();
+  const created = await api.post(`/api/workspaces/${workspaceId}/applications/${appId}/entries`, {
+    data: { typeId: tableId, data: { [name.id]: "Anvil" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}?edit=schema`);
+  const drawer = page.getByTestId("edit-drawer");
+  const editor = page.getByTestId("field-editor");
+
+  // Item takes the whole row…
+  await drawer
+    .getByTitle(/Edit this field/)
+    .filter({ hasText: "Item" })
+    .click();
+  await editor.getByTestId("field-width").selectOption("full");
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+
+  // …and Weight starts a section called "Storage".
+  await drawer
+    .getByTitle(/Edit this field/)
+    .filter({ hasText: "Weight" })
+    .click();
+  await editor.getByTestId("field-section").fill("Storage");
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "New entry" }).click();
+  await expect(page.getByRole("heading", { name: "Storage" })).toBeVisible();
+  const widthOf = async (label: RegExp) =>
+    (await page.getByLabel(label).evaluate((input) => input.closest("label")?.clientWidth)) ?? 0;
+  const item = await widthOf(/^Item/);
+  const weight = await widthOf(/^Weight/);
+  expect(item, "a full-width field is about two halves wide").toBeGreaterThan(weight * 1.8);
+  // The section sits between them: under Item, above Weight.
+  const heading = await page.getByRole("heading", { name: "Storage" }).boundingBox();
+  const itemBox = await page.getByLabel(/^Item/).boundingBox();
+  const weightBox = await page.getByLabel(/^Weight/).boundingBox();
+  expect(heading!.y).toBeGreaterThan(itemBox!.y);
+  expect(heading!.y).toBeLessThan(weightBox!.y);
+
+  // The record's own page reads in the same arrangement.
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`);
+  await expect(page.getByRole("heading", { name: "Storage" })).toBeVisible();
+
+  await context.close();
+});

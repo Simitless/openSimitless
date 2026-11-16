@@ -878,4 +878,11 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "data.display": "Näkymä",
   "data.moreActions": "Lisää toimintoja tälle tietueelle",
   "data.confirmDeleteRecord": "Poistetaanko tämä tietue?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Leveys lomakkeella",
+  "schema.widthHalf": "Puoli riviä",
+  "schema.widthFull": "Koko rivi",
+  "schema.widthThird": "Kolmannes rivistä",
+  "schema.fieldSection": "Aloita tästä uusi osio, otsikkona",
 };

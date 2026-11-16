@@ -877,4 +877,11 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "data.display": "Display",
   "data.moreActions": "Mair actions for this record",
   "data.confirmDeleteRecord": "Delete this record?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Width on the form",
+  "schema.widthHalf": "Hauf the raw",
+  "schema.widthFull": "The hale raw",
+  "schema.widthThird": "A third o the raw",
+  "schema.fieldSection": "Stairt a new section here, cried",
 };

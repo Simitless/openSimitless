@@ -883,4 +883,11 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "data.display": "Dangosiad",
   "data.moreActions": "Rhagor o gamau ar gyfer y cofnod hwn",
   "data.confirmDeleteRecord": "Dileu'r cofnod hwn?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Lled ar y ffurflen",
+  "schema.widthHalf": "Hanner y rhes",
+  "schema.widthFull": "Y rhes gyfan",
+  "schema.widthThird": "Traean y rhes",
+  "schema.fieldSection": "Dechrau adran newydd yma, o'r enw",
 };

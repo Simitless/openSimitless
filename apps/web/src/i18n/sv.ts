@@ -878,4 +878,11 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "data.display": "Visning",
   "data.moreActions": "Fler åtgärder för den här posten",
   "data.confirmDeleteRecord": "Ta bort den här posten?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Bredd i formuläret",
+  "schema.widthHalf": "Halva raden",
+  "schema.widthFull": "Hela raden",
+  "schema.widthThird": "En tredjedel av raden",
+  "schema.fieldSection": "Börja ett nytt avsnitt här, med rubriken",
 };

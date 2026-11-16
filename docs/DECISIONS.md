@@ -2328,6 +2328,52 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B86 — A field's place on the form ✅ shipped (2026-11-16)
+
+_The last piece of the record form that legacy had and the reboot did not.
+Legacy let a field be given a width from one to twelve, set beside its
+neighbour, and preceded by a separator. Ours had one layout for every form:
+two columns, every field half the width, in order — so a notes field got the
+same half a row as a checkbox, and a long form was one undivided run._
+
+**Width: whole row, half, or a third.** Three choices, not twelve. A twelfth
+is a number a maker has to work out; a half is a thing they can see. Fields
+flow left to right and wrap, so "beside its neighbour" is what two halves or
+three thirds already are — it needed no setting of its own. The form is a
+six-column grid underneath, six because it divides by two and by three.
+
+**Prose is wide by default.** A text block or rich text takes the whole row
+unless told otherwise: a paragraph in half a row is a column of three-word
+lines. This is the one thing that changes for a form nobody has touched.
+
+**A section starts at a field.** A heading, drawn before the field that
+carries it. On the field rather than a thing of its own between fields, so it
+moves with the field when fields are reordered (B81) and needs no storage, no
+ordering and no editor of its own. The cost is that a section cannot be empty,
+which is not a cost.
+
+**The record's page reads in the same arrangement.** The view of a record
+used its own two-column list. It uses the form's widths and sections now, and
+shows the unit beside the name as the form does. A record that changed shape
+between Edit and Done was two screens to learn.
+
+**Below `sm` every field is the full width.** A third of a phone is not a
+place to type.
+
+**v1 widths come across.** A v1 field's `forceWidth` (1–12) is rounded to the
+nearest of the three by the importer rather than dropped: somebody laid that
+form out.
+
+**Not done.** Hiding a field's label or frame, which legacy also had. Tabs
+within a form. The public forms (portal, create link) follow because they use
+the same form; the portal's own record view does not yet.
+
+**Proved by.** Unit `fieldLayout.test.ts`, `legacyImport.test.ts`
+(`legacyWidth`) · e2e `record-form.spec.ts` (a maker sets one field to the
+whole row and starts a section at another; the form shows the full-width field
+about twice a half, the heading between the two, and the record's page the
+same section).
+
 ## B85 — On a phone a record is a card ✅ shipped (2026-11-15)
 
 _What B84 left as "the real answer". A table on a 390-pixel screen shows two

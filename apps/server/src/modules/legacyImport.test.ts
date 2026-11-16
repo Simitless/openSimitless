@@ -10,6 +10,7 @@ import {
   type LegacyRecord,
   readLegacyExport,
   withRefusedValues,
+  legacyWidth,
 } from "./legacyImport";
 
 /**
@@ -324,5 +325,17 @@ describe("reading the archive", () => {
       "files/types/tMembers/ada.jpg": strToU8("not really a jpeg"),
     });
     expect(Object.keys(readLegacyExport(zip)?.records ?? {})).toEqual([]);
+  });
+});
+
+describe("legacyWidth", () => {
+  it("rounds twelfths of a row to a third, a half or the whole of it", () => {
+    expect([1, 3, 4].map(legacyWidth)).toEqual(["third", "third", "third"]);
+    expect([5, 6, 8].map(legacyWidth)).toEqual(["half", "half", "half"]);
+    expect([9, 12].map(legacyWidth)).toEqual(["full", "full"]);
+  });
+
+  it("is nothing for a field whose width was never forced", () => {
+    for (const value of [undefined, null, 0, 13, 6.5, "6"]) expect(legacyWidth(value)).toBeNull();
   });
 });

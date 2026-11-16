@@ -1,3 +1,4 @@
+import { FIELD_WIDTHS, fieldLayout } from "../fieldLayout";
 import type { Condition } from "@simitless/plugin-sdk";
 import { HelpTip, isViewEligible, optionColorsOf } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1195,6 +1196,12 @@ function CreateLinkControl({
  * Relation ConfigEditors receive the available tables through a transient
  * `_tables` config key (stripped before saving).
  */
+const WIDTH_LABELS = {
+  half: "schema.widthHalf",
+  full: "schema.widthFull",
+  third: "schema.widthThird",
+} as const;
+
 export default function SchemaPanel({
   workspaceId,
   appId,
@@ -2013,6 +2020,41 @@ export default function SchemaPanel({
                       }))
                     }
                   />
+                </label>
+                {/* Where it sits on the form (fieldLayout.ts): how much of the
+                    row it takes, and whether a section starts at it. */}
+                <label className="block">
+                  <span className="text-gray-500">{t("schema.fieldSection")}</span>
+                  <input
+                    className="mt-0.5 w-full rounded-lg border px-3 py-1.5"
+                    data-testid="field-section"
+                    value={typeof efConfig.section === "string" ? efConfig.section : ""}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        section: event.target.value || undefined,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-gray-500">{t("schema.fieldWidth")}</span>
+                  <select
+                    className="mt-0.5 w-full rounded-lg border px-2 py-1.5"
+                    data-testid="field-width"
+                    // What the form would do with nothing set — so the box
+                    // shows the truth for a notes field that is wide by default.
+                    value={fieldLayout({ kind: field.kind, config: efConfig }).width}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({ ...previous, width: event.target.value }))
+                    }
+                  >
+                    {FIELD_WIDTHS.map((width) => (
+                      <option key={width} value={width}>
+                        {t(WIDTH_LABELS[width])}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
               {moveField.isError && (

@@ -1,7 +1,7 @@
 import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { api, OBJECT_KIND } from "../api";
 import { authClient } from "../auth-client";
 import { buildCellContext, buildInputContext } from "../fieldContext";
@@ -15,6 +15,8 @@ import { useEntryLock } from "../useEntryLock";
 import { usePlacePresence } from "../usePlacePresence";
 import CommentsPanel from "./CommentsPanel";
 import EntriesTable from "./EntriesTable";
+import { fieldLayout, SECTION_CLASS, SPAN_CLASS } from "../fieldLayout";
+import { fieldText } from "../fieldText";
 import EntryFormPanel from "./EntryFormPanel";
 import { LicenceBadge } from "./LicenceControls";
 import LinkedFrom from "./LinkedFrom";
@@ -656,57 +658,67 @@ export default function EntryDetail({
           lockScope={{ workspaceId, appId, typeId, entryId }}
         />
       ) : (
-        <dl className="mb-6 grid grid-cols-1 gap-x-8 gap-y-3 rounded-lg border p-4 sm:grid-cols-2">
+        // Read in the arrangement it is filled in: the same widths and the
+        // same sections as the form (fieldLayout.ts), and the same unit beside
+        // the name. A record that changed shape between Edit and Done was two
+        // screens to learn.
+        <dl className="mb-6 grid grid-cols-1 gap-x-8 gap-y-3 rounded-lg border p-4 sm:grid-cols-6">
           {fields.map((field) => {
             const fieldType = clientRegistry.getFieldType(field.kind);
             const Cell = fieldType?.Cell;
+            const layout = fieldLayout(field);
+            const unit = fieldText(field.config).unit;
             return (
-              <div key={field.id}>
-                <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  {field.name}
-                </dt>
-                <dd className="mt-0.5">
-                  {Cell ? (
-                    <Cell
-                      value={entry.data[field.id]}
-                      config={field.config}
-                      context={cellContext}
-                    />
-                  ) : (
-                    <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>
-                  )}
-                  {(field.kind === "latlng" || field.kind === "latlngmap") && (
-                    <BackgroundTrackButton
-                      workspaceId={workspaceId}
-                      appId={appId}
-                      typeId={typeId}
-                      entryId={entryId}
-                      field={field}
-                      recordTitle={title}
-                    />
-                  )}
-                  {VOTE_KINDS.has(field.kind) && (
-                    <span className="ml-2 inline-flex gap-1">
-                      <button
-                        type="button"
-                        className="rounded-full border px-2 text-sm hover:bg-green-50"
-                        title="Vote up"
-                        onClick={() => vote.mutate({ fieldId: field.id, value: 1 })}
-                      >
-                        👍
-                      </button>
-                      <button
-                        type="button"
-                        className="rounded-full border px-2 text-sm hover:bg-red-50"
-                        title="Vote down"
-                        onClick={() => vote.mutate({ fieldId: field.id, value: -1 })}
-                      >
-                        👎
-                      </button>
-                    </span>
-                  )}
-                </dd>
-              </div>
+              <Fragment key={field.id}>
+                {layout.section && <h3 className={SECTION_CLASS}>{layout.section}</h3>}
+                <div className={SPAN_CLASS[layout.width]}>
+                  <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    {field.name}
+                    {unit && <span className="ml-1 normal-case">({unit})</span>}
+                  </dt>
+                  <dd className="mt-0.5">
+                    {Cell ? (
+                      <Cell
+                        value={entry.data[field.id]}
+                        config={field.config}
+                        context={cellContext}
+                      />
+                    ) : (
+                      <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>
+                    )}
+                    {(field.kind === "latlng" || field.kind === "latlngmap") && (
+                      <BackgroundTrackButton
+                        workspaceId={workspaceId}
+                        appId={appId}
+                        typeId={typeId}
+                        entryId={entryId}
+                        field={field}
+                        recordTitle={title}
+                      />
+                    )}
+                    {VOTE_KINDS.has(field.kind) && (
+                      <span className="ml-2 inline-flex gap-1">
+                        <button
+                          type="button"
+                          className="rounded-full border px-2 text-sm hover:bg-green-50"
+                          title="Vote up"
+                          onClick={() => vote.mutate({ fieldId: field.id, value: 1 })}
+                        >
+                          👍
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-full border px-2 text-sm hover:bg-red-50"
+                          title="Vote down"
+                          onClick={() => vote.mutate({ fieldId: field.id, value: -1 })}
+                        >
+                          👎
+                        </button>
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              </Fragment>
             );
           })}
           {fields.length === 0 && (

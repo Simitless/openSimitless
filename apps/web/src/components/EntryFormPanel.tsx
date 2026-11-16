@@ -1,7 +1,8 @@
 import { type FieldInputContext, HelpTip, isHelperField } from "@simitless/plugin-sdk/client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type TypeNode } from "../api";
 import { authClient } from "../auth-client";
+import { FORM_GRID, fieldLayout, SECTION_CLASS, SPAN_CLASS } from "../fieldLayout";
 import { fieldText } from "../fieldText";
 import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
 import { useT } from "../i18n";
@@ -355,10 +356,7 @@ export default function EntryFormPanel({
       {/* Leaving a field saves it at once rather than after the pause: the
           moment somebody tabs on is the moment they consider it written. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: nothing here is interactive — it listens for focus leaving the inputs inside it, which bubbles, so that one handler serves every field kind including the ones a plugin draws */}
-      <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-        onBlur={autosaving ? () => void flush() : undefined}
-      >
+      <div className={FORM_GRID} onBlur={autosaving ? () => void flush() : undefined}>
         {/* B15 — a helper field holds a value for a formula or an import; it
             is not something to fill in, so it is not on the form. Not a
             permission: see `isHelperField`. */}
@@ -369,6 +367,7 @@ export default function EntryFormPanel({
             const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
             const Input = fieldType?.Input;
             const words = fieldText(field.config);
+            const layout = fieldLayout(field);
             // Each field's Input is a plugin-provided widget. For the large
             // majority of kinds it renders exactly one native control, and a
             // wrapping <label> correctly associates with it (both for browser
@@ -397,113 +396,117 @@ export default function EntryFormPanel({
                 ? ({ role: "group", "aria-labelledby": `field-name-${field.id}` } as const)
                 : {};
             return (
-              <Field key={field.id} className="block text-sm" {...grouped}>
-                <span className="text-gray-500" id={`field-name-${field.id}`}>
-                  {field.name}
-                  {words.unit && (
-                    <span className="ml-1 text-gray-500 dark:text-gray-400">({words.unit})</span>
-                  )}
-                  {field.config.required === true && (
-                    <span className="text-red-600 dark:text-red-400">*</span>
-                  )}
-                </span>
-                {/* What the maker says goes here (fieldText.ts). Above the
+              <Fragment key={field.id}>
+                {/* A section the maker started at this field (fieldLayout.ts). */}
+                {layout.section && <h3 className={SECTION_CLASS}>{layout.section}</h3>}
+                <Field className={`block text-sm ${SPAN_CLASS[layout.width]}`} {...grouped}>
+                  <span className="text-gray-500" id={`field-name-${field.id}`}>
+                    {field.name}
+                    {words.unit && (
+                      <span className="ml-1 text-gray-500 dark:text-gray-400">({words.unit})</span>
+                    )}
+                    {field.config.required === true && (
+                      <span className="text-red-600 dark:text-red-400">*</span>
+                    )}
+                  </span>
+                  {/* What the maker says goes here (fieldText.ts). Above the
                     input rather than under it: it is read before typing, and
                     under the input is where an error appears. */}
-                {words.description && (
-                  <span className="block text-xs text-gray-500 dark:text-gray-400">
-                    {words.description}
-                  </span>
-                )}
-                <div className="mt-1">
-                  {field.config.readOnly === true && lockScope ? (
-                    // Read-only fields (legacy `ro`) are write-once: settable at
-                    // creation, shown but not editable afterwards. The server
-                    // refuses changes too — this just keeps the form honest.
-                    <span className="flex items-center gap-1 text-gray-500">
-                      {data[field.id] === undefined || data[field.id] === null
-                        ? "—"
-                        : String(data[field.id])}
-                      <HelpTip label="Help about this read-only field">
-                        Set once, when the record is created, and fixed afterwards — for you and for
-                        everyone else, admins included.
-                      </HelpTip>
-                    </span>
-                  ) : Input ? (
-                    (() => {
-                      const change = (value: unknown) => {
-                        setTouched((previous) => new Set(previous).add(field.id));
-                        setData((previous) => {
-                          const next = { ...previous };
-                          if (value === null || value === undefined) delete next[field.id];
-                          else next[field.id] = value;
-                          return next;
-                        });
-                      };
-                      // B42 P2 — a third-party widget stands in for the base
-                      // kind's input. The draft, the touched set, the field
-                      // lock and the save are all unchanged: only the control
-                      // differs, and the value it produces is still the base
-                      // kind's, validated by the base kind's plugin at save.
-                      const input = widgets[field.id] ? (
-                        <ExternalWidgetFrame
-                          url={widgets[field.id]?.url ?? ""}
-                          name={widgets[field.id]?.name ?? ""}
-                          value={data[field.id]}
-                          config={field.config}
-                          kind={field.kind}
-                          fieldName={field.name}
-                          onChange={change}
-                        />
-                      ) : (
-                        <Input
-                          value={data[field.id]}
-                          config={field.config}
-                          context={contextFor(field)}
-                          onChange={change}
-                        />
-                      );
-                      // Rich text collaborates via Yjs (multi-cursor) instead of a
-                      // pessimistic lock; other fields get the field lock.
-                      return lockScope && field.kind !== "richtext" ? (
-                        <LockableField
-                          fieldId={field.id}
-                          holderId={fieldLocks.locks[field.id]}
-                          holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
-                          myId={fieldLocks.myId}
-                          acquire={fieldLocks.acquire}
-                          release={fieldLocks.release}
-                          holdOpen={touched.has(field.id)}
-                          onRevoked={handleRevoked}
-                        >
-                          {input}
-                        </LockableField>
-                      ) : (
-                        input
-                      );
-                    })()
-                  ) : (
-                    <span className="text-gray-500 dark:text-gray-400">
-                      unsupported: {field.kind}
+                  {words.description && (
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                      {words.description}
                     </span>
                   )}
-                </div>
-                {words.help && (
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{words.help}</p>
-                )}
-                {fieldError ? (
-                  <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>
-                ) : (
-                  (() => {
-                    const local = localErrorFor(field.id);
-                    return local ? (
-                      <p className="mt-1 text-xs text-red-600" data-testid="local-field-error">
-                        {local}
-                      </p>
-                    ) : null;
-                  })()
-                )}
-              </Field>
+                  <div className="mt-1">
+                    {field.config.readOnly === true && lockScope ? (
+                      // Read-only fields (legacy `ro`) are write-once: settable at
+                      // creation, shown but not editable afterwards. The server
+                      // refuses changes too — this just keeps the form honest.
+                      <span className="flex items-center gap-1 text-gray-500">
+                        {data[field.id] === undefined || data[field.id] === null
+                          ? "—"
+                          : String(data[field.id])}
+                        <HelpTip label="Help about this read-only field">
+                          Set once, when the record is created, and fixed afterwards — for you and
+                          for everyone else, admins included.
+                        </HelpTip>
+                      </span>
+                    ) : Input ? (
+                      (() => {
+                        const change = (value: unknown) => {
+                          setTouched((previous) => new Set(previous).add(field.id));
+                          setData((previous) => {
+                            const next = { ...previous };
+                            if (value === null || value === undefined) delete next[field.id];
+                            else next[field.id] = value;
+                            return next;
+                          });
+                        };
+                        // B42 P2 — a third-party widget stands in for the base
+                        // kind's input. The draft, the touched set, the field
+                        // lock and the save are all unchanged: only the control
+                        // differs, and the value it produces is still the base
+                        // kind's, validated by the base kind's plugin at save.
+                        const input = widgets[field.id] ? (
+                          <ExternalWidgetFrame
+                            url={widgets[field.id]?.url ?? ""}
+                            name={widgets[field.id]?.name ?? ""}
+                            value={data[field.id]}
+                            config={field.config}
+                            kind={field.kind}
+                            fieldName={field.name}
+                            onChange={change}
+                          />
+                        ) : (
+                          <Input
+                            value={data[field.id]}
+                            config={field.config}
+                            context={contextFor(field)}
+                            onChange={change}
+                          />
+                        );
+                        // Rich text collaborates via Yjs (multi-cursor) instead of a
+                        // pessimistic lock; other fields get the field lock.
+                        return lockScope && field.kind !== "richtext" ? (
+                          <LockableField
+                            fieldId={field.id}
+                            holderId={fieldLocks.locks[field.id]}
+                            holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
+                            myId={fieldLocks.myId}
+                            acquire={fieldLocks.acquire}
+                            release={fieldLocks.release}
+                            holdOpen={touched.has(field.id)}
+                            onRevoked={handleRevoked}
+                          >
+                            {input}
+                          </LockableField>
+                        ) : (
+                          input
+                        );
+                      })()
+                    ) : (
+                      <span className="text-gray-500 dark:text-gray-400">
+                        unsupported: {field.kind}
+                      </span>
+                    )}
+                  </div>
+                  {words.help && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{words.help}</p>
+                  )}
+                  {fieldError ? (
+                    <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>
+                  ) : (
+                    (() => {
+                      const local = localErrorFor(field.id);
+                      return local ? (
+                        <p className="mt-1 text-xs text-red-600" data-testid="local-field-error">
+                          {local}
+                        </p>
+                      ) : null;
+                    })()
+                  )}
+                </Field>
+              </Fragment>
             );
           })}
       </div>

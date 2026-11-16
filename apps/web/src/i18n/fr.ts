@@ -908,4 +908,11 @@ export const fr: Record<TranslationKey, string> = {
   "data.display": "Affichage",
   "data.moreActions": "Autres actions pour cet enregistrement",
   "data.confirmDeleteRecord": "Supprimer cet enregistrement ?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Largeur dans le formulaire",
+  "schema.widthHalf": "La moitié de la ligne",
+  "schema.widthFull": "Toute la ligne",
+  "schema.widthThird": "Un tiers de la ligne",
+  "schema.fieldSection": "Commencer ici une nouvelle section, intitulée",
 };

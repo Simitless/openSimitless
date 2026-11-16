@@ -883,6 +883,13 @@ export const en = {
   "data.display": "Display",
   "data.moreActions": "More actions for this record",
   "data.confirmDeleteRecord": "Delete this record?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Width on the form",
+  "schema.widthHalf": "Half the row",
+  "schema.widthFull": "The whole row",
+  "schema.widthThird": "A third of the row",
+  "schema.fieldSection": "Start a new section here, titled",
 } as const;
 
 export type TranslationKey = keyof typeof en;

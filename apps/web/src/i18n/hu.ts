@@ -884,4 +884,11 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "data.display": "Megjelenítés",
   "data.moreActions": "További műveletek ehhez a rekordhoz",
   "data.confirmDeleteRecord": "Törli ezt a rekordot?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Szélesség az űrlapon",
+  "schema.widthHalf": "A sor fele",
+  "schema.widthFull": "A teljes sor",
+  "schema.widthThird": "A sor harmada",
+  "schema.fieldSection": "Új szakasz kezdése itt, ezzel a címmel",
 };

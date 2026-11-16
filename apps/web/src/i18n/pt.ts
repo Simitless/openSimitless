@@ -880,4 +880,11 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "data.display": "Apresentação",
   "data.moreActions": "Mais ações para este registo",
   "data.confirmDeleteRecord": "Eliminar este registo?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Largura no formulário",
+  "schema.widthHalf": "Metade da linha",
+  "schema.widthFull": "A linha inteira",
+  "schema.widthThird": "Um terço da linha",
+  "schema.fieldSection": "Começar aqui uma nova secção, com o título",
 };

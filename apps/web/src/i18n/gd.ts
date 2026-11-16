@@ -904,4 +904,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "data.display": "Taisbeanadh",
   "data.moreActions": "Barrachd ghnìomhan airson a' chlàir seo",
   "data.confirmDeleteRecord": "A bheil thu airson an clàr seo a sguabadh às?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Leud air an fhoirm",
+  "schema.widthHalf": "Leth an t-sreatha",
+  "schema.widthFull": "An sreath slàn",
+  "schema.widthThird": "Trian den t-sreath",
+  "schema.fieldSection": "Tòisich earrann ùr an seo, leis an tiotal",
 };

@@ -58,6 +58,8 @@ export interface LegacyType {
   desc?: string;
   help?: string;
   unit?: string;
+  /** A width forced by the maker, in twelfths of the row (1–12). */
+  forceWidth?: number;
   req?: boolean;
   unique?: boolean;
   ro?: boolean;
@@ -421,6 +423,14 @@ function selectOptions(type: LegacyType, kind: string, skips: SkipTally): string
  * config is an open bag, an unread key costs nothing, and dropping it would
  * lose the one record of what the maker had set.
  */
+/** v1's `forceWidth` (1–12) as one of our three widths; null if unset or not a width. */
+export function legacyWidth(forceWidth: unknown): "third" | "half" | "full" | null {
+  const twelfths = typeof forceWidth === "number" ? forceWidth : Number.NaN;
+  if (!Number.isInteger(twelfths) || twelfths < 1 || twelfths > 12) return null;
+  if (twelfths <= 4) return "third";
+  return twelfths <= 8 ? "half" : "full";
+}
+
 export function convertConfig(
   type: LegacyType,
   kind: string,
@@ -430,6 +440,11 @@ export function convertConfig(
   if (type.desc) config.description = String(type.desc);
   if (type.help) config.help = String(type.help);
   if (type.unit) config.unit = String(type.unit);
+  // A v1 field could be forced to a width in twelfths of the row. Ours is
+  // full, half or a third (apps/web/src/fieldLayout.ts), so it is rounded to
+  // the nearest of those rather than dropped: somebody laid that form out.
+  const width = legacyWidth(type.forceWidth);
+  if (width) config.width = width;
   if (type.req === true) config.required = true;
   if (type.unique === true) config.unique = true;
   if (type.ro === true) config.readOnly = true;
