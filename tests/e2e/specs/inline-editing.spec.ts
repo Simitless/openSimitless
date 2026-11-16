@@ -23,7 +23,7 @@ test("an inlineedit cell commits on Enter and cancels on Escape", async ({ brows
   const page = await context.newPage();
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   await page.getByRole("button", { name: /got it/i }).click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await expect(page.getByText("Before")).toBeVisible();
 
   // Only the opted-in field's cell is click-to-edit.
@@ -48,7 +48,7 @@ test("an inlineedit cell commits on Enter and cancels on Escape", async ({ brows
   await expect(page.getByText("After")).toBeVisible();
   await expect(page.getByText("Discarded")).toHaveCount(0);
   await page.reload();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await expect(page.getByText("After")).toBeVisible();
 
   await context.close();
@@ -66,7 +66,7 @@ test("the accordion form edits the full record between rows", async ({ browser }
   const page = await context.newPage();
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   await page.getByRole("button", { name: /got it/i }).click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await expect(page.getByText("Row one")).toBeVisible();
 
   // Unfold and edit through the full form. An existing record saves as it is

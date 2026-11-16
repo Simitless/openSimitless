@@ -13,7 +13,7 @@ async function openTable(browser: Browser, api: Parameters<typeof createField>[0
   const page = await context.newPage();
   await page.goto(url);
   await page.getByRole("button", { name: /got it/i }).click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   return { context, page };
 }
 
@@ -107,7 +107,7 @@ test("duplicate creates a copy and openScreen=full bypasses the popup entirely",
   );
   expect(patched.ok(), await patched.text()).toBeTruthy();
   await page.reload();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   // Two rows now (the original + the duplicate from above), both titled
   // "Original" — either is fine for checking the full-screen link behaviour.
   await expect(page.getByText("Original").first()).toBeVisible();

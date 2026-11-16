@@ -118,7 +118,7 @@ test("install through the settings UI, then the external view renders real recor
     await page.goto(`/w/${workspaceId}/a/${appId}`);
     const tour = page.getByRole("button", { name: /got it/i });
     if (await tour.isVisible().catch(() => false)) await tour.click();
-    await page.getByRole("button", { name: /^🗂/ }).first().click();
+    await page.getByRole("link", { name: /^🗂/ }).first().click();
     // The picker lives in the "Display as" dropdown; open it first.
     await page.getByTitle("Display as").click();
     await page.getByTestId("view-picker").getByText("Fixture Listing").click();
@@ -188,7 +188,7 @@ test("uninstalling leaves stored perspectives with a plugin-missing notice, not 
     await page.goto(`/w/${workspaceId}/a/${appId}?ppv=${perspectiveId}`);
     const tour = page.getByRole("button", { name: /got it/i });
     if (await tour.isVisible().catch(() => false)) await tour.click();
-    await page.getByRole("button", { name: /^🗂/ }).first().click();
+    await page.getByRole("link", { name: /^🗂/ }).first().click();
     await expect(page.getByTestId("external-view-missing")).toBeVisible();
 
     await context.close();

@@ -483,7 +483,11 @@ export default async function ioRoutes(app: FastifyInstance) {
       // evaluate to null here and settle on the next edit or recompute pass.
       const rules = await writeRulesOf(db, workspaceId, body.typeId);
       for (const [index, payload] of payloads.entries()) {
-        const data = prepareEntryData(fields, payload, registry, { isCreate: true });
+        const data = prepareEntryData(fields, payload, registry, {
+          isCreate: true,
+          // A file's rows are made by the person importing it.
+          actorId: currentUserId(request),
+        });
         await applySequences(workspaceId, fields, data);
         const messages = validateEntryData(fields, data, registry, rules).map(
           (error) => error.message,

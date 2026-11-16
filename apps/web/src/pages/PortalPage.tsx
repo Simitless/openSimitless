@@ -1,3 +1,7 @@
+import { localZone } from "@simitless/plugin-sdk";
+import { defaultsOf } from "../fieldText";
+import FieldFrame from "../components/FieldFrame";
+import { FORM_GRID } from "../fieldLayout";
 import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
@@ -370,32 +374,31 @@ function PortalTable({
   ) =>
     table.fields.map((field) => {
       const Input = clientRegistry.getFieldType(field.kind)?.Input;
-      // See EntryFormPanel.tsx's identical `<label>` for why this stays a
-      // wrapping label rather than <fieldset>/<legend>.
+      // The same frame as the app's own form (`FieldFrame`): the maker's
+      // description, unit, help, width and sections. This form drew its
+      // fields itself and so had none of them — for the one audience a maker
+      // most wants to guide, the customer filling something in for the first
+      // time.
       return (
-        // biome-ignore lint/a11y/noLabelWithoutControl: see EntryFormPanel.tsx
-        <label key={field.id} className="text-sm">
-          <span className="text-gray-500">{field.name}</span>
-          <div className="mt-1">
-            {Input ? (
-              <Input
-                value={values[field.id]}
-                config={field.config}
-                context={context}
-                onChange={(value) =>
-                  setValues((previous) => {
-                    const next = { ...previous };
-                    if (value === null || value === undefined) delete next[field.id];
-                    else next[field.id] = value;
-                    return next;
-                  })
-                }
-              />
-            ) : (
-              <span className="text-gray-500 dark:text-gray-400">{field.kind}</span>
-            )}
-          </div>
-        </label>
+        <FieldFrame key={field.id} field={field}>
+          {Input ? (
+            <Input
+              value={values[field.id]}
+              config={field.config}
+              context={context}
+              onChange={(value) =>
+                setValues((previous) => {
+                  const next = { ...previous };
+                  if (value === null || value === undefined) delete next[field.id];
+                  else next[field.id] = value;
+                  return next;
+                })
+              }
+            />
+          ) : (
+            <span className="text-gray-500 dark:text-gray-400">{field.kind}</span>
+          )}
+        </FieldFrame>
       );
     });
 
@@ -407,7 +410,17 @@ function PortalTable({
           <button
             className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white"
             type="button"
-            onClick={() => setAdding((previous) => !previous)}
+            onClick={() => {
+              // Opens showing each field's default, read off the clock now
+              // (fieldText.ts) — what the server would fill in anyway, where
+              // the customer can see it and change it.
+              if (!adding) {
+                setDraft(
+                  defaultsOf(table.fields, { now: new Date(), zone: localZone(), userId: null }),
+                );
+              }
+              setAdding(!adding);
+            }}
           >
             {adding ? "Cancel" : "Add"}
           </button>
@@ -415,9 +428,9 @@ function PortalTable({
       </div>
 
       {adding && (
-        <div className="mb-3 grid gap-2 rounded-lg border bg-blue-50/40 p-3 sm:grid-cols-2">
+        <div className={`mb-3 rounded-lg border bg-blue-50/40 p-3 ${FORM_GRID}`}>
           {fieldInputs(draft, setDraft)}
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-6">
             <button
               className="rounded-lg bg-green-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
               type="button"

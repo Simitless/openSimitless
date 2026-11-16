@@ -183,7 +183,7 @@ async function openTableView(page: import("@playwright/test").Page, url: string,
   await page.goto(url);
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await page.getByTitle("Display as").click();
   await page.getByTestId("view-picker").getByText(view).click();
 }
@@ -293,7 +293,7 @@ test("a widget replaces a field's editor, and what it stores is still the base k
     await page.goto(`/w/${workspaceId}/a/${appId}`);
     const tour = page.getByRole("button", { name: /got it/i });
     if (await tour.isVisible().catch(() => false)) await tour.click();
-    await page.getByRole("button", { name: /^🗂/ }).first().click();
+    await page.getByRole("link", { name: /^🗂/ }).first().click();
     await rowAction(page, /Form/);
 
     // The built-in text input is gone; the plugin's page is the editor, and

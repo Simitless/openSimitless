@@ -904,4 +904,25 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "data.display": "Taisbeanadh",
   "data.moreActions": "Barrachd ghnìomhan airson a' chlàir seo",
   "data.confirmDeleteRecord": "A bheil thu airson an clàr seo a sguabadh às?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Leud air an fhoirm",
+  "schema.widthHalf": "Leth an t-sreatha",
+  "schema.widthFull": "An sreath slàn",
+  "schema.widthThird": "Trian den t-sreath",
+  "schema.fieldSection": "Tòisich earrann ùr an seo, leis an tiotal",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Tòisich taba ùr an seo, leis an tiotal",
+  "schema.hideLabel": "Falaich an t-ainm air an fhoirm",
+  "form.tabHasError": "Tha rudeigin air an taba seo a dh'fheumas aire",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Luach stèidhichte",
+  "schema.defaultNone": "Gun luach bunaiteach",
+  "schema.defaultToday": "An latha a thèid an clàr a chruthachadh",
+  "schema.defaultYesterday": "An latha roimhe",
+  "schema.defaultTomorrow": "An ath latha",
+  "schema.defaultNow": "An dearbh àm a thèid an clàr a chruthachadh",
+  "schema.defaultCurrentUser": "Ge b' e cò a chruthaicheas an clàr",
 };

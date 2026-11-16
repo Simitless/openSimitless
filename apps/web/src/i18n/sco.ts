@@ -877,4 +877,25 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "data.display": "Display",
   "data.moreActions": "Mair actions for this record",
   "data.confirmDeleteRecord": "Delete this record?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Width on the form",
+  "schema.widthHalf": "Hauf the raw",
+  "schema.widthFull": "The hale raw",
+  "schema.widthThird": "A third o the raw",
+  "schema.fieldSection": "Stairt a new section here, cried",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Stairt a new tab here, cried",
+  "schema.hideLabel": "Hide the name on the form",
+  "form.tabHasError": "Something on this tab needs lookin at",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "A fixed value",
+  "schema.defaultNone": "Nae default",
+  "schema.defaultToday": "The day the record is made",
+  "schema.defaultYesterday": "The day afore",
+  "schema.defaultTomorrow": "The day efter",
+  "schema.defaultNow": "The meenit the record is made",
+  "schema.defaultCurrentUser": "Whaever maks the record",
 };

@@ -58,6 +58,8 @@ export interface LegacyType {
   desc?: string;
   help?: string;
   unit?: string;
+  /** A width forced by the maker, in twelfths of the row (1–12). */
+  forceWidth?: number;
   req?: boolean;
   unique?: boolean;
   ro?: boolean;
@@ -421,6 +423,43 @@ function selectOptions(type: LegacyType, kind: string, skips: SkipTally): string
  * config is an open bag, an unread key costs nothing, and dropping it would
  * lose the one record of what the maker had set.
  */
+/** v1's `forceWidth` (1–12) as one of our three widths; null if unset or not a width. */
+export function legacyWidth(forceWidth: unknown): "third" | "half" | "full" | null {
+  const twelfths = typeof forceWidth === "number" ? forceWidth : Number.NaN;
+  if (!Number.isInteger(twelfths) || twelfths < 1 || twelfths > 12) return null;
+  if (twelfths <= 4) return "third";
+  return twelfths <= 8 ? "half" : "full";
+}
+
+/**
+ * A v1 field default as one of ours — or undefined, if it cannot be one.
+ *
+ * `defVal` was carried across untouched, which was right for text and numbers
+ * and wrong for three kinds, each in a way that made *every* record created
+ * without the field fail validation afterwards:
+ *
+ * - **Dates.** v1's "today", "yesterday" and "tomorrow" are words, resolved
+ *   when a record is made. They are dynamic defaults here too
+ *   (packages/plugin-sdk/src/dynamicDefaults.ts); on a field that holds a
+ *   moment, "today" is spelled "now". A fixed date goes through the same
+ *   conversion a stored value does.
+ * - **Users.** "current" survives. A fixed user is an account in another
+ *   database (see USER_KINDS) and is dropped like the values are.
+ * - **Periods.** v1 offered the same three words and resolved them to half an
+ *   hour starting now. There is no dynamic default for a period here.
+ */
+export function legacyDefault(kind: string, defVal: unknown): unknown {
+  if (defVal === undefined || defVal === null || defVal === "") return undefined;
+  if (kind === "date" || kind === "datetime") {
+    if (defVal === "today") return kind === "datetime" ? "now" : "today";
+    if (defVal === "yesterday" || defVal === "tomorrow") return defVal;
+    return convertValue(kind, defVal);
+  }
+  if (USER_KINDS.has(kind)) return defVal === "current" ? "current" : undefined;
+  if (kind === "startend") return convertValue(kind, defVal);
+  return defVal;
+}
+
 export function convertConfig(
   type: LegacyType,
   kind: string,
@@ -430,11 +469,18 @@ export function convertConfig(
   if (type.desc) config.description = String(type.desc);
   if (type.help) config.help = String(type.help);
   if (type.unit) config.unit = String(type.unit);
+  // A v1 field could be forced to a width in twelfths of the row. Ours is
+  // full, half or a third (apps/web/src/fieldLayout.ts), so it is rounded to
+  // the nearest of those rather than dropped: somebody laid that form out.
+  const width = legacyWidth(type.forceWidth);
+  if (width) config.width = width;
   if (type.req === true) config.required = true;
   if (type.unique === true) config.unique = true;
   if (type.ro === true) config.readOnly = true;
-  if (type.defVal !== undefined && type.defVal !== null && type.defVal !== "")
-    config.defaultValue = type.defVal;
+  const fallback = legacyDefault(kind, type.defVal);
+  if (fallback !== undefined) config.defaultValue = fallback;
+  else if (type.defVal !== undefined && type.defVal !== null && type.defVal !== "")
+    skips.add("default-value", "a field's default could not be carried over and was dropped", 1);
   if (typeof type.pageSize === "number") config.pageSize = type.pageSize;
   if (Array.isArray(type.displ) && type.displ.length > 0) config.displayFields = [...type.displ];
   if (typeof type.displc === "string" && type.displc) config.displayColorField = type.displc;

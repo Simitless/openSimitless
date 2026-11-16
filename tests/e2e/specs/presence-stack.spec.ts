@@ -14,7 +14,7 @@ async function openTable(page: Page, workspaceId: string, appId: string) {
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
 }
 
 test("a colleague on the same table appears in the stack, and leaves it when they go", async ({

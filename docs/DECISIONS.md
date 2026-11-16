@@ -2328,6 +2328,276 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B91 — The sitemap, again: a workspace being made took it down ✅ fixed (2026-11-16)
+
+_Found by the full suite on two workers, in a spec the change under test did
+not touch. The second time the sitemap has been found this way (B87)._
+
+B87 read the open apps of every workspace in one `UNION ALL` per hundred
+schemas, after asking the catalogue which schemas have an `applications`
+table — "a half-provisioned workspace must not fail the read for everyone
+else". That check was half of what it claimed. A workspace is provisioned by
+running the data migrations in order, each in its own transaction and each
+visible as it lands. The first creates `applications` with `uuid` ids; a
+later one makes them text. In between, the table exists and is the wrong
+shape, and a `UNION ALL` that includes it fails as a whole: "UNION types text
+and uuid cannot be matched". `/sitemap.xml` answered 500 for every workspace
+whenever a crawler arrived while somebody was signing up.
+
+`readSchemasTolerantly`: a batch that fails is read again a schema at a time,
+and whichever cannot be read is left out. The one left out has nothing to
+report by construction — it is half-made or half-gone. The cost is a
+statement per schema for one batch, on the rare request that meets one.
+
+Rejected: casting the columns in the sitemap's query. It fixes this mismatch
+and not the next migration's, and it leaves every later caller of
+`readAcrossWorkspaces` to learn the same thing. Rejected: provisioning a
+workspace in one transaction. It is the better answer to the cause and a
+larger change to code every signup goes through; worth doing on its own.
+
+CI runs on one worker and cannot see this, which is the second reason — after
+being able to look inside it — that the local run on two is still the gate.
+
+**Proved by.** Unit `routing.test.ts` (`readSchemasTolerantly`: one schema in
+250 that fails any statement touching it is the only one missing from the
+result) · e2e `security-page.spec.ts`, `public-seo.spec.ts`.
+
+## B90 — A table in the sidebar is a link ✅ shipped (2026-11-16)
+
+_The audit's note on the new addresses: a table had an address (B79) and the
+thing you click to reach it was a button._
+
+Home and each table in an app's sidebar are `<a href>` with the readable
+address. So a table opens in a new tab, its address can be copied from the
+menu a browser gives a link, and a screen reader says "link" and marks the
+current one (`aria-current`). A plain click is still handled in the page,
+because that is what carries `?ppv=` along; a middle click or a click with a
+modifier is left to the browser, and the tab it opens arrives cold like any
+pasted address.
+
+**Not done.** The front page's own buttons for a table (the app-view
+plugins) are still buttons: they are given `openTable(id)` by the host and
+would need to be given an address. On a phone, where the sidebar is folded
+away, those are what is on screen.
+
+**Proved by.** e2e `addresses.spec.ts` (the link's `href` is the readable
+address; ctrl-click opens it in a new tab that arrives; a plain click
+navigates in place and marks the link current).
+
+## B89 — A default that is worked out: today, and whoever is making the record ✅ shipped (2026-11-16)
+
+_The gap B81 left open by name. Legacy had three buttons under a date field's
+default (yesterday, today, tomorrow) and one under a user field's (current)._
+
+**It was also a bug, for anybody who imported.** Legacy stored the word in the
+same `defVal` a fixed default lives in, and the v1 importer has carried
+`defVal` across since B36. So an imported app whose "Received" field defaulted
+to today arrived with the _text_ "today" as the default of a date field,
+nothing resolved it, and every record created without that field was refused:
+"today" is not a date.
+
+**The word stays in `config.defaultValue`.** Not a second key beside it. On
+the kinds that have dynamic defaults the word cannot be mistaken for a fixed
+value — "today" is not a calendar date, "current" is not a user id — so one
+key says what the default is and a field can never carry two that disagree.
+The list is per kind: `date` has today, yesterday, tomorrow; `datetime` has
+now and the same moment a day either way; `userselect` and `userstags` have
+current. On a text field "today" is, correctly, the word.
+
+**Resolved twice, by one function** (`resolveDefault`, in the plugin SDK
+because both sides import it):
+
+- _In the browser, when a new record's form opens._ The person sees the date
+  they are about to save and can change it, and "today" is _their_ today:
+  somebody in Vancouver at eight in the evening is not on the server's
+  calendar day. Read when the form opens, not when the list loaded — a tab
+  left up overnight must not offer yesterday. That is why the new-record form
+  became a component (`NewEntryForm`) that mounts with the form.
+- _On the server, for a create that left the field out_ — an API client, an
+  import, a workflow. Nobody is looking and there is no zone to ask, so the
+  day is UTC's.
+
+**"Current" needs somebody.** The record API and the file import name the
+signed-in person. The public forms, the customer portal, workflows and
+inbound webhooks have no workspace user behind them, and there the default
+comes to nothing and the field is left empty — in the form as on the server,
+so the form never shows a value the save would not keep.
+
+**The editor.** A kind with dynamic defaults gets a picker above the box: "a
+fixed value" or one of the words. A date's fixed default is now a date
+picker. A user field gets no box at all — a fixed user would have to be typed
+as an id — only "no default" or "whoever makes the record".
+
+**The importer** (`legacyDefault`) carries the words across, spelling a
+datetime's "today" as "now"; converts a fixed date the way it converts a
+stored one; and drops, with a line in the report, what cannot be a default
+here: a fixed legacy user (an account in another database) and a period's
+dynamic default.
+
+**Not done.** A period (`startend`) has no dynamic default; legacy's was half
+an hour starting now. No offsets beyond a day ("in a week"). The server's
+"today" is UTC rather than a workspace's zone, because a workspace has none.
+
+**Proved by.** Unit `dynamicDefaults.test.ts` (calendars either side of
+midnight, month and leap-year edges, a 25-hour day), `prepare.test.ts`,
+`fieldText.test.ts`, `legacyImport.test.ts` (`legacyDefault`) · e2e
+`dynamic-defaults.spec.ts` (a maker picks the default in the editor and a
+browser in Vancouver, at an hour when UTC is already tomorrow, opens the form
+on its own date and saves it; an API create that omits the fields gets all of
+them filled; a default that is neither a date nor one of the words is
+refused).
+
+## B88 — What B86 left: alignment, tabs, a hidden name, and the portal's form ✅ shipped (2026-11-16)
+
+_The four gaps B86 named in its own pull request, closed in one piece because
+three of them turned out to be one change._
+
+**One frame for a field, shared.** `FieldFrame` is everything around an input:
+the section or tab that starts at it, its name, unit and description above,
+help and error below, and its width. The app's form had grown those one at a
+time; the customer portal drew its fields itself and had learned none of them
+— so the people a maker most wants to guide were shown bare names in two fixed
+columns. Both use the frame now.
+
+**Neighbours line up.** A field is three stacked parts and the frame is a
+`subgrid` over three rows of the form, so the heading row is as tall as the
+tallest heading in it and every input in a row starts at the same height.
+Before, each field stacked on its own, and an input under a description sat a
+line lower than the one beside it. Rejected: pushing inputs to the bottom of
+their cell, which lines them up until one of them has help text underneath and
+then lines up the wrong edge.
+
+**A name can be hidden, and is still a name.** `config.hideLabel` takes the
+heading off the screen for a field whose section or neighbour already says
+what it is. It stays in the markup: a control with no name is one a screen
+reader announces as "edit text". Legacy's other two toggles, the icon and the
+frame, have nothing to hide here — a field has neither.
+
+**Tabs.** A field can start a tab, exactly as it can start a section. What
+comes before the first tab is the form's lead and stays above the tab strip;
+each tab runs to the next field that starts one. Three decisions inside it:
+
+- _Closed tabs stay mounted_, hidden rather than removed. A field in a closed
+  tab keeps its draft, its lock and, for rich text, its place in the shared
+  document.
+- _An error on a closed tab is said on the tab_, with a mark, and Save opens
+  the tab that is stopping it. A Save button that does nothing while the
+  reason is folded away on another tab is a form that has stopped working.
+- _Read, the tabs are laid end to end under their titles._ Somebody looking a
+  record over wants all of it. The same flattening applies wherever there is
+  no tab strip: the portal's form shows a tab's title as a heading.
+
+**Not done.** The portal form's use of the frame is covered by types and by
+the shared component, not by a browser test: the portal specs do not sign a
+customer in and fill a form. Tabs are not in the address, so a reload returns
+to the first.
+
+**Proved by.** Unit `fieldLayout.test.ts` (`formTabs`) · e2e
+`record-form.spec.ts` (two inputs in a row starting at the same height when
+one has a description; a hidden name still found by label and one pixel wide;
+a form in tabs keeping what was typed across a switch, and Save opening the
+tab with the empty required field and marking it).
+
+## B87 — The sitemap cost a connection per workspace ✅ fixed (2026-11-16)
+
+_Found by CI, on the pull request for B86, in a spec B86 did not touch:
+`templates-public.spec.ts` timed out twice fetching `/sitemap.xml`. It had
+passed on every run before, and passed locally._
+
+**What it was.** `/sitemap.xml` lists every open app, and found them with
+`forEachWorkspace` — which opens a connection, sets the schema, asks one
+question and closes it, once per workspace. That is the right shape for a
+sweep on a timer and the wrong one for a public URL: its cost was a connection
+handshake times the number of tenants, for anybody who asked, signed in or
+not. By the last specs of a CI run the database holds some seven hundred
+workspaces; on a shared runner that was over a minute. Each pull request added
+a few tests and so a few workspaces, and the 581st test was the one that
+crossed the timeout.
+
+**Why it reads as a flaky test and was not one.** It failed on a pull request
+that had nothing to do with it, in an API-only spec, on one machine and not
+another. Every one of those says "noise". The suite leaves its workspaces
+behind, which CLAUDE.md has always described as a nuisance to work around; here
+it was the only thing in the building that looked like a deployment with a
+few hundred customers.
+
+**The fix.** `readAcrossWorkspaces` (db/routing.ts): one control query for
+which workspace lives in which database, then per database one connection, one
+catalogue query for which of those schemas actually have the table, and a
+`UNION ALL` across them in batches of a hundred. Measured on the 527
+workspaces a local run had left: **22.1 s → 0.2 s**, the same 1,654,197 bytes.
+
+Rejected: caching the sitemap. It would have hidden the cost from the second
+request and left the first one a minute long; and a cache in front of a slow
+thing is a slow thing with a staleness bug. Rejected for now: an index of open
+apps in the control database. It is the right answer at ten thousand
+workspaces and needs a migration, a backfill and two write paths kept in step;
+this needs none and moves the limit a long way.
+
+**`forEachWorkspace` is unchanged**, and is still what the retention sweep,
+the schedulers and the admin totals use. Those are not on a request somebody
+is waiting for. The admin totals are the nearest to it and are worth the same
+treatment when an admin page next feels slow.
+
+**Also here.** The CI database's health check ran bare `pg_isready`, which
+asks as the container's OS user; Postgres logged `FATAL: role "root" does not
+exist` every five seconds for the length of the job, six hundred lines at the
+bottom of the log, underneath which the one real failure was. It names the
+role now. And CLAUDE.md, the README and the `/ship` skill still said CI was
+dead — true from 2026-08-07 to 2026-11-13 and not since — which is how a red ✗
+on a pull request went unread.
+
+**Proved by.** Unit `routing.test.ts` (`crossSchemaStatements`: one statement
+for few, batches for many, nothing for none, and a refusal for an identifier
+that is not one) · e2e `public-seo.spec.ts`, `templates-public.spec.ts`,
+`security-page.spec.ts`.
+
+## B86 — A field's place on the form ✅ shipped (2026-11-16)
+
+_The last piece of the record form that legacy had and the reboot did not.
+Legacy let a field be given a width from one to twelve, set beside its
+neighbour, and preceded by a separator. Ours had one layout for every form:
+two columns, every field half the width, in order — so a notes field got the
+same half a row as a checkbox, and a long form was one undivided run._
+
+**Width: whole row, half, or a third.** Three choices, not twelve. A twelfth
+is a number a maker has to work out; a half is a thing they can see. Fields
+flow left to right and wrap, so "beside its neighbour" is what two halves or
+three thirds already are — it needed no setting of its own. The form is a
+six-column grid underneath, six because it divides by two and by three.
+
+**Prose is wide by default.** A text block or rich text takes the whole row
+unless told otherwise: a paragraph in half a row is a column of three-word
+lines. This is the one thing that changes for a form nobody has touched.
+
+**A section starts at a field.** A heading, drawn before the field that
+carries it. On the field rather than a thing of its own between fields, so it
+moves with the field when fields are reordered (B81) and needs no storage, no
+ordering and no editor of its own. The cost is that a section cannot be empty,
+which is not a cost.
+
+**The record's page reads in the same arrangement.** The view of a record
+used its own two-column list. It uses the form's widths and sections now, and
+shows the unit beside the name as the form does. A record that changed shape
+between Edit and Done was two screens to learn.
+
+**Below `sm` every field is the full width.** A third of a phone is not a
+place to type.
+
+**v1 widths come across.** A v1 field's `forceWidth` (1–12) is rounded to the
+nearest of the three by the importer rather than dropped: somebody laid that
+form out.
+
+**Not done.** Hiding a field's label or frame, which legacy also had. Tabs
+within a form. The public forms (portal, create link) follow because they use
+the same form; the portal's own record view does not yet.
+
+**Proved by.** Unit `fieldLayout.test.ts`, `legacyImport.test.ts`
+(`legacyWidth`) · e2e `record-form.spec.ts` (a maker sets one field to the
+whole row and starts a section at another; the form shows the full-width field
+about twice a half, the heading between the two, and the record's page the
+same section).
+
 ## B85 — On a phone a record is a card ✅ shipped (2026-11-15)
 
 _What B84 left as "the real answer". A table on a 390-pixel screen shows two

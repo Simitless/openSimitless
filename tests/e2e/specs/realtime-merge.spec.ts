@@ -16,7 +16,7 @@ async function openTable(page: import("@playwright/test").Page, url: string) {
   await page.goto(url);
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
 }
 
 test("two forms on one record: different fields merge, and saves appear live in the open form", async ({

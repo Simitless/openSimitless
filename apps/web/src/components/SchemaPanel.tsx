@@ -1,5 +1,7 @@
+import { FIELD_WIDTHS, fieldLayout } from "../fieldLayout";
 import type { Condition } from "@simitless/plugin-sdk";
 import { HelpTip, isViewEligible, optionColorsOf } from "@simitless/plugin-sdk/client";
+import FieldDefaultEditor from "./FieldDefaultEditor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
@@ -1195,6 +1197,12 @@ function CreateLinkControl({
  * Relation ConfigEditors receive the available tables through a transient
  * `_tables` config key (stripped before saving).
  */
+const WIDTH_LABELS = {
+  half: "schema.widthHalf",
+  full: "schema.widthFull",
+  third: "schema.widthThird",
+} as const;
+
 export default function SchemaPanel({
   workspaceId,
   appId,
@@ -1995,24 +2003,75 @@ export default function SchemaPanel({
                 </label>
                 {/* A default could be set when a field was created and never
                     again: changing your mind meant deleting the field. */}
-                <label className="block sm:col-span-2">
-                  <span className="text-gray-500">{t("schema.fieldDefault")}</span>
+                <FieldDefaultEditor
+                  kind={field.kind}
+                  value={efConfig.defaultValue}
+                  onChange={(defaultValue) =>
+                    setEfConfig((previous) => ({ ...previous, defaultValue }))
+                  }
+                />
+                {/* Where it sits on the form (fieldLayout.ts): how much of the
+                    row it takes, and whether a section starts at it. */}
+                <label className="block">
+                  <span className="text-gray-500">{t("schema.fieldSection")}</span>
                   <input
                     className="mt-0.5 w-full rounded-lg border px-3 py-1.5"
-                    data-testid="field-default"
-                    value={
-                      typeof efConfig.defaultValue === "string" ||
-                      typeof efConfig.defaultValue === "number"
-                        ? String(efConfig.defaultValue)
-                        : ""
-                    }
+                    data-testid="field-section"
+                    value={typeof efConfig.section === "string" ? efConfig.section : ""}
                     onChange={(event) =>
                       setEfConfig((previous) => ({
                         ...previous,
-                        defaultValue: event.target.value || undefined,
+                        section: event.target.value || undefined,
                       }))
                     }
                   />
+                </label>
+                <label className="block">
+                  <span className="text-gray-500">{t("schema.fieldTab")}</span>
+                  <input
+                    className="mt-0.5 w-full rounded-lg border px-3 py-1.5"
+                    data-testid="field-tab"
+                    value={typeof efConfig.tab === "string" ? efConfig.tab : ""}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        tab: event.target.value || undefined,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="flex items-center gap-1 self-end pb-1.5">
+                  <input
+                    type="checkbox"
+                    data-testid="field-hide-label"
+                    checked={efConfig.hideLabel === true}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        hideLabel: event.target.checked || undefined,
+                      }))
+                    }
+                  />
+                  {t("schema.hideLabel")}
+                </label>
+                <label className="block">
+                  <span className="text-gray-500">{t("schema.fieldWidth")}</span>
+                  <select
+                    className="mt-0.5 w-full rounded-lg border px-2 py-1.5"
+                    data-testid="field-width"
+                    // What the form would do with nothing set — so the box
+                    // shows the truth for a notes field that is wide by default.
+                    value={fieldLayout({ kind: field.kind, config: efConfig }).width}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({ ...previous, width: event.target.value }))
+                    }
+                  >
+                    {FIELD_WIDTHS.map((width) => (
+                      <option key={width} value={width}>
+                        {t(WIDTH_LABELS[width])}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
               {moveField.isError && (

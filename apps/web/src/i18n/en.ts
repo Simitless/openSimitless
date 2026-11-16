@@ -883,6 +883,27 @@ export const en = {
   "data.display": "Display",
   "data.moreActions": "More actions for this record",
   "data.confirmDeleteRecord": "Delete this record?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Width on the form",
+  "schema.widthHalf": "Half the row",
+  "schema.widthFull": "The whole row",
+  "schema.widthThird": "A third of the row",
+  "schema.fieldSection": "Start a new section here, titled",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Start a new tab here, titled",
+  "schema.hideLabel": "Hide the name on the form",
+  "form.tabHasError": "Something on this tab needs attention",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "A fixed value",
+  "schema.defaultNone": "No default",
+  "schema.defaultToday": "The day the record is made",
+  "schema.defaultYesterday": "The day before",
+  "schema.defaultTomorrow": "The day after",
+  "schema.defaultNow": "The moment the record is made",
+  "schema.defaultCurrentUser": "Whoever makes the record",
 } as const;
 
 export type TranslationKey = keyof typeof en;

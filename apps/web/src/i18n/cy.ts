@@ -883,4 +883,25 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "data.display": "Dangosiad",
   "data.moreActions": "Rhagor o gamau ar gyfer y cofnod hwn",
   "data.confirmDeleteRecord": "Dileu'r cofnod hwn?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Lled ar y ffurflen",
+  "schema.widthHalf": "Hanner y rhes",
+  "schema.widthFull": "Y rhes gyfan",
+  "schema.widthThird": "Traean y rhes",
+  "schema.fieldSection": "Dechrau adran newydd yma, o'r enw",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Dechrau tab newydd yma, o'r enw",
+  "schema.hideLabel": "Cuddio'r enw ar y ffurflen",
+  "form.tabHasError": "Mae rhywbeth ar y tab hwn angen sylw",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Gwerth sefydlog",
+  "schema.defaultNone": "Dim gwerth rhagosodedig",
+  "schema.defaultToday": "Y diwrnod y caiff y cofnod ei greu",
+  "schema.defaultYesterday": "Y diwrnod cynt",
+  "schema.defaultTomorrow": "Y diwrnod wedyn",
+  "schema.defaultNow": "Yr eiliad y caiff y cofnod ei greu",
+  "schema.defaultCurrentUser": "Pwy bynnag sy'n creu'r cofnod",
 };

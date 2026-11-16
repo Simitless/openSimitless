@@ -908,4 +908,25 @@ export const fr: Record<TranslationKey, string> = {
   "data.display": "Affichage",
   "data.moreActions": "Autres actions pour cet enregistrement",
   "data.confirmDeleteRecord": "Supprimer cet enregistrement ?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Largeur dans le formulaire",
+  "schema.widthHalf": "La moitié de la ligne",
+  "schema.widthFull": "Toute la ligne",
+  "schema.widthThird": "Un tiers de la ligne",
+  "schema.fieldSection": "Commencer ici une nouvelle section, intitulée",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Commencer ici un nouvel onglet, intitulé",
+  "schema.hideLabel": "Masquer le nom dans le formulaire",
+  "form.tabHasError": "Un élément de cet onglet demande votre attention",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Une valeur fixe",
+  "schema.defaultNone": "Aucune valeur par défaut",
+  "schema.defaultToday": "Le jour où l'enregistrement est créé",
+  "schema.defaultYesterday": "La veille",
+  "schema.defaultTomorrow": "Le lendemain",
+  "schema.defaultNow": "Le moment où l'enregistrement est créé",
+  "schema.defaultCurrentUser": "La personne qui crée l'enregistrement",
 };

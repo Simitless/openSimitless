@@ -878,4 +878,25 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "data.display": "Näkymä",
   "data.moreActions": "Lisää toimintoja tälle tietueelle",
   "data.confirmDeleteRecord": "Poistetaanko tämä tietue?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Leveys lomakkeella",
+  "schema.widthHalf": "Puoli riviä",
+  "schema.widthFull": "Koko rivi",
+  "schema.widthThird": "Kolmannes rivistä",
+  "schema.fieldSection": "Aloita tästä uusi osio, otsikkona",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Aloita tästä uusi välilehti, otsikkona",
+  "schema.hideLabel": "Piilota nimi lomakkeelta",
+  "form.tabHasError": "Jokin tällä välilehdellä vaatii huomiota",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Kiinteä arvo",
+  "schema.defaultNone": "Ei oletusarvoa",
+  "schema.defaultToday": "Päivä, jona tietue luodaan",
+  "schema.defaultYesterday": "Edellinen päivä",
+  "schema.defaultTomorrow": "Seuraava päivä",
+  "schema.defaultNow": "Hetki, jona tietue luodaan",
+  "schema.defaultCurrentUser": "Tietueen luoja",
 };

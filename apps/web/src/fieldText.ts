@@ -1,3 +1,5 @@
+import { type DefaultContext, isDynamicDefault, resolveDefault } from "@simitless/plugin-sdk";
+
 /**
  * The words a maker attaches to a field for the people filling it in: what it
  * is for, what it is measured in, and anything longer worth saying.
@@ -41,16 +43,28 @@ export function fieldText(config: Record<string, unknown> | null | undefined): F
  * a form that opened blank and then saved "A1" into Shelf had made a decision
  * on their behalf without showing it. Shown, it can be read and overtyped.
  *
- * Text and numbers only — the kinds a maker can type into the default box.
+ * Text and numbers — the kinds a maker can type into the default box — and
+ * the defaults that are worked out when the record is made (B89): "today" on
+ * a date is shown as the date, in the calendar of whoever is looking, which
+ * is the reason it is resolved here and not left for the server to fill.
+ * `context` is the moment the form opened, not the moment the list loaded: a
+ * tab left open overnight must not offer yesterday as today.
  */
 export function defaultsOf(
-  fields: readonly { id: string; config: Record<string, unknown> }[],
+  fields: readonly { id: string; kind: string; config: Record<string, unknown> }[],
+  context: DefaultContext,
 ): Record<string, unknown> {
   const initial: Record<string, unknown> = {};
   for (const field of fields) {
-    const value = field.config?.defaultValue;
-    if ((typeof value === "string" && value !== "") || typeof value === "number") {
-      initial[field.id] = value;
+    const configured = field.config?.defaultValue;
+    if (isDynamicDefault(field.kind, configured)) {
+      const value = resolveDefault(field.kind, configured, context);
+      if (value !== undefined) initial[field.id] = value;
+    } else if (
+      (typeof configured === "string" && configured !== "") ||
+      typeof configured === "number"
+    ) {
+      initial[field.id] = configured;
     }
   }
   return initial;

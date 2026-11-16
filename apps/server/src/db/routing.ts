@@ -214,6 +214,153 @@ export async function forEachWorkspace(
 }
 
 /**
+ * The statements that read one table across many schemas: a `UNION ALL` of
+ * `select(…)` per schema, in batches.
+ *
+ * Batched because a statement naming a thousand tables is one Postgres has to
+ * plan in one go; a hundred at a time keeps each plan small and the number of
+ * round trips still two orders of magnitude under one-per-workspace.
+ *
+ * The schema and table names are interpolated — they have to be, an
+ * identifier cannot be a bound parameter — so both are checked here rather
+ * than trusted: a schema through `schemaForWorkspace`, the table against a
+ * plain identifier.
+ */
+export function crossSchemaStatements(
+  schemas: readonly string[],
+  table: string,
+  select: (qualifiedTable: string) => string,
+  batchSize = 100,
+): string[] {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(table)) {
+    throw new Error(`refusing to read across schemas from "${table}"`);
+  }
+  const statements: string[] = [];
+  for (let start = 0; start < schemas.length; start += batchSize) {
+    statements.push(
+      schemas
+        .slice(start, start + batchSize)
+        .map((schema) => select(`"${schemaForWorkspace(schema)}"."${table}"`))
+        .join(" UNION ALL "),
+    );
+  }
+  return statements;
+}
+
+/**
+ * Run the batches of `crossSchemaStatements`, and when one fails, read that
+ * batch again a schema at a time and leave out whichever cannot be read.
+ *
+ * A workspace is provisioned by running the data migrations in order, and
+ * each is visible as it lands: for a moment a new workspace has an
+ * `applications` table from the first migration, with the `uuid` ids it was
+ * created with and none of the columns added since. The catalogue says the
+ * table is there. A `UNION ALL` that includes it fails as a whole — "UNION
+ * types text and uuid cannot be matched" — and took the sitemap down with it
+ * for every other workspace, whenever a crawler arrived while somebody was
+ * signing up. Found by the end-to-end suite on two workers, the first time
+ * the two happened to coincide (2026-11-16).
+ *
+ * The workspace left out has, by construction, nothing to report yet: it is
+ * half-made or half-gone. Retrying one at a time costs a statement per schema
+ * for one batch, on the rare request that meets one.
+ *
+ * `run` is the only thing here that touches a database, so the rest can be
+ * tested without one.
+ */
+export async function readSchemasTolerantly<Row>(
+  run: (statement: string) => Promise<Row[]>,
+  schemas: readonly string[],
+  table: string,
+  select: (qualifiedTable: string) => string,
+  batchSize = 100,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let start = 0; start < schemas.length; start += batchSize) {
+    const batch = schemas.slice(start, start + batchSize);
+    try {
+      for (const statement of crossSchemaStatements(batch, table, select, batchSize)) {
+        rows.push(...(await run(statement)));
+      }
+    } catch {
+      for (const statement of crossSchemaStatements(batch, table, select, 1)) {
+        try {
+          rows.push(...(await run(statement)));
+        } catch {
+          // This is the one. Everybody else's rows are still wanted.
+        }
+      }
+    }
+  }
+  return rows;
+}
+
+/**
+ * Read one table across **every** workspace, in a few statements rather than
+ * one connection per workspace.
+ *
+ * `forEachWorkspace` below is the right tool for a sweep that *does*
+ * something in each workspace on a timer. It is the wrong one for a request
+ * somebody is waiting on: it opens and closes a connection per workspace, so
+ * its cost is a connection handshake times the number of tenants. That is what
+ * `/sitemap.xml` did — a public, unauthenticated URL — and it is how the
+ * end-to-end suite found it: by the 581st test the database held some seven
+ * hundred workspaces and the sitemap took over a minute.
+ *
+ * Here: one control query for who lives where, then per data database one
+ * connection, one catalogue query for which of those schemas actually have
+ * the table, and a `UNION ALL` over the rest — read through
+ * `readSchemasTolerantly`, because having the table is not the same as having
+ * it in today's shape.
+ *
+ * `select` must be a plain `SELECT` with no parameters. It is given the
+ * quoted, schema-qualified table to read from.
+ */
+export async function readAcrossWorkspaces<Row extends Record<string, unknown>>(
+  table: string,
+  select: (qualifiedTable: string) => string,
+): Promise<Row[]> {
+  const placements = await controlDb
+    .select({
+      id: controlSchema.workspaces.id,
+      databaseUrl: controlSchema.workspaceDatabases.databaseUrl,
+    })
+    .from(controlSchema.workspaces)
+    .leftJoin(
+      controlSchema.workspaceDatabases,
+      eq(controlSchema.workspaceDatabases.workspaceId, controlSchema.workspaces.id),
+    );
+  const byDatabase = new Map<string, string[]>();
+  for (const { id, databaseUrl } of placements) {
+    const url = databaseUrl ?? env.DATA_DATABASE_URL;
+    byDatabase.set(url, [...(byDatabase.get(url) ?? []), id]);
+  }
+
+  const rows: Row[] = [];
+  for (const [url, workspaceIds] of byDatabase) {
+    const sql = postgres(url, { max: 1, onnotice: () => {} });
+    try {
+      const present = await sql<{ table_schema: string }[]>`
+        SELECT table_schema FROM information_schema.tables
+        WHERE table_name = ${table} AND table_schema = ANY(${workspaceIds})
+      `;
+      const schemas = present.map((row) => row.table_schema);
+      rows.push(
+        ...(await readSchemasTolerantly<Row>(
+          async (statement) => (await sql.unsafe(statement)) as unknown as Row[],
+          schemas,
+          table,
+          select,
+        )),
+      );
+    } finally {
+      await sql.end().catch(() => {});
+    }
+  }
+  return rows;
+}
+
+/**
  * Drop every pooled connection for one workspace's schema.
  *
  * Called after the schema is dropped: a pool whose `search_path` names a

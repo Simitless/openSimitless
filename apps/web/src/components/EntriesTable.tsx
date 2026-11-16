@@ -15,7 +15,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -39,11 +38,13 @@ import { useOnlineStatus } from "../useOnlineStatus";
 import { useSaveError } from "../saveError";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
-import { defaultsOf, fieldText } from "../fieldText";
+import { fieldText } from "../fieldText";
 import { readListAddress, writeListAddress } from "../listAddress";
 import FloatingMenu from "./FloatingMenu";
 import { useMediaQuery } from "../useMediaQuery";
 import EntryFormPanel from "./EntryFormPanel";
+import NewEntryForm from "./NewEntryForm";
+import { useSession } from "../auth-client";
 import EntryPopup from "./EntryPopup";
 import { ExternalWidgetFrame, useExternalWidget } from "./ExternalFieldWidget";
 import LockableField from "./LockableField";
@@ -927,6 +928,8 @@ export default function EntriesTable({
   const [search, setSearch] = useState(fromAddress.q ?? "");
   const [query, setQuery] = useState(fromAddress.q ?? "");
   const [adding, setAdding] = useState(false);
+  // Who a "whoever makes the record" default names (NewEntryForm).
+  const session = useSession();
   const [editingId, setEditingId] = useState<string | null>(null);
   /** B15 accordion inline form: which row has the full form unfolded below it. */
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -1158,9 +1161,6 @@ export default function EntriesTable({
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
 
   const inputContext: FieldInputContext = buildInputContext(workspaceId, appId, table.id);
-  // Memoised on the fields: the form treats a new `initial` object as "the
-  // record changed underneath you" and folds it into what has been typed.
-  const newRecordDefaults = useMemo(() => defaultsOf(fields), [fields]);
 
   /**
    * B77 — with no connection this is a *capture* rather than a save.
@@ -1621,10 +1621,10 @@ export default function EntriesTable({
           Editing an existing row in place stays: there the columns are the
           labels, and the point is to change one cell without leaving. */}
       {adding && (
-        <EntryFormPanel
+        <NewEntryForm
+          userId={session.data?.user?.id ?? null}
           context={inputContext}
           fields={fields}
-          initial={newRecordDefaults}
           pending={create.isPending}
           paused={create.isPaused}
           error={create.error}

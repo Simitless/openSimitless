@@ -879,4 +879,25 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "data.display": "Visning",
   "data.moreActions": "Flere handlinger for denne posten",
   "data.confirmDeleteRecord": "Slette denne posten?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Bredde i skjemaet",
+  "schema.widthHalf": "Halve raden",
+  "schema.widthFull": "Hele raden",
+  "schema.widthThird": "En tredjedel av raden",
+  "schema.fieldSection": "Start en ny del her, med tittelen",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Start en ny fane her, med tittelen",
+  "schema.hideLabel": "Skjul navnet i skjemaet",
+  "form.tabHasError": "Noe på denne fanen trenger oppmerksomhet",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "En fast verdi",
+  "schema.defaultNone": "Ingen standardverdi",
+  "schema.defaultToday": "Dagen posten opprettes",
+  "schema.defaultYesterday": "Dagen før",
+  "schema.defaultTomorrow": "Dagen etter",
+  "schema.defaultNow": "Øyeblikket posten opprettes",
+  "schema.defaultCurrentUser": "Den som oppretter posten",
 };

@@ -1,8 +1,9 @@
-import type {
-  ComputeContext,
-  ComputePhase,
-  FieldConfig,
-  PluginRegistry,
+import {
+  type ComputeContext,
+  type ComputePhase,
+  type FieldConfig,
+  type PluginRegistry,
+  resolveDefault,
 } from "@simitless/plugin-sdk";
 import type { FieldRow } from "./validate";
 
@@ -17,6 +18,13 @@ import type { FieldRow } from "./validate";
  * opt out (calculation modes: compute-on-create-only, compute-on-request-only).
  * It defaults from `isCreate`; only the explicit recalculation endpoint passes
  * "recalculate".
+ *
+ * `actorId` is who is making the record, for a field whose default is
+ * "whoever creates this" (B89). Only the paths with a signed-in person behind
+ * them pass it; on the rest that default comes to nothing and the field is
+ * left empty. "Today" is UTC's here: a create that reaches this point without
+ * the field came from something with no calendar of its own to ask. The form
+ * resolves both before it gets this far (apps/web/src/fieldText.ts).
  */
 export function prepareEntryData(
   fields: FieldRow[],
@@ -26,7 +34,15 @@ export function prepareEntryData(
     isCreate,
     computeContext,
     phase,
-  }: { isCreate: boolean; computeContext?: ComputeContext; phase?: ComputePhase },
+    actorId,
+    now,
+  }: {
+    isCreate: boolean;
+    computeContext?: ComputeContext;
+    phase?: ComputePhase;
+    actorId?: string | null;
+    now?: Date;
+  },
 ): Record<string, unknown> {
   const computePhase: ComputePhase = phase ?? (isCreate ? "create" : "write");
   const prepared: Record<string, unknown> = { ...data };
@@ -47,8 +63,14 @@ export function prepareEntryData(
       config.defaultValue !== undefined &&
       config.defaultValue !== null
     ) {
-      value = config.defaultValue;
-      if (plugin.normalize) value = plugin.normalize(value, config);
+      value = resolveDefault(field.kind, config.defaultValue, {
+        now: now ?? new Date(),
+        zone: "UTC",
+        userId: actorId,
+      }) as typeof value;
+      if (value !== undefined && value !== null && plugin.normalize) {
+        value = plugin.normalize(value, config);
+      }
     }
     if ((value === undefined || value === null) && isCreate && plugin.generateDefault) {
       value = plugin.generateDefault(config);

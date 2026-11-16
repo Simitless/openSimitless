@@ -1,7 +1,8 @@
 import type { AppViewContext } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, type MouseEvent, Suspense, useEffect, useRef, useState } from "react";
+import { toPublicPath } from "../addresses";
 import { api, OBJECT_KIND, PAGE_KIND } from "../api";
 import { appColorsCss } from "../appColors";
 import AppSettingsPanel from "../components/AppSettingsPanel";
@@ -140,6 +141,24 @@ export default function AppPage() {
       });
     }
   };
+  // A place in the sidebar is a link (B90), not a button that navigates: it
+  // can be opened in a new tab, copied, bookmarked, and a screen reader says
+  // "link". A plain click still goes through `setSelectedTableId`, which is
+  // what carries `?ppv=` along. Anything else — a middle click, ctrl, cmd,
+  // shift — is the browser's to handle, and what it gets is the readable
+  // address (addresses.ts), which arrives cold like any pasted one.
+  const placeLink = (typeId: string | null) => ({
+    href: toPublicPath(
+      typeId ? `/w/${workspaceId}/a/${appId}/t/${typeId}` : `/w/${workspaceId}/a/${appId}`,
+    ),
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      event.preventDefault();
+      setSelectedTableId(typeId);
+      setNavOpen(false);
+    },
+  });
   const selectedTable = selectedTableId
     ? tables.find((table) => table.id === selectedTableId)
     : undefined;
@@ -237,16 +256,13 @@ export default function AppPage() {
       <div>
         <ul className="flex flex-col gap-0.5">
           <li>
-            <button
-              type="button"
+            <a
               className={`${navItem} ${selectedTable ? "" : "bg-gray-800 text-white hover:bg-gray-800 dark:bg-gray-700"}`}
-              onClick={() => {
-                setSelectedTableId(null);
-                setNavOpen(false);
-              }}
+              aria-current={selectedTable ? undefined : "page"}
+              {...placeLink(null)}
             >
               🏠 <span className="truncate">{t("app.home")}</span>
-            </button>
+            </a>
           </li>
         </ul>
       </div>
@@ -257,17 +273,14 @@ export default function AppPage() {
         <ul className="flex flex-col gap-0.5">
           {tables.map((table) => (
             <li key={table.id}>
-              <button
-                type="button"
+              <a
                 className={`${navItem} ${
                   selectedTable?.id === table.id
                     ? "bg-gray-800 text-white hover:bg-gray-800 dark:bg-gray-700"
                     : ""
                 }`}
-                onClick={() => {
-                  setSelectedTableId(table.id);
-                  setNavOpen(false);
-                }}
+                aria-current={selectedTable?.id === table.id ? "page" : undefined}
+                {...placeLink(table.id)}
               >
                 {typeof table.config?.color === "string" ? (
                   <span
@@ -278,7 +291,7 @@ export default function AppPage() {
                   "🗂"
                 )}{" "}
                 <span className="truncate">{table.name}</span>
-              </button>
+              </a>
             </li>
           ))}
         </ul>

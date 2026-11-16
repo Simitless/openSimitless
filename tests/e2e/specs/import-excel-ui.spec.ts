@@ -27,7 +27,7 @@ test("uploads an Excel file through the import button and inserts the rows", asy
   const page = await context.newPage();
   await page.goto(`/w/${workspaceId}/a/${appId}`);
 
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
 
   await page.getByTitle("Import / export data").click();
   await page.getByRole("button", { name: "⬆ Import Excel" }).click();

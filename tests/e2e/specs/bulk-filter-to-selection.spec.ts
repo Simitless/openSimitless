@@ -26,7 +26,7 @@ test("Show only selected narrows the table, and toggling off restores it", async
 
   const { context, page } = await openTable(browser, api, `/w/${workspaceId}/a/${appId}`);
   await page.getByRole("button", { name: /got it/i }).click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await expect(page.getByText("Alpha")).toBeVisible();
 
   // Tick Alpha and Gamma, leave Beta unticked.

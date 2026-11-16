@@ -94,7 +94,7 @@ test("an ordinary rich-text field offers no embeds", async ({ browser }) => {
   const page = await context.newPage();
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   await page.getByRole("button", { name: /got it/i }).click();
-  await page.getByRole("navigation").getByRole("button", { name: /Notes/ }).click();
+  await page.getByRole("navigation").getByRole("link", { name: /Notes/ }).click();
   await page.getByRole("button", { name: "New entry" }).click();
   // The editor itself is there — this is the same `richtext` Input, mounted —
   // but with no host above it, it offers nothing to embed.

@@ -119,7 +119,7 @@ test("switching to another table clears the selection", async ({ browser }) => {
   await page.getByRole("row", { name: /Alpha/ }).getByRole("checkbox").check();
   await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: /Second Table/ }).click();
+  await page.getByRole("link", { name: /Second Table/ }).click();
   // Wait on the records changing rather than on a field name — "Name" also
   // labels the add-field form, and this is the sharper signal anyway: the rows
   // the selection referred to have left the screen.

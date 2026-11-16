@@ -47,7 +47,7 @@ test("the person who built it lands in use, and Edit app is one press away", asy
 
   // The one build control use mode keeps: a table with no fields cannot be
   // used at all, so the person who can fix that is offered the way to.
-  await nav.getByRole("button", { name: /^🗂/ }).first().click();
+  await nav.getByRole("link", { name: /^🗂/ }).first().click();
   await expect(page.getByTestId("empty-table-add-field")).toBeVisible();
 
   await toggle.click();
@@ -142,7 +142,7 @@ test("a member is offered the app, and nothing that changes it — on any screen
     await expect(nav.getByRole("button", { name })).toHaveCount(0);
 
   // They can still do the thing they came for.
-  await nav.getByRole("button", { name: /^🗂/ }).first().click();
+  await nav.getByRole("link", { name: /^🗂/ }).first().click();
   await expect(page.getByRole("button", { name: "New entry" })).toBeVisible();
 
   // The workspace screen: the apps, and no way offered to make one.

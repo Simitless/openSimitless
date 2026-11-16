@@ -41,11 +41,27 @@ test("an address written in ids is shown in names, and a table is part of the pa
 
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
-  await page
-    .getByRole("button", { name: /Home Visits/ })
-    .first()
-    .click();
+  // A table in the sidebar is a link to the address it opens — the readable
+  // one, so that is what "Copy link address" gives.
+  const table = page
+    .getByRole("navigation", { name: /data types/i })
+    .getByRole("link", { name: /Home Visits/ });
+  await expect(table).toHaveAttribute("href", `/w/${workspaceSlug}/a/patients/t/home-visits`);
+
+  // …and so it opens in a new tab, which a button never could. The tab
+  // starts cold and still arrives.
+  const [tab] = await Promise.all([
+    context.waitForEvent("page"),
+    table.click({ modifiers: ["ControlOrMeta"] }),
+  ]);
+  await expect(tab).toHaveURL(new RegExp(`/w/${workspaceSlug}/a/patients/t/home-visits$`));
+  await expect(tab.getByTestId("breadcrumbs").getByText("Home Visits")).toBeVisible();
+  await tab.close();
+  await expect(page).toHaveURL(new RegExp(`/w/${workspaceSlug}/a/patients$`));
+
+  await table.click();
   await expect(page).toHaveURL(new RegExp(`/w/${workspaceSlug}/a/patients/t/home-visits$`));
+  await expect(table).toHaveAttribute("aria-current", "page");
 
   // Back is the app, not out of it: a table is a place of its own.
   await page.goBack();

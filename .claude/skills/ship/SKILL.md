@@ -1,15 +1,17 @@
 ---
 name: ship
-description: Run the full pre-merge verification gate for the Simitless Platform repo — reset the database, typecheck, lint, unit tests, the full Playwright e2e suite from a clean slate, then commit and push with the numbers recorded. Use this whenever finishing a piece of work in this repo, and whenever the user says ship it, verify, run the checks, run the full suite, is this ready to merge, or asks for a PR — CI cannot run here, so this local sequence IS the gate and skipping the database reset silently produces false failures.
+description: Run the full pre-merge verification gate for the Simitless Platform repo — reset the database, typecheck, lint, unit tests, the full Playwright e2e suite from a clean slate, then commit and push with the numbers recorded. Use this whenever finishing a piece of work in this repo, and whenever the user says ship it, verify, run the checks, run the full suite, is this ready to merge, or asks for a PR — CI takes about an hour and runs after the push, so this local sequence is the gate you can act on, and skipping the database reset silently produces false failures.
 ---
 
 # Shipping a change
 
-CI is not available in this repo (README §Tests: the org's Actions minutes ran
-out and every run dies in three seconds with no logs). So this local sequence is
-the only evidence a change works, and the numbers it produces belong in the
-commit message and the PR body — they are what a reviewer has instead of a green
-tick.
+CI runs on every pull request (since 2026-11-13; before that the org's Actions
+minutes were exhausted and every run died in seconds). It takes about an hour,
+on one worker, after the push. So this local sequence is still what tells you
+a change works *before* anybody is waiting on it, and the numbers it produces
+belong in the commit message and the PR body beside the green tick, not instead
+of it. After pushing, look at the PR's checks: CI is slower and holds more
+workspaces than a local run, and has caught what a local run did not.
 
 Run the steps in order. Each one is cheap compared to the one after it, so a
 failure early saves the expensive step.

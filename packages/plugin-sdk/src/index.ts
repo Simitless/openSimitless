@@ -905,6 +905,18 @@ export {
   zoneOffsetMinutes,
 } from "./zone.js";
 /**
+ * B89 — a default worked out when the record is made ("today", "whoever is
+ * creating this"). On both entry points for the reason the zone helpers are:
+ * the browser resolves it when a form opens, the server when a create left
+ * the field out.
+ */
+export {
+  type DefaultContext,
+  dynamicDefaultsOf,
+  isDynamicDefault,
+  resolveDefault,
+} from "./dynamicDefaults.js";
+/**
  * Minor-unit money, for a price that crossed the commercial seam. Here as well
  * as on `./commercial` because the web renders it and the commercial repo
  * validates against it — one formatter, not one per side.

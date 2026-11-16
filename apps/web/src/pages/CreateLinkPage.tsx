@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api";
-import EntryFormPanel from "../components/EntryFormPanel";
+import NewEntryForm from "../components/NewEntryForm";
 import PublicNotice from "../components/PublicNotice";
 import { useT } from "../i18n";
 
@@ -64,9 +64,8 @@ export default function CreateLinkPage() {
           </button>
         </div>
       ) : (
-        <EntryFormPanel
+        <NewEntryForm
           fields={meta.data.fields}
-          initial={{}}
           pending={submit.isPending}
           error={submit.error}
           onSave={(data) => submit.mutate(data)}

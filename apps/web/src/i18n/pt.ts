@@ -880,4 +880,25 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "data.display": "Apresentação",
   "data.moreActions": "Mais ações para este registo",
   "data.confirmDeleteRecord": "Eliminar este registo?",
+
+  // Schema — where a field sits on the form (B86)
+  "schema.fieldWidth": "Largura no formulário",
+  "schema.widthHalf": "Metade da linha",
+  "schema.widthFull": "A linha inteira",
+  "schema.widthThird": "Um terço da linha",
+  "schema.fieldSection": "Começar aqui uma nova secção, com o título",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Começar aqui um novo separador, com o título",
+  "schema.hideLabel": "Ocultar o nome no formulário",
+  "form.tabHasError": "Algo neste separador precisa de atenção",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Um valor fixo",
+  "schema.defaultNone": "Sem valor predefinido",
+  "schema.defaultToday": "O dia em que o registo é criado",
+  "schema.defaultYesterday": "O dia anterior",
+  "schema.defaultTomorrow": "O dia seguinte",
+  "schema.defaultNow": "O momento em que o registo é criado",
+  "schema.defaultCurrentUser": "Quem cria o registo",
 };
