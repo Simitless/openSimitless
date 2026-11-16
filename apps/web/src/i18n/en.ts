@@ -890,6 +890,11 @@ export const en = {
   "schema.widthFull": "The whole row",
   "schema.widthThird": "A third of the row",
   "schema.fieldSection": "Start a new section here, titled",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Start a new tab here, titled",
+  "schema.hideLabel": "Hide the name on the form",
+  "form.tabHasError": "Something on this tab needs attention",
 } as const;
 
 export type TranslationKey = keyof typeof en;

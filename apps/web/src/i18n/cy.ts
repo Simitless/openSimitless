@@ -890,4 +890,9 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "schema.widthFull": "Y rhes gyfan",
   "schema.widthThird": "Traean y rhes",
   "schema.fieldSection": "Dechrau adran newydd yma, o'r enw",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Dechrau tab newydd yma, o'r enw",
+  "schema.hideLabel": "Cuddio'r enw ar y ffurflen",
+  "form.tabHasError": "Mae rhywbeth ar y tab hwn angen sylw",
 };

@@ -1,9 +1,8 @@
 import { type FieldInputContext, HelpTip, isHelperField } from "@simitless/plugin-sdk/client";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type TypeNode } from "../api";
 import { authClient } from "../auth-client";
-import { FORM_GRID, fieldLayout, SECTION_CLASS, SPAN_CLASS } from "../fieldLayout";
-import { fieldText } from "../fieldText";
+import { FORM_GRID, formTabs } from "../fieldLayout";
 import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
 import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
@@ -12,6 +11,7 @@ import { useOnlineStatus } from "../useOnlineStatus";
 import { colorForUser } from "../userColor";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import { ExternalWidgetFrame, useExternalWidgets } from "./ExternalFieldWidget";
+import FieldFrame from "./FieldFrame";
 import LockableField from "./LockableField";
 
 /** 64-bit-ish hex digest of a string (two independent 32-bit hashes). */
@@ -127,6 +127,14 @@ export default function EntryFormPanel({
   // Save click so a blank form doesn't open as a wall of red. The server's
   // 422 remains the authority — its messages take precedence below.
   const [requiredErrors, setRequiredErrors] = useState<LocalFieldError[]>([]);
+  // B15 — a helper field holds a value for a formula or an import; it is not
+  // something to fill in, so it is not on the form. Not a permission: see
+  // `isHelperField`.
+  const { lead, tabs } = formTabs(fields.filter((field) => !isHelperField(field.config)));
+  const [activeTab, setActiveTab] = useState(0);
+  // A tab that no longer exists (the maker removed it while the form was
+  // open) falls back to the first rather than showing nothing.
+  const openTab = activeTab < tabs.length ? activeTab : 0;
   const localErrors = draftValueErrors(fields, data);
   const autosaving = Boolean(onAutosave && lockScope);
   const [autosave, setAutosave] = useState<{ state: AutosaveState; error: Error | null }>({
@@ -152,10 +160,25 @@ export default function EntryFormPanel({
     // for the next Save click to recompute the list.
     requiredErrors.find((candidate) => candidate.fieldId === fieldId && stillEmpty(fieldId))
       ?.message;
+  const hasError = (fieldId: string): boolean =>
+    fieldErrors.some((candidate) => candidate.fieldId === fieldId) ||
+    localErrorFor(fieldId) !== undefined;
   const trySave = () => {
     const missing = missingRequired(fields, data);
     setRequiredErrors(missing);
-    if (missing.length > 0 || localErrors.length > 0) return;
+    if (missing.length > 0 || localErrors.length > 0) {
+      // Save was refused for something on a tab that may not be the open one.
+      // Open it: a Save button that does nothing, with the reason folded away
+      // on another tab, is a form that has stopped working.
+      const blocked = new Set([...missing, ...localErrors].map((entry) => entry.fieldId));
+      const inOpenTab = tabs[openTab]?.fields.some((field) => blocked.has(field.id));
+      const inLead = lead.some((field) => blocked.has(field.id));
+      if (!inOpenTab && !inLead) {
+        const index = tabs.findIndex((tab) => tab.fields.some((field) => blocked.has(field.id)));
+        if (index >= 0) setActiveTab(index);
+      }
+      return;
+    }
     // Editing an existing record sends ONLY what this session touched — a
     // cleared field travels as an explicit null, which is what deletes it
     // through the server's per-field merge (an absent key preserves).
@@ -356,18 +379,12 @@ export default function EntryFormPanel({
       {/* Leaving a field saves it at once rather than after the pause: the
           moment somebody tabs on is the moment they consider it written. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: nothing here is interactive — it listens for focus leaving the inputs inside it, which bubbles, so that one handler serves every field kind including the ones a plugin draws */}
-      <div className={FORM_GRID} onBlur={autosaving ? () => void flush() : undefined}>
-        {/* B15 — a helper field holds a value for a formula or an import; it
-            is not something to fill in, so it is not on the form. Not a
-            permission: see `isHelperField`. */}
-        {fields
-          .filter((field) => !isHelperField(field.config))
-          .map((field) => {
+      <div onBlur={autosaving ? () => void flush() : undefined}>
+        {(() => {
+          const renderField = (field: TypeNode) => {
             const fieldType = clientRegistry.getFieldType(field.kind);
             const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
             const Input = fieldType?.Input;
-            const words = fieldText(field.config);
-            const layout = fieldLayout(field);
             // Each field's Input is a plugin-provided widget. For the large
             // majority of kinds it renders exactly one native control, and a
             // wrapping <label> correctly associates with it (both for browser
@@ -385,130 +402,161 @@ export default function EntryFormPanel({
             // control inside, so `getByLabel` (and most AT) stopped resolving
             // simple single-input fields at all. Suppressed with this
             // reasoning instead of shipping that.
-            // Rich text is the exception to all of that: its Input is a toolbar
-            // of buttons above an editor, and a <label> around it names the
-            // *first button* with the whole label — "Body I •" for Bold — while
-            // the editor itself gets no name. A group named by the field's
-            // name is what that control is.
-            const Field = field.kind === "richtext" ? "div" : "label";
-            const grouped =
-              Field === "div"
-                ? ({ role: "group", "aria-labelledby": `field-name-${field.id}` } as const)
-                : {};
+            // The frame around it — heading, description, help, error, width,
+            // section — is `FieldFrame`, shared with the portal's form.
             return (
-              <Fragment key={field.id}>
-                {/* A section the maker started at this field (fieldLayout.ts). */}
-                {layout.section && <h3 className={SECTION_CLASS}>{layout.section}</h3>}
-                <Field className={`block text-sm ${SPAN_CLASS[layout.width]}`} {...grouped}>
-                  <span className="text-gray-500" id={`field-name-${field.id}`}>
-                    {field.name}
-                    {words.unit && (
-                      <span className="ml-1 text-gray-500 dark:text-gray-400">({words.unit})</span>
-                    )}
-                    {field.config.required === true && (
-                      <span className="text-red-600 dark:text-red-400">*</span>
-                    )}
-                  </span>
-                  {/* What the maker says goes here (fieldText.ts). Above the
-                    input rather than under it: it is read before typing, and
-                    under the input is where an error appears. */}
-                  {words.description && (
-                    <span className="block text-xs text-gray-500 dark:text-gray-400">
-                      {words.description}
-                    </span>
-                  )}
-                  <div className="mt-1">
-                    {field.config.readOnly === true && lockScope ? (
-                      // Read-only fields (legacy `ro`) are write-once: settable at
-                      // creation, shown but not editable afterwards. The server
-                      // refuses changes too — this just keeps the form honest.
-                      <span className="flex items-center gap-1 text-gray-500">
-                        {data[field.id] === undefined || data[field.id] === null
-                          ? "—"
-                          : String(data[field.id])}
-                        <HelpTip label="Help about this read-only field">
-                          Set once, when the record is created, and fixed afterwards — for you and
-                          for everyone else, admins included.
-                        </HelpTip>
-                      </span>
-                    ) : Input ? (
-                      (() => {
-                        const change = (value: unknown) => {
-                          setTouched((previous) => new Set(previous).add(field.id));
-                          setData((previous) => {
-                            const next = { ...previous };
-                            if (value === null || value === undefined) delete next[field.id];
-                            else next[field.id] = value;
-                            return next;
-                          });
-                        };
-                        // B42 P2 — a third-party widget stands in for the base
-                        // kind's input. The draft, the touched set, the field
-                        // lock and the save are all unchanged: only the control
-                        // differs, and the value it produces is still the base
-                        // kind's, validated by the base kind's plugin at save.
-                        const input = widgets[field.id] ? (
-                          <ExternalWidgetFrame
-                            url={widgets[field.id]?.url ?? ""}
-                            name={widgets[field.id]?.name ?? ""}
-                            value={data[field.id]}
-                            config={field.config}
-                            kind={field.kind}
-                            fieldName={field.name}
-                            onChange={change}
-                          />
-                        ) : (
-                          <Input
-                            value={data[field.id]}
-                            config={field.config}
-                            context={contextFor(field)}
-                            onChange={change}
-                          />
-                        );
-                        // Rich text collaborates via Yjs (multi-cursor) instead of a
-                        // pessimistic lock; other fields get the field lock.
-                        return lockScope && field.kind !== "richtext" ? (
-                          <LockableField
-                            fieldId={field.id}
-                            holderId={fieldLocks.locks[field.id]}
-                            holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
-                            myId={fieldLocks.myId}
-                            acquire={fieldLocks.acquire}
-                            release={fieldLocks.release}
-                            holdOpen={touched.has(field.id)}
-                            onRevoked={handleRevoked}
-                          >
-                            {input}
-                          </LockableField>
-                        ) : (
-                          input
-                        );
-                      })()
-                    ) : (
-                      <span className="text-gray-500 dark:text-gray-400">
-                        unsupported: {field.kind}
-                      </span>
-                    )}
-                  </div>
-                  {words.help && (
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{words.help}</p>
-                  )}
-                  {fieldError ? (
-                    <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>
+              <FieldFrame
+                key={field.id}
+                field={field}
+                tabbed
+                error={
+                  fieldError ? (
+                    <p className="text-xs text-red-600">{fieldError.message}</p>
                   ) : (
                     (() => {
                       const local = localErrorFor(field.id);
                       return local ? (
-                        <p className="mt-1 text-xs text-red-600" data-testid="local-field-error">
+                        <p className="text-xs text-red-600" data-testid="local-field-error">
                           {local}
                         </p>
                       ) : null;
                     })()
-                  )}
-                </Field>
-              </Fragment>
+                  )
+                }
+              >
+                {field.config.readOnly === true && lockScope ? (
+                  // Read-only fields (legacy `ro`) are write-once: settable at
+                  // creation, shown but not editable afterwards. The server
+                  // refuses changes too — this just keeps the form honest.
+                  <span className="flex items-center gap-1 text-gray-500">
+                    {data[field.id] === undefined || data[field.id] === null
+                      ? "—"
+                      : String(data[field.id])}
+                    <HelpTip label="Help about this read-only field">
+                      Set once, when the record is created, and fixed afterwards — for you and for
+                      everyone else, admins included.
+                    </HelpTip>
+                  </span>
+                ) : Input ? (
+                  (() => {
+                    const change = (value: unknown) => {
+                      setTouched((previous) => new Set(previous).add(field.id));
+                      setData((previous) => {
+                        const next = { ...previous };
+                        if (value === null || value === undefined) delete next[field.id];
+                        else next[field.id] = value;
+                        return next;
+                      });
+                    };
+                    // B42 P2 — a third-party widget stands in for the base
+                    // kind's input. The draft, the touched set, the field
+                    // lock and the save are all unchanged: only the control
+                    // differs, and the value it produces is still the base
+                    // kind's, validated by the base kind's plugin at save.
+                    const input = widgets[field.id] ? (
+                      <ExternalWidgetFrame
+                        url={widgets[field.id]?.url ?? ""}
+                        name={widgets[field.id]?.name ?? ""}
+                        value={data[field.id]}
+                        config={field.config}
+                        kind={field.kind}
+                        fieldName={field.name}
+                        onChange={change}
+                      />
+                    ) : (
+                      <Input
+                        value={data[field.id]}
+                        config={field.config}
+                        context={contextFor(field)}
+                        onChange={change}
+                      />
+                    );
+                    // Rich text collaborates via Yjs (multi-cursor) instead of a
+                    // pessimistic lock; other fields get the field lock.
+                    return lockScope && field.kind !== "richtext" ? (
+                      <LockableField
+                        fieldId={field.id}
+                        holderId={fieldLocks.locks[field.id]}
+                        holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
+                        myId={fieldLocks.myId}
+                        acquire={fieldLocks.acquire}
+                        release={fieldLocks.release}
+                        holdOpen={touched.has(field.id)}
+                        onRevoked={handleRevoked}
+                      >
+                        {input}
+                      </LockableField>
+                    ) : (
+                      input
+                    );
+                  })()
+                ) : (
+                  <span className="text-gray-500 dark:text-gray-400">
+                    unsupported: {field.kind}
+                  </span>
+                )}
+              </FieldFrame>
             );
-          })}
+          };
+          return (
+            <>
+              {lead.length > 0 && <div className={FORM_GRID}>{lead.map(renderField)}</div>}
+              {tabs.length > 0 && (
+                <>
+                  {/* The form's tabs (fieldLayout.ts `formTabs`). Every panel
+                      stays mounted and the closed ones are hidden: a field in a
+                      closed tab keeps its draft, its lock and — for rich text —
+                      its place in the shared document. */}
+                  <div
+                    role="tablist"
+                    className={`flex flex-wrap gap-1 border-b ${lead.length > 0 ? "mt-4" : ""}`}
+                  >
+                    {tabs.map((tab, index) => (
+                      <button
+                        key={tab.title}
+                        type="button"
+                        role="tab"
+                        id={`form-tab-${index}`}
+                        aria-selected={index === openTab}
+                        aria-controls={`form-tabpanel-${index}`}
+                        className={`-mb-px rounded-t-lg border px-3 py-1.5 text-sm ${
+                          index === openTab
+                            ? "border-b-white bg-white font-medium dark:border-b-gray-900 dark:bg-gray-900"
+                            : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-200"
+                        }`}
+                        onClick={() => setActiveTab(index)}
+                      >
+                        {tab.title}
+                        {/* Something in a closed tab needs attention: say so
+                            on the tab, or it is an error nobody can find. */}
+                        {tab.fields.some((field) => hasError(field.id)) && (
+                          <span
+                            className="ml-1 text-red-600"
+                            data-testid="form-tab-error"
+                            title={t("form.tabHasError")}
+                          >
+                            ●
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  {tabs.map((tab, index) => (
+                    <div
+                      key={tab.title}
+                      role="tabpanel"
+                      id={`form-tabpanel-${index}`}
+                      aria-labelledby={`form-tab-${index}`}
+                      className={index === openTab ? `${FORM_GRID} mt-3` : "hidden"}
+                    >
+                      {tab.fields.map(renderField)}
+                    </div>
+                  ))}
+                </>
+              )}
+            </>
+          );
+        })()}
       </div>
       {autosaving ? (
         <div className="mt-3 flex items-center gap-3">

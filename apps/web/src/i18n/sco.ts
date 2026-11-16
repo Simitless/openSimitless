@@ -884,4 +884,9 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "schema.widthFull": "The hale raw",
   "schema.widthThird": "A third o the raw",
   "schema.fieldSection": "Stairt a new section here, cried",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Stairt a new tab here, cried",
+  "schema.hideLabel": "Hide the name on the form",
+  "form.tabHasError": "Something on this tab needs lookin at",
 };

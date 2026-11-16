@@ -37,6 +37,8 @@ export interface FieldLayout {
   width: FieldWidth;
   /** The heading to draw before this field, if it starts a section. */
   section: string | null;
+  /** The title of the tab that starts at this field, if one does. */
+  tab: string | null;
 }
 
 export function fieldLayout(field: {
@@ -50,11 +52,39 @@ export function fieldLayout(field: {
       : WIDE_BY_DEFAULT.has(field.kind)
         ? "full"
         : "half";
-  const heading = field.config?.section;
-  return {
-    width,
-    section: typeof heading === "string" && heading.trim() !== "" ? heading.trim() : null,
-  };
+  return { width, section: title(field.config?.section), tab: title(field.config?.tab) };
+}
+
+function title(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
+/**
+ * A form's fields, split into the part that is always on screen and its tabs.
+ *
+ * **`tab`** works like `section`: it is set on a field and starts there. The
+ * fields before the first one that starts a tab are the form's lead — the
+ * name, the status, whatever identifies the record — and stay above the tab
+ * strip whichever tab is open. Each tab then runs to the next field that
+ * starts one.
+ *
+ * A long form is the reason: forty fields in sections is a page to scroll,
+ * and in tabs it is four short pages somebody can move between. Legacy had
+ * tabs; they are the same idea, hung on the same hook as sections so that
+ * neither needs anything stored beyond the field's own config.
+ */
+export function formTabs<F extends { kind: string; config: Record<string, unknown> }>(
+  fields: readonly F[],
+): { lead: F[]; tabs: { title: string; fields: F[] }[] } {
+  const lead: F[] = [];
+  const tabs: { title: string; fields: F[] }[] = [];
+  for (const field of fields) {
+    const starts = fieldLayout(field).tab;
+    if (starts) tabs.push({ title: starts, fields: [field] });
+    else if (tabs.length === 0) lead.push(field);
+    else tabs[tabs.length - 1]?.fields.push(field);
+  }
+  return { lead, tabs };
 }
 
 /**

@@ -886,4 +886,9 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "schema.widthFull": "Hele raden",
   "schema.widthThird": "En tredjedel av raden",
   "schema.fieldSection": "Start en ny del her, med tittelen",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Start en ny fane her, med tittelen",
+  "schema.hideLabel": "Skjul navnet i skjemaet",
+  "form.tabHasError": "Noe på denne fanen trenger oppmerksomhet",
 };

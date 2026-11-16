@@ -885,4 +885,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "schema.widthFull": "Koko rivi",
   "schema.widthThird": "Kolmannes rivistä",
   "schema.fieldSection": "Aloita tästä uusi osio, otsikkona",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Aloita tästä uusi välilehti, otsikkona",
+  "schema.hideLabel": "Piilota nimi lomakkeelta",
+  "form.tabHasError": "Jokin tällä välilehdellä vaatii huomiota",
 };

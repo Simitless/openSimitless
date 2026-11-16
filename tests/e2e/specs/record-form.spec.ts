@@ -189,3 +189,105 @@ test("a maker sets a field's width and starts a section, and the form and the re
 
   await context.close();
 });
+
+test("neighbours in a row line up, whatever one of them has above its input", async ({
+  browser,
+}) => {
+  // Weight has a description and Item does not. Each field used to stack on
+  // its own, so Weight's input sat a line lower than Item's beside it.
+  const { api, workspaceId, appId, tableId } = await stockroom();
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}`);
+  await page.getByRole("button", { name: "New entry" }).click();
+  await expect(page.getByText("Net, without packaging")).toBeVisible();
+
+  const item = await page.getByLabel(/^Item/).boundingBox();
+  const weight = await page.getByLabel(/^Weight/).boundingBox();
+  expect(Math.abs(item!.y - weight!.y), "the two inputs start at the same height").toBeLessThan(2);
+  // …and it is Item that was moved down to meet Weight, not the description
+  // that was squeezed out.
+  expect(weight!.x).toBeGreaterThan(item!.x);
+
+  await context.close();
+});
+
+test("a field's name can be taken off the form without taking it off the field", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await stockroom();
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}?edit=schema`);
+  const drawer = page.getByTestId("edit-drawer");
+  const editor = page.getByTestId("field-editor");
+
+  await drawer
+    .getByTitle(/Edit this field/)
+    .filter({ hasText: "Shelf" })
+    .click();
+  await editor.getByTestId("field-hide-label").check();
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "New entry" }).click();
+  // Still named — that is how a screen reader, and this line, find it…
+  const shelf = page.getByLabel(/^Shelf/);
+  await expect(shelf).toBeVisible();
+  // …but the name is not drawn: it takes up a pixel, clipped.
+  const heading = page.locator('[id^="field-name-"]').filter({ hasText: "Shelf" });
+  const box = await heading.boundingBox();
+  expect(box!.width).toBeLessThanOrEqual(1);
+  // A neighbour's name is drawn as usual.
+  const other = await page.locator('[id^="field-name-"]').filter({ hasText: "Item" }).boundingBox();
+  expect(other!.width).toBeGreaterThan(10);
+
+  await context.close();
+});
+
+test("a long form can be put in tabs, and Save opens the tab that is stopping it", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  await createField(api, workspaceId, appId, tableId, "text", "Name");
+  await createField(api, workspaceId, appId, tableId, "text", "Street", { tab: "Address" });
+  await createField(api, workspaceId, appId, tableId, "text", "City");
+  await createField(api, workspaceId, appId, tableId, "text", "Account", {
+    tab: "Payment",
+    required: true,
+  });
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}`);
+  await page.getByRole("button", { name: "New entry" }).click();
+
+  // What comes before the first tab stays put; the first tab is open.
+  await expect(page.getByLabel(/^Name/)).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Address" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel(/^Street/)).toBeVisible();
+  await expect(page.getByLabel(/^Account/)).toBeHidden();
+
+  // Typed into one tab, it is still there after looking at another.
+  await page.getByLabel(/^Street/).fill("1 Quay Road");
+  await page.getByRole("tab", { name: "Payment" }).click();
+  await expect(page.getByLabel(/^Account/)).toBeVisible();
+  await expect(page.getByLabel(/^Name/)).toBeVisible();
+  await page.getByRole("tab", { name: "Address" }).click();
+  await expect(page.getByLabel(/^Street/)).toHaveValue("1 Quay Road");
+
+  // Account is required and on the closed tab. Save must not simply do
+  // nothing: it opens the tab, and the tab says something is wrong on it.
+  await page.getByLabel(/^Name/).fill("Harbour Stores");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /Payment/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("form-tab-error")).toBeVisible();
+  await expect(page.getByTestId("local-field-error")).toBeVisible();
+
+  await page.getByLabel(/^Account/).fill("GB00 0000");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "Harbour Stores" })).toBeVisible();
+
+  await context.close();
+});

@@ -2038,6 +2038,34 @@ export default function SchemaPanel({
                   />
                 </label>
                 <label className="block">
+                  <span className="text-gray-500">{t("schema.fieldTab")}</span>
+                  <input
+                    className="mt-0.5 w-full rounded-lg border px-3 py-1.5"
+                    data-testid="field-tab"
+                    value={typeof efConfig.tab === "string" ? efConfig.tab : ""}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        tab: event.target.value || undefined,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="flex items-center gap-1 self-end pb-1.5">
+                  <input
+                    type="checkbox"
+                    data-testid="field-hide-label"
+                    checked={efConfig.hideLabel === true}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        hideLabel: event.target.checked || undefined,
+                      }))
+                    }
+                  />
+                  {t("schema.hideLabel")}
+                </label>
+                <label className="block">
                   <span className="text-gray-500">{t("schema.fieldWidth")}</span>
                   <select
                     className="mt-0.5 w-full rounded-lg border px-2 py-1.5"

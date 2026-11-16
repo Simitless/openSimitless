@@ -891,4 +891,9 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "schema.widthFull": "A teljes sor",
   "schema.widthThird": "A sor harmada",
   "schema.fieldSection": "Új szakasz kezdése itt, ezzel a címmel",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Új lap kezdése itt, ezzel a címmel",
+  "schema.hideLabel": "Név elrejtése az űrlapon",
+  "form.tabHasError": "Ezen a lapon valami figyelmet igényel",
 };

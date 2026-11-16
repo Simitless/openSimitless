@@ -903,4 +903,9 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "schema.widthFull": "Ganze Zeile",
   "schema.widthThird": "Ein Drittel der Zeile",
   "schema.fieldSection": "Hier einen neuen Abschnitt beginnen, mit dem Titel",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Hier einen neuen Reiter beginnen, mit dem Titel",
+  "schema.hideLabel": "Namen im Formular ausblenden",
+  "form.tabHasError": "Auf diesem Reiter ist etwas zu prüfen",
 };

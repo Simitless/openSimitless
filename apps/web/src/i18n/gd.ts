@@ -911,4 +911,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "schema.widthFull": "An sreath slàn",
   "schema.widthThird": "Trian den t-sreath",
   "schema.fieldSection": "Tòisich earrann ùr an seo, leis an tiotal",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Tòisich taba ùr an seo, leis an tiotal",
+  "schema.hideLabel": "Falaich an t-ainm air an fhoirm",
+  "form.tabHasError": "Tha rudeigin air an taba seo a dh'fheumas aire",
 };

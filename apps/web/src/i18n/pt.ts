@@ -887,4 +887,9 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "schema.widthFull": "A linha inteira",
   "schema.widthThird": "Um terço da linha",
   "schema.fieldSection": "Começar aqui uma nova secção, com o título",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Começar aqui um novo separador, com o título",
+  "schema.hideLabel": "Ocultar o nome no formulário",
+  "form.tabHasError": "Algo neste separador precisa de atenção",
 };

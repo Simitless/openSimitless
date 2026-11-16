@@ -2328,6 +2328,57 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B88 — What B86 left: alignment, tabs, a hidden name, and the portal's form ✅ shipped (2026-11-16)
+
+_The four gaps B86 named in its own pull request, closed in one piece because
+three of them turned out to be one change._
+
+**One frame for a field, shared.** `FieldFrame` is everything around an input:
+the section or tab that starts at it, its name, unit and description above,
+help and error below, and its width. The app's form had grown those one at a
+time; the customer portal drew its fields itself and had learned none of them
+— so the people a maker most wants to guide were shown bare names in two fixed
+columns. Both use the frame now.
+
+**Neighbours line up.** A field is three stacked parts and the frame is a
+`subgrid` over three rows of the form, so the heading row is as tall as the
+tallest heading in it and every input in a row starts at the same height.
+Before, each field stacked on its own, and an input under a description sat a
+line lower than the one beside it. Rejected: pushing inputs to the bottom of
+their cell, which lines them up until one of them has help text underneath and
+then lines up the wrong edge.
+
+**A name can be hidden, and is still a name.** `config.hideLabel` takes the
+heading off the screen for a field whose section or neighbour already says
+what it is. It stays in the markup: a control with no name is one a screen
+reader announces as "edit text". Legacy's other two toggles, the icon and the
+frame, have nothing to hide here — a field has neither.
+
+**Tabs.** A field can start a tab, exactly as it can start a section. What
+comes before the first tab is the form's lead and stays above the tab strip;
+each tab runs to the next field that starts one. Three decisions inside it:
+
+- _Closed tabs stay mounted_, hidden rather than removed. A field in a closed
+  tab keeps its draft, its lock and, for rich text, its place in the shared
+  document.
+- _An error on a closed tab is said on the tab_, with a mark, and Save opens
+  the tab that is stopping it. A Save button that does nothing while the
+  reason is folded away on another tab is a form that has stopped working.
+- _Read, the tabs are laid end to end under their titles._ Somebody looking a
+  record over wants all of it. The same flattening applies wherever there is
+  no tab strip: the portal's form shows a tab's title as a heading.
+
+**Not done.** The portal form's use of the frame is covered by types and by
+the shared component, not by a browser test: the portal specs do not sign a
+customer in and fill a form. Tabs are not in the address, so a reload returns
+to the first.
+
+**Proved by.** Unit `fieldLayout.test.ts` (`formTabs`) · e2e
+`record-form.spec.ts` (two inputs in a row starting at the same height when
+one has a description; a hidden name still found by label and one pixel wide;
+a form in tabs keeping what was typed across a switch, and Save opening the
+tab with the empty required field and marking it).
+
 ## B87 — The sitemap cost a connection per workspace ✅ fixed (2026-11-16)
 
 _Found by CI, on the pull request for B86, in a spec B86 did not touch:

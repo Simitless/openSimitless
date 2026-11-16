@@ -915,4 +915,9 @@ export const fr: Record<TranslationKey, string> = {
   "schema.widthFull": "Toute la ligne",
   "schema.widthThird": "Un tiers de la ligne",
   "schema.fieldSection": "Commencer ici une nouvelle section, intitulée",
+
+  // Form tabs and a field's hidden name (B88)
+  "schema.fieldTab": "Commencer ici un nouvel onglet, intitulé",
+  "schema.hideLabel": "Masquer le nom dans le formulaire",
+  "form.tabHasError": "Un élément de cet onglet demande votre attention",
 };

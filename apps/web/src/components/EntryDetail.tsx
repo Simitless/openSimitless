@@ -670,6 +670,10 @@ export default function EntryDetail({
             const unit = fieldText(field.config).unit;
             return (
               <Fragment key={field.id}>
+                {/* Read, a form's tabs are laid end to end under their titles:
+                    somebody looking a record over wants all of it, not a
+                    quarter of it and three things to press. */}
+                {layout.tab && <h3 className={SECTION_CLASS}>{layout.tab}</h3>}
                 {layout.section && <h3 className={SECTION_CLASS}>{layout.section}</h3>}
                 <div className={SPAN_CLASS[layout.width]}>
                   <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
