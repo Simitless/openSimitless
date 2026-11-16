@@ -2328,6 +2328,121 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B93 — Two edits to one record at the same moment: the later one took everything ✅ fixed (2026-11-16)
+
+_Found by the full suite: `autosave.spec.ts`'s "two people in one record each
+keep the field they changed" failed once, with the first person's field back
+at its old value. It passed twelve times in a row when run alone._
+
+An edit names the fields it changes and the server merges them into the
+record. B82 leans on that — two people in one record each send the field
+they touched and both are kept. The route read the record, ran a dozen awaits
+of access checks, validation and computed fields against the merged result,
+and wrote the **whole** record back. Two edits to different fields that
+overlapped in that gap each wrote the other's field back as they had read it.
+Both were answered 200. The later one won entirely.
+
+This is older than autosave; autosave is what made it an event. With a Save
+button, two people pressing it in the same few milliseconds was theoretical.
+With a save on every pause in typing it is a matter of time.
+
+**The write carries the version it read.** `xmin`, the id of the transaction
+that last wrote the row, is read with the record and is a condition of the
+`UPDATE`. If the row has been written since, nothing is updated and the edit
+is done again from the read — all of it, because the access checks, the
+validation and the computed fields have to see the record the other edit
+left. Up to ten times, then a 409.
+
+Rejected: a row lock held across the handler. Its reads go through the pool,
+and a transaction held open while they run is a connection per edit in
+flight. Rejected: comparing `updated_at`. It is set from the server's clock
+in milliseconds, and "the same millisecond" is what two overlapping writes
+are. Rejected: merging in SQL (`data || patch`). It would keep both fields
+and skip validating the record that results.
+
+**Not done.** The same read-merge-write is in the other places a record is
+edited: the customer portal, the collaborative-save route, inbound webhooks
+and workflow steps. Each has less reason for two writers to meet, and each
+needs its own test before it is changed.
+
+**A note on the test.** The first version of `concurrent-edit.spec.ts` read
+the response wrongly and "failed" for that reason — against the fixed server
+too. A test written to prove a bug has to be seen passing as well as failing.
+
+**Proved by.** e2e `concurrent-edit.spec.ts`: eight edits to eight fields of
+one record sent at once, five rounds; every edit is kept. Without the fix,
+seven of the eight are answered 200 and lost.
+
+## B92 — Public addresses a person can read: `/open/acme/crm`, `/portal/acme/crm` ✅ shipped (2026-11-16)
+
+_B79 put names in every address inside the app and left out the two that
+leave it: the link to an open app and the link to a customer portal. Those are
+the ones that go on a poster, in an email signature, over the phone — and
+they were two typed ids, sixty characters nobody can say._
+
+**The same translation, one more source of names.** `addresses.ts` treats
+`/open/{workspace}/{application}` and `/portal/{workspace}/{application}`
+like the `/w/` paths: ids inside the router, names in the bar, ids accepted
+forever. What differs is where a name comes from. A member's browser learns
+names from lists it fetches anyway. A visitor has no session and no lists, so
+there is a lookup anybody may ask: `GET /api/public-address/:workspace/:app`.
+
+**What the lookup will say is the design.**
+
+- _Only for an app that is already public_ — open, or with a portal (sign-up
+  on, or a table exposed). Everything else is one 404, byte for byte the
+  same whether the workspace does not exist, the app does not, or the app is
+  private. Somebody must not be able to walk a list of company names and
+  learn which are customers or what their apps are called.
+- _Nothing the page would not._ Two ids, which the page's own requests show a
+  moment later, and the two current slugs, which are about to be in the
+  address bar.
+- _Either part may be an id, a slug, or a former slug._ A link printed
+  before a rename still arrives, and is shown as what the app is called now.
+
+**Names learned this way are kept apart** from the ones a list brings. A list
+is the whole truth about what an account can see and replaces what was known;
+a signed-in visitor on somebody else's open app must not have that app
+forgotten in the middle of the visit because their own workspace list
+arrived.
+
+**An address in ids catches up.** The link in a portal's sign-in email is
+still written in ids — the server writes it and ids are always valid. On
+arrival the page renders at once and the names are fetched behind it; the bar
+is rewritten when they land.
+
+**What a search engine is told.** The sitemap lists open apps by name, and
+the page served to crawlers gives the address in names as its canonical one
+whichever way it was asked for.
+
+**What a maker copies.** The public link, the portal link and the landing
+page link in settings are the ones in names.
+
+**Found on the way: the address gate opened a frame early.** The router
+moves its location first and its matched route a moment later, and a page
+reads its params from the match. The gate (B79) watched the location, so when
+names had just been resolved it let the page through while the match still
+held them: the page rendered with `acme` as a workspace id, asked the API for
+it, and was rendered again properly. Inside the app that was five wasted 404s
+on every cold load of a readable address, which nobody saw. On the public
+pages the API answers a non-id with a 500, so it was in the server's error
+log on every visit by name — and a visitor's remembered access was looked up
+under the wrong key, which is how a spec found it. The gate now opens when
+the location and the match have both caught up, and both address specs
+assert that the API is never asked by name.
+
+**Not done.** A workspace-less form (`/acme-crm`) or a custom domain, which is
+what a poster really wants and is a hosting feature. The create-link
+(`/create/…`) and share-token (`/p/…`) addresses stay as they are: their
+secret is the address.
+
+**Proved by.** Unit `addresses.test.ts` (public paths), `publicAddress.test.ts`
+· e2e `public-addresses.spec.ts` (a visitor with no session opens an app and
+a portal by name; an id address is rewritten; a private app, a missing app
+and a missing workspace get the same 404 body; a renamed app is found by its
+old name; the link in settings is the readable one), `public-seo.spec.ts`
+(sitemap and canonical in names).
+
 ## B91 — The sitemap, again: a workspace being made took it down ✅ fixed (2026-11-16)
 
 _Found by the full suite on two workers, in a spec the change under test did

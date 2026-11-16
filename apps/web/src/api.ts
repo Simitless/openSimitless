@@ -1,6 +1,8 @@
 import {
   rememberApplications,
+  type PublicApp,
   rememberDashboards,
+  rememberPublicApp,
   rememberTables,
   rememberWorkspaces,
 } from "./addresses";
@@ -1036,6 +1038,19 @@ export const api = {
     request<{ lat: number; lng: number; label: string }[]>(
       `/api/geocode?q=${encodeURIComponent(query)}`,
     ),
+  /**
+   * The ids behind a public address written in names (`/open/acme/crm`) —
+   * and, asked with ids, the names to show instead. Answers only for an app
+   * that is already public; everything else is a 404. Fills the address
+   * registry like the lists above do, one app at a time.
+   */
+  publicAddress: async (workspaceRef: string, appRef: string) => {
+    const found = await request<PublicApp>(
+      `/api/public-address/${encodeURIComponent(workspaceRef)}/${encodeURIComponent(appRef)}`,
+    );
+    rememberPublicApp(found, { workspaceRef, appRef });
+    return found;
+  },
   openApp: (workspaceId: string, appId: string, passphrase?: string) =>
     request<{
       name: string;

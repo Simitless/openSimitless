@@ -1,3 +1,4 @@
+import { toPublicPath } from "../addresses";
 import { EmbedHostProvider } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -365,7 +366,7 @@ function LandingControl({
   const checked = intent ?? isLanding;
   if (intent !== null && intent === isLanding) setIntent(null);
 
-  const landingUrl = `${window.location.origin}/open/${workspaceId}/${appId}`;
+  const landingUrl = `${window.location.origin}${toPublicPath(`/open/${workspaceId}/${appId}`)}`;
 
   return (
     <div className="mt-4 border-t pt-3" data-testid="page-landing">

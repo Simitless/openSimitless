@@ -9,6 +9,7 @@ import { contentLangsOf } from "../modules/entries/i18n";
 import { signConfigFileUrls } from "../modules/fileUrls";
 import { htmlPage, PLATFORM_PAGE_CSP } from "../modules/html";
 import { metaPage, SITE_LOCALES, sitemapXml } from "../modules/seo";
+import { resolvePublicAddress } from "../modules/publicAddress";
 import { previewSummary, templatePreview } from "../modules/templatePreview";
 
 const { perspectiveShares } = controlSchema;
@@ -24,6 +25,12 @@ interface AppMeta {
   description: string | null;
   image: string | null;
   locales: readonly string[];
+  /**
+   * The address this page should be known by, when it is not the one that
+   * was asked for: an open app reached by its ids is canonically at its
+   * names (B92), and a canonical link is exactly where to say so.
+   */
+  path?: string;
 }
 
 /**
@@ -68,17 +75,33 @@ export default async function seoRoutes(app: FastifyInstance) {
     // tenants a deployment has. See `readAcrossWorkspaces`.
     const openApps = await readAcrossWorkspaces<{
       id: string;
+      slug: string;
       workspace_id: string;
       config: unknown;
       updated_at: Date;
     }>(
       "applications",
-      (from) => `SELECT id, workspace_id, config, updated_at FROM ${from} WHERE open`,
+      (from) => `SELECT id, slug, workspace_id, config, updated_at FROM ${from} WHERE open`,
+    );
+    // The address a search engine is given is the one a person can read
+    // (B92). One control query for every workspace's slug, not one per app.
+    const workspaceSlugs = new Map(
+      openApps.length === 0
+        ? []
+        : (
+            await controlDb
+              .select({ id: controlSchema.workspaces.id, slug: controlSchema.workspaces.slug })
+              .from(controlSchema.workspaces)
+          ).map((row) => [row.id, row.slug]),
     );
     for (const row of openApps) {
       const contentLangs = contentLangsOf(row.config as Parameters<typeof contentLangsOf>[0]);
       urls.push({
-        loc: `${origin}/open/${row.workspace_id}/${row.id}`,
+        // An id is always a valid address, so that is the fallback for a
+        // workspace deleted between the two reads.
+        loc: `${origin}/open/${workspaceSlugs.get(row.workspace_id) ?? row.workspace_id}/${
+          workspaceSlugs.has(row.workspace_id) ? row.slug : row.id
+        }`,
         lastmod: row.updated_at,
         locales: contentLangs.length > 0 ? contentLangs : SITE_LOCALES,
       } as (typeof urls)[number]);
@@ -166,7 +189,7 @@ export default async function seoRoutes(app: FastifyInstance) {
       return reply.send(
         metaPage({
           origin: siteOrigin(),
-          path: concrete,
+          path: meta.path ?? concrete,
           locale,
           title: meta.title,
           description: meta.description,
@@ -232,9 +255,15 @@ export default async function seoRoutes(app: FastifyInstance) {
     };
   });
 
-  metaRoute("/open/:workspaceId/:appId", (params) =>
-    openAppMeta(params.workspaceId!, params.appId!),
-  );
+  // The two segments may be ids or names; either way the canonical address
+  // is the one in names. A private app is the same 404 as one that does not
+  // exist (modules/publicAddress.ts).
+  metaRoute("/open/:workspaceId/:appId", async (params) => {
+    const address = await resolvePublicAddress(params.workspaceId!, params.appId!);
+    if (!address) return null;
+    const meta = await openAppMeta(address.workspaceId, address.appId);
+    return meta && { ...meta, path: `/open/${address.workspaceSlug}/${address.appSlug}` };
+  });
 
   metaRoute("/p/:token", (params) => shareMeta(params.token!));
 
@@ -247,14 +276,20 @@ export default async function seoRoutes(app: FastifyInstance) {
 
   /** Portal apps are usually not open; fall back to a generic card. */
   metaRoute("/portal/:workspaceId/:appId", async (params) => {
-    const open = await openAppMeta(params.workspaceId!, params.appId!).catch(() => null);
-    return (
-      open ?? {
+    const address = await resolvePublicAddress(params.workspaceId!, params.appId!).catch(
+      () => null,
+    );
+    const open = address
+      ? await openAppMeta(address.workspaceId, address.appId).catch(() => null)
+      : null;
+    return {
+      ...(open ?? {
         title: "Member portal — Simitless",
         description: "Sign in to access this Simitless portal.",
         image: null,
         locales: SITE_LOCALES,
-      }
-    );
+      }),
+      ...(address ? { path: `/portal/${address.workspaceSlug}/${address.appSlug}` } : {}),
+    };
   });
 }

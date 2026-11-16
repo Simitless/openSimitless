@@ -194,7 +194,7 @@ async function postJson<T>(api: APIRequestContext, path: string, data: unknown):
 }
 
 export async function createWorkspace(api: APIRequestContext, name = unique("WS")) {
-  return postJson<{ id: string; name: string }>(api, "/api/workspaces", {
+  return postJson<{ id: string; name: string; slug: string }>(api, "/api/workspaces", {
     name,
     slug: slugify(name),
   });
