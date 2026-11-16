@@ -2328,6 +2328,60 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B87 — The sitemap cost a connection per workspace ✅ fixed (2026-11-16)
+
+_Found by CI, on the pull request for B86, in a spec B86 did not touch:
+`templates-public.spec.ts` timed out twice fetching `/sitemap.xml`. It had
+passed on every run before, and passed locally._
+
+**What it was.** `/sitemap.xml` lists every open app, and found them with
+`forEachWorkspace` — which opens a connection, sets the schema, asks one
+question and closes it, once per workspace. That is the right shape for a
+sweep on a timer and the wrong one for a public URL: its cost was a connection
+handshake times the number of tenants, for anybody who asked, signed in or
+not. By the last specs of a CI run the database holds some seven hundred
+workspaces; on a shared runner that was over a minute. Each pull request added
+a few tests and so a few workspaces, and the 581st test was the one that
+crossed the timeout.
+
+**Why it reads as a flaky test and was not one.** It failed on a pull request
+that had nothing to do with it, in an API-only spec, on one machine and not
+another. Every one of those says "noise". The suite leaves its workspaces
+behind, which CLAUDE.md has always described as a nuisance to work around; here
+it was the only thing in the building that looked like a deployment with a
+few hundred customers.
+
+**The fix.** `readAcrossWorkspaces` (db/routing.ts): one control query for
+which workspace lives in which database, then per database one connection, one
+catalogue query for which of those schemas actually have the table, and a
+`UNION ALL` across them in batches of a hundred. Measured on the 527
+workspaces a local run had left: **22.1 s → 0.2 s**, the same 1,654,197 bytes.
+
+Rejected: caching the sitemap. It would have hidden the cost from the second
+request and left the first one a minute long; and a cache in front of a slow
+thing is a slow thing with a staleness bug. Rejected for now: an index of open
+apps in the control database. It is the right answer at ten thousand
+workspaces and needs a migration, a backfill and two write paths kept in step;
+this needs none and moves the limit a long way.
+
+**`forEachWorkspace` is unchanged**, and is still what the retention sweep,
+the schedulers and the admin totals use. Those are not on a request somebody
+is waiting for. The admin totals are the nearest to it and are worth the same
+treatment when an admin page next feels slow.
+
+**Also here.** The CI database's health check ran bare `pg_isready`, which
+asks as the container's OS user; Postgres logged `FATAL: role "root" does not
+exist` every five seconds for the length of the job, six hundred lines at the
+bottom of the log, underneath which the one real failure was. It names the
+role now. And CLAUDE.md, the README and the `/ship` skill still said CI was
+dead — true from 2026-08-07 to 2026-11-13 and not since — which is how a red ✗
+on a pull request went unread.
+
+**Proved by.** Unit `routing.test.ts` (`crossSchemaStatements`: one statement
+for few, batches for many, nothing for none, and a refusal for an identifier
+that is not one) · e2e `public-seo.spec.ts`, `templates-public.spec.ts`,
+`security-page.spec.ts`.
+
 ## B86 — A field's place on the form ✅ shipped (2026-11-16)
 
 _The last piece of the record form that legacy had and the reboot did not.

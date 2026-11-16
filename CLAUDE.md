@@ -20,16 +20,35 @@ Monorepo: `apps/server` (Fastify + Drizzle), `apps/web` (React + TanStack),
 exporters, importers, connectors, workflow steps, widgets, email transports.
 Adding a capability usually means adding a plugin, not editing the core.
 
-## The test gate, and why it is the gate
+## The test gate
 
-**GitHub Actions minutes are exhausted** (since 2026-08-07). Every run fails in
-two or three seconds with no runner and no logs, on branches and on `main`
-alike. It looks exactly like a catastrophic failure and is nothing of the kind.
-A red ✗ on a PR means only that, so do not go hunting for a code cause — check
-whether `main` is failing the same way first.
+**CI runs again** (since 2026-11-13), on every pull request and on every push
+to `main`: a `checks` job (format, lint, typecheck, unit tests, build; about
+seven minutes) and an `e2e` job (the whole Playwright suite on **one worker**,
+about fifty-five minutes). A red ✗ now means something. Read it.
 
-That makes **a local full run the gate**. Five things about it will cost you
-an afternoon if you meet them without warning:
+It was not always so, and old commits and comments say otherwise: the org's
+Actions minutes ran out on 2026-08-07, and for three months every run died in
+two or three seconds with no runner and no logs. If that signature ever comes
+back — seconds, not minutes, and `main` failing the same way — it is the
+account and not the code.
+
+Two things about reading a CI failure:
+
+- **The `e2e` job's log ends with the database container's own log.** The
+  suite's result is above that, not at the bottom: search the log for
+  `passed (`.
+- **CI is slower than here and holds more.** One worker, a shared runner, and
+  by the last specs the database carries every workspace the run has made —
+  some seven hundred. Something that is merely slow per workspace passes
+  locally and times out there. That is how `/sitemap.xml` was found opening a
+  connection per workspace (2026-11-16), and it was a fault in the product, not
+  in the test.
+
+**A local full run is still what you do before pushing**: it takes twelve
+minutes rather than fifty-five, and it is the only run you can look inside.
+Five things about it will cost you an afternoon if you meet them without
+warning:
 
 1. **Reset the database before every full run, including a re-run of one you
    just did.** Each spec leaves a workspace schema behind and nothing collects

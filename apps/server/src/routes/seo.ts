@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
-import { dataDbForWorkspace, forEachWorkspace } from "../db/routing";
+import { dataDbForWorkspace, readAcrossWorkspaces } from "../db/routing";
 import { getTemplateDefinition, getTemplateIconPath, listTemplates } from "@simitless/templates";
 import { contentLangsOf } from "../modules/entries/i18n";
 import { signConfigFileUrls } from "../modules/fileUrls";
@@ -63,25 +63,26 @@ export default async function seoRoutes(app: FastifyInstance) {
         locales: SITE_LOCALES,
       })),
     ];
-    await forEachWorkspace(async (_workspaceId, db) => {
-      const rows = await db
-        .select({
-          id: applications.id,
-          workspaceId: applications.workspaceId,
-          config: applications.config,
-          updatedAt: applications.updatedAt,
-        })
-        .from(applications)
-        .where(eq(applications.open, true));
-      for (const row of rows) {
-        const contentLangs = contentLangsOf(row.config);
-        urls.push({
-          loc: `${origin}/open/${row.workspaceId}/${row.id}`,
-          lastmod: row.updatedAt,
-          locales: contentLangs.length > 0 ? contentLangs : SITE_LOCALES,
-        } as (typeof urls)[number]);
-      }
-    });
+    // One read across every workspace, not a connection per workspace: this
+    // URL is public, and what it costs must not grow with the number of
+    // tenants a deployment has. See `readAcrossWorkspaces`.
+    const openApps = await readAcrossWorkspaces<{
+      id: string;
+      workspace_id: string;
+      config: unknown;
+      updated_at: Date;
+    }>(
+      "applications",
+      (from) => `SELECT id, workspace_id, config, updated_at FROM ${from} WHERE open`,
+    );
+    for (const row of openApps) {
+      const contentLangs = contentLangsOf(row.config as Parameters<typeof contentLangsOf>[0]);
+      urls.push({
+        loc: `${origin}/open/${row.workspace_id}/${row.id}`,
+        lastmod: row.updated_at,
+        locales: contentLangs.length > 0 ? contentLangs : SITE_LOCALES,
+      } as (typeof urls)[number]);
+    }
     reply.header("Content-Type", "application/xml; charset=utf-8");
     return sitemapXml(origin, urls);
   });

@@ -182,19 +182,26 @@ expects (`Executable doesn't exist at …`), point it at the installed one
 instead of downloading another: `PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome
 pnpm --filter @simitless/e2e e2e`.
 
-**GitHub Actions is exhausted, and that is not a signal.** The org's Actions
-minutes ran out on 2026-08-07; since then **every** run fails after two or
-three seconds — on branches and on `main` alike — with no runner assigned and
-no logs to download (the check run comes back with an empty title, summary and
-text, and the log endpoint 404s). It looks exactly like a catastrophic build
-failure and is nothing of the kind. Minutes replenish on the billing cycle;
-until then a red ❌ on a PR means only that.
+**CI runs on every pull request and every push to `main`** (again, since
+2026-11-13): a `checks` job — format, lint, typecheck, unit tests, build — in
+about seven minutes, and an `e2e` job running this whole suite on one worker in
+about fifty-five. A red ❌ means something; read the job. The `e2e` log ends
+with the database container's own output, so the suite's result is above the
+bottom: search for `passed (`.
 
-That makes the **local full run the gate**: reset the database, run the whole
-suite, and record the numbers in the PR. Do not go looking for a code cause
-when the job died in three seconds — check
-[the run list](https://github.com/Simitless/Platform/actions) first, and if
-everything including `main` is failing in seconds, it is the billing, not you.
+Between 2026-08-07 and 2026-11-13 the org's Actions minutes were exhausted and
+**every** run failed after two or three seconds, on branches and on `main`
+alike, with no runner assigned and no logs. Older commits and comments were
+written in that period and say so. If a run ever dies in seconds again, with
+`main` failing the same way, check
+[the run list](https://github.com/Simitless/Platform/actions) before looking
+for a code cause.
+
+The **local full run is still the gate you can act on**: twelve minutes
+instead of fifty-five, before anybody is waiting: reset the database, run the
+whole suite, and record the numbers in the PR. CI is the second opinion, and
+not a redundant one — it is slower and by its last specs holds some seven
+hundred workspaces, so it catches what is merely slow per workspace.
 
 Two things that waste an afternoon if you meet them without warning:
 

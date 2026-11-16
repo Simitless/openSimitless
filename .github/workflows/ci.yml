@@ -25,9 +25,14 @@ jobs:
           POSTGRES_PASSWORD: simitless
           POSTGRES_DB: simitless_control
         ports: ['5433:5432']
+        # `-U` and `-d` so the probe connects as a role that exists. Bare
+        # `pg_isready` asks as the container's OS user, root, and Postgres
+        # logged `FATAL: role "root" does not exist` every five seconds for the
+        # length of the job — six hundred lines of it at the bottom of the e2e
+        # log, which is where the next person looks for why the job failed.
         options: >-
-          --health-cmd pg_isready --health-interval 5s
-          --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U simitless -d simitless_control"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -70,9 +75,14 @@ jobs:
           POSTGRES_PASSWORD: simitless
           POSTGRES_DB: simitless_control
         ports: ['5433:5432']
+        # `-U` and `-d` so the probe connects as a role that exists. Bare
+        # `pg_isready` asks as the container's OS user, root, and Postgres
+        # logged `FATAL: role "root" does not exist` every five seconds for the
+        # length of the job — six hundred lines of it at the bottom of the e2e
+        # log, which is where the next person looks for why the job failed.
         options: >-
-          --health-cmd pg_isready --health-interval 5s
-          --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U simitless -d simitless_control"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
