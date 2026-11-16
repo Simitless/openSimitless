@@ -317,6 +317,15 @@ async function labelUsers(userIds: string[]): Promise<Record<string, string>> {
   return Object.fromEntries(rows.map((row) => [row.id, row.name || row.email]));
 }
 
+/**
+ * How many times an edit is redone when the record changed under it (see the
+ * PATCH handler). Each round of overlapping edits lets exactly one through,
+ * so the unluckiest of N simultaneous edits needs N attempts. Ten is more
+ * people than save one record in the same few milliseconds; past it the edit
+ * is refused with a 409 rather than retried forever.
+ */
+const WRITE_ATTEMPTS = 10;
+
 export default async function entryRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
@@ -1707,7 +1716,29 @@ export default async function entryRoutes(app: FastifyInstance) {
         zodResponse: { 200: entrySchema },
       },
     },
-    async (request, reply) => {
+    /**
+     * `attempt` is this handler calling itself (B93). An edit names the
+     * fields it changes and is merged into the record — which has to mean the
+     * record as it is when the write lands. Between reading it here and
+     * writing it back below there are a dozen awaits, and two edits to
+     * different fields that overlapped in that gap each wrote the other's
+     * field back as they had read it: both answered 200 and the later one
+     * won entirely. Autosave made that a real event rather than a
+     * theoretical one — two people in one record, each saving on a pause.
+     *
+     * So the write carries the version it read (`xmin`, the id of the
+     * transaction that last wrote the row), lands only if that is still the
+     * version, and otherwise the whole edit is done again from the read:
+     * the validation, the access checks and the computed fields all have to
+     * see the record the other edit left.
+     *
+     * Not a row lock held across the handler: its reads go through the pool
+     * rather than one connection, and a transaction held open while they run
+     * is a connection per edit in flight. Not `updated_at`: it is set from
+     * this process's clock in milliseconds, and "the same millisecond" is
+     * what two overlapping writes are.
+     */
+    async function updateEntry(request, reply, attempt = 0): Promise<unknown> {
       const { workspaceId, appId, entryId } = request.params as {
         workspaceId: string;
         appId: string;
@@ -1720,14 +1751,15 @@ export default async function entryRoutes(app: FastifyInstance) {
       const { db } = connection;
 
       const table = entryTableFor(typeId);
-      const [existing] = await db
-        .select()
+      const [found] = await db
+        .select({ entry: table, version: sql<string>`${table}.xmin::text` })
         .from(table)
         .where(
           and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
         )
         .limit(1);
-      if (!existing) return reply.code(404).send({ error: "entry not found" });
+      const existing = found?.entry;
+      if (!found || !existing) return reply.code(404).send({ error: "entry not found" });
       const editConfig = await typeConfigOf(db, workspaceId, typeId);
       if (typeAccessDenied(editConfig, currentRole(request), "write"))
         return reply.code(403).send({ error: "you don't have permission to edit this data type" });
@@ -1825,10 +1857,18 @@ export default async function entryRoutes(app: FastifyInstance) {
             updatedAt: new Date(),
           })
           .where(
-            and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
+            and(
+              eq(table.workspaceId, workspaceId),
+              eq(table.appId, appId),
+              eq(table.id, entryId),
+              // Still the version read at the top. Under READ COMMITTED an
+              // UPDATE that waited on another writer re-checks this against
+              // the row that writer left, so it cannot slip through.
+              sql`${table}.xmin::text = ${found.version}`,
+            ),
           )
           .returning();
-        if (!row) throw new Error("update returned no row");
+        if (!row) return { changedMeanwhile: true as const };
         return {
           updated: toWire(row, {
             fields,
@@ -1839,6 +1879,14 @@ export default async function entryRoutes(app: FastifyInstance) {
           }),
         };
       });
+      if ("changedMeanwhile" in result) {
+        // Changed, or deleted — the next read says which (a 404 if deleted).
+        if (attempt < WRITE_ATTEMPTS - 1)
+          return updateEntry.call(this, request, reply, attempt + 1);
+        return reply
+          .code(409)
+          .send({ error: "this record kept changing while it was being saved — try again" });
+      }
       if ("uniqueErrors" in result) return reply.code(422).send({ errors: result.uniqueErrors });
       const updated = result.updated;
 
