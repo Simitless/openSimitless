@@ -1,0 +1,10 @@
+# Commit message rules, shared by every repository.
+# The same rules are built into the `process` CI workflow in fafournier/claude-skills.
+extends:
+  - "@commitlint/config-conventional"
+rules:
+  # Summary line: 72 characters recommended (shown as a warning).
+  header-max-length: [1, always, 72]
+  # Bodies and footers may hold long URLs (Dependabot, session links).
+  body-max-line-length: [0]
+  footer-max-line-length: [0]
