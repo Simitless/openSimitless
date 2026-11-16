@@ -102,3 +102,22 @@ jobs:
       - run: pnpm --filter @simitless/e2e run e2e
         env:
           CI: 'true'
+
+  # The one check branch protection asks for by name. `checks` and `e2e` stay
+  # two jobs, because one is seven minutes and says most of what there is to
+  # say, and the other is forty; the ruleset requires `test`, and this is
+  # green exactly when both of them are. `always()` so that a failure
+  # upstream fails this job instead of skipping it — a skipped required check
+  # counts as passing.
+  test:
+    if: always()
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: checks and e2e both passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "checks: $CHECKS, e2e: $E2E"
+          [ "$CHECKS" = "success" ] && [ "$E2E" = "success" ]
