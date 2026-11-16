@@ -916,4 +916,13 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "schema.fieldTab": "Tòisich taba ùr an seo, leis an tiotal",
   "schema.hideLabel": "Falaich an t-ainm air an fhoirm",
   "form.tabHasError": "Tha rudeigin air an taba seo a dh'fheumas aire",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Luach stèidhichte",
+  "schema.defaultNone": "Gun luach bunaiteach",
+  "schema.defaultToday": "An latha a thèid an clàr a chruthachadh",
+  "schema.defaultYesterday": "An latha roimhe",
+  "schema.defaultTomorrow": "An ath latha",
+  "schema.defaultNow": "An dearbh àm a thèid an clàr a chruthachadh",
+  "schema.defaultCurrentUser": "Ge b' e cò a chruthaicheas an clàr",
 };

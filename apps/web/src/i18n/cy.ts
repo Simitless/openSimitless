@@ -895,4 +895,13 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "schema.fieldTab": "Dechrau tab newydd yma, o'r enw",
   "schema.hideLabel": "Cuddio'r enw ar y ffurflen",
   "form.tabHasError": "Mae rhywbeth ar y tab hwn angen sylw",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Gwerth sefydlog",
+  "schema.defaultNone": "Dim gwerth rhagosodedig",
+  "schema.defaultToday": "Y diwrnod y caiff y cofnod ei greu",
+  "schema.defaultYesterday": "Y diwrnod cynt",
+  "schema.defaultTomorrow": "Y diwrnod wedyn",
+  "schema.defaultNow": "Yr eiliad y caiff y cofnod ei greu",
+  "schema.defaultCurrentUser": "Pwy bynnag sy'n creu'r cofnod",
 };

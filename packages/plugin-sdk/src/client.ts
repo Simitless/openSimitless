@@ -138,6 +138,18 @@ export {
   zoneAbbrev,
   zoneOffsetMinutes,
 } from "./zone.js";
+/**
+ * B89 — a default worked out when the record is made ("today", "whoever is
+ * creating this"). On both entry points for the reason the zone helpers are:
+ * the browser resolves it when a form opens, the server when a create left
+ * the field out.
+ */
+export {
+  type DefaultContext,
+  dynamicDefaultsOf,
+  isDynamicDefault,
+  resolveDefault,
+} from "./dynamicDefaults.js";
 /** Minor-unit money, for a price the commercial seam hands the web. */
 export { currencyExponent, formatMoney, fromMinorUnits } from "./money.js";
 

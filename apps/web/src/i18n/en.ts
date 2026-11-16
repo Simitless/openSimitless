@@ -895,6 +895,15 @@ export const en = {
   "schema.fieldTab": "Start a new tab here, titled",
   "schema.hideLabel": "Hide the name on the form",
   "form.tabHasError": "Something on this tab needs attention",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "A fixed value",
+  "schema.defaultNone": "No default",
+  "schema.defaultToday": "The day the record is made",
+  "schema.defaultYesterday": "The day before",
+  "schema.defaultTomorrow": "The day after",
+  "schema.defaultNow": "The moment the record is made",
+  "schema.defaultCurrentUser": "Whoever makes the record",
 } as const;
 
 export type TranslationKey = keyof typeof en;

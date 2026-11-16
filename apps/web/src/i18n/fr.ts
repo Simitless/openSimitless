@@ -920,4 +920,13 @@ export const fr: Record<TranslationKey, string> = {
   "schema.fieldTab": "Commencer ici un nouvel onglet, intitulé",
   "schema.hideLabel": "Masquer le nom dans le formulaire",
   "form.tabHasError": "Un élément de cet onglet demande votre attention",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Une valeur fixe",
+  "schema.defaultNone": "Aucune valeur par défaut",
+  "schema.defaultToday": "Le jour où l'enregistrement est créé",
+  "schema.defaultYesterday": "La veille",
+  "schema.defaultTomorrow": "Le lendemain",
+  "schema.defaultNow": "Le moment où l'enregistrement est créé",
+  "schema.defaultCurrentUser": "La personne qui crée l'enregistrement",
 };

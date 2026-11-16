@@ -1572,6 +1572,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       const data = prepareEntryData(fields, body.data, registry, {
         isCreate: true,
         computeContext,
+        actorId: currentUserId(request),
       });
       await applySequences(workspaceId, fields, data, { parentId: body.parentId ?? null });
       const errors = validateEntryData(

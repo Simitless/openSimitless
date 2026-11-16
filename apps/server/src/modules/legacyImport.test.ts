@@ -10,6 +10,7 @@ import {
   type LegacyRecord,
   readLegacyExport,
   withRefusedValues,
+  legacyDefault,
   legacyWidth,
 } from "./legacyImport";
 
@@ -337,5 +338,34 @@ describe("legacyWidth", () => {
 
   it("is nothing for a field whose width was never forced", () => {
     for (const value of [undefined, null, 0, 13, 6.5, "6"]) expect(legacyWidth(value)).toBeNull();
+  });
+});
+
+describe("legacyDefault", () => {
+  it("carries the words v1 resolved when a record was made", () => {
+    expect(legacyDefault("date", "today")).toBe("today");
+    expect(legacyDefault("date", "tomorrow")).toBe("tomorrow");
+    // On a field that holds a moment, v1's "today" meant this moment.
+    expect(legacyDefault("datetime", "today")).toBe("now");
+    expect(legacyDefault("datetime", "yesterday")).toBe("yesterday");
+    expect(legacyDefault("userselect", "current")).toBe("current");
+  });
+
+  it("converts a fixed date as a stored value would be", () => {
+    expect(legacyDefault("date", "2019-03-04T00:00:00.000Z")).toBe("2019-03-04");
+  });
+
+  it("drops what cannot be a default here", () => {
+    // Another database's account.
+    expect(legacyDefault("userselect", "kX9aQm2PzL4tRw8Yc")).toBeUndefined();
+    // No dynamic default for a period.
+    expect(legacyDefault("startend", "today")).toBeUndefined();
+    expect(legacyDefault("date", "soon")).toBeUndefined();
+    expect(legacyDefault("text", "")).toBeUndefined();
+  });
+
+  it("leaves every other kind's default as it was", () => {
+    expect(legacyDefault("text", "today")).toBe("today");
+    expect(legacyDefault("number", 4)).toBe(4);
   });
 });

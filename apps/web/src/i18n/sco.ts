@@ -889,4 +889,13 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "schema.fieldTab": "Stairt a new tab here, cried",
   "schema.hideLabel": "Hide the name on the form",
   "form.tabHasError": "Something on this tab needs lookin at",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "A fixed value",
+  "schema.defaultNone": "Nae default",
+  "schema.defaultToday": "The day the record is made",
+  "schema.defaultYesterday": "The day afore",
+  "schema.defaultTomorrow": "The day efter",
+  "schema.defaultNow": "The meenit the record is made",
+  "schema.defaultCurrentUser": "Whaever maks the record",
 };

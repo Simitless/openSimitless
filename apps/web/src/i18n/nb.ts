@@ -891,4 +891,13 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "schema.fieldTab": "Start en ny fane her, med tittelen",
   "schema.hideLabel": "Skjul navnet i skjemaet",
   "form.tabHasError": "Noe på denne fanen trenger oppmerksomhet",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "En fast verdi",
+  "schema.defaultNone": "Ingen standardverdi",
+  "schema.defaultToday": "Dagen posten opprettes",
+  "schema.defaultYesterday": "Dagen før",
+  "schema.defaultTomorrow": "Dagen etter",
+  "schema.defaultNow": "Øyeblikket posten opprettes",
+  "schema.defaultCurrentUser": "Den som oppretter posten",
 };

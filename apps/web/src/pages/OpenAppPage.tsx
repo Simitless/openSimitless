@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { api, type AppConfig, type CollectField, OBJECT_KIND, type TypeNode } from "../api";
-import EntryFormPanel from "../components/EntryFormPanel";
+import NewEntryForm from "../components/NewEntryForm";
 import PublishedPageBody from "../components/PublishedPageBody";
 import { authClient, useSession } from "../auth-client";
 import { effectiveContentLang } from "../contentLang";
@@ -373,9 +373,8 @@ export default function OpenAppPage() {
       {app.data.openSubmit && table && (
         <div className="mb-4">
           {submitting ? (
-            <EntryFormPanel
+            <NewEntryForm
               fields={fields}
-              initial={{}}
               pending={submit.isPending}
               error={submit.error}
               onSave={(data) => submit.mutate(data)}

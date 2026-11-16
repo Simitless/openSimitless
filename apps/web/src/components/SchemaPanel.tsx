@@ -1,6 +1,7 @@
 import { FIELD_WIDTHS, fieldLayout } from "../fieldLayout";
 import type { Condition } from "@simitless/plugin-sdk";
 import { HelpTip, isViewEligible, optionColorsOf } from "@simitless/plugin-sdk/client";
+import FieldDefaultEditor from "./FieldDefaultEditor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
@@ -2002,25 +2003,13 @@ export default function SchemaPanel({
                 </label>
                 {/* A default could be set when a field was created and never
                     again: changing your mind meant deleting the field. */}
-                <label className="block sm:col-span-2">
-                  <span className="text-gray-500">{t("schema.fieldDefault")}</span>
-                  <input
-                    className="mt-0.5 w-full rounded-lg border px-3 py-1.5"
-                    data-testid="field-default"
-                    value={
-                      typeof efConfig.defaultValue === "string" ||
-                      typeof efConfig.defaultValue === "number"
-                        ? String(efConfig.defaultValue)
-                        : ""
-                    }
-                    onChange={(event) =>
-                      setEfConfig((previous) => ({
-                        ...previous,
-                        defaultValue: event.target.value || undefined,
-                      }))
-                    }
-                  />
-                </label>
+                <FieldDefaultEditor
+                  kind={field.kind}
+                  value={efConfig.defaultValue}
+                  onChange={(defaultValue) =>
+                    setEfConfig((previous) => ({ ...previous, defaultValue }))
+                  }
+                />
                 {/* Where it sits on the form (fieldLayout.ts): how much of the
                     row it takes, and whether a section starts at it. */}
                 <label className="block">

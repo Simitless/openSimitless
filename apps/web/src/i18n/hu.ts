@@ -896,4 +896,13 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "schema.fieldTab": "Új lap kezdése itt, ezzel a címmel",
   "schema.hideLabel": "Név elrejtése az űrlapon",
   "form.tabHasError": "Ezen a lapon valami figyelmet igényel",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Rögzített érték",
+  "schema.defaultNone": "Nincs alapértelmezett érték",
+  "schema.defaultToday": "A rekord létrehozásának napja",
+  "schema.defaultYesterday": "Az előző nap",
+  "schema.defaultTomorrow": "A következő nap",
+  "schema.defaultNow": "A rekord létrehozásának pillanata",
+  "schema.defaultCurrentUser": "Aki a rekordot létrehozza",
 };

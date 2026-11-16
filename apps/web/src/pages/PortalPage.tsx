@@ -1,3 +1,5 @@
+import { localZone } from "@simitless/plugin-sdk";
+import { defaultsOf } from "../fieldText";
 import FieldFrame from "../components/FieldFrame";
 import { FORM_GRID } from "../fieldLayout";
 import { appColorsCss } from "../appColors";
@@ -408,7 +410,17 @@ function PortalTable({
           <button
             className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white"
             type="button"
-            onClick={() => setAdding((previous) => !previous)}
+            onClick={() => {
+              // Opens showing each field's default, read off the clock now
+              // (fieldText.ts) — what the server would fill in anyway, where
+              // the customer can see it and change it.
+              if (!adding) {
+                setDraft(
+                  defaultsOf(table.fields, { now: new Date(), zone: localZone(), userId: null }),
+                );
+              }
+              setAdding(!adding);
+            }}
           >
             {adding ? "Cancel" : "Add"}
           </button>

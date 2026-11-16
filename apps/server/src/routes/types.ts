@@ -14,6 +14,7 @@ import {
   normalizeCalculationConfig,
   readFormulaAst,
 } from "@simitless/field-calculation";
+import { isDynamicDefault } from "@simitless/plugin-sdk";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -126,6 +127,9 @@ const requireSchemaEdit = { preHandler: requireCapability("schema.edit") };
 function invalidDefaultValue(kind: string, config: unknown): string | null {
   const cfg = (config ?? {}) as { defaultValue?: unknown };
   if (cfg.defaultValue === undefined || cfg.defaultValue === null) return null;
+  // "today" on a date, "current" on a user field (B89): not a value of the
+  // kind, and not meant to be — it becomes one when a record is made.
+  if (isDynamicDefault(kind, cfg.defaultValue)) return null;
   const plugin = registry.getFieldType(kind);
   if (!plugin) return null; // object/container nodes have no default semantics
   const raw: unknown = cfg.defaultValue;

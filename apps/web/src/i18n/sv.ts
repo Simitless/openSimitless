@@ -890,4 +890,13 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "schema.fieldTab": "Börja en ny flik här, med rubriken",
   "schema.hideLabel": "Dölj namnet i formuläret",
   "form.tabHasError": "Något på den här fliken behöver ses över",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Ett fast värde",
+  "schema.defaultNone": "Inget standardvärde",
+  "schema.defaultToday": "Dagen då posten skapas",
+  "schema.defaultYesterday": "Dagen innan",
+  "schema.defaultTomorrow": "Dagen efter",
+  "schema.defaultNow": "Ögonblicket då posten skapas",
+  "schema.defaultCurrentUser": "Den som skapar posten",
 };

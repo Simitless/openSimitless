@@ -896,4 +896,13 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "schema.fieldTab": "Empezar aquí una pestaña nueva, titulada",
   "schema.hideLabel": "Ocultar el nombre en el formulario",
   "form.tabHasError": "Algo en esta pestaña requiere atención",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Un valor fijo",
+  "schema.defaultNone": "Sin valor predeterminado",
+  "schema.defaultToday": "El día en que se crea el registro",
+  "schema.defaultYesterday": "El día anterior",
+  "schema.defaultTomorrow": "El día siguiente",
+  "schema.defaultNow": "El momento en que se crea el registro",
+  "schema.defaultCurrentUser": "Quien crea el registro",
 };

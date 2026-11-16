@@ -2328,6 +2328,69 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B89 — A default that is worked out: today, and whoever is making the record ✅ shipped (2026-11-16)
+
+_The gap B81 left open by name. Legacy had three buttons under a date field's
+default (yesterday, today, tomorrow) and one under a user field's (current)._
+
+**It was also a bug, for anybody who imported.** Legacy stored the word in the
+same `defVal` a fixed default lives in, and the v1 importer has carried
+`defVal` across since B36. So an imported app whose "Received" field defaulted
+to today arrived with the _text_ "today" as the default of a date field,
+nothing resolved it, and every record created without that field was refused:
+"today" is not a date.
+
+**The word stays in `config.defaultValue`.** Not a second key beside it. On
+the kinds that have dynamic defaults the word cannot be mistaken for a fixed
+value — "today" is not a calendar date, "current" is not a user id — so one
+key says what the default is and a field can never carry two that disagree.
+The list is per kind: `date` has today, yesterday, tomorrow; `datetime` has
+now and the same moment a day either way; `userselect` and `userstags` have
+current. On a text field "today" is, correctly, the word.
+
+**Resolved twice, by one function** (`resolveDefault`, in the plugin SDK
+because both sides import it):
+
+- _In the browser, when a new record's form opens._ The person sees the date
+  they are about to save and can change it, and "today" is _their_ today:
+  somebody in Vancouver at eight in the evening is not on the server's
+  calendar day. Read when the form opens, not when the list loaded — a tab
+  left up overnight must not offer yesterday. That is why the new-record form
+  became a component (`NewEntryForm`) that mounts with the form.
+- _On the server, for a create that left the field out_ — an API client, an
+  import, a workflow. Nobody is looking and there is no zone to ask, so the
+  day is UTC's.
+
+**"Current" needs somebody.** The record API and the file import name the
+signed-in person. The public forms, the customer portal, workflows and
+inbound webhooks have no workspace user behind them, and there the default
+comes to nothing and the field is left empty — in the form as on the server,
+so the form never shows a value the save would not keep.
+
+**The editor.** A kind with dynamic defaults gets a picker above the box: "a
+fixed value" or one of the words. A date's fixed default is now a date
+picker. A user field gets no box at all — a fixed user would have to be typed
+as an id — only "no default" or "whoever makes the record".
+
+**The importer** (`legacyDefault`) carries the words across, spelling a
+datetime's "today" as "now"; converts a fixed date the way it converts a
+stored one; and drops, with a line in the report, what cannot be a default
+here: a fixed legacy user (an account in another database) and a period's
+dynamic default.
+
+**Not done.** A period (`startend`) has no dynamic default; legacy's was half
+an hour starting now. No offsets beyond a day ("in a week"). The server's
+"today" is UTC rather than a workspace's zone, because a workspace has none.
+
+**Proved by.** Unit `dynamicDefaults.test.ts` (calendars either side of
+midnight, month and leap-year edges, a 25-hour day), `prepare.test.ts`,
+`fieldText.test.ts`, `legacyImport.test.ts` (`legacyDefault`) · e2e
+`dynamic-defaults.spec.ts` (a maker picks the default in the editor and a
+browser in Vancouver, at an hour when UTC is already tomorrow, opens the form
+on its own date and saves it; an API create that omits the fields gets all of
+them filled; a default that is neither a date nor one of the words is
+refused).
+
 ## B88 — What B86 left: alignment, tabs, a hidden name, and the portal's form ✅ shipped (2026-11-16)
 
 _The four gaps B86 named in its own pull request, closed in one piece because

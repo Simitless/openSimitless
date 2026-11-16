@@ -890,4 +890,13 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "schema.fieldTab": "Aloita tästä uusi välilehti, otsikkona",
   "schema.hideLabel": "Piilota nimi lomakkeelta",
   "form.tabHasError": "Jokin tällä välilehdellä vaatii huomiota",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Kiinteä arvo",
+  "schema.defaultNone": "Ei oletusarvoa",
+  "schema.defaultToday": "Päivä, jona tietue luodaan",
+  "schema.defaultYesterday": "Edellinen päivä",
+  "schema.defaultTomorrow": "Seuraava päivä",
+  "schema.defaultNow": "Hetki, jona tietue luodaan",
+  "schema.defaultCurrentUser": "Tietueen luoja",
 };

@@ -908,4 +908,13 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "schema.fieldTab": "Hier einen neuen Reiter beginnen, mit dem Titel",
   "schema.hideLabel": "Namen im Formular ausblenden",
   "form.tabHasError": "Auf diesem Reiter ist etwas zu prüfen",
+
+  // Dynamic defaults (B89): today on a date, whoever makes the record on a user field
+  "schema.defaultFixed": "Ein fester Wert",
+  "schema.defaultNone": "Kein Standardwert",
+  "schema.defaultToday": "Der Tag, an dem der Datensatz angelegt wird",
+  "schema.defaultYesterday": "Der Tag davor",
+  "schema.defaultTomorrow": "Der Tag danach",
+  "schema.defaultNow": "Der Moment, in dem der Datensatz angelegt wird",
+  "schema.defaultCurrentUser": "Wer den Datensatz anlegt",
 };

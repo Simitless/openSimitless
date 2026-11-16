@@ -33,9 +33,10 @@ import EntriesTable, { type TableViewState } from "./EntriesTable";
 import { ExternalViewFrame } from "./ExternalViewFrame";
 import PresenceStack from "./PresenceStack";
 import FilterGroupBuilder, { countConditions, EMPTY_TREE } from "./FilterBuilder";
-import { defaultsOf } from "../fieldText";
 import { clearListAddress } from "../listAddress";
 import EntryFormPanel from "./EntryFormPanel";
+import NewEntryForm from "./NewEntryForm";
+import { useSession } from "../auth-client";
 import ImportPanel from "./ImportPanel";
 
 /**
@@ -173,6 +174,8 @@ export default function EntriesArea({
   const [viewEpoch, setViewEpoch] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // Who a "whoever makes the record" default names (NewEntryForm).
+  const session = useSession();
   /**
    * B77 — records made with no connection, held on this device until the
    * server takes them. Scoped to the account: a shared phone must not show one
@@ -545,9 +548,6 @@ export default function EntriesArea({
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] }),
   });
 
-  // See the same line in EntriesTable: memoised so the form does not take a
-  // fresh object for a changed record.
-  const newRecordDefaults = useMemo(() => defaultsOf(fields), [fields]);
   const editingEntry = useMemo(
     () => entries.data?.find((entry) => entry.id === editingId),
     [entries.data, editingId],
@@ -1239,10 +1239,10 @@ export default function EntriesArea({
               />
             )}
             {adding && (
-              <EntryFormPanel
+              <NewEntryForm
+                userId={session.data?.user?.id ?? null}
                 context={buildInputContext(workspaceId, appId, table.id)}
                 fields={fields}
-                initial={newRecordDefaults}
                 pending={createEntry.isPending}
                 paused={createEntry.isPaused}
                 error={createEntry.error}

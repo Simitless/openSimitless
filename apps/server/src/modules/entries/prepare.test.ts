@@ -80,3 +80,72 @@ describe("read-only fields", () => {
     expect(readOnlyFieldErrors(fields, {}, { "f-serial": "SN-1" })).toHaveLength(1);
   });
 });
+
+/**
+ * B89 — a default worked out when the record is made. The resolver has its
+ * own tests (packages/plugin-sdk); these are that it is *asked*, with the
+ * right clock and the right person, and only when it should be.
+ */
+describe("dynamic defaults", () => {
+  const USER = "usr_01m7bhnnnmer79r6m8pt8crgv7";
+  const now = new Date("2026-11-16T03:20:45.678Z");
+  const received: FieldRow = {
+    id: "f-received",
+    kind: "date",
+    name: "Received",
+    config: { defaultValue: "today" },
+  };
+  const loggedAt: FieldRow = {
+    id: "f-logged",
+    kind: "datetime",
+    name: "Logged at",
+    config: { defaultValue: "now" },
+  };
+  const owner: FieldRow = {
+    id: "f-owner",
+    kind: "userselect",
+    name: "Owner",
+    config: { defaultValue: "current" },
+  };
+  const fields = [received, loggedAt, owner];
+
+  it("fills what a create left out, as values of each field's own kind", () => {
+    const made = prepareEntryData(fields, {}, registry, { isCreate: true, now, actorId: USER });
+    expect(made).toEqual({
+      "f-received": "2026-11-16",
+      "f-logged": "2026-11-16T03:20:00.000Z",
+      "f-owner": USER,
+    });
+  });
+
+  it("leaves alone what the create did say", () => {
+    const made = prepareEntryData(fields, { "f-received": "2020-02-02" }, registry, {
+      isCreate: true,
+      now,
+      actorId: USER,
+    });
+    expect(made["f-received"]).toBe("2020-02-02");
+  });
+
+  it("does not come back on an edit that clears the field", () => {
+    const edited = prepareEntryData(fields, {}, registry, { isCreate: false, now, actorId: USER });
+    expect(edited).toEqual({});
+  });
+
+  it("leaves a user field empty when nobody is behind the create", () => {
+    const made = prepareEntryData([owner], {}, registry, { isCreate: true, now });
+    expect(made).toEqual({});
+  });
+
+  it("keeps the word on a kind where it is only a word", () => {
+    const note: FieldRow = {
+      id: "f-note",
+      kind: "text",
+      name: "Note",
+      config: { defaultValue: "today" },
+    };
+    expect(prepareEntryData([note], {}, registry, { isCreate: true, now })).toEqual({
+      "f-note": "today",
+    });
+  });
+});
