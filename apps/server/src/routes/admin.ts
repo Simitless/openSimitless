@@ -6,13 +6,13 @@ import { adminStanding, parseAdminEmails } from "../auth/platformAdmin";
 import { requireUser } from "../auth/session";
 import { env } from "../config";
 import { controlDb } from "../db/control";
-import { forEachWorkspace } from "../db/routing";
+import { forEachWorkspace, readAcrossWorkspaces } from "../db/routing";
 import { activationFunnel, activationRow } from "../modules/activation";
 import { readinessSummary } from "../modules/readiness";
 import { readinessNow } from "../modules/readinessNow";
 import { formatMicrocents } from "../modules/ai/pricing";
 import { aiUsageByWorkspace } from "../modules/aiUsage";
-import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "../modules/entries/typeScope";
+import { countEntriesAcrossWorkspaces } from "../modules/entries/crossWorkspace";
 import { flushEgress, monthStart } from "../modules/egress";
 import { schemaCorpus, schemaCorpusSummary } from "../modules/ai/schemaTelemetry";
 import { auditWorkspaceStorage, runStorageAudit } from "../modules/storageAudit";
@@ -64,19 +64,17 @@ export default async function adminRoutes(app: FastifyInstance) {
     const [workspaces] = await controlDb.select({ total: count() }).from(controlSchema.workspaces);
     const [emails] = await controlDb.select({ total: count() }).from(controlSchema.emailLog);
 
+    // Read across every workspace in a few statements, not a connection per
+    // workspace: on five hundred of them the old loop was 29 seconds, on a
+    // page that asks for this beside everything else it shows (B94).
     let entriesTotal = 0;
+    for (const total of (await countEntriesAcrossWorkspaces()).values()) entriesTotal += total;
     let applicationsTotal = 0;
-    await forEachWorkspace(async (workspaceId, db) => {
-      // Summed over the workspace's own tables — one statement per workspace,
-      // not one per table (see countEntriesOfTypes).
-      entriesTotal += await countEntriesOfTypes(
-        db,
-        workspaceId,
-        await tableTypeIdsOfWorkspace(db, workspaceId),
-      );
-      const [appCount] = await db.select({ total: count() }).from(dataSchema.applications);
-      applicationsTotal += appCount?.total ?? 0;
-    });
+    for (const row of await readAcrossWorkspaces<{ total: number }>(
+      "applications",
+      (from) => `SELECT count(*)::int AS total FROM ${from}`,
+    ))
+      applicationsTotal += Number(row.total);
 
     // What the platform is storing, summed off the counter. Snapshotted into
     // platform_stats with everything else, so the trend is answerable later —
@@ -288,17 +286,35 @@ export default async function adminRoutes(app: FastifyInstance) {
 
   /** Latest webhook calls across every data plane (legacy webhook log screen). */
   app.get("/admin/webhook-logs", async () => {
-    const rows: (typeof dataSchema.webhooksLog.$inferSelect)[] = [];
-    await forEachWorkspace(async (_workspaceId, db) => {
-      rows.push(
-        ...(await db
-          .select()
-          .from(dataSchema.webhooksLog)
-          .orderBy(desc(dataSchema.webhooksLog.at))
-          .limit(100)),
-      );
-    });
-    return rows.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 100);
+    // Each workspace's latest hundred, unioned, and the latest hundred of
+    // those — a workspace cannot contribute more than that to the answer.
+    const rows = await readAcrossWorkspaces<{
+      id: string;
+      workspace_id: string;
+      app_id: string;
+      workflow_name: string;
+      url: string;
+      status: number | null;
+      error: string | null;
+      at: Date;
+    }>(
+      "webhooks_log",
+      (from) =>
+        `(SELECT id, workspace_id, app_id, workflow_name, url, status, error, at FROM ${from} ORDER BY at DESC LIMIT 100)`,
+    );
+    return rows
+      .map((row) => ({
+        id: row.id,
+        workspaceId: row.workspace_id,
+        appId: row.app_id,
+        workflowName: row.workflow_name,
+        url: row.url,
+        status: row.status,
+        error: row.error,
+        at: new Date(row.at),
+      }))
+      .sort((a, b) => b.at.getTime() - a.at.getTime())
+      .slice(0, 100);
   });
 
   /** Truncate webhook logs across every data plane (legacy deleteAllWebhookCalls). */
@@ -572,13 +588,7 @@ export default async function adminRoutes(app: FastifyInstance) {
       .limit(500);
     // Entry usage per workspace. Each workspace owns a schema now, so this
     // counts within one rather than grouping across a shared table.
-    const usage = new Map<string, number>();
-    await forEachWorkspace(async (workspaceId, db) => {
-      usage.set(
-        workspaceId,
-        await countEntriesOfTypes(db, workspaceId, await tableTypeIdsOfWorkspace(db, workspaceId)),
-      );
-    });
+    const usage = await countEntriesAcrossWorkspaces();
     // Last backup per workspace (newest row wins — ok or error, so a
     // workspace whose backups started failing is visible, not hidden).
     const lastBackups = new Map<string, { takenAt: Date; status: string }>();

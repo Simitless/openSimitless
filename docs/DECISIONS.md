@@ -2328,6 +2328,51 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B94 — The admin page took half a minute: three more connection-per-workspace reads ✅ fixed (2026-11-16)
+
+_Found by CI, in a spec the commit under test did not touch:
+`perf-archive.spec.ts` waited five seconds for the page-timings table on the
+platform admin page and it was still empty. The run before passed and so did
+the run after._
+
+The page-timings request itself answers in 25 ms. The admin page asks for
+eleven things at once, and three of them — the stats tile, the workspace list
+and the webhook log — visited every workspace in turn with
+`forEachWorkspace`: a connection opened, a question or two asked, the
+connection closed. Measured on the 533 workspaces a local run leaves behind:
+**29 s, 27 s and 27 s.** Everything else on the page queued behind them. The
+test's five seconds were being crossed some runs and not others, and each
+pull request adds a few workspaces.
+
+Exactly B87 again, three times, on the one screen an operator opens when
+something is wrong. B87 fixed the sitemap and left a note that
+`forEachWorkspace` was "the wrong tool for a request somebody is waiting on";
+nobody went looking for the other requests. This time the remaining callers
+were read: the rest are sweeps on a timer and a delete, which is what it is
+for.
+
+- **Counts of applications and the webhook log** are one table per
+  workspace, so they go through `readAcrossWorkspaces` as the sitemap does.
+- **Record counts** have no one table to read — records live in a table per
+  type. `countEntriesAcrossWorkspaces` makes two passes per data database:
+  which record-holding types each workspace has, then one `SELECT` per
+  workspace summing a count per table, unioned twenty-five workspaces at a
+  time. `unionTolerantly` is B91's fallback generalised to selects that are
+  not one-table-per-schema, so a workspace being made or deleted is left out
+  rather than failing the count.
+
+**29 s → 0.6 s, 27 s → 0.4 s, 27 s → 0.2 s** on the same database, and the
+totals equal an independent count taken in SQL (646 records, 516
+applications, 10 webhook rows).
+
+**Not done.** The counts are exact, so their cost still grows with the data:
+every table is counted. A counter kept on write is the answer when that
+matters, as storage and bandwidth already have.
+
+**Proved by.** Unit `crossWorkspace.test.ts`, `routing.test.ts` · e2e
+`perf-archive.spec.ts`, and `ops.spec.ts`, `storage-accounting.spec.ts` and
+`ai-tiers.spec.ts`, which read these endpoints and were not changed.
+
 ## B93 — Two edits to one record at the same moment: the later one took everything ✅ fixed (2026-11-16)
 
 _Found by the full suite: `autosave.spec.ts`'s "two people in one record each
