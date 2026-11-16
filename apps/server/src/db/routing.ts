@@ -275,17 +275,33 @@ export async function readSchemasTolerantly<Row>(
   select: (qualifiedTable: string) => string,
   batchSize = 100,
 ): Promise<Row[]> {
+  // One statement per schema, which is also what checks the names.
+  return unionTolerantly(run, crossSchemaStatements(schemas, table, select, 1), batchSize);
+}
+
+/**
+ * The same, for selects that are not one table per schema: `parts` is one
+ * complete `SELECT` per workspace, however it was built. A batch is their
+ * `UNION ALL`; a batch that fails is run a part at a time and the part that
+ * cannot be read is left out.
+ *
+ * The caller builds the parts and so the caller answers for what is
+ * interpolated into them.
+ */
+export async function unionTolerantly<Row>(
+  run: (statement: string) => Promise<Row[]>,
+  parts: readonly string[],
+  batchSize = 100,
+): Promise<Row[]> {
   const rows: Row[] = [];
-  for (let start = 0; start < schemas.length; start += batchSize) {
-    const batch = schemas.slice(start, start + batchSize);
+  for (let start = 0; start < parts.length; start += batchSize) {
+    const batch = parts.slice(start, start + batchSize);
     try {
-      for (const statement of crossSchemaStatements(batch, table, select, batchSize)) {
-        rows.push(...(await run(statement)));
-      }
+      rows.push(...(await run(batch.join(" UNION ALL "))));
     } catch {
-      for (const statement of crossSchemaStatements(batch, table, select, 1)) {
+      for (const part of batch) {
         try {
-          rows.push(...(await run(statement)));
+          rows.push(...(await run(part)));
         } catch {
           // This is the one. Everybody else's rows are still wanted.
         }
@@ -320,6 +336,50 @@ export async function readAcrossWorkspaces<Row extends Record<string, unknown>>(
   table: string,
   select: (qualifiedTable: string) => string,
 ): Promise<Row[]> {
+  const rows: Row[] = [];
+  await forEachDataDatabase(async (run, workspaceIds) => {
+    rows.push(
+      ...(await readSchemasTolerantly<Row>(
+        run as (statement: string) => Promise<Row[]>,
+        await schemasHaving(run, table, workspaceIds),
+        table,
+        select,
+      )),
+    );
+  });
+  return rows;
+}
+
+/** A statement run on one data database; the rows it returns. */
+export type RunOnDatabase = (
+  statement: string,
+  parameters?: (string | string[])[],
+) => Promise<Record<string, unknown>[]>;
+
+/** Which of `workspaceIds` have `table` in their schema on this database. */
+export async function schemasHaving(
+  run: RunOnDatabase,
+  table: string,
+  workspaceIds: readonly string[],
+): Promise<string[]> {
+  const present = await run(
+    "SELECT table_schema FROM information_schema.tables WHERE table_name = $1 AND table_schema = ANY($2)",
+    [table, [...workspaceIds]],
+  );
+  return present.map((row) => String(row.table_schema));
+}
+
+/**
+ * Visit each data **database** once, with the workspaces that live in it —
+ * the unit a cross-workspace read is actually paid in. One control query for
+ * who lives where, one connection per database, closed when the visit ends.
+ *
+ * Almost every deployment has exactly one. A workspace given its own
+ * database (`workspace_databases`) is another.
+ */
+export async function forEachDataDatabase(
+  visit: (run: RunOnDatabase, workspaceIds: string[]) => Promise<void>,
+): Promise<void> {
   const placements = await controlDb
     .select({
       id: controlSchema.workspaces.id,
@@ -335,29 +395,18 @@ export async function readAcrossWorkspaces<Row extends Record<string, unknown>>(
     const url = databaseUrl ?? env.DATA_DATABASE_URL;
     byDatabase.set(url, [...(byDatabase.get(url) ?? []), id]);
   }
-
-  const rows: Row[] = [];
   for (const [url, workspaceIds] of byDatabase) {
     const sql = postgres(url, { max: 1, onnotice: () => {} });
     try {
-      const present = await sql<{ table_schema: string }[]>`
-        SELECT table_schema FROM information_schema.tables
-        WHERE table_name = ${table} AND table_schema = ANY(${workspaceIds})
-      `;
-      const schemas = present.map((row) => row.table_schema);
-      rows.push(
-        ...(await readSchemasTolerantly<Row>(
-          async (statement) => (await sql.unsafe(statement)) as unknown as Row[],
-          schemas,
-          table,
-          select,
-        )),
+      await visit(
+        async (statement, parameters = []) =>
+          (await sql.unsafe(statement, parameters)) as unknown as Record<string, unknown>[],
+        workspaceIds,
       );
     } finally {
       await sql.end().catch(() => {});
     }
   }
-  return rows;
 }
 
 /**

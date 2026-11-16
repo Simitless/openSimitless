@@ -28,7 +28,10 @@ test("an open app appears in sitemap.xml with hreflang alternates", async () => 
   const res = await (await anon()).get("/sitemap.xml");
   expect(res.ok()).toBeTruthy();
   const xml = await res.text();
-  expect(xml).toContain(`/en/open/${workspace.id}/${app.id}</loc>`);
+  // By name (B92): the address a search engine is given is one a person can
+  // read. The ids still work; they are not what is advertised.
+  expect(xml).toContain(`/en/open/${workspace.slug}/${app.slug}</loc>`);
+  expect(xml).not.toContain(`/open/${workspace.id}/`);
   expect(xml).toContain(`hreflang="x-default"`);
 });
 
@@ -46,13 +49,20 @@ test("bot meta page: canonical is locale-explicit, locale segment honoured", asy
   expect(html).toContain(`<meta property="og:title" content="Inventaire Público — Simitless">`);
   expect(html).toContain(`content="A very public inventory"`);
   expect(html).toContain(`rel="canonical" href=`);
-  expect(html).toContain(`/en/open/${workspace.id}/${app.id}">`);
+  // Asked for by ids, and the canonical address is still the one in names.
+  expect(html).toContain(`/en/open/${workspace.slug}/${app.slug}">`);
   expect(html).toContain(`hreflang="fr"`);
 
   const french = await (await anon()).get(`/fr/open/${workspace.id}/${app.id}`);
   expect(french.ok()).toBeTruthy();
   expect(await french.text()).toContain(
-    `rel="canonical" href="http://localhost:5173/fr/open/${workspace.id}/${app.id}"`,
+    `rel="canonical" href="http://localhost:5173/fr/open/${workspace.slug}/${app.slug}"`,
+  );
+  // Asked for by name, the same page.
+  const named = await (await anon()).get(`/open/${workspace.slug}/${app.slug}`);
+  expect(named.ok()).toBeTruthy();
+  expect(await named.text()).toContain(
+    `<meta property="og:title" content="Inventaire Público — Simitless">`,
   );
 
   // Unknown locale segment and closed apps both 404.

@@ -50,6 +50,17 @@
  * column, a uniqueness rule, a rename history and an editor, to serve a name
  * the reader already chose once. The cost is the one above: rename a table
  * and its readable address changes with it.
+ *
+ * ## The public addresses too
+ *
+ * `/open/{workspace}/{application}` and `/portal/{workspace}/{application}`
+ * are the links a maker hands to people outside the workspace — on a poster,
+ * in an email signature, read out over the phone. They were two typed ids,
+ * sixty characters nobody could say. They translate the same way (B92), with
+ * one difference in where the names come from: a visitor has no list of
+ * workspaces to learn them from, so they are learned one address at a time
+ * from a public lookup (`rememberPublicApp`), which only ever answers for an
+ * app that is already public.
  */
 
 /** `ws_` + 26 Crockford base32 characters — see packages/core/src/ids.ts. */
@@ -113,6 +124,12 @@ export function slugsFor(items: readonly { id: string; name: string }[]): Map<st
 class Names {
   private toSlug = new Map<string, string>();
   private toId = new Map<string, string>();
+  // Names learned one at a time rather than as a list (a public address).
+  // Kept apart so that the next list to arrive — which is the whole truth
+  // about what *this account* can see, and replaces the maps above — does not
+  // forget somebody else's open app in the middle of a visit to it.
+  private keptSlug = new Map<string, string>();
+  private keptId = new Map<string, string>();
 
   /** Replace the whole scope: a rename must not leave the old name resolving. */
   replace(pairs: Iterable<[id: string, slug: string]>): void {
@@ -134,12 +151,25 @@ class Names {
     if (!this.toId.has(slug)) this.toId.set(slug, id);
   }
 
+  /** One name, learned on its own. `typed` is what the address said, if not the current slug. */
+  learn(id: string, slug: string, typed?: string): void {
+    this.keptSlug.set(id, slug);
+    this.keptId.set(slug, id);
+    if (typed && typed !== id) this.keptId.set(typed, id);
+  }
+
   slugOf(id: string): string | undefined {
-    return this.toSlug.get(id);
+    return this.toSlug.get(id) ?? this.keptSlug.get(id);
   }
 
   idOf(slug: string): string | undefined {
-    return this.toId.get(slug);
+    return this.toId.get(slug) ?? this.keptId.get(slug);
+  }
+
+  forget(): void {
+    this.replace([]);
+    this.keptSlug = new Map();
+    this.keptId = new Map();
   }
 }
 
@@ -208,21 +238,68 @@ export function rememberDashboards(
   announce();
 }
 
-/** Test seam: the registry is module state. */
-export function forgetAddresses(): void {
-  workspaceNames.replace([]);
-  for (const map of Object.values(scoped)) map.clear();
+export interface PublicApp {
+  workspaceId: string;
+  workspaceSlug: string;
+  appId: string;
+  appSlug: string;
 }
 
 /**
- * The segments of a `/w/…` path that name something, and what kind of thing.
+ * One public app's names, from the public lookup. `typed` is the pair the
+ * address was written with, which may be a previous slug of either.
+ */
+export function rememberPublicApp(
+  found: PublicApp,
+  typed?: { workspaceRef: string; appRef: string },
+): void {
+  workspaceNames.learn(found.workspaceId, found.workspaceSlug, typed?.workspaceRef);
+  scopeOf("application", found.workspaceId).learn(found.appId, found.appSlug, typed?.appRef);
+  announce();
+}
+
+/** Test seam: the registry is module state. */
+export function forgetAddresses(): void {
+  workspaceNames.forget();
+  for (const map of Object.values(scoped)) map.clear();
+}
+
+/** The public surfaces whose address is `/{surface}/{workspace}/{application}`. */
+const PUBLIC_SURFACES = new Set(["open", "portal"]);
+
+/** Whether a path is one this module translates at all. */
+function addressed(pathname: string): boolean {
+  return (
+    pathname.startsWith("/w/") || pathname.startsWith("/open/") || pathname.startsWith("/portal/")
+  );
+}
+
+/**
+ * The workspace and app a public address names, as written — or null if the
+ * path is not a public address. What the router hands the public lookup.
+ */
+export function publicRefs(pathname: string): { workspaceRef: string; appRef: string } | null {
+  const segments = split(pathname);
+  if (!PUBLIC_SURFACES.has(segments[0] ?? "") || segments.length < 3) return null;
+  return { workspaceRef: segments[1]!, appRef: segments[2]! };
+}
+
+/**
+ * The segments of a path that name something, and what kind of thing.
  *
- * `/w/{workspace}/a/{application}/t/{table}/…` and
- * `/w/{workspace}/a/{application}/dashboards/{dashboard}`. Everything else —
- * `/settings`, `/workflows`, `/pages/{id}`, the record id after `/e/` — passes
- * through untouched.
+ * `/w/{workspace}/a/{application}/t/{table}/…`,
+ * `/w/{workspace}/a/{application}/dashboards/{dashboard}`, and the public
+ * `/open/{workspace}/{application}` and `/portal/{workspace}/{application}`.
+ * Everything else — `/settings`, `/workflows`, `/pages/{id}`, the record id
+ * after `/e/`, `/legal` — passes through untouched.
  */
 function refSlots(segments: readonly string[]): { index: number; kind: Kind }[] {
+  if (PUBLIC_SURFACES.has(segments[0] ?? "") && segments.length >= 3) {
+    return [
+      { index: 1, kind: "workspace" },
+      { index: 2, kind: "application" },
+    ];
+  }
   if (segments[0] !== "w" || segments.length < 2) return [];
   const slots: { index: number; kind: Kind }[] = [{ index: 1, kind: "workspace" }];
   if (segments[2] !== "a" || segments.length < 4) return slots;
@@ -264,7 +341,7 @@ function namesFor(kind: Kind, parentId: string | undefined): Names | undefined {
  * with no parent id, so nothing below it translates either.
  */
 function translate(pathname: string, direction: "toIds" | "toSlugs"): string {
-  if (!pathname.startsWith("/w/")) return pathname;
+  if (!addressed(pathname)) return pathname;
   const segments = split(pathname);
   const slots = refSlots(segments);
   let changed = false;
@@ -322,7 +399,7 @@ export interface UnresolvedRef {
  * caller fetches, lets the registry learn, and asks again.
  */
 export function firstUnresolvedRef(internalPath: string): UnresolvedRef | null {
-  if (!internalPath.startsWith("/w/")) return null;
+  if (!addressed(internalPath)) return null;
   const segments = split(internalPath);
   let workspaceId: string | undefined;
   let applicationId: string | undefined;

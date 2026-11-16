@@ -4,8 +4,10 @@ import {
   canonicalAddress,
   firstUnresolvedRef,
   forgetAddresses,
+  publicRefs,
   rememberApplications,
   rememberDashboards,
+  rememberPublicApp,
   rememberTables,
   rememberWorkspaces,
   slugsFor,
@@ -165,5 +167,57 @@ describe("canonicalAddress", () => {
     rememberTables(APP, [{ id: TABLE, name: "Jobs" }]);
     expect(toInternalPath("/w/acme/a/crm/t/projects")).toBe(`/w/${WS}/a/${APP}/t/projects`);
     expect(toPublicPath(`/w/${WS}/a/${APP}/t/${TABLE}`)).toBe("/w/acme/a/crm/t/jobs");
+  });
+});
+
+describe("public addresses", () => {
+  const found = { workspaceId: WS, workspaceSlug: "acme", appId: APP, appSlug: "crm" };
+
+  it("reads the two names out of an open-app or portal address", () => {
+    expect(publicRefs("/open/acme/crm")).toEqual({ workspaceRef: "acme", appRef: "crm" });
+    expect(publicRefs("/portal/acme/crm/")).toEqual({ workspaceRef: "acme", appRef: "crm" });
+    expect(publicRefs("/open/acme/crm/legal")).toEqual({ workspaceRef: "acme", appRef: "crm" });
+    expect(publicRefs("/w/acme/a/crm")).toBeNull();
+    expect(publicRefs("/open/acme")).toBeNull();
+  });
+
+  it("says a public address in names is unresolved until the lookup has answered", () => {
+    expect(firstUnresolvedRef("/open/acme/crm")).toEqual({ kind: "workspace", ref: "acme" });
+    rememberPublicApp(found);
+    expect(toInternalPath("/open/acme/crm")).toBe(`/open/${WS}/${APP}`);
+    expect(toInternalPath("/portal/acme/crm")).toBe(`/portal/${WS}/${APP}`);
+    expect(toInternalPath("/open/acme/crm/legal")).toBe(`/open/${WS}/${APP}/legal`);
+    expect(firstUnresolvedRef(`/open/${WS}/${APP}`)).toBeNull();
+  });
+
+  it("shows names for an address that arrived in ids", () => {
+    rememberPublicApp(found);
+    expect(canonicalAddress(`/open/${WS}/${APP}`)).toBe("/open/acme/crm");
+    expect(canonicalAddress(`/portal/${WS}/${APP}`)).toBe("/portal/acme/crm");
+  });
+
+  it("follows a rename: the name the address was written with still finds the app", () => {
+    rememberPublicApp(
+      { ...found, workspaceSlug: "acme-ltd", appSlug: "customers" },
+      { workspaceRef: "acme", appRef: "crm" },
+    );
+    expect(toInternalPath("/open/acme/crm")).toBe(`/open/${WS}/${APP}`);
+    expect(canonicalAddress("/open/acme/crm")).toBe("/open/acme-ltd/customers");
+  });
+
+  it("is not forgotten when this account's own lists arrive", () => {
+    // A signed-in visitor on somebody else's open app: their workspace list
+    // is the whole truth about what they belong to, and says nothing of this.
+    rememberPublicApp(found);
+    rememberWorkspaces([{ id: "ws_01m7bhnnnmer79r6m8pt8crgv8", slug: "mine" }]);
+    rememberApplications(WS, []);
+    expect(toInternalPath("/open/acme/crm")).toBe(`/open/${WS}/${APP}`);
+  });
+
+  it("uses what a member's own lists already say, with no lookup", () => {
+    // The maker copying their own app's public link.
+    learnEverything();
+    expect(toPublicPath(`/open/${WS}/${APP}`)).toBe("/open/acme/crm");
+    expect(toPublicPath(`/portal/${WS}/${APP}`)).toBe("/portal/acme/crm");
   });
 });

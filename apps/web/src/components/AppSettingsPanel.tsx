@@ -1,3 +1,4 @@
+import { toPublicPath } from "../addresses";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -424,7 +425,9 @@ function PublicAccessSection({
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
   });
-  const publicUrl = `${window.location.origin}/open/${workspaceId}/${application.id}`;
+  // The address in names (addresses.ts): this is the link that goes on a
+  // poster. The ids keep working, so one copied before today still does.
+  const publicUrl = `${window.location.origin}${toPublicPath(`/open/${workspaceId}/${application.id}`)}`;
 
   return (
     <div className="rounded-lg border p-3">
@@ -998,7 +1001,7 @@ function PortalSection({
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
   });
-  const portalUrl = `${window.location.origin}/portal/${workspaceId}/${application.id}`;
+  const portalUrl = `${window.location.origin}${toPublicPath(`/portal/${workspaceId}/${application.id}`)}`;
   // Sign-up runs the secure "verify your email" flow only when the deployment
   // can send mail; otherwise it falls back to instant sign-up, which lets an
   // attacker probe which email addresses already have an account.

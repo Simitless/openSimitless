@@ -17,6 +17,7 @@ import {
   firstUnresolvedRef,
   onAddressesLearned,
   toInternalPath,
+  publicRefs,
   toPublicPath,
 } from "./addresses";
 import { api } from "./api";
@@ -144,7 +145,12 @@ function AuthedShell() {
       <>
         <FilePreviewHost />
         <TrackingPill />
-        <Outlet />
+        {/* An open app or a portal reached by name: the gate turns the names
+            into ids before the page asks the API for anything. */}
+        <AddressGate>
+          <PublicAddressNames pathname={pathname} />
+          <Outlet />
+        </AddressGate>
       </>
     );
   }
@@ -421,6 +427,19 @@ async function resolveAddress(
   internalPath: string,
   queryClient: QueryClient,
 ): Promise<string | null> {
+  // A public address (`/open/acme/crm`) is resolved by a lookup anybody may
+  // ask, in one step: the visitor has no lists to learn its names from, and a
+  // member of some other workspace has the wrong ones.
+  const publicApp = publicRefs(internalPath);
+  if (publicApp) {
+    try {
+      await api.publicAddress(publicApp.workspaceRef, publicApp.appRef);
+    } catch {
+      return null;
+    }
+    const resolved = toInternalPath(internalPath);
+    return firstUnresolvedRef(resolved) ? null : resolved;
+  }
   let path = internalPath;
   // Three named levels at most; the bound is against a mistake, not a need.
   for (let step = 0; step < 4; step += 1) {
@@ -476,6 +495,20 @@ function AddressGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const unresolved = firstUnresolvedRef(pathname) !== null;
+  // The router moves its location first and its matched route a moment
+  // later. So when the names have just been resolved, the location is
+  // already in ids while the match — which is where a page reads its params
+  // from — still holds the names it was first matched with. Opening on the
+  // location alone let the page through for that moment: it rendered with
+  // `acme` as a workspace id, asked the API for it, and was then rendered
+  // again properly. Inside the app that was a wasted 404 nobody saw. On the
+  // public pages it was a 500 in the server's error log and a visitor's
+  // remembered access looked up under the wrong key (found 2026-11-16, the
+  // day those pages got names). The gate opens when both have caught up.
+  const matchedPath = useRouterState({
+    select: (state) => state.matches[state.matches.length - 1]?.pathname ?? "",
+  });
+  const settling = firstUnresolvedRef(matchedPath) !== null;
   const [missing, setMissing] = useState<string | null>(null);
 
   useEffect(() => {
@@ -492,9 +525,26 @@ function AddressGate({ children }: { children: ReactNode }) {
     };
   }, [pathname, unresolved, queryClient]);
 
-  if (!unresolved) return <>{children}</>;
+  if (!unresolved && !settling) return <>{children}</>;
   if (missing === pathname) return <NotFoundPage />;
   return <div className="p-8 text-gray-500 dark:text-gray-400">{t("shell.loading")}</div>;
+}
+
+/**
+ * A public address that arrived in ids — the link in a portal's sign-in
+ * email, an old bookmark — learns its names in the background, and
+ * `tidyAddress` then rewrites the bar. Nothing waits on it: the page already
+ * has the ids it needs, and an app that is not public simply keeps the
+ * address it came with.
+ */
+function PublicAddressNames({ pathname }: { pathname: string }) {
+  useEffect(() => {
+    const refs = publicRefs(pathname);
+    if (!refs || firstUnresolvedRef(pathname)) return;
+    if (toPublicPath(pathname) !== pathname) return;
+    void api.publicAddress(refs.workspaceRef, refs.appRef).catch(() => {});
+  }, [pathname]);
+  return null;
 }
 
 const rootRoute = createRootRoute({ component: RootShell });

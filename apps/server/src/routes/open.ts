@@ -12,6 +12,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
+import { resolvePublicAddress } from "../modules/publicAddress";
 import { loadPublicPage } from "../modules/publicPage";
 import { auth } from "../auth/auth";
 import { requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
@@ -223,6 +224,20 @@ export default async function openRoutes(app: FastifyInstance) {
       appIcon: application.icon,
       whiteLabel: (application.config as { whiteLabel?: boolean } | null)?.whiteLabel === true,
     };
+  });
+
+  /**
+   * B92 — the ids behind a public address written in names
+   * (`/open/acme/crm`, `/portal/acme/crm`), for a visitor's browser, which
+   * has no list of workspaces to learn them from. Answers only for an app
+   * that is already public, and with the same 404 for every other case: see
+   * `modules/publicAddress.ts` for what it is and is not willing to say.
+   */
+  app.get("/public-address/:workspaceRef/:appRef", async (request, reply) => {
+    const { workspaceRef, appRef } = request.params as { workspaceRef: string; appRef: string };
+    const found = await resolvePublicAddress(workspaceRef, appRef);
+    if (!found) return reply.code(404).send({ error: "not found" });
+    return found;
   });
 
   /** App meta + schema (root tables and their fields). */

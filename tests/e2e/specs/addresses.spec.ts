@@ -80,10 +80,21 @@ test("a pasted address in names opens what it names", async ({ browser }) => {
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
 
+  // The API is only ever asked by id. For a frame after the names resolved,
+  // the page used to be rendered with them still in its params and asked for
+  // `/api/workspaces/clinic-…/…` — a 404 nobody saw.
+  const askedByName: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith(`/api/workspaces/${workspaceSlug}`)) askedByName.push(pathname);
+  });
+
   // Cold: this browser has fetched nothing, so every name has to be resolved.
   await page.goto(`/w/${workspaceSlug}/a/patients/t/home-visits`);
   await expect(page.getByTestId("breadcrumbs").getByText("Home Visits")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/w/${workspaceSlug}/a/patients/t/home-visits$`));
+  await page.waitForLoadState("networkidle");
+  expect(askedByName).toEqual([]);
 
   await page.goto(`/w/${workspaceSlug}/a/patients/dashboards/weekly-numbers`);
   await expect(page.getByRole("button", { name: "Weekly numbers" })).toBeVisible();
