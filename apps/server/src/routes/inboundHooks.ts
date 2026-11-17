@@ -17,6 +17,7 @@ import { writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors } from "../modules/entries/childAggregates";
 import { periodLockErrors } from "../modules/entries/periodLock";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { atVersion, rowVersion, WRITE_ATTEMPTS } from "../modules/entries/versionedWrite";
 import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
@@ -199,7 +200,14 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
         zodBody: z.record(z.string(), z.unknown()),
       },
     },
-    async (request, reply) => {
+    /**
+     * `attempt` is this handler calling itself when the record it was
+     * updating was written between its read and its write. A delivery lays
+     * its mapped keys over the record and writes the whole record back, so
+     * without that it took back whatever somebody had typed into the same
+     * record while it was at work (modules/entries/versionedWrite.ts).
+     */
+    async function deliver(request, reply, attempt = 0): Promise<unknown> {
       const { workspaceId, secret } = request.params as { workspaceId: string; secret: string };
       const { db } = await dataDbForWorkspace(workspaceId);
       const table = await tableBySecret(db, workspaceId, secret);
@@ -253,10 +261,20 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       }
 
       // Upsert: a match value that already exists updates that record.
-      let existing: { id: string; data: StoredData; parentId: string | null } | null = null;
+      let existing: {
+        id: string;
+        data: StoredData;
+        parentId: string | null;
+        version: string;
+      } | null = null;
       if (hook.matchFieldId && mapped[hook.matchFieldId] !== undefined) {
         const [found] = await db
-          .select({ id: entryTable.id, data: entryTable.data, parentId: entryTable.parentId })
+          .select({
+            id: entryTable.id,
+            data: entryTable.data,
+            parentId: entryTable.parentId,
+            version: rowVersion(entryTable),
+          })
           .from(entryTable)
           .where(
             and(
@@ -333,10 +351,26 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       }
 
       if (existing) {
-        await db
+        const landed = await db
           .update(entryTable)
           .set({ data: toStorage(fields, data), updatedAt: new Date() })
-          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, existing.id)));
+          .where(
+            and(
+              eq(entryTable.workspaceId, workspaceId),
+              eq(entryTable.id, existing.id),
+              atVersion(entryTable, existing.version),
+            ),
+          )
+          .returning({ id: entryTable.id });
+        if (landed.length === 0) {
+          // Written meanwhile, or deleted — the match is looked up again, so
+          // a deleted record becomes a create, as it would have been.
+          if (attempt < WRITE_ATTEMPTS - 1) return deliver.call(this, request, reply, attempt + 1);
+          log(409, "the record kept changing while the delivery was being saved");
+          return reply
+            .code(409)
+            .send({ error: "this record kept changing while it was being saved — try again" });
+        }
         log(200);
         bus.publish({
           scope: "entries",

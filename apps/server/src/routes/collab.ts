@@ -46,7 +46,13 @@ import {
 } from "../modules/entries/fieldLocks";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
 import { prepareEntryData } from "../modules/entries/prepare";
-import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
+import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
+import {
+  atVersion,
+  CHANGED_MEANWHILE,
+  redoWhileChanged,
+  rowVersion,
+} from "../modules/entries/versionedWrite";
 import { enforceUniqueInTx } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { forgetComments } from "../modules/comments";
@@ -504,25 +510,42 @@ export default async function collabRoutes(app: FastifyInstance) {
           set: { value, updatedAt: new Date() },
         });
 
-      const [aggregate] = await db
-        .select({ total: sql<number>`coalesce(sum(value), 0)::int` })
-        .from(entryVotes)
-        .where(
-          and(
-            eq(entryVotes.workspaceId, workspaceId),
-            eq(entryVotes.entryId, entryId),
-            eq(entryVotes.fieldId, fieldId),
-          ),
-        );
-      const total = aggregate?.total ?? 0;
-      // The vote tally is written back into the record, so it has to go under
-      // the entry's own type's storage key for that field.
-      const voteFields = await fieldsOfType(db, workspaceId, typeId);
-      const data = { ...fromStorage(voteFields, entry.data), [fieldId]: total };
-      await db
-        .update(entryTable)
-        .set({ data: toStorage(voteFields, data), updatedAt: new Date() })
-        .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)));
+      // The tally is written back into the record — as that one key, by a
+      // `jsonb_set`, under the row's lock. Two things went wrong when it was
+      // written as the whole record, from the read at the top of this
+      // handler: an edit made to the record while somebody voted was taken
+      // back, and two people voting at once could each count before the
+      // other's vote and leave the lower total. Locking the row first means
+      // every voter counts after the one before them has written; setting
+      // one key means nothing else in the record is this write's business
+      // (modules/entries/versionedWrite.ts, "what it is not").
+      const tallyKey = storageKeyOf(field);
+      const total = await db.transaction(async (tx) => {
+        await tx
+          .select({ id: entryTable.id })
+          .from(entryTable)
+          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
+          .for("update");
+        const [aggregate] = await tx
+          .select({ total: sql<number>`coalesce(sum(value), 0)::int` })
+          .from(entryVotes)
+          .where(
+            and(
+              eq(entryVotes.workspaceId, workspaceId),
+              eq(entryVotes.entryId, entryId),
+              eq(entryVotes.fieldId, fieldId),
+            ),
+          );
+        const counted = aggregate?.total ?? 0;
+        await tx
+          .update(entryTable)
+          .set({
+            data: sql`jsonb_set(${entryTable.data}, ARRAY[${tallyKey}], ${JSON.stringify(counted)}::jsonb)`,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)));
+        return counted;
+      });
       bus.publish({
         scope: "entries",
         action: "updated",
@@ -544,10 +567,12 @@ export default async function collabRoutes(app: FastifyInstance) {
       const body = bulkUpdateSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
       const table = entryTableFor(body.typeId);
-      const rows = await db
-        .select()
-        .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
+      const readRows = (ids: string[]) =>
+        db
+          .select({ entry: table, version: rowVersion(table) })
+          .from(table)
+          .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, ids)));
+      const rows = await readRows(body.ids);
 
       // One table, so one field list — the per-row lookup the shared table
       // needed is gone along with the type column.
@@ -557,77 +582,116 @@ export default async function collabRoutes(app: FastifyInstance) {
       const rules = await writeRulesOf(db, workspaceId, body.typeId);
       let updated = 0;
       const errors: { id: string; messages: string[] }[] = [];
-      for (const row of rows) {
-        const aclErrors = [
-          ...lockedFieldErrors(
+      for (const first of rows) {
+        const id = first.entry.id;
+        // A bulk update over a hundred rows takes long enough for somebody
+        // to edit one of them meanwhile, and each row is written whole. So
+        // each lands only on the version of the row it was merged onto, and
+        // is merged again onto the new one if that has moved
+        // (modules/entries/versionedWrite.ts). The first attempt uses the
+        // row as the batch read it; a second one reads it again.
+        const outcome = await redoWhileChanged(async (attempt) => {
+          const current = attempt === 0 ? first : (await readRows([id]))[0];
+          // Deleted meanwhile: nothing to update, and not an error either.
+          if (!current) return { messages: null, before: null, merged: null };
+          const row = current.entry;
+          const aclErrors = [
+            ...lockedFieldErrors(
+              fields,
+              fromStorage(fields, row.data),
+              body.data,
+              currentRole(request),
+            ),
+            ...readOnlyFieldErrors(fields, fromStorage(fields, row.data), body.data),
+          ];
+          if (aclErrors.length > 0) {
+            return {
+              messages: aclErrors.map((error) => error.message),
+              before: null,
+              merged: null,
+            };
+          }
+          const merged = prepareEntryData(
             fields,
-            fromStorage(fields, row.data),
-            body.data,
-            currentRole(request),
-          ),
-          ...readOnlyFieldErrors(fields, fromStorage(fields, row.data), body.data),
-        ];
-        if (aclErrors.length > 0) {
-          errors.push({ id: row.id, messages: aclErrors.map((error) => error.message) });
-          continue;
-        }
-        const merged = prepareEntryData(
-          fields,
-          { ...fromStorage(fields, row.data), ...body.data },
-          registry,
-          { isCreate: false },
-        );
-        const validation = validateEntryData(fields, merged, registry, rules);
-        if (validation.length > 0) {
-          errors.push({ id: row.id, messages: validation.map((error) => error.message) });
-          continue;
-        }
-        // Atomic unique check + update, same pattern as the single-entry
-        // route — a bulk edit setting the same value across many rows must
-        // be caught exactly like any other write, not silently exempted.
-        const uniqueErrors = await db.transaction(async (tx) => {
-          const errs = await enforceUniqueInTx(
-            tx,
-            workspaceId,
-            body.typeId,
-            fields,
-            merged,
-            row.id,
-          );
-          if (errs.length > 0) return errs;
-          // Aggregate rules ride the same per-row transaction — a bulk edit
-          // rewriting amounts across a posted group is still a write to it.
-          const aggErrs = await aggregateRuleErrors(
-            tx,
-            workspaceId,
-            { typeId: body.typeId, entryId: row.id, parentId: row.parentId, data: merged },
+            { ...fromStorage(fields, row.data), ...body.data },
             registry,
+            { isCreate: false },
           );
-          if (aggErrs.length > 0) return aggErrs;
-          const periodErrs = await periodLockErrors(tx, workspaceId, {
-            typeId: body.typeId,
-            entryId: row.id,
-            parentId: row.parentId,
-            data: merged,
-            storedData: fromStorage(fields, row.data),
+          const validation = validateEntryData(fields, merged, registry, rules);
+          if (validation.length > 0) {
+            return {
+              messages: validation.map((error) => error.message),
+              before: null,
+              merged: null,
+            };
+          }
+          // Atomic unique check + update, same pattern as the single-entry
+          // route — a bulk edit setting the same value across many rows must
+          // be caught exactly like any other write, not silently exempted.
+          const written = await db.transaction(async (tx) => {
+            const errs = await enforceUniqueInTx(
+              tx,
+              workspaceId,
+              body.typeId,
+              fields,
+              merged,
+              row.id,
+            );
+            if (errs.length > 0) return errs;
+            // Aggregate rules ride the same per-row transaction — a bulk edit
+            // rewriting amounts across a posted group is still a write to it.
+            const aggErrs = await aggregateRuleErrors(
+              tx,
+              workspaceId,
+              { typeId: body.typeId, entryId: row.id, parentId: row.parentId, data: merged },
+              registry,
+            );
+            if (aggErrs.length > 0) return aggErrs;
+            const periodErrs = await periodLockErrors(tx, workspaceId, {
+              typeId: body.typeId,
+              entryId: row.id,
+              parentId: row.parentId,
+              data: merged,
+              storedData: fromStorage(fields, row.data),
+            });
+            if (periodErrs.length > 0) return periodErrs;
+            const landed = await tx
+              .update(table)
+              .set({ data: toStorage(fields, merged), updatedAt: new Date() })
+              .where(
+                and(
+                  eq(table.workspaceId, workspaceId),
+                  eq(table.id, row.id),
+                  atVersion(table, current.version),
+                ),
+              )
+              .returning({ id: table.id });
+            return landed.length > 0 ? [] : CHANGED_MEANWHILE;
           });
-          if (periodErrs.length > 0) return periodErrs;
-          await tx
-            .update(table)
-            .set({ data: toStorage(fields, merged), updatedAt: new Date() })
-            .where(and(eq(table.workspaceId, workspaceId), eq(table.id, row.id)));
-          return [];
+          if (written === CHANGED_MEANWHILE) return CHANGED_MEANWHILE;
+          if (written.length > 0) {
+            return { messages: written.map((error) => error.message), before: null, merged: null };
+          }
+          return { messages: [] as string[], before: row.data, merged };
         });
-        if (uniqueErrors.length > 0) {
-          errors.push({ id: row.id, messages: uniqueErrors.map((error) => error.message) });
+        if (outcome === CHANGED_MEANWHILE) {
+          errors.push({
+            id,
+            messages: ["this record kept changing while it was being saved — try again"],
+          });
+          continue;
+        }
+        if (outcome.messages === null) continue;
+        if (outcome.messages.length > 0 || !outcome.merged) {
+          errors.push({ id, messages: outcome.messages });
           continue;
         }
         recordEntryHistory(db, {
           workspaceId,
-          entryId: row.id,
+          entryId: id,
           typeId: body.typeId,
           action: "updated",
-          data: row.data,
+          data: outcome.before,
           changedBy: currentUserId(request),
         });
         // A bulk edit can set a richtext field across many rows, so the same
@@ -636,8 +700,8 @@ export default async function collabRoutes(app: FastifyInstance) {
         // ticking two boxes — the same reasoning as the cardinality floor above.
         await indexLinks(
           db,
-          { workspaceId, appId, entryId: row.id, typeId: body.typeId },
-          referencesInData(toStorage(fields, merged)),
+          { workspaceId, appId, entryId: id, typeId: body.typeId },
+          referencesInData(toStorage(fields, outcome.merged)),
         );
         updated++;
       }

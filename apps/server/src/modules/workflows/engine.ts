@@ -19,6 +19,13 @@ import { entryQuotaError } from "../quota";
 import { entryTableFor } from "../entries/entryTable";
 import { indexLinks, referencesInData } from "../entryLinks";
 import { prepareEntryData } from "../entries/prepare";
+import {
+  atVersion,
+  CHANGED_MEANWHILE,
+  type ChangedMeanwhile,
+  redoWhileChanged,
+  rowVersion,
+} from "../entries/versionedWrite";
 import { applySequences } from "../entries/sequence";
 import { fromStorage, toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
@@ -118,13 +125,38 @@ function actionContext(
   // operators grep these lines.
   const warn = (message: string) => console.warn(`[workflows] "${workflowNameForLog}" ${message}`);
 
-  /** Write through the same normalize + validate pipeline an API write uses. */
+  /**
+   * Write through the same normalize + validate pipeline an API write uses.
+   *
+   * For an update, `input` is **what the action sets**, not a whole record.
+   * It used to be the whole record: the run's own copy of it, taken when the
+   * workflow was triggered, with the action's values laid over. A run that
+   * took any time at all — a step that asks an AI, calls a webhook, creates
+   * a series of rows — then wrote that copy back and took with it every
+   * edit made since the trigger. Now the record is read when the step is
+   * reached, the action's values are laid over *that*, and the write lands
+   * only on the version read (modules/entries/versionedWrite.ts).
+   */
   const writeThroughPipeline = async (
     typeId: string,
     input: Record<string, unknown>,
     isCreate: boolean,
     attachToTrigger = false,
   ): Promise<ActionWriteResult> => {
+    const result = await redoWhileChanged(() =>
+      writeOnce(typeId, input, isCreate, attachToTrigger),
+    );
+    return result === CHANGED_MEANWHILE
+      ? { ok: false, errors: ["the record kept changing while the step was saving it"] }
+      : result;
+  };
+
+  const writeOnce = async (
+    typeId: string,
+    input: Record<string, unknown>,
+    isCreate: boolean,
+    attachToTrigger: boolean,
+  ): Promise<ActionWriteResult | ChangedMeanwhile> => {
     // B43 — a created row may attach to the record that started the run, and
     // ONLY to that record: the capability is "add a line under what
     // triggered this", never "add a line under anything". The target must be
@@ -160,7 +192,23 @@ function actionContext(
       if (quotaError) return { ok: false, errors: [quotaError] };
     }
     const fields = typeId ? await fieldsOfType(db, context.workspaceId, typeId) : [];
-    const prepared = prepareEntryData(fields, input, registry, { isCreate });
+    const table = entryTableFor(typeId);
+    const existingRow = isCreate
+      ? null
+      : ((
+          await db
+            .select({ parentId: table.parentId, data: table.data, version: rowVersion(table) })
+            .from(table)
+            .where(and(eq(table.workspaceId, context.workspaceId), eq(table.id, context.entryId!)))
+            .limit(1)
+        )[0] ?? null);
+    if (!isCreate && !existingRow) return { ok: false, errors: ["the record no longer exists"] };
+    const prepared = prepareEntryData(
+      fields,
+      existingRow ? { ...fromStorage(fields, existingRow.data), ...input } : input,
+      registry,
+      { isCreate },
+    );
     if (isCreate) await applySequences(context.workspaceId, fields, prepared, { parentId });
     const errors = validateEntryData(
       fields,
@@ -170,21 +218,11 @@ function actionContext(
     );
     if (errors.length > 0) return { ok: false, errors: errors.map((issue) => issue.message) };
 
-    const table = entryTableFor(typeId);
     // Aggregate rules bind automations too — an updateEntry action rewriting
     // an amount inside a posted group, or posting the parent itself, is
     // refused exactly like the API write it imitates. Workflow creates are
     // top-level rows (no parentId below), so only the parent role can apply
     // to them.
-    const existingRow = isCreate
-      ? null
-      : ((
-          await db
-            .select({ parentId: table.parentId, data: table.data })
-            .from(table)
-            .where(and(eq(table.workspaceId, context.workspaceId), eq(table.id, context.entryId!)))
-            .limit(1)
-        )[0] ?? null);
     const aggregateErrors = await aggregateRuleErrors(
       db,
       context.workspaceId,
@@ -241,10 +279,18 @@ function actionContext(
       });
       return { ok: true, id: created?.id };
     }
-    await db
+    const landed = await db
       .update(table)
       .set({ data: toStorage(fields, prepared), updatedAt: new Date() })
-      .where(and(eq(table.workspaceId, context.workspaceId), eq(table.id, context.entryId!)));
+      .where(
+        and(
+          eq(table.workspaceId, context.workspaceId),
+          eq(table.id, context.entryId!),
+          atVersion(table, existingRow?.version ?? ""),
+        ),
+      )
+      .returning({ id: table.id });
+    if (landed.length === 0) return CHANGED_MEANWHILE;
     await indexLinks(
       db,
       {
@@ -283,7 +329,7 @@ function actionContext(
       writeThroughPipeline(typeId, data, true, options?.attachToTrigger === true),
     updateEntry: (patch) =>
       context.entryId
-        ? writeThroughPipeline(context.typeId, { ...context.data, ...patch }, false)
+        ? writeThroughPipeline(context.typeId, patch, false)
         : Promise.resolve({ ok: false, errors: ["no record to update"] }),
 
     async postWebhook(url, body) {

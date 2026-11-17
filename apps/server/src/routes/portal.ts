@@ -24,6 +24,7 @@ import { writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors } from "../modules/entries/childAggregates";
 import { periodLockErrors } from "../modules/entries/periodLock";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { atVersion, rowVersion, WRITE_ATTEMPTS } from "../modules/entries/versionedWrite";
 import { entryQuotaError } from "../modules/quota";
 import { applySequences } from "../modules/entries/sequence";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -1025,7 +1026,13 @@ export default async function portalRoutes(app: FastifyInstance) {
           zodBody: portalUpdateSchema,
         },
       },
-      async (request, reply) => {
+      /**
+       * `attempt` is this handler calling itself when the record was written
+       * between its read and its write — see the same shape on the edit
+       * route in routes/entries.ts, and modules/entries/versionedWrite.ts
+       * for why.
+       */
+      async function editOwnRecord(request, reply, attempt = 0): Promise<unknown> {
         const { workspaceId, appId, entryId } = request.params as {
           workspaceId: string;
           appId: string;
@@ -1036,12 +1043,13 @@ export default async function portalRoutes(app: FastifyInstance) {
         if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
         const { db } = await loadApp(workspaceId, appId);
         const entryTable = entryTableFor(typeId);
-        const [existing] = await db
-          .select()
+        const [found] = await db
+          .select({ entry: entryTable, version: rowVersion(entryTable) })
           .from(entryTable)
           .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
           .limit(1);
-        if (!existing) return reply.code(404).send({ error: "record not found" });
+        const existing = found?.entry;
+        if (!found || !existing) return reply.code(404).send({ error: "record not found" });
         if (existing.createdBy !== currentUserId(request))
           return reply.code(403).send({ error: "you can only edit records you created" });
         const table = await portalTable(db, workspaceId, appId, typeId);
@@ -1091,8 +1099,25 @@ export default async function portalRoutes(app: FastifyInstance) {
         const [updated] = await db
           .update(entryTable)
           .set({ data: toStorage(fields, merged), updatedAt: new Date() })
-          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
+          .where(
+            and(
+              eq(entryTable.workspaceId, workspaceId),
+              eq(entryTable.id, entryId),
+              // Still the record the customer's change was merged onto.
+              atVersion(entryTable, found.version),
+            ),
+          )
           .returning();
+        if (!updated) {
+          // Written meanwhile — by a member working the same record from
+          // inside the app, most likely. Done again from the read, so the
+          // customer's field is laid over what the member left.
+          if (attempt < WRITE_ATTEMPTS - 1)
+            return editOwnRecord.call(this, request, reply, attempt + 1);
+          return reply
+            .code(409)
+            .send({ error: "this record kept changing while it was being saved — try again" });
+        }
         bus.publish({
           scope: "entries",
           action: "updated",
@@ -1101,7 +1126,6 @@ export default async function portalRoutes(app: FastifyInstance) {
           typeId,
           id: entryId,
         });
-        if (!updated) throw new Error("update returned no row");
         return toWire(updated, { fields, registry, typeId, role: "viewer" });
       },
     );
