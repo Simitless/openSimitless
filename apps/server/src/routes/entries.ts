@@ -78,6 +78,13 @@ import {
 import { prepareEntryData } from "../modules/entries/prepare";
 import { entryReadAccess } from "../modules/entries/read";
 import { scheduleRecompute } from "../modules/entries/recompute";
+import {
+  atVersion,
+  CHANGED_MEANWHILE,
+  redoWhileChanged,
+  rowVersion,
+  WRITE_ATTEMPTS,
+} from "../modules/entries/versionedWrite";
 import { applySequences } from "../modules/entries/sequence";
 import {
   fromStorage,
@@ -316,15 +323,6 @@ async function labelUsers(userIds: string[]): Promise<Record<string, string>> {
     .where(inArray(controlSchema.users.id, userIds));
   return Object.fromEntries(rows.map((row) => [row.id, row.name || row.email]));
 }
-
-/**
- * How many times an edit is redone when the record changed under it (see the
- * PATCH handler). Each round of overlapping edits lets exactly one through,
- * so the unluckiest of N simultaneous edits needs N attempts. Ten is more
- * people than save one record in the same few milliseconds; past it the edit
- * is refused with a 409 rather than retried forever.
- */
-const WRITE_ATTEMPTS = 10;
 
 export default async function entryRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -1346,41 +1344,61 @@ export default async function entryRoutes(app: FastifyInstance) {
       const fields = await fieldsOfType(db, workspaceId, typeId);
       const table = entryTableFor(typeId);
       const rows = await db
-        .select()
+        .select({ id: table.id })
         .from(table)
         .where(and(eq(table.workspaceId, workspaceId), eq(table.appId, appId)))
         .limit(1000);
       let updated = 0;
-      for (const row of rows) {
-        const currentData = fromStorage(fields, row.data);
-        const computeContext = needsComputeContext(fields)
-          ? await resolveComputeContext(
-              db,
-              workspaceId,
-              typeId,
-              fields,
-              currentData,
-              row.parentId,
-              {
-                entryId: row.id,
-                appId,
-              },
+      for (const { id } of rows) {
+        // Each record is read when its turn comes, not all thousand up
+        // front: recalculating a table takes long enough for people to edit
+        // it meanwhile, and a record rewritten from a read that old takes
+        // their edits back (versionedWrite.ts). Read late, written only at
+        // the version read, and done again if that has moved.
+        const outcome = await redoWhileChanged(async () => {
+          const [row] = await db
+            .select({ parentId: table.parentId, data: table.data, version: rowVersion(table) })
+            .from(table)
+            .where(and(eq(table.workspaceId, workspaceId), eq(table.id, id)))
+            .limit(1);
+          if (!row) return "gone";
+          const currentData = fromStorage(fields, row.data);
+          const computeContext = needsComputeContext(fields)
+            ? await resolveComputeContext(
+                db,
+                workspaceId,
+                typeId,
+                fields,
+                currentData,
+                row.parentId,
+                { entryId: id, appId },
+              )
+            : undefined;
+          const recomputed = prepareEntryData(fields, currentData, registry, {
+            isCreate: false,
+            computeContext,
+            // The one explicit-recalculation path: manual-mode fields compute
+            // here and only here. Init-mode fields still don't — an explicit
+            // recalculation must not destroy their hand corrections.
+            phase: "recalculate",
+          });
+          if (JSON.stringify(recomputed) === JSON.stringify(currentData)) return "unchanged";
+          const written = await db
+            .update(table)
+            .set({ data: toStorage(fields, recomputed), updatedAt: new Date() })
+            .where(
+              and(
+                eq(table.workspaceId, workspaceId),
+                eq(table.id, id),
+                atVersion(table, row.version),
+              ),
             )
-          : undefined;
-        const recomputed = prepareEntryData(fields, currentData, registry, {
-          isCreate: false,
-          computeContext,
-          // The one explicit-recalculation path: manual-mode fields compute
-          // here and only here. Init-mode fields still don't — an explicit
-          // recalculation must not destroy their hand corrections.
-          phase: "recalculate",
+            .returning({ id: table.id });
+          return written.length > 0 ? "written" : CHANGED_MEANWHILE;
         });
-        if (JSON.stringify(recomputed) === JSON.stringify(currentData)) continue;
-        await db
-          .update(table)
-          .set({ data: toStorage(fields, recomputed), updatedAt: new Date() })
-          .where(and(eq(table.workspaceId, workspaceId), eq(table.id, row.id)));
-        updated++;
+        // A record still changing after every attempt is being written by
+        // somebody right now, and each of those writes computed it afresh.
+        if (outcome === "written") updated++;
       }
       // Explicit recalculation also force-refreshes enrichment fields — the
       // one way to re-fetch external data whose input has NOT changed.
@@ -1719,24 +1737,15 @@ export default async function entryRoutes(app: FastifyInstance) {
     /**
      * `attempt` is this handler calling itself (B93). An edit names the
      * fields it changes and is merged into the record — which has to mean the
-     * record as it is when the write lands. Between reading it here and
-     * writing it back below there are a dozen awaits, and two edits to
-     * different fields that overlapped in that gap each wrote the other's
-     * field back as they had read it: both answered 200 and the later one
-     * won entirely. Autosave made that a real event rather than a
-     * theoretical one — two people in one record, each saving on a pause.
+     * record as it is when the write lands, and for the dozen awaits between
+     * the read here and the write below, it did not. The write carries the
+     * version it read and is done again from the read if that has moved:
+     * `modules/entries/versionedWrite.ts` has the whole of why, and what
+     * was rejected.
      *
-     * So the write carries the version it read (`xmin`, the id of the
-     * transaction that last wrote the row), lands only if that is still the
-     * version, and otherwise the whole edit is done again from the read:
-     * the validation, the access checks and the computed fields all have to
-     * see the record the other edit left.
-     *
-     * Not a row lock held across the handler: its reads go through the pool
-     * rather than one connection, and a transaction held open while they run
-     * is a connection per edit in flight. Not `updated_at`: it is set from
-     * this process's clock in milliseconds, and "the same millisecond" is
-     * what two overlapping writes are.
+     * By recursion rather than `redoWhileChanged`, because this handler
+     * answers from a dozen places along the way and each of those is a
+     * `return reply…` that a closure would have to smuggle out.
      */
     async function updateEntry(request, reply, attempt = 0): Promise<unknown> {
       const { workspaceId, appId, entryId } = request.params as {
@@ -1752,7 +1761,7 @@ export default async function entryRoutes(app: FastifyInstance) {
 
       const table = entryTableFor(typeId);
       const [found] = await db
-        .select({ entry: table, version: sql<string>`${table}.xmin::text` })
+        .select({ entry: table, version: rowVersion(table) })
         .from(table)
         .where(
           and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)),
@@ -1861,10 +1870,8 @@ export default async function entryRoutes(app: FastifyInstance) {
               eq(table.workspaceId, workspaceId),
               eq(table.appId, appId),
               eq(table.id, entryId),
-              // Still the version read at the top. Under READ COMMITTED an
-              // UPDATE that waited on another writer re-checks this against
-              // the row that writer left, so it cannot slip through.
-              sql`${table}.xmin::text = ${found.version}`,
+              // Still the version read at the top.
+              atVersion(table, found.version),
             ),
           )
           .returning();
