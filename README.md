@@ -185,7 +185,10 @@ pnpm --filter @simitless/e2e e2e`.
 **CI runs on every pull request and every push to `main`** (again, since
 2026-11-13): a `checks` job — format, lint, typecheck, unit tests, build — in
 about seven minutes, and an `e2e` job running this whole suite on one worker in
-about fifty-five. A red ❌ means something; read the job. The `e2e` log ends
+about fifty-five; a `test` job is green when both are, and is the name the
+branch ruleset requires. Four more checks look at the pull request itself —
+title, commits, secrets, size (`.github/workflows/process.yml`; `CLAUDE.md`
+has the process they belong to). A red ❌ means something; read the job. The `e2e` log ends
 with the database container's own output, so the suite's result is above the
 bottom: search for `passed (`.
 

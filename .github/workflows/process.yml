@@ -1,0 +1,165 @@
+# The process checks every pull request gets: its title, its commits, secrets
+# in what it adds, and its size. The repository's own build and tests are in
+# ci.yml, whose `test` job is the fifth required check.
+#
+# A copy, on purpose. The shared version of these four jobs is a reusable
+# workflow in fafournier/claude-skills (.github/workflows/pr-checks.yml), and
+# the usual way to get them is one `uses:` line. That repository is private
+# and belongs to a user account, and GitHub does not let a repository in
+# another organisation call a reusable workflow from it. So the jobs are
+# copied here, under the names a caller would have reported them by
+# (`process / title` and so on), which are the names the branch ruleset
+# requires. When the shared workflow changes, this file has to be brought up
+# to date by hand; if that repository is ever made public, replace everything
+# below `jobs:` with the `uses:` line.
+#
+# The commitlint rules are the ones in .commitlintrc.yaml at the root, which
+# the local commit-msg hook (.husky/commit-msg) reads.
+name: process
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+
+env:
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+
+jobs:
+  # In the merge queue, title, commits and size were already checked on the PR:
+  # those jobs are skipped there, which counts as passing.
+  title:
+    name: process / title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install commitlint
+        run: |
+          mkdir -p "$RUNNER_TEMP/cl" && cd "$RUNNER_TEMP/cl"
+          npm install --no-save --silent @commitlint/cli@19 @commitlint/config-conventional@19
+          cat > .commitlintrc.yaml <<'EOF'
+          extends:
+            - "@commitlint/config-conventional"
+          rules:
+            header-max-length: [1, always, 72]
+            body-max-line-length: [0]
+            footer-max-line-length: [0]
+          EOF
+      - name: Check the PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$PR_TITLE" | "$RUNNER_TEMP/cl/node_modules/.bin/commitlint" \
+            --config "$RUNNER_TEMP/cl/.commitlintrc.yaml" --verbose
+
+  commits:
+    name: process / commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install commitlint
+        run: |
+          mkdir -p "$RUNNER_TEMP/cl" && cd "$RUNNER_TEMP/cl"
+          npm install --no-save --silent @commitlint/cli@19 @commitlint/config-conventional@19
+          cat > .commitlintrc.yaml <<'EOF'
+          extends:
+            - "@commitlint/config-conventional"
+          rules:
+            header-max-length: [1, always, 72]
+            body-max-line-length: [0]
+            footer-max-line-length: [0]
+          EOF
+      - name: Check every commit in the PR
+        run: |
+          "$RUNNER_TEMP/cl/node_modules/.bin/commitlint" \
+            --config "$RUNNER_TEMP/cl/.commitlintrc.yaml" \
+            --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+
+  secrets:
+    name: process / secrets
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" gitleaks
+      - name: Scan the commits
+        run: |
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose \
+            --log-opts="$BASE_SHA..$HEAD_SHA" .
+
+  size:
+    name: process / size
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Count changed lines
+        env:
+          SIZE_LIMIT: "2000"
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'EOF'
+          import os, re, subprocess, sys
+
+          base, head = os.environ["BASE_SHA"], os.environ["HEAD_SHA"]
+          limit = int(os.environ.get("SIZE_LIMIT", "2000"))
+          body = os.environ.get("PR_BODY") or ""
+
+          excludes = [
+              "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lockb",
+              "**/composer.lock", "**/poetry.lock", "**/uv.lock", "**/Cargo.lock",
+              "**/go.sum", "**/Gemfile.lock", "**/*.min.js", "**/*.min.css",
+              "**/*.snap", "**/dist/**", "**/build/**", "**/vendor/**",
+          ]
+          ignore_file = ".github/pr-size-ignore"
+          if os.path.exists(ignore_file):
+              with open(ignore_file) as f:
+                  for line in f:
+                      line = line.strip()
+                      if line and not line.startswith("#"):
+                          excludes.append(line)
+
+          cmd = ["git", "diff", "--numstat", f"{base}...{head}", "--", "."]
+          cmd += [f":(exclude,glob){p}" for p in excludes]
+          out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+          total = 0
+          for line in out.splitlines():
+              added, deleted, _ = line.split("\t", 2)
+              if added != "-":
+                  total += int(added) + int(deleted)
+
+          print(f"Changed lines (excluding generated files): {total} / limit {limit}")
+          if total <= limit:
+              sys.exit(0)
+
+
+          def why_this_size(text):
+              text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+              m = re.search(r"^#{2,}\s*Why this size\s*$(.*?)(?=^#{1,6}\s|\Z)", text, flags=re.S | re.M | re.I)
+              return m.group(1).strip() if m else ""
+
+
+          if why_this_size(body):
+              print("::notice::Above the size limit, with a 'Why this size' section. Accepted.")
+              sys.exit(0)
+
+          print(f"::error::This PR changes {total} lines, above the {limit}-line limit. "
+                "Split it, or fill in the 'Why this size' section of the description. Saving the description re-runs this check.")
+          sys.exit(1)
+          EOF

@@ -126,9 +126,11 @@ message instead of burning the full 60-second budget.
 
 ## 4. Commit and push
 
-Write the commit message as prose that explains **why**, in the voice of the
-repo's history — what the change is for, which alternatives were rejected and on
-what grounds, and what it deliberately does not do. `git log` is where this
+The subject line is a Conventional Commit — `type(scope): imperative summary`,
+lowercase, 72 characters or fewer — and the `commit-msg` hook refuses anything
+else. Under it, write the body as prose that explains **why**, in the voice of
+the repo's history: what the change is for, which alternatives were rejected and
+on what grounds, and what it deliberately does not do. `git log` is where this
 project keeps its reasoning; a one-line summary throws that away. Close with the
 suite numbers:
 
@@ -145,9 +147,11 @@ git push -u origin <branch>
 Retry only on network errors, with exponential backoff (2s, 4s, 8s, 16s). Never
 push to `main`.
 
-**Do not open a pull request unless the user asked for one.** When they do: check
-for a template under `.github/`, mirror its headings, and end the body with the
-attribution footer —
+**The pull request already exists**: it was opened as a draft, before the first
+line of code, to claim the work (CLAUDE.md, "Git, and how work is claimed"). Now
+fill in the rest of `.github/pull_request_template.md` under its Claim block —
+what and why, how it was tested, and separately what was not — and mark it ready
+once the required checks are green. End the body with the attribution footer —
 
 ```
 ---

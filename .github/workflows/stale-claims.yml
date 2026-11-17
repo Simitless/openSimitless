@@ -1,0 +1,60 @@
+# Stale claims. A draft pull request is how work is claimed here, and the open
+# drafts are the board of who is doing what — which is only true while an
+# abandoned claim does not sit on it forever.
+#
+# Activity is the date of the PR's latest commit:
+#   - no commit for 48 hours -> label `claim:stale` and a comment; anyone may
+#     then take the task over after commenting
+#   - a new commit           -> the label comes off
+#   - no commit for 7 days   -> the draft is closed with a comment (the branch
+#     is kept, so the work can be picked up again with a new claim)
+#
+# A copy of the reusable workflow in fafournier/claude-skills, for the reason
+# given at the top of process.yml.
+name: stale-claims
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  stale-claims:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Review open draft PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STALE_HOURS: "48"
+          CLOSE_HOURS: "168"
+        run: |
+          set -euo pipefail
+          label="claim:stale"
+          gh label create "$label" --color BFD4F2 \
+            --description "Draft PR with no recent commit" --force >/dev/null
+          now=$(date -u +%s)
+
+          gh pr list --draft --state open --limit 200 \
+            --json number,labels \
+            --jq '.[] | "\(.number) \([.labels[].name] | index("claim:stale") != null)"' |
+          while read -r pr is_stale; do
+            last=$(gh api "repos/$GH_REPO/pulls/$pr/commits?per_page=100" --paginate \
+                     --jq '.[].commit.committer.date' </dev/null | tail -n 1)
+            idle_h=$(( (now - $(date -u -d "$last" +%s)) / 3600 ))
+            echo "PR #$pr: last commit $last, idle ${idle_h}h, stale=$is_stale"
+
+            if [ "$idle_h" -ge "$CLOSE_HOURS" ] && [ "$is_stale" = "true" ]; then
+              gh pr close "$pr" </dev/null --comment "Closing this claim: no new commit for ${idle_h} hours. The branch is kept, so the work can be picked up again with a new claim."
+            elif [ "$idle_h" -ge "$STALE_HOURS" ] && [ "$is_stale" = "false" ]; then
+              gh pr edit "$pr" --add-label "$label" </dev/null
+              gh pr comment "$pr" </dev/null --body "This claim looks stale: no new commit for ${idle_h} hours. Anyone may take over the task after commenting here. A new commit removes the \`$label\` label; without one, this draft is closed after $((CLOSE_HOURS / 24)) days."
+            elif [ "$idle_h" -lt "$STALE_HOURS" ] && [ "$is_stale" = "true" ]; then
+              gh pr edit "$pr" --remove-label "$label" </dev/null
+            fi
+          done
