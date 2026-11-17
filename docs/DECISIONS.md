@@ -2328,6 +2328,56 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B96 — A new workspace is made in one transaction ✅ fixed (2026-11-17)
+
+_B91 taught the cross-workspace read to step around a half-made workspace,
+and said of the cause: "the better answer … and a larger change to code
+every signup goes through; worth doing on its own." This is that._
+
+A workspace's schema is built by replaying the data migrations into it. Each
+ran in its own transaction and was visible as it landed, so for the length of
+a sign-up the schema existed in whatever shape the migrations so far had
+given it. Watched from a second connection, one provisioning of 1.6 seconds
+showed the half-built schema **136 times** — among them `applications` with
+the `uuid` ids the first migration gives it, which is what failed
+`/sitemap.xml` for everybody.
+
+**A new schema, its bookkeeping table and every migration are one
+transaction.** A workspace being created is not there, or all there. A
+failure part-way leaves no schema, where it used to leave one stopped at the
+migration that failed.
+
+**An existing schema keeps one transaction per migration.** A workspace
+being upgraded holds data and its migrations may be long; if the fifth of six
+fails, the first four should stay applied rather than be redone. Its
+intermediate shapes are visible while it runs, as an upgrade's always are —
+which is why B91's tolerant read stays.
+
+**The lock budget was measured, not assumed.** One transaction holds a lock
+on everything it creates until it commits, and `dropWorkspaceSchema` has to
+batch its drops because a large workspace exhausts the lock table. A fresh
+schema is 17 tables, about 95 relations with their indexes and TOAST pairs,
+against 6,400 entries. The wall that function works around is reached by a
+workspace's _types_, which are not made here.
+
+**Found by the test for this: two migrators on one schema collided.**
+`CREATE SCHEMA IF NOT EXISTS` does not wait for an uncommitted schema of the
+same name; it collides with it. That was a microsecond window when the
+statement committed at once, and became the whole build once it did not. And
+the upgrade path had the same fault already, with no help from this change:
+two `db:migrate` sweeps reaching one workspace both applied the same
+migration and the second failed. Each transaction now takes an advisory lock
+on the schema's name first, and an upgrade asks again under the lock whether
+its migration has been applied.
+
+**Proved by.** `provision.test.ts`, against a real Postgres: a second
+connection watching the catalogue sees nothing or all of it, never `uuid`
+ids; a schema built at once is column for column and index for index the one
+built migration by migration; a failing migration leaves no schema for a new
+workspace and leaves an upgrade where it stopped; two provisionings, and two
+upgrades, of one schema both succeed. The watching test fails against the
+old code, and the two races fail with the lock taken out.
+
 ## B95 — The same lost edit, on every other way a record is written ✅ fixed (2026-11-17)
 
 _B93 fixed the edit route and listed four other write paths as "not done".

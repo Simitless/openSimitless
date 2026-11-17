@@ -31,6 +31,24 @@ export async function dataMigrationFiles(): Promise<string[]> {
   return (await readdir(dir)).filter((file) => file.endsWith(".sql")).sort();
 }
 
+/** One data migration: its file name, which is its identity, and its SQL. */
+export interface DataMigration {
+  name: string;
+  body: string;
+}
+
+/** The data migrations, in order, read from disk. */
+export async function loadDataMigrations(): Promise<DataMigration[]> {
+  const migrations: DataMigration[] = [];
+  for (const name of await dataMigrationFiles()) {
+    migrations.push({
+      name,
+      body: await readFile(path.join(migrationsRoot, "data", name), "utf8"),
+    });
+  }
+  return migrations;
+}
+
 /**
  * Apply every data migration into `schema`, creating it if needed.
  *
@@ -40,29 +58,103 @@ export async function dataMigrationFiles(): Promise<string[]> {
  * same point.
  */
 export async function migrateSchema(url: string, schema: string): Promise<void> {
+  await applyMigrations(url, schema, await loadDataMigrations());
+}
+
+/**
+ * Apply `migrations` into `schema`. `migrateSchema` with the migrations
+ * handed in rather than read from disk, which is what lets a test give it
+ * one that fails.
+ *
+ * ## A new schema is made in one transaction
+ *
+ * The schema, its bookkeeping table and every migration are committed
+ * together, so a workspace being created is either not there or all there.
+ *
+ * It used to be one transaction per migration, each visible as it landed.
+ * For the second or two a sign-up takes, the schema existed in whatever
+ * shape the migrations so far had given it: `applications` is created with
+ * `uuid` ids by the first and made text by a later one. Anything reading
+ * across workspaces in that window met a table that was there and wrong.
+ * That is what failed `/sitemap.xml` for every workspace whenever a crawler
+ * arrived while somebody was signing up — "UNION types text and uuid cannot
+ * be matched" (B91). The cross-workspace read was taught to tolerate it,
+ * which treated the symptom for the readers that go through that helper.
+ * This is the cause.
+ *
+ * A failure part-way now leaves no schema at all, where it used to leave
+ * one stopped at whichever migration failed, to be converged by a retry.
+ *
+ * One transaction holds a lock on everything it creates until it commits.
+ * A fresh schema is 17 tables — about 95 relations with their indexes and
+ * TOAST pairs — against a lock table of 6,400 entries, so this is nowhere
+ * near the wall `dropWorkspaceSchema` below has to batch around; that wall
+ * is reached by a workspace's *types*, and those are not made here.
+ *
+ * ## An existing schema keeps one transaction per migration
+ *
+ * A workspace being upgraded already holds data, and its migrations may be
+ * long. If the fifth of six fails, the first four should stay applied and
+ * recorded rather than be redone on the next attempt. Its intermediate
+ * shapes are visible while it runs, as an upgrade's always are — which is
+ * why the tolerant read stays.
+ */
+export async function applyMigrations(
+  url: string,
+  schema: string,
+  migrations: readonly DataMigration[],
+): Promise<void> {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
+  const record = "INSERT INTO _migrations (name) VALUES ($1)";
+  // One migrator per schema at a time, for the length of each transaction.
+  // Two can meet: a creation retried while the first is still running, or a
+  // deploy's `db:migrate` sweep arriving at a workspace somebody is in the
+  // middle of signing up for. Without this the second fails outright —
+  // `CREATE SCHEMA IF NOT EXISTS` does not wait politely for an uncommitted
+  // schema of the same name, it collides with it — and now that a new schema
+  // stays uncommitted for the whole build, that is a wide window rather than
+  // a narrow one. Waiting here, the second finds the work done.
+  const oneAtATime = (tx: postgres.TransactionSql) =>
+    tx.unsafe("SELECT pg_advisory_xact_lock(hashtext('simitless.provision'), hashtext($1))", [
+      schema,
+    ]);
   try {
-    await sql.unsafe(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
-    // Every statement below, including the migration bodies, resolves against
-    // this schema first — which is the whole mechanism.
-    await sql.unsafe(`SET search_path TO "${schema}", public`);
-    await sql.unsafe(`CREATE TABLE IF NOT EXISTS _migrations (
-      name text PRIMARY KEY,
-      applied_at timestamptz NOT NULL DEFAULT now()
-    )`);
-    const applied = new Set(
-      (await sql.unsafe<{ name: string }[]>("SELECT name FROM _migrations")).map((row) => row.name),
-    );
-    for (const file of await dataMigrationFiles()) {
-      if (applied.has(file)) continue;
-      const body = await readFile(path.join(migrationsRoot, "data", file), "utf8");
+    const pending = await sql.begin(async (tx) => {
+      await oneAtATime(tx);
+      await tx.unsafe(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
+      // Every statement below, including the migration bodies, resolves
+      // against this schema first — which is the whole mechanism. `LOCAL`,
+      // because a transaction checks out its own connection.
+      await tx.unsafe(`SET LOCAL search_path TO "${schema}", public`);
+      await tx.unsafe(`CREATE TABLE IF NOT EXISTS _migrations (
+        name text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT now()
+      )`);
+      const applied = new Set(
+        (await tx.unsafe<{ name: string }[]>("SELECT name FROM _migrations")).map(
+          (row) => row.name,
+        ),
+      );
+      const todo = migrations.filter((migration) => !applied.has(migration.name));
+      // Read inside the transaction, after the lock: the second of two
+      // arrivals reads this once the first has committed.
+      if (applied.size > 0) return todo;
+      for (const migration of todo) {
+        await tx.unsafe(migration.body);
+        await tx.unsafe(record, [migration.name]);
+      }
+      return [];
+    });
+    for (const migration of pending) {
       await sql.begin(async (tx) => {
-        // `sql.begin` checks out its own connection, so the search_path set
-        // above does not apply to it. Setting it inside the transaction is
-        // what makes the migration body land in the right schema.
+        await oneAtATime(tx);
         await tx.unsafe(`SET LOCAL search_path TO "${schema}", public`);
-        await tx.unsafe(body);
-        await tx.unsafe("INSERT INTO _migrations (name) VALUES ($1)", [file]);
+        // Asked again under the lock: another migrator may have applied this
+        // one while this one waited its turn.
+        const done = await tx.unsafe("SELECT 1 FROM _migrations WHERE name = $1", [migration.name]);
+        if (done.length > 0) return;
+        await tx.unsafe(migration.body);
+        await tx.unsafe(record, [migration.name]);
       });
     }
   } finally {
