@@ -7,6 +7,7 @@ import { needsComputeContext, resolveComputeContext } from "./computeContext";
 import { RELATION_KINDS, targetTypeIdOf } from "./display";
 import { entryTableFor } from "./entryTable";
 import { prepareEntryData } from "./prepare";
+import { atVersion, CHANGED_MEANWHILE, redoWhileChanged, rowVersion } from "./versionedWrite";
 import { fromStorage, storageKeyOf, toStorage } from "./storageEncoding";
 import { keyLiteral } from "./valueExpr";
 import { childTableTypeIdsOf } from "./typeScope";
@@ -191,27 +192,65 @@ async function recompute(
     const fields = await fieldsOf(candidate.typeId);
     if (!needsComputeContext(fields)) continue;
 
-    const currentData = fromStorage(fields, candidate.data);
-    const computeContext = await resolveComputeContext(
-      db,
-      workspaceId,
-      candidate.typeId,
-      fields,
-      currentData,
-      candidate.parentId,
-      { entryId: candidate.id, appId },
-    );
-    const recomputed = prepareEntryData(fields, currentData, registry, {
-      isCreate: false,
-      computeContext,
-    });
-    if (JSON.stringify(recomputed) === JSON.stringify(currentData)) continue;
-
+    // The candidate is read again here, when its turn comes, and written
+    // only at the version read (versionedWrite.ts). This runs in the
+    // background after somebody's save, over every record that can see the
+    // one they changed — and it writes each of those records whole. Working
+    // from the batch read above, it took back any edit made to one of them
+    // between that read and its turn: rename a customer while twenty orders
+    // are open, and the orders being typed into lost what was typed.
     const candidateTable = entryTableFor(candidate.typeId);
-    await db
-      .update(candidateTable)
-      .set({ data: toStorage(fields, recomputed), updatedAt: new Date() })
-      .where(and(eq(candidateTable.workspaceId, workspaceId), eq(candidateTable.id, candidate.id)));
+    const outcome = await redoWhileChanged(async () => {
+      const [row] = await db
+        .select({
+          parentId: candidateTable.parentId,
+          data: candidateTable.data,
+          version: rowVersion(candidateTable),
+        })
+        .from(candidateTable)
+        .where(
+          and(eq(candidateTable.workspaceId, workspaceId), eq(candidateTable.id, candidate.id)),
+        )
+        .limit(1);
+      if (!row) return "gone";
+      const currentData = fromStorage(fields, row.data);
+      const computeContext = await resolveComputeContext(
+        db,
+        workspaceId,
+        candidate.typeId,
+        fields,
+        currentData,
+        row.parentId,
+        { entryId: candidate.id, appId },
+      );
+      const recomputed = prepareEntryData(fields, currentData, registry, {
+        isCreate: false,
+        computeContext,
+      });
+      if (JSON.stringify(recomputed) === JSON.stringify(currentData)) return "unchanged";
+      const landed = await db
+        .update(candidateTable)
+        .set({ data: toStorage(fields, recomputed), updatedAt: new Date() })
+        .where(
+          and(
+            eq(candidateTable.workspaceId, workspaceId),
+            eq(candidateTable.id, candidate.id),
+            atVersion(candidateTable, row.version),
+          ),
+        )
+        .returning({ id: candidateTable.id });
+      return landed.length > 0 ? "written" : CHANGED_MEANWHILE;
+    });
+    if (outcome === CHANGED_MEANWHILE) {
+      // Ten writes to one record while this was trying to recalculate it.
+      // Each of those computed the record's own fields as it saved, but
+      // from what *it* read — so this is said rather than swallowed.
+      console.warn(
+        `[recompute] gave up on ${candidate.id}: it kept changing while being recalculated`,
+      );
+      continue;
+    }
+    if (outcome !== "written") continue;
     bus.publish({
       scope: "entries",
       action: "updated",

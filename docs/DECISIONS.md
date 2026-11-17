@@ -2328,6 +2328,67 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B95 — The same lost edit, on every other way a record is written ✅ fixed (2026-11-17)
+
+_B93 fixed the edit route and listed four other write paths as "not done".
+Reading them properly found seven, and one that was worse than the rest._
+
+Every one of these read a record, merged its change in memory, ran the
+checks, and wrote the whole record back — so each could take back an edit
+that landed in between, and any of them can overlap with an autosave:
+
+| Path | What it took back |
+| --- | --- |
+| Customer portal edit | a member's edit to the same record |
+| Bulk update | an edit to any of its rows made while it ran |
+| Votes | an edit made while somebody voted — and, with two voters at once, one of the votes: each counted before the other's and the lower total was stored |
+| Inbound webhook upsert | an edit made while the delivery updated the record |
+| Workflow "update record" | **every edit since the workflow was triggered** |
+| Background recalculation | an edit to a dependent record made while it waited its turn |
+| Explicit "recalculate" | the same, across up to a thousand records |
+
+**The workflow one was not a race.** A run kept its own copy of the record
+from the moment it was triggered and wrote that copy back, with the action's
+values laid over it. A workflow whose first step asks an AI, calls a webhook
+or creates a series of rows wrote, seconds later, the record as it had been
+before those seconds. The action's values are now laid over the record as it
+is when the step is reached.
+
+**One helper** (`modules/entries/versionedWrite.ts`): `rowVersion` reads
+`xmin` beside the record, `atVersion` makes it a condition of the `UPDATE`,
+and `redoWhileChanged` does the whole write again from the read when the
+condition does not hold. The edit route (B93) uses the same three now. Each
+path decides for itself what giving up after ten attempts means: a 409 for a
+person, a row reported as failed in a bulk update, a warning in the log for
+a background recalculation.
+
+**The two recalculations read each record when its turn comes**, not all of
+them up front. That alone closes most of the window: the batch read was
+seconds old by the time the last record in it was written.
+
+**Votes are not a versioned write.** The tally is one key of the record and
+nothing else in the record is the vote's business, so it is a `jsonb_set` on
+that key — under the row's lock, taken before the votes are counted, so each
+voter counts after the one before them has written. That is the exception
+`versionedWrite.ts` names: a write that changes one key and needs no
+validation of the rest is better as what it is.
+
+**Not done, and why.** Restoring a record from its history (replacing it is
+the intent). Converting a field's kind (a maintenance operation a builder
+runs). Connector sync (it replaces a record from its source; whether it
+should merge instead is its own question).
+
+**Found on the way** and filed, not fixed: a `voting` field stores the sum of
+everybody's votes, which its own validation refuses once it passes 1 — after
+which no field of that record can be edited. It needs a decision about what
+the field holds before it needs code.
+
+**Proved by.** Unit `versionedWrite.test.ts` · e2e `concurrent-edit.spec.ts`,
+one test per path, each sending ordinary edits to a record while the other
+writer is at work on it. Against the server before this change, in two runs:
+five of the six failed both times and the sixth (the webhook, whose overlap
+is the narrowest) once. After it, all pass three times over.
+
 ## B94 — The admin page took half a minute: three more connection-per-workspace reads ✅ fixed (2026-11-16)
 
 _Found by CI, in a spec the commit under test did not touch:
