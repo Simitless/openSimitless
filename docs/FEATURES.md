@@ -244,7 +244,9 @@ e2e `import-v1.spec.ts`.
 WS invalidation bus scoped to memberships, presence dots, edit-lock banner,
 bulk bar (Live #20). **Field-level edit locks** per entry×field, in-memory or
 Redis-shared (Unit `fieldLocks.test.ts`). **Rich-text co-editing** with live
-multi-cursors over Yjs, authorised per document (e2e `collab.spec.ts`, see
+multi-cursors over Yjs, authorised per document; a colleague's cursor is a
+thin line with their name on a tag above it, out of the text's flow and
+readable on any colour (unit `caret.test.ts` · e2e `collab.spec.ts`, see
 [COLLAB-EDITING.md](COLLAB-EDITING.md)). A peer's caret and selection carry a
 colour derived from their user id, in the six-digit hex the collaboration layer
 requires — `hsl()` passed the caret and silently emptied the selection

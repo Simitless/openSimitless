@@ -2328,6 +2328,75 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B97 — A colleague's cursor was a line of text in the middle of yours ✅ fixed (2026-11-17)
+
+_Found as a test that failed one run in thirty. `collab.spec.ts`, two people
+typing into one rich-text field: the first few characters the second person
+typed never arrived. Always the first few, never any others._
+
+It read as a flaky test and it would have been easy to give it a retry. What
+was known before any code was read: it failed on `main` as often as on the
+branch that met it (1 in 40, 1 in 20), and it failed the same way every time.
+A failure with a shape has a cause.
+
+**Two guesses were wrong, and the instruments said so.** That the first
+person's autosave rebuilt the second person's editor mid-sentence: typing
+slowly across the autosave lost nothing, and a watch on the page showed the
+editor element was never replaced. That a field lock made the editor
+read-only for a moment: rich text is not wrapped in the lock at all.
+
+**What the page said.** Logging each key with where the browser's caret was:
+the keys arrived at the editor, and for the first 15–30 ms after the click the
+caret was inside `collaboration-carets__label` — the other person's _name_ —
+which is not editable. Keys pressed there do nothing. About 20 ms after a
+click the editor notices its selection is somewhere it cannot be and moves it
+into the text, and from then on typing works.
+
+**Why the caret was in a name.** The collaboration extension draws another
+person's cursor as a `span` holding a `div` with their name, and ships no
+styles for either; its documentation gives a stylesheet to copy, and none was
+ever copied. Unstyled, the `div` is a block in the text. So in every shared
+rich-text field since co-editing shipped, a colleague's name ran the full
+width of the editor on a line of its own, splitting the sentence — or the
+word — wherever their cursor was. And being the last text on its line, it is
+where a click at the end of that line lands.
+
+A person does not type within 20 ms of a click, so nobody lost a keystroke
+to this. They saw the other half of it, a coloured bar through their
+paragraph, and it was never reported as a bug because it looks like what a
+collaborative editor does.
+
+**The cursor is drawn here now** (`plugins/field-richtext/src/caret.ts`): a
+line with no width of its own, and the name on a tag above it that is out of
+the text's flow, cannot be selected and does not take the pointer. The styles
+are set on the elements rather than in the web app's stylesheet. A field kind
+is a plugin, and a plugin that looks right only when its host remembered some
+CSS is the fault being fixed.
+
+**The name is readable on any colour.** A person's colour is whatever their
+id hashes to, so the text on it is black or white, whichever contrasts more.
+With black that is at least 4.58:1 on any background. The first version used
+the interface's near-black and the test over the whole colour cube found the
+worst case at 4.2:1.
+
+**The test asserts what was wrong**, not that the typing arrives — that
+assertion passed twenty-nine times in thirty. The name is out of flow; the
+paragraph is as tall for the person looking at the cursor as for the person
+whose cursor it is; and a click in the editor, and one aimed at the name
+itself, both leave the caret in editable text, read in the click's own event
+before the editor has had its 20 ms. Without the fix all three fail, every
+run: the paragraph is 60 px where it should be 20, and both clicks land in
+the name.
+
+**Seen on the way, not fixed here.** When one person types, every
+participant's browser saves the record: the shared document reaching a
+browser counts there as an edit. And each save makes every browser refetch
+the record three or four times. Neither loses anything; both are filed.
+
+**Proved by.** Unit `caret.test.ts` (the text colour, over the colour cube) ·
+e2e `collab.spec.ts`: the new test, and the original one two hundred times in
+a row.
+
 ## B96 — A new workspace is made in one transaction ✅ fixed (2026-11-17)
 
 _B91 taught the cross-workspace read to step around a half-made workspace,
