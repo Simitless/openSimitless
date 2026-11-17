@@ -8,6 +8,7 @@ import {
 import { getSchema } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
+import { renderCaret } from "./caret";
 import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -305,7 +306,9 @@ function CollabEditor({
         // Collaboration provides its own (shared) history — disable StarterKit's.
         ...SCHEMA_EXTENSIONS,
         Collaboration.configure({ document: doc }),
-        CollaborationCaret.configure({ provider, user }),
+        // Drawn by `renderCaret`, not by the extension's default, which is an
+        // unstyled block in the middle of the sentence (caret.ts).
+        CollaborationCaret.configure({ provider, user, render: renderCaret }),
       ],
       // TipTap 3 builds the editor during render by default, and a collaborative
       // editor reports the document it has just synced through `onUpdate` — which
