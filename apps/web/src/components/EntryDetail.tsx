@@ -1,3 +1,4 @@
+import { invalidateSoon } from "../invalidateSoon";
 import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -648,7 +649,10 @@ export default function EntryDetail({
           // did not ask for. The form stays open until they press Done.
           onAutosave={async (data) => {
             await api.updateEntry(workspaceId, appId, typeId, entryId, data);
-            void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
+            // Gathered with the server's own announcement of this save, which
+            // arrives a few milliseconds later and would otherwise read the
+            // record back a second time (invalidateSoon.ts).
+            invalidateSoon(queryClient, ["entries", workspaceId, appId]);
           }}
           // A table set to open its records straight into edit has no view
           // mode for Done to go back to.

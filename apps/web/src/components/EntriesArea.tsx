@@ -1,3 +1,4 @@
+import { invalidateSoon } from "../invalidateSoon";
 import {
   DisplayZoneProvider,
   type FieldCellContext,
@@ -1299,9 +1300,8 @@ export default function EntriesArea({
                 // it was the one caller that never passed a `lockScope`.
                 onAutosave={async (data) => {
                   await api.updateEntry(workspaceId, appId, table.id, editingEntry.id, data);
-                  void queryClient.invalidateQueries({
-                    queryKey: ["entries", workspaceId, appId, table.id],
-                  });
+                  // With the server's announcement of it, not before it.
+                  invalidateSoon(queryClient, ["entries", workspaceId, appId, table.id]);
                 }}
                 lockScope={{ workspaceId, appId, typeId: table.id, entryId: editingEntry.id }}
                 onCancel={() => setEditingId(null)}

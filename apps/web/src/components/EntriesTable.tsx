@@ -1,3 +1,4 @@
+import { invalidateSoon } from "../invalidateSoon";
 import {
   type FieldCellContext,
   type FieldInputContext,
@@ -1290,7 +1291,8 @@ export default function EntriesTable({
       // own page: it saves as it is edited.
       onAutosave={async (data) => {
         await api.updateEntry(workspaceId, appId, table.id, entry.id, data);
-        void invalidate();
+        // With the server's announcement of it, not before it.
+        invalidateSoon(queryClient, ["entries", workspaceId, appId, table.id]);
       }}
       onCancel={() => setExpandedId(null)}
       context={inputContext}
