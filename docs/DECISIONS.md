@@ -2328,6 +2328,81 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B98 — One person typing was saved by everybody, and read back three times each ✅ fixed (2026-11-18)
+
+_Seen while instrumenting B97: two browsers on one record, one sentence
+typed, and about fourteen requests._
+
+**Everybody saved.** The shared document reaching a browser fires the
+editor's update, which was the form's `onChange`, which means "the person at
+this screen edited this field". So every browser with the record open marked
+the field as edited and saved it 800 ms later: the same text, once per
+participant, on every pause in one person's typing. And each of them showed
+"saving" for an edit its reader had not made.
+
+**Everybody read it back, several times.** One save reaches a browser as
+several reasons to refresh — the save's own "that worked", the server's
+announcement over the socket, another for each record the change made the
+server recalculate — and each was an invalidation. An invalidation that
+arrives while a read is in flight cancels it and starts another.
+
+**A change that came over the wire is not an edit made here.** The input
+tells the host which it was: `collab.onSynced` in the plugin SDK, beside
+`onChange`. The form holds the synced value, so that what it would store is
+current, and does not count the field as touched. One save, by the person
+who typed.
+
+**But somebody has to store it if they do not.** The text lives in the shared
+document only while somebody has the field open (COLLAB-EDITING.md: a room
+must not outlive the people in it). If the person who typed closes their tab
+inside the autosave pause, nobody has stored it, and it is gone when the last
+person leaves. Before this, everybody else's browser stored it by accident.
+Now a session that watched a field change remembers that, and on its own way
+out stores the field **if what is stored is behind what it holds**. That
+comparison is of the documents the two strings parse to, not of the strings:
+the stored one has been through the sanitiser, which may spell the same
+markup another way, and compared as text every participant would "store" an
+unchanged document as they left.
+
+Rejected: nobody but the typist ever saves, with a keep-alive request as
+their tab closes. It covers a closed tab and not a crashed one or a dropped
+connection, and it makes the stored text depend on one browser's last act.
+Rejected: electing one saver among the participants. It is the right shape
+for a larger room and is more machinery than two or three people need.
+
+**Refreshes are gathered.** `invalidateSoon` collects what is asked for
+within a tenth of a second and invalidates once, dropping any key a shorter
+key in the same batch covers. The socket's announcements go through it, and
+so does the autosave's own refresh, which is what lets the two become one
+read.
+
+Two people, one sentence: **two saves and about fourteen reads became one
+save and two reads.**
+
+**Not done.** The other "that worked, refresh" calls — an explicit Save, a
+delete, a restore — still invalidate at once, and with the socket's echo
+that is two reads. They are a click each, not a keystroke's worth. And a
+record open in a browser that is offline when the typist leaves is stored
+when that browser comes back and leaves, not before.
+
+**A risk taken.** "Behind" is judged from what this browser holds, and that
+is the shared document only while its connection to the room is up. A
+watcher whose room connection has dropped, while its ordinary requests
+still work, holds an old document; if the person typing has stored newer
+text and the watcher leaves before the room reconnects (a few seconds, by
+the provider's backoff), the watcher stores the old text over it. Tabs do
+not open this: a closed tab's fields stay mounted and in the room. Closing
+it properly needs the input to say when it has lost the room, which is a
+second callback in the SDK and was left for when it is seen.
+
+**Proved by.** Unit `sameStored.test.ts`, `invalidateSoon.test.ts` · e2e
+`collab.spec.ts`: the person who typed makes one save and one read, the
+person who watched makes no save and one read, and their form never says
+"saved"; and text typed by somebody who then closes their tab inside the
+pause is stored when the other person leaves. Before the change the first
+counted three reads for the typist, and the watcher had stored the text
+themselves within a second and a half.
+
 ## B97 — A colleague's cursor was a line of text in the middle of yours ✅ fixed (2026-11-17)
 
 _Found as a test that failed one run in thirty. `collab.spec.ts`, two people
