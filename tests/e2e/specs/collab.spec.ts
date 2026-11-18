@@ -74,6 +74,108 @@ test("two members of a workspace edit one field and see each other's typing", as
 });
 
 /**
+ * What a colleague's cursor *is*, on the page of the person looking at it.
+ *
+ * The test above failed about one run in thirty for as long as it existed,
+ * always the same way: the first few characters the second person typed never
+ * arrived. They were typed into the first person's **name**. The collaboration
+ * extension draws another person's cursor as a name inside the text and ships
+ * no styles for it; unstyled, the name was a line of its own in the middle of
+ * the sentence, and the last text on that line — so a click at the end of it
+ * put the browser's caret inside the name, which is not editable, for the 20 ms
+ * the editor takes to notice. A test types within 20 ms of a click
+ * (plugins/field-richtext/src/caret.ts).
+ *
+ * Asserted as what was wrong rather than as "the typing arrives", which is
+ * the assertion that passed twenty-nine times in thirty.
+ */
+test("a colleague's cursor is a mark on the text, and a click near it lands in the text", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const notes = await createField(api, workspaceId, appId, tableId, "richtext", "Notes");
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [notes.id]: "<p>agenda for thursday</p>" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
+  const colleague = await addMember(api, workspaceId, "member");
+
+  const url = `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`;
+  const ownerContext = await browser.newContext({ storageState: await api.storageState() });
+  const colleagueContext = await browser.newContext({
+    storageState: await colleague.api.storageState(),
+  });
+  const owner = await ownerContext.newPage();
+  const other = await colleagueContext.newPage();
+  // Where the browser's caret is at the moment of each click — read inside the
+  // page, in the click's own event, because 20 ms later the editor has moved
+  // it and there is nothing left to see.
+  await other.addInitScript(() => {
+    const landed: { editable: boolean; in: string }[] = [];
+    (window as unknown as { __landed: typeof landed }).__landed = landed;
+    document.addEventListener(
+      "click",
+      () => {
+        const node = document.getSelection()?.anchorNode;
+        const element = node
+          ? node.nodeType === 1
+            ? (node as Element)
+            : node.parentElement
+          : null;
+        if (!element?.closest(".ProseMirror")) return;
+        landed.push({
+          editable: (element as HTMLElement).isContentEditable,
+          in: `${element.tagName}.${element.className}`,
+        });
+      },
+      true,
+    );
+  });
+  await openForEditing(owner, url, "agenda for thursday");
+  await openForEditing(other, url, "agenda for thursday");
+
+  // The owner's cursor goes to the end of the line, which is where the next
+  // person clicks to carry on.
+  await owner.locator(".ProseMirror").first().click();
+  await owner.keyboard.press("End");
+  await owner.keyboard.type(" at ten");
+  await expect(other.locator(".ProseMirror").first()).toContainText("at ten", { timeout: 20_000 });
+  const tag = other.locator(".collaboration-carets__label");
+  await expect(tag).toHaveText("E2E User");
+
+  // Out of the text's flow, and not something the pointer or the caret can be
+  // in.
+  const styled = await tag.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { position: style.position, userSelect: style.userSelect, pointer: style.pointerEvents };
+  });
+  expect(styled).toEqual({ position: "absolute", userSelect: "none", pointer: "none" });
+
+  // The paragraph is the height it is for the person whose cursor it is, who
+  // is not shown their own: one line, not a line and a name.
+  const lineHeight = (page: Page) =>
+    page
+      .locator(".ProseMirror p")
+      .first()
+      .evaluate((paragraph) => paragraph.getBoundingClientRect().height);
+  expect(await lineHeight(other)).toBe(await lineHeight(owner));
+
+  // A click in the editor, and one aimed at the name itself.
+  await other.locator(".ProseMirror").first().click();
+  const box = await tag.boundingBox();
+  await other.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  const landed = await other.evaluate(
+    () => (window as unknown as { __landed: { editable: boolean; in: string }[] }).__landed,
+  );
+  expect(landed.length).toBeGreaterThan(0);
+  expect(landed.filter((click) => !click.editable)).toEqual([]);
+
+  await ownerContext.close();
+  await colleagueContext.close();
+});
+
+/**
  * The same room, for somebody whose role says read-only.
  *
  * A viewer may open the record — that is what viewing is — but joining the
