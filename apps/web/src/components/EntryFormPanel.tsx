@@ -13,6 +13,7 @@ import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import { ExternalWidgetFrame, useExternalWidgets } from "./ExternalFieldWidget";
 import FieldFrame from "./FieldFrame";
 import LockableField from "./LockableField";
+import { sameStored } from "../sameStored";
 
 /** 64-bit-ish hex digest of a string (two independent 32-bit hashes). */
 function hash64(input: string): string {
@@ -104,6 +105,21 @@ export default function EntryFormPanel({
   //    snapshot of the moment it opened. A touched field keeps the local
   //    draft — same-field conflicts are the field locks' job, not a merge's.
   const [touched, setTouched] = useState<Set<string>>(new Set());
+  /**
+   * B98 — fields whose value changed here because **somebody else** typed:
+   * a shared rich-text document reaching this browser. Not `touched`. That
+   * would make this session save a sentence it did not write, which is what
+   * happened: every browser with the record open saved the same text, on
+   * every pause in one person's typing.
+   *
+   * But not nothing, either. The text is in the shared document only while
+   * somebody has the field open; if the person who typed closes their tab
+   * inside the autosave pause, it is stored by nobody, and it is gone when
+   * the last person leaves. So a session that has watched a field change
+   * remembers that, and on its own way out stores the field if what is
+   * stored is behind what it holds (`flush`, leaving).
+   */
+  const synced = useRef(new Set<string>());
   const initialRef = useRef(initial);
   useEffect(() => {
     if (initialRef.current === initial) return;
@@ -215,8 +231,20 @@ export default function EntryFormPanel({
    * it show up here; a field typed into again during the request stays
    * touched and goes out with the next one.
    */
-  const flush = useCallback(async (): Promise<void> => {
-    const { data: draft, touched: dirty, fields: currentFields, onAutosave: send } = latest.current;
+  const flush = useCallback(async (leaving = false): Promise<void> => {
+    const {
+      data: draft,
+      touched: edited,
+      fields: currentFields,
+      onAutosave: send,
+    } = latest.current;
+    const dirty = new Set(edited);
+    // On the way out, what this session watched change and nobody has stored.
+    if (leaving) {
+      for (const fieldId of synced.current) {
+        if (!sameStored(initialRef.current[fieldId], draft[fieldId])) dirty.add(fieldId);
+      }
+    }
     if (!send || dirty.size === 0) return;
     if (inFlight.current) {
       changedMeanwhile.current = true;
@@ -254,7 +282,10 @@ export default function EntryFormPanel({
       // form, and the unmount flushes too. With no render in between, the
       // second would read the set as it was and send everything again.
       const remaining = new Set(latest.current.touched);
-      for (const fieldId of landed) remaining.delete(fieldId);
+      for (const fieldId of landed) {
+        remaining.delete(fieldId);
+        synced.current.delete(fieldId);
+      }
       latest.current = { ...latest.current, touched: remaining };
       setAutosave({ state: "saved", error: null });
     } catch (failure) {
@@ -266,7 +297,7 @@ export default function EntryFormPanel({
       inFlight.current = false;
       if (changedMeanwhile.current) {
         changedMeanwhile.current = false;
-        void flush();
+        void flush(leaving);
       }
     }
   }, []);
@@ -284,7 +315,7 @@ export default function EntryFormPanel({
   // must not strand a draft waiting on the pause above.
   useEffect(() => {
     if (!autosaving) return;
-    return () => void flush();
+    return () => void flush(true);
   }, [autosaving, flush]);
 
   // A write that failed for want of a connection goes again when there is one.
@@ -351,6 +382,19 @@ export default function EntryFormPanel({
             typeId: lockScope.typeId,
             entryId: lockScope.entryId,
             fieldId: field.id,
+          },
+          // Somebody else typed. The form holds the new value, so that what
+          // it would store is current, and does not count it as this
+          // session's edit (`synced`, above). Refs and a functional update
+          // only: the editor keeps the first of these it was given.
+          onSynced: (value) => {
+            synced.current.add(field.id);
+            setData((previous) => {
+              const next = { ...previous };
+              if (value === null || value === undefined) delete next[field.id];
+              else next[field.id] = value;
+              return next;
+            });
           },
         },
       };
@@ -569,7 +613,7 @@ export default function EntryFormPanel({
               type="button"
               data-testid="autosave-done"
               onClick={() => {
-                void flush();
+                void flush(true);
                 onCancel();
               }}
             >

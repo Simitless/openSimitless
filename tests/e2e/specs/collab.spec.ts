@@ -175,6 +175,126 @@ test("a colleague's cursor is a mark on the text, and a click near it lands in t
   await colleagueContext.close();
 });
 
+/** Count this page's saves and reads of one record. */
+function watchRecord(page: Page, entryId: string) {
+  const seen = { saves: 0, reads: 0 };
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (!path.endsWith(`/entries/${entryId}`)) return;
+    if (request.method() === "PATCH") seen.saves += 1;
+    if (request.method() === "GET") seen.reads += 1;
+  });
+  return seen;
+}
+
+/**
+ * Who saves a shared edit, and how often everybody reads it back (B98).
+ *
+ * The shared document reaching a browser used to count there as an edit, so
+ * every browser with the record open saved it — the same text, N times per
+ * pause in one person's typing — and every save made every browser read the
+ * record back, three or four times each. Two people, one sentence: two saves
+ * and about fourteen reads.
+ */
+test("one person's typing is saved once, and read back once by each browser", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const notes = await createField(api, workspaceId, appId, tableId, "richtext", "Notes");
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [notes.id]: "<p>agenda</p>" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
+  const colleague = await addMember(api, workspaceId, "member");
+
+  const url = `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`;
+  const ownerContext = await browser.newContext({ storageState: await api.storageState() });
+  const colleagueContext = await browser.newContext({
+    storageState: await colleague.api.storageState(),
+  });
+  const owner = await ownerContext.newPage();
+  const other = await colleagueContext.newPage();
+  await openForEditing(owner, url, "agenda");
+  await openForEditing(other, url, "agenda");
+  // Let both pages finish loading before anything is counted.
+  await owner.waitForLoadState("networkidle");
+  await other.waitForLoadState("networkidle");
+  const ownerSaw = watchRecord(owner, entryId);
+  const otherSaw = watchRecord(other, entryId);
+
+  await owner.locator(".ProseMirror").first().click();
+  await owner.keyboard.press("End");
+  await owner.keyboard.type(" — from the owner");
+  await expect(other.locator(".ProseMirror").first()).toContainText("from the owner", {
+    timeout: 20_000,
+  });
+  await expect(owner.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
+  // Long enough for a second save or a late read to have shown itself.
+  await owner.waitForTimeout(2500);
+
+  expect(ownerSaw, "the person who typed").toEqual({ saves: 1, reads: 1 });
+  expect(otherSaw, "the person who watched").toEqual({ saves: 0, reads: 1 });
+  // And the watcher's form never claimed to be saving somebody else's edit.
+  await expect(other.getByTestId("autosave-status")).not.toHaveAttribute("data-state", "saved");
+
+  await ownerContext.close();
+  await colleagueContext.close();
+});
+
+/**
+ * The other half of saving once: the text must still get stored when the
+ * person who typed it is not there to store it. Closing a tab inside the
+ * autosave pause is the ordinary way that happens. The shared document still
+ * holds the text for as long as somebody has the field open, and it is gone
+ * when the last of them leaves — unless one of them stores it on the way out.
+ */
+test("what the last person to leave has seen is stored, whoever typed it", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const notes = await createField(api, workspaceId, appId, tableId, "richtext", "Notes");
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [notes.id]: "<p>agenda</p>" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
+  const colleague = await addMember(api, workspaceId, "member");
+
+  const url = `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`;
+  const ownerContext = await browser.newContext({ storageState: await api.storageState() });
+  const colleagueContext = await browser.newContext({
+    storageState: await colleague.api.storageState(),
+  });
+  const owner = await ownerContext.newPage();
+  const other = await colleagueContext.newPage();
+  await openForEditing(owner, url, "agenda");
+  await openForEditing(other, url, "agenda");
+
+  await owner.locator(".ProseMirror").first().click();
+  await owner.keyboard.press("End");
+  await owner.keyboard.type(" — typed and gone");
+  await expect(other.locator(".ProseMirror").first()).toContainText("typed and gone", {
+    timeout: 20_000,
+  });
+  // Gone before the pause that would have saved it.
+  await ownerContext.close();
+
+  const stored = async () => {
+    const body = (await (
+      await api.get(`${entryPath(workspaceId, appId)}/${entryId}?typeId=${tableId}`)
+    ).json()) as { entry: { data: Record<string, { value?: unknown } | unknown> } };
+    return JSON.stringify(body.entry.data[notes.id]);
+  };
+  // The colleague did not type, so nothing has stored it yet…
+  await other.waitForTimeout(1500);
+  expect(await stored()).not.toContain("typed and gone");
+
+  // …until they leave.
+  await other.getByTestId("autosave-done").click();
+  await expect.poll(stored).toContain("typed and gone");
+
+  await colleagueContext.close();
+});
+
 /**
  * The same room, for somebody whose role says read-only.
  *

@@ -201,6 +201,16 @@ export interface FieldInputContext {
      * room from them, so the room string above is never trusted for identity.
      */
     params?: Record<string, string>;
+    /**
+     * The shared document changed because **somebody else** typed, and this
+     * is the field's value now.
+     *
+     * Distinct from `onChange`, which means "the person at this screen
+     * edited the field". A host that treats the two alike saves every
+     * participant's copy of one person's sentence (B98). Optional: an input
+     * with no `onSynced` to call reports through `onChange`, as before.
+     */
+    onSynced?: (value: FieldValue | null) => void;
   };
 }
 
