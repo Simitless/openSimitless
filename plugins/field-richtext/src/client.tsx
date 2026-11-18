@@ -6,7 +6,7 @@ import {
   useEmbedHost,
 } from "@simitless/plugin-sdk/client";
 import { getSchema } from "@tiptap/core";
-import Collaboration from "@tiptap/extension-collaboration";
+import Collaboration, { isChangeOrigin } from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { renderCaret } from "./caret";
 import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
@@ -277,6 +277,7 @@ function CollabRichText(props: FieldInputProps) {
       provider={session.provider}
       user={collab.user}
       onChange={onChange}
+      onSynced={collab.onSynced}
     />
   );
 }
@@ -294,11 +295,13 @@ function CollabEditor({
   provider,
   user,
   onChange,
+  onSynced,
 }: {
   doc: Y.Doc;
   provider: WebsocketProvider;
   user: { name: string; color: string };
   onChange: FieldInputProps["onChange"];
+  onSynced?: FieldInputProps["onChange"];
 }) {
   const editor = useEditor(
     {
@@ -317,7 +320,15 @@ function CollabEditor({
       // permits it.
       immediatelyRender: false,
       editorProps: { attributes: { class: EDITOR_CLASS } },
-      onUpdate: ({ editor: instance }) => onChange(instance.isEmpty ? null : instance.getHTML()),
+      // A change that came over the wire is not an edit made at this screen.
+      // Reported as one, it made every browser with the record open save
+      // the same sentence — once per participant, per pause in one person's
+      // typing — and show "saving" for an edit its reader had not made.
+      onUpdate: ({ editor: instance, transaction }) => {
+        const html = instance.isEmpty ? null : instance.getHTML();
+        if (onSynced && isChangeOrigin(transaction)) onSynced(html);
+        else onChange(html);
+      },
     },
     [provider],
   );

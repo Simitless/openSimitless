@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { invalidateSoon } from "./invalidateSoon";
 
 /**
  * Subscribe to the server's invalidation stream and invalidate the matching
@@ -45,7 +46,9 @@ export function useRealtimeInvalidation() {
       socket.onmessage = (message) => {
         try {
           const event = JSON.parse(message.data as string) as { scope?: string };
-          if (event.scope) void queryClient.invalidateQueries({ queryKey: [event.scope] });
+          // Gathered, not acted on one by one: a single save is announced
+          // several times over (invalidateSoon.ts).
+          if (event.scope) invalidateSoon(queryClient, [event.scope]);
         } catch {
           /* ignore malformed frames */
         }

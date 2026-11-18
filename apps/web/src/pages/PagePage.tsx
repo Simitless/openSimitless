@@ -1,3 +1,4 @@
+import { invalidateSoon } from "../invalidateSoon";
 import { toPublicPath } from "../addresses";
 import { EmbedHostProvider } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -133,7 +134,8 @@ export default function PagePage() {
               // page, so there is no Done.
               onAutosave={async (data) => {
                 await api.updateEntry(workspaceId, appId, pageType!.id, pageId, data);
-                invalidateEntries();
+                // With the server's announcement of it, not before it.
+                invalidateSoon(queryClient, ["entries", workspaceId, appId]);
               }}
               alwaysOpen
               onCancel={() => setResetKey((key) => key + 1)}

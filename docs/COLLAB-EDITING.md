@@ -124,11 +124,16 @@ service; keeps self-hosting one process.
 **HTML** in `entries.data` — history, exports, doc-templates and search keep
 working with no schema change:
 
-- On save (or debounced while editing), the client serialises the Yjs doc to
-  HTML via the TipTap editor and PATCHes the entry as usual (goes through
-  `sanitize-html` + validation like today).
-- When the **last** editor leaves a room, flush a final snapshot so the stored
-  value reflects the latest state even if nobody pressed Save.
+- On save (or debounced while editing), **the client of the person who typed**
+  serialises the Yjs doc to HTML via the TipTap editor and PATCHes the entry as
+  usual (goes through `sanitize-html` + validation like today). A client that
+  only received the change does not: until B98 every client did, and one
+  sentence was saved once per participant.
+- When an editor leaves a room having watched the field change, it flushes a
+  snapshot **if the stored value is behind the document it holds** — so the
+  stored value reflects the latest state even if the person who typed never
+  saved it (a tab closed inside the debounce). The last to leave is one such
+  editor, which is what keeps the rule below true.
 - In-flight Yjs state lives only in the relay (and peers). We are **not** adding a
   `yUpdates` table in v1 — a reconnecting client rehydrates from the stored HTML +
   live peers. (A future v2 could persist the Yjs update log for true offline
