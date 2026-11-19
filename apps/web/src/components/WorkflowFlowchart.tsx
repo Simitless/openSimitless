@@ -18,6 +18,7 @@ import {
   GAP,
   NODE_WIDTH,
   NodeHeaderRow,
+  useKeptMeasurements,
   useMeasuredHeights,
   useReportedHeight,
 } from "./flowCanvasKit";
@@ -318,6 +319,7 @@ function FlowchartCanvas({
 }) {
   const [expanded, setExpanded] = useState<number | null>(actions.length === 0 ? null : 0);
   const { heightsRef, reportHeight } = useMeasuredHeights();
+  const { onNodesChange, measuredAs } = useKeptMeasurements();
   const { fitView } = useReactFlow();
 
   const insertAt = (index: number) => {
@@ -427,7 +429,10 @@ function FlowchartCanvas({
       className="rounded-lg border bg-gray-50/50 dark:bg-gray-900/50"
     >
       <ReactFlow
-        nodes={nodes}
+        // Each with the size the canvas last measured it at, or it is hidden
+        // until measured again (flowCanvasKit, `useKeptMeasurements`).
+        nodes={nodes.map(measuredAs)}
+        onNodesChange={onNodesChange}
         edges={[]}
         nodeTypes={nodeTypes}
         nodesDraggable={false}
