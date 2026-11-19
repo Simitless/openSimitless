@@ -285,9 +285,94 @@ export async function indexStateOf(sql: Sql, schema: string, fieldId: string): P
  *
  * Process-local, which is enough for what it guards: the DDL below is idempotent
  * and `CONCURRENTLY` is safe to attempt twice, so a second server racing this
- * one costs a wasted build, not a wrong result.
+ * one costs a wasted build, not a wrong result. That is true of the *same*
+ * index asked for twice, and it is all this set is for. Two *different*
+ * indexes on one table are another matter — see `oneAtATime`.
  */
 const building = new Set<string>();
+
+/**
+ * B101 — one index operation at a time in a workspace.
+ *
+ * Two `CREATE INDEX CONCURRENTLY` on the same table deadlock, and not
+ * occasionally: six fields of one table indexed together lost an index each,
+ * every time it was tried. The first build holds the table's SHARE UPDATE
+ * EXCLUSIVE lock for its whole length, and in its last phase waits for every
+ * transaction older than itself to end. The second build is such a
+ * transaction, and what it is doing is waiting for that lock. Postgres picks
+ * one and kills it. A `DROP INDEX CONCURRENTLY` or the `ANALYZE` below meets
+ * a build the same way, because they take the same lock.
+ *
+ * It went unseen because nothing fails. The build is off the request path,
+ * its error goes to the console, and the field is simply left without an
+ * index: a filter that is slow on a large table, with nothing to say why,
+ * until something asks for that index again.
+ *
+ * Per workspace rather than per table. A table would be enough for the
+ * deadlock, but dropping a field's indexes does not know which table they
+ * are on, and builds on different tables already wait for each other's
+ * snapshots, so little runs side by side to begin with.
+ *
+ * Two layers, because there may be more than one server:
+ *
+ * - **In this process**, a queue per workspace. Nothing is held while
+ *   waiting in it, which matters: an import can ask for thirty fields'
+ *   indexes at once, and thirty waiters each holding a connection would
+ *   empty the pool.
+ * - **Between processes**, a session advisory lock, taken by *trying*
+ *   rather than by waiting. A backend blocked in `pg_advisory_lock` is a
+ *   transaction with a snapshot, which is exactly what the build holding
+ *   the lock then waits for — the same deadlock, moved. A try that fails
+ *   returns at once and leaves nothing behind.
+ */
+const queues = new Map<string, Promise<void>>();
+const LOCK_POLL_MS = 250;
+
+async function oneAtATime<T>(
+  connection: DataConnection,
+  work: (sql: Sql) => Promise<T>,
+): Promise<T> {
+  const { schema } = connection;
+  const ahead = queues.get(schema) ?? Promise.resolve();
+  const mine = ahead.then(() => holdingTheWorkspace(connection, work));
+  // The queue carries on past a failure: one index that cannot be built must
+  // not strand every build asked for after it.
+  const settled = mine.then(
+    () => undefined,
+    () => undefined,
+  );
+  queues.set(schema, settled);
+  void settled.then(() => {
+    if (queues.get(schema) === settled) queues.delete(schema);
+  });
+  return mine;
+}
+
+async function holdingTheWorkspace<T>(
+  { sql, schema }: DataConnection,
+  work: (sql: Sql) => Promise<T>,
+): Promise<T> {
+  // One connection for the lock and everything done under it: a session lock
+  // belongs to the session that took it, and the pool would otherwise hand
+  // the unlock to a different one.
+  const session = await sql.reserve();
+  try {
+    for (;;) {
+      const [attempt] = await session<{ held: boolean }[]>`
+        SELECT pg_try_advisory_lock(hashtext('simitless.index'), hashtext(${schema})) AS held
+      `;
+      if (attempt?.held) break;
+      await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
+    }
+    try {
+      return await work(session);
+    } finally {
+      await session`SELECT pg_advisory_unlock(hashtext('simitless.index'), hashtext(${schema}))`;
+    }
+  } finally {
+    session.release();
+  }
+}
 
 /**
  * Fields whose indexes this process has already seen finished.
@@ -334,67 +419,77 @@ export async function ensureFieldIndexes(
   field: FieldRow,
   typeId: string,
 ): Promise<void> {
-  const { sql, schema } = connection;
+  const { schema } = connection;
   const guard = `${schema}:${field.id}`;
   if (ready.has(guard) || building.has(guard)) return;
   building.add(guard);
   try {
-    const table = tableNameForType(typeId);
-    const opclass = await trigramOpclass(sql);
-    // One index failing must not cost the others their statistics.
-    //
-    // Every build below is independent, but the ANALYZE that follows serves all
-    // of them — so letting the first failure propagate meant one broken index
-    // silently disabled every index this field has. That is not hypothetical:
-    // the trigram build is last, and it failed on every standard install until
-    // `trigramOpclass` replaced the extension check. Failures are collected and
-    // rethrown after the analyze instead, so what did build is usable and the
-    // error is still loud.
-    const failures: unknown[] = [];
-    for (const index of indexesFor(field, opclass)) {
-      try {
-        // A CONCURRENTLY build that failed leaves an INVALID index behind, and
-        // `IF NOT EXISTS` would then skip it forever — the field would look
-        // indexed and never be. Clear the wreckage first.
-        const [existing] = await sql<{ valid: boolean }[]>`
-          SELECT i.indisvalid AS valid FROM pg_class c
-          JOIN pg_namespace n ON n.oid = c.relnamespace
-          JOIN pg_index i ON i.indexrelid = c.oid
-          WHERE n.nspname = ${schema} AND c.relname = ${index.name}
-        `;
-        if (existing && !existing.valid) {
-          await sql.unsafe(`DROP INDEX CONCURRENTLY IF EXISTS "${schema}"."${index.name}"`);
-        }
-        // CONCURRENTLY cannot run inside a transaction block, so this goes
-        // through the raw client rather than a drizzle transaction.
-        await sql.unsafe(
-          `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${index.name}" ON "${schema}"."${table}" ` +
-            `${index.using ? `USING ${index.using} ` : ""}${indexTarget(index)}`,
-        );
-      } catch (error) {
-        failures.push(error);
-      }
-    }
-    // ANALYZE after building, or the index gets built and then ignored.
-    //
-    // Postgres gathers statistics for an EXPRESSION index only on the ANALYZE
-    // that follows its creation (§4b relies on exactly this — it is why an
-    // expression index estimates as well as a real column). Until then the
-    // planner has no idea how selective `data->>'a' > 5` is, falls back to a
-    // default guess of a third of the table, and picks a sequential scan over
-    // the index it was just handed. Measured: a filter matching 0.18% of 60,000
-    // rows seq-scanned before this line and index-scanned after it.
-    //
-    // SHARE UPDATE EXCLUSIVE, so readers and writers are unaffected; and this
-    // whole function is off the request path anyway.
-    await sql.unsafe(`ANALYZE "${schema}"."${table}"`);
-    // Only a clean run is cached: a field with a failed index must be retried
-    // on the next demand, not remembered as done.
-    if (failures.length > 0) throw failures[0];
+    await oneAtATime(connection, (sql) => buildFieldIndexes(sql, schema, field, typeId));
     ready.add(guard);
   } finally {
     building.delete(guard);
   }
+}
+
+/** The build itself. Only ever run through `oneAtATime`. */
+async function buildFieldIndexes(
+  sql: Sql,
+  schema: string,
+  field: FieldRow,
+  typeId: string,
+): Promise<void> {
+  const table = tableNameForType(typeId);
+  const opclass = await trigramOpclass(sql);
+  // One index failing must not cost the others their statistics.
+  //
+  // Every build below is independent, but the ANALYZE that follows serves all
+  // of them — so letting the first failure propagate meant one broken index
+  // silently disabled every index this field has. That is not hypothetical:
+  // the trigram build is last, and it failed on every standard install until
+  // `trigramOpclass` replaced the extension check. Failures are collected and
+  // rethrown after the analyze instead, so what did build is usable and the
+  // error is still loud.
+  const failures: unknown[] = [];
+  for (const index of indexesFor(field, opclass)) {
+    try {
+      // A CONCURRENTLY build that failed leaves an INVALID index behind, and
+      // `IF NOT EXISTS` would then skip it forever — the field would look
+      // indexed and never be. Clear the wreckage first.
+      const [existing] = await sql<{ valid: boolean }[]>`
+        SELECT i.indisvalid AS valid FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_index i ON i.indexrelid = c.oid
+        WHERE n.nspname = ${schema} AND c.relname = ${index.name}
+      `;
+      if (existing && !existing.valid) {
+        await sql.unsafe(`DROP INDEX CONCURRENTLY IF EXISTS "${schema}"."${index.name}"`);
+      }
+      // CONCURRENTLY cannot run inside a transaction block, so this goes
+      // through the raw client rather than a drizzle transaction.
+      await sql.unsafe(
+        `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${index.name}" ON "${schema}"."${table}" ` +
+          `${index.using ? `USING ${index.using} ` : ""}${indexTarget(index)}`,
+      );
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  // ANALYZE after building, or the index gets built and then ignored.
+  //
+  // Postgres gathers statistics for an EXPRESSION index only on the ANALYZE
+  // that follows its creation (§4b relies on exactly this — it is why an
+  // expression index estimates as well as a real column). Until then the
+  // planner has no idea how selective `data->>'a' > 5` is, falls back to a
+  // default guess of a third of the table, and picks a sequential scan over
+  // the index it was just handed. Measured: a filter matching 0.18% of 60,000
+  // rows seq-scanned before this line and index-scanned after it.
+  //
+  // SHARE UPDATE EXCLUSIVE, so readers and writers are unaffected; and this
+  // whole function is off the request path anyway.
+  await sql.unsafe(`ANALYZE "${schema}"."${table}"`);
+  // Only a clean run is cached: a field with a failed index must be retried
+  // on the next demand, not remembered as done.
+  if (failures.length > 0) throw failures[0];
 }
 
 /**
@@ -409,13 +504,17 @@ export async function ensureFieldIndexes(
  * crime was having a field deleted.
  */
 export async function dropFieldIndexes(connection: DataConnection, fieldId: string): Promise<void> {
-  const { sql, schema } = connection;
+  const { schema } = connection;
   forgetFieldIndexes(schema, fieldId);
-  for (const purpose of ["value", "sort", "text"] as IndexPurpose[]) {
-    await sql.unsafe(
-      `DROP INDEX CONCURRENTLY IF EXISTS "${schema}"."${indexName(fieldId, purpose)}"`,
-    );
-  }
+  // In the same queue as the builds (B101): a concurrent drop takes the lock a
+  // concurrent build holds, and the two deadlock exactly as two builds do.
+  await oneAtATime(connection, async (sql) => {
+    for (const purpose of ["value", "sort", "text"] as IndexPurpose[]) {
+      await sql.unsafe(
+        `DROP INDEX CONCURRENTLY IF EXISTS "${schema}"."${indexName(fieldId, purpose)}"`,
+      );
+    }
+  });
 }
 
 export function scheduleDropFieldIndexes(connection: DataConnection, fieldId: string): void {
