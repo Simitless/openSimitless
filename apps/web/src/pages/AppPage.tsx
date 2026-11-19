@@ -129,7 +129,13 @@ export default function AppPage() {
     // front page the tables are drawn inline with that view applied, and
     // opening one of them properly must not quietly drop it. A view that
     // belongs to some other table is ignored by the table that receives it.
-    const view = new URLSearchParams(window.location.search).get("ppv");
+    //
+    // Except from one table to another (B100). There the view in the address
+    // is the one the table being left wrote for itself, it cannot belong to
+    // the table being opened, and a table with no views of its own would
+    // keep it in its address for somebody to copy.
+    const betweenTables = selectedTableId !== null && typeId !== null && typeId !== selectedTableId;
+    const view = betweenTables ? null : new URLSearchParams(window.location.search).get("ppv");
     const search = { ...(view ? { ppv: view } : {}), ...(panel ? { edit: panel } : {}) };
     if (typeId === null) {
       void navigate({ to: "/w/$workspaceId/a/$appId", params: { workspaceId, appId }, search });
@@ -203,6 +209,9 @@ export default function AppPage() {
     if (!node) return null;
     return (
       <EntriesArea
+        // An area per table (B100, below): a front page that shows one
+        // table at a time, in tabs, draws each of them from this one place.
+        key={typeId}
         workspaceId={workspaceId}
         appId={appId}
         table={node}
@@ -542,6 +551,13 @@ export default function AppPage() {
           {selectedTable ? (
             <div className="flex flex-col gap-4">
               <EntriesArea
+                // B100 — an area per table, not one that is handed the next
+                // table. Everything it holds is about the table it was
+                // opened on: which saved view is in force, the filters, the
+                // kind of view, the open record. Handed another table it
+                // kept all of it, and "apply this table's default view" had
+                // already happened, once, for the first.
+                key={selectedTable.id}
                 workspaceId={workspaceId}
                 appId={appId}
                 table={selectedTable}

@@ -220,17 +220,10 @@ export default function EntriesArea({
    * by the Stats panel, which lives at this level and not inside the table.
    */
   const [selected, setSelected] = useState<string[]>([]);
-  // `AppPage` reuses this component when the maker picks a different table in
-  // the nav — it swaps the `table` prop instead of remounting — so the ticks
-  // have to be dropped explicitly. Bulk actions fire against bare ids, and an
-  // id from the previous table still resolves. Adjusted during render, not in
-  // an effect, so no frame ever draws the bulk bar over records that left the
-  // screen.
-  const [selectionTableId, setSelectionTableId] = useState(table.id);
-  if (selectionTableId !== table.id) {
-    setSelectionTableId(table.id);
-    setSelected([]);
-  }
+  // An area belongs to one table for its whole life: every caller keys it on
+  // the table (B100). Until then `AppPage` handed a mounted area the next
+  // table, and the ticks were dropped here by hand — the one piece of state
+  // anybody had noticed was about the table that had gone.
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   /**
    * B35 — the zone this view reads its datetimes in. Starts at the reader's
@@ -563,6 +556,15 @@ export default function EntriesArea({
       : undefined;
     const fallback = fromLink ?? perspectives.data.find((candidate) => candidate.isDefault);
     if (fallback) applyPerspective(fallback.id);
+    // B100 — a view in the address that is not this table's, and nothing to
+    // put in its place: it comes out, so that the address does not name a
+    // view the screen is not showing. Only where the table is the screen;
+    // on the app's front page the address may name a sibling table's view.
+    else if (addressed && linked) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("ppv");
+      window.history.replaceState(null, "", url);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when loaded
   }, [perspectives.data, perspectives.isError, perspectives.isPaused]);
 
