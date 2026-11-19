@@ -2328,6 +2328,64 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B100 — A table opened from the sidebar kept the last table's view ✅ fixed (2026-11-19)
+
+_Found while probing B99: two tables, each with a default saved view. The
+second, opened from the sidebar, showed neither view's name in its picker,
+and its address named the first table's view._
+
+**One records area, handed table after table.** The app page mounted one
+area and gave it whichever table was selected. Everything the area holds is
+about the table it was opened on: which saved view is in force, the kind of
+view, the filters, the open record, the ticks. Handed another table, it kept
+all of it. And "apply this table's default view" runs once in an area's
+life, so it had already run, for the first table.
+
+What that looked like: the second table drawn as cards because the first
+one's view was cards; the first table's filters sent with the second
+table's request; the second table's own default view never applied; and an
+address a person might copy that named a view of a different table.
+
+Somebody had met one corner of this before. The area dropped its ticks by
+hand when the table under it changed, with a comment saying the component
+is reused. A comment earlier in the same file says the opposite ("the
+component remounts per table"). Both were written in good faith about the same file.
+
+**An area per table.** The app page keys the area on the table, in both
+places it draws one: the table that is the screen, and the tables a front
+page draws inline, where a tabbed front page had the same fault between its
+tabs. The by-hand reset of the ticks is gone, since nothing hands a mounted
+area another table any more.
+
+**The view in the address does not travel between tables.** A plain click in
+the sidebar carries `?ppv=` along, so that a view named on the front page
+opens with its table (B17). From one table to another that is the view the
+table being left wrote for itself, so it is no longer carried. From the
+front page it still is.
+
+**A view that is not this table's comes out of its address.** A table that
+is the screen, given a `?ppv=` it does not own and having no default of its
+own, removes it: the address should not name a view the screen is not
+showing. Not on the front page, where the address may be naming a sibling
+table's view.
+
+Rejected: resetting the area's state when its table changes, the way the
+ticks were. That is a list of every piece of state in the file, kept
+correct by whoever adds the next one, and the fault was exactly that the
+list had one entry.
+
+**Not done.** The zone a view is read in ("what time is that in Tokyo?")
+is held by the area and now goes back to the reader's own on the way to
+another table. It was never meant to be remembered (B35), but it used to
+survive that click and no longer does.
+
+**Proved by.** e2e `table-switch.spec.ts`: the second table opened from the
+sidebar shows its own default view and its address names it; a table with
+no views, opened after one whose view is cards, is a table and its address
+names no view; a view named on the front page still opens with its table;
+and an address naming another table's view loses it. The first, second and
+fourth failed before the change.
+
 ## B99 — A table was drawn before its saved view was known, and drawn again ✅ fixed (2026-11-18)
 
 _Found by the suite: `offline-capture.spec.ts` opens a table and clicks "New
