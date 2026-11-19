@@ -2440,6 +2440,71 @@ ResizeObserver is held back a third of a second, so that "the frame in
 which the node is hidden" is wide enough to release in. All three failed
 before the change. Afterwards the wizard and workflow specs passed three
 times each, 96 of 96.
+## B101 — Index builds on one table killed each other ✅ fixed (2026-11-19)
+
+_Seen in the server's output during two full runs of the suite: `[index]
+typ_… failed: deadlock detected`. No test failed either time._
+
+**Two builds on one table deadlock.** A `CREATE INDEX CONCURRENTLY` holds
+the table's SHARE UPDATE EXCLUSIVE lock for its whole length, and in its
+last phase waits for every transaction older than itself to end. A second
+build on the same table is such a transaction, and what it is doing is
+waiting for that lock. Postgres detects the circle and kills one of them.
+
+Each field's indexes were built by a job of their own, started when the
+field was first filtered or sorted on, with a guard against building the
+*same* field twice and nothing between two *different* fields. So it took
+only two fields of one table wanted at about the same moment. Tried with
+six: every one of the six lost an index, every time.
+
+A concurrent drop takes the same lock, and so does the `ANALYZE` that
+follows a build. A build and a drop on one table deadlocked the same way.
+
+**Why nobody saw it.** Nothing fails. The build is off the request path on
+purpose, its error goes to the console, and the field is left without an
+index: a filter that is slow on a large table with nothing to say why. The
+next demand for that field builds it again, usually alone, and that one
+works. The comment on the guard said a second attempt "costs a wasted
+build, not a wrong result", which is true of the same index twice.
+
+**One index operation at a time in a workspace.** Builds and drops go
+through one queue per workspace. Per workspace rather than per table: a
+table would be enough for the deadlock, but a drop is given a field and
+does not know its table, and builds on different tables already wait for
+each other's snapshots, so little ran side by side to begin with.
+
+**And between servers, a lock that is tried, not waited for.** More than one
+server can be running, so the queue is backed by a session advisory lock on
+the workspace. It is taken with `pg_try_advisory_lock` in a loop, a quarter
+of a second apart. Waiting for it with `pg_advisory_lock` looks simpler and
+is the same deadlock moved: a backend blocked on a lock is a transaction
+with a snapshot, which is what the build holding that lock then waits for.
+That was tried, and Postgres killed one of the two.
+
+The queue in the process is still needed with the lock there. An import can
+ask for thirty fields' indexes at once, and thirty waiters each holding a
+connection to try a lock with would empty the pool.
+
+Rejected: retrying a build that was killed. It would usually work, and it
+keeps the deadlocks, each of which costs Postgres a second to detect and
+throws away a build that was most of the way through a large table.
+Rejected: building without `CONCURRENTLY` inside the queue. That locks out
+every writer to the table for as long as the build takes.
+
+**Not done.** Index builds in one workspace are now strictly one after
+another, so thirty fields indexed after an import take the sum of their
+times where some used to overlap. On the test's 20,000-row table that was
+no loss: its first two cases took 16 seconds with the deadlocks and under
+three without, a deadlock costing a second to detect each time. On a very
+large table the difference could go the other way; it was not measured
+there.
+
+**Proved by.** `fieldIndexes.db.test.ts`, against a real Postgres: six
+fields of one table indexed together all end `ready` (before: six deadlocks);
+a drop and a build on one table both succeed (before: one was killed); and a
+build asked for while another session holds the workspace and is building on
+the same table waits, and both indexes are valid afterwards. The last was
+also run with the lock waited for instead of tried, and deadlocked.
 
 ## B100 — A table opened from the sidebar kept the last table's view ✅ fixed (2026-11-19)
 
