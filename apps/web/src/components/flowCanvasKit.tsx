@@ -1,4 +1,4 @@
-import type { Node, NodeProps } from "@xyflow/react";
+import type { Node, NodeChange, NodeProps } from "@xyflow/react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -41,6 +41,52 @@ export function useMeasuredHeights() {
     bump((n) => n + 1);
   }, []);
   return { heightsRef, reportHeight };
+}
+
+/**
+ * B102 — what the canvas library last measured each node at, handed back to
+ * it on every redraw.
+ *
+ * These canvases build their nodes afresh on each render: the positions come
+ * from the heights above, and the data is closures over the current steps.
+ * To the library a new node object is a node it has never measured, and a
+ * node with no measurements is drawn `visibility: hidden` until its
+ * ResizeObserver reports — a frame, usually. So every redraw hid the whole
+ * chain for a frame: a keystroke in a step, the list behind the editor being
+ * read again, anything.
+ *
+ * A frame is not seen. It is felt as a click that does nothing: a hidden
+ * button does not receive the mouse being let go, so a press that straddled
+ * a redraw was delivered to the canvas behind it instead. That was three
+ * one-off failures of the e2e suite, and now and then a person's click.
+ *
+ * The library says what it measured through `onNodesChange`, and a node that
+ * arrives with `measured` already on it is one it knows. So the measurements
+ * are kept here and put on the nodes as they are built. A node seen for the
+ * first time has none and is hidden until measured, as it should be: it has
+ * no size yet to draw it at.
+ *
+ * Kept by node id, and the ids are positions in the chain (`step-0`,
+ * `insert-1`), so after a step is inserted an id briefly carries the size of
+ * the node that used to be there. That costs nothing that matters: the size
+ * is only used to fit the view, and the library corrects it on the next
+ * report.
+ */
+export function useKeptMeasurements() {
+  const measuredRef = useRef<Map<string, { width: number; height: number }>>(new Map());
+  const onNodesChange = useCallback((changes: NodeChange[]) => {
+    for (const change of changes) {
+      if (change.type === "dimensions" && change.dimensions) {
+        measuredRef.current.set(change.id, change.dimensions);
+      }
+    }
+  }, []);
+  /** The node, as the library last measured it. */
+  const measuredAs = useCallback(<T extends Node>(node: T): T => {
+    const measured = measuredRef.current.get(node.id);
+    return measured ? { ...node, measured } : node;
+  }, []);
+  return { onNodesChange, measuredAs };
 }
 
 export type NodeHeaderRowProps = {
