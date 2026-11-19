@@ -74,9 +74,9 @@ test("the maker's table screen fits a phone, as cards", async ({ browser }) => {
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   const tour = page.getByRole("button", { name: /got it/i });
   if (await tour.isVisible().catch(() => false)) await tour.click();
-  // The front page's own button for the table: at this width the sidebar,
-  // where a table is a link, is folded away.
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  // The front page's own link to the table: at this width the sidebar's is
+  // folded away.
+  await page.getByRole("link", { name: /^🗂/ }).first().click();
   await expect(page.getByText("Acme Ltd")).toBeVisible();
 
   const result = await sidewaysScroll(page);
