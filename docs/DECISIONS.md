@@ -2381,6 +2381,65 @@ without the page being loaded again; the same holds for the table in the
 sun, mobile and buttons layouts; and the sidebar's Dashboards link carries
 the readable address too. `mobile-fit.spec.ts` now reaches its table through
 the front page's link.
+## B102 — A click on a step canvas sometimes did nothing ✅ fixed (2026-11-19)
+
+_Three one-off failures of the suite in two days, each on the workflows page,
+each passing every time it was run again: a wizard's "+" that added no step,
+a workflow's "+" that opened no editor, and a wizard run whose Save stayed
+disabled._
+
+**Every redraw hid the whole chain for a frame.** The two step canvases, a
+workflow's and a wizard's, build their nodes afresh on each render: the
+positions come from measured heights and the data is closures over the
+current steps. To the canvas library a new node object is a node it has
+never measured, and it draws an unmeasured node `visibility: hidden` until
+its ResizeObserver reports. So every redraw hid every node until the next
+report, a frame later. A redraw is anything: a keystroke in a step, the list
+behind the editor being read again because somebody else saved something.
+
+**A hidden button does not get the mouse being let go.** A click is a press
+and a release on the same element. When a redraw fell between the two, the
+release landed on the canvas behind the button, the browser delivered the
+click there, and nothing happened. A person's click lasts about a tenth of a
+second, so it was not only the tests: now and then a click on a canvas did
+nothing, and the second one worked.
+
+**How it was found.** Not by reading the code, which had been tried. A probe
+recorded where the press and the click each landed, and was run a few
+hundred times under load until one was lost: press on the button, click on
+`react-flow__pane` thirteen milliseconds later. A second probe showed the
+nodes going hidden and visible again after each change. The library's source
+says the rest: no `measured` on a node, no drawing.
+
+**The measurements are kept and handed back.** The library reports what it
+measured through `onNodesChange`, and a node that arrives already carrying
+`measured` is one it knows. `useKeptMeasurements` keeps them by node id and
+puts them on the nodes as they are built. A node seen for the first time has
+none and is hidden until measured, as before; it has no size to be drawn at.
+
+Rejected: keeping the node objects themselves from one render to the next,
+so the library sees the same object and keeps its own measurements. The
+nodes' data is the current steps and the functions that change them, so
+every node would have to read through a ref to stay current, in two
+canvases and seven node types. Rejected: giving every node a fixed size up
+front. The library would then never hide them, and would also fit the view
+to sizes that are wrong for an expanded step.
+
+**The third failure is explained only by inference.** A wizard run whose
+Save stayed disabled was not caught again. The test that failed builds its
+wizard through five more clicks on the same canvas, two of which (moving a
+step up and back down) it does not check, so a lost click there would leave
+a different wizard from the one the test goes on to run. That fits and was
+not shown.
+
+**Proved by.** e2e `flow-canvas.spec.ts`: neither canvas hides a node when
+it is redrawn (before: six and five hidings for an edit or two); and a press on
+"+" that is still down while somebody else's change makes the editor redraw
+adds its step when the mouse is let go. For that one the library's
+ResizeObserver is held back a third of a second, so that "the frame in
+which the node is hidden" is wide enough to release in. All three failed
+before the change. Afterwards the wizard and workflow specs passed three
+times each, 96 of 96.
 ## B101 — Index builds on one table killed each other ✅ fixed (2026-11-19)
 
 _Seen in the server's output during two full runs of the suite: `[index]
