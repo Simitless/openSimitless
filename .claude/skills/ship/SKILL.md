@@ -5,13 +5,19 @@ description: Run the full pre-merge verification gate for the Simitless Platform
 
 # Shipping a change
 
-CI runs on every pull request (since 2026-11-13; before that the org's Actions
-minutes were exhausted and every run died in seconds). It takes about an hour,
-on one worker, after the push. So this local sequence is still what tells you
+**CI is not running** (since 2026-11-19: the org is out of Actions credit, and
+every job dies in a second or two with no runner). Until it is back this
+sequence is not the first opinion but the only one, so it includes what CI
+used to do for it: the production build (step 2) and the four checks on the
+pull request itself (step 3c). `CLAUDE.md`, "The test gate", has the table and
+says how to tell when CI is back.
+
+When CI does run, it runs on every pull request, takes up to an hour on one
+worker, and starts after the push. This local sequence is then what tells you
 a change works *before* anybody is waiting on it, and the numbers it produces
-belong in the commit message and the PR body beside the green tick, not instead
-of it. After pushing, look at the PR's checks: CI is slower and holds more
-workspaces than a local run, and has caught what a local run did not.
+belong in the commit message and the PR body beside the green tick, not
+instead of it. After pushing, look at the PR's checks: CI is slower and holds
+more workspaces than a local run, and has caught what a local run did not.
 
 Run the steps in order. Each one is cheap compared to the one after it, so a
 failure early saves the expensive step.
@@ -54,7 +60,12 @@ pnpm format
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm build
 ```
+
+`pnpm build` was CI's alone until 2026-11-19 and nobody ran it here. It is the
+only step that bundles the web app the way a deployment does, so it is the
+only one that sees an import that works in the dev server and not in a build.
 
 `pnpm format` first, because the pre-commit hook formats anyway and a
 diff-after-commit is noise. Redirect long output to a file and echo the exit
@@ -118,6 +129,34 @@ and no spec noticed. Read each one and decide which of three it is:
 This sweep found three bugs on its first run (2026-09-03), all of the second
 kind, all behind a 523/523 pass. It costs one query.
 
+## 3c. The checks on the pull request itself
+
+```sh
+scripts/process-checks.sh "<the pull request's title>"
+```
+
+Title, commits, secrets and size: what `.github/workflows/process.yml` runs,
+run here. It uses the workflow's own gitleaks version and its own size count,
+so it cannot drift from them. Run it after the last commit, since it reads
+the commits. If the change is over the size limit, pass the description as a
+third argument (`origin/main description.md`) so the "Why this size" section
+is read.
+
+Skip this only when CI is running, where it is the same four checks a minute
+after the push.
+
+**For a change to the server or to anything read across workspaces**, also run
+the suite the way CI did, from a clean database:
+
+```sh
+cd tests/e2e && CI=true pnpm exec playwright test --workers=1
+```
+
+One worker and every workspace of the run in one database, which is where a
+fault that is merely slow per workspace shows up (`/sitemap.xml`, 2026-11-16).
+About twenty minutes here. `CI=true` turns on one retry, so look for `flaky` in the
+summary as well as `failed`.
+
 **On a failure, re-run only the failing spec** — after another database reset if
 the run was long. Two specs have been genuinely flaky in the past and both were
 selecting from an asynchronously-populated `<select>`; `selectWhenReady` in
@@ -151,7 +190,9 @@ push to `main`.
 line of code, to claim the work (CLAUDE.md, "Git, and how work is claimed"). Now
 fill in the rest of `.github/pull_request_template.md` under its Claim block —
 what and why, how it was tested, and separately what was not — and mark it ready
-once the required checks are green. End the body with the attribution footer —
+once the required checks are green. While CI is not running, "green" is this
+sequence having passed: say so in a comment on the pull request, with a line
+per check, because the marks GitHub shows will all be red. End the body with the attribution footer —
 
 ```
 ---

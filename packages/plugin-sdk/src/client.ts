@@ -7,7 +7,7 @@
  *  - client half (src/client.tsx): Input + Cell React components
  */
 
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import type { FieldConfig, FieldValue } from "./index.js";
 import { instantToWall, parseStoredInstant, wallToInstant } from "./zone.js";
@@ -454,6 +454,19 @@ export interface AppDashboardSummary {
 }
 
 /** Host-app services available to an app main view. */
+/**
+ * What makes a control that goes somewhere a link: spread it onto an `<a>`.
+ *
+ * `href` is the address a person can read, copy and open in another tab.
+ * `onClick` takes a plain click and goes there without loading the page
+ * again; a click with a modifier, or any other button, it leaves to the
+ * browser, which is what opens the new tab.
+ */
+export interface PlaceLink {
+  href: string;
+  onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
+}
+
 export interface AppViewContext {
   workspaceId: string;
   appId: string;
@@ -467,6 +480,19 @@ export interface AppViewContext {
   openTable: (typeId: string) => void;
   openDashboards: () => void;
   openWorkflows: () => void;
+  /**
+   * B103 — the same three places as links. A front page is navigation, and
+   * navigation made of buttons cannot be opened in a new tab, copied or
+   * bookmarked; on a phone, where the app's sidebar is folded away, a front
+   * page's controls are all the navigation there is.
+   *
+   * Optional, because a view may be running in a host that predates them: a
+   * view that wants links draws an `<a>` when it is given one and falls back
+   * to a button calling the function above when it is not.
+   */
+  tableLink?: (typeId: string) => PlaceLink;
+  dashboardsLink?: PlaceLink;
+  workflowsLink?: PlaceLink;
   /** Render a table's data area inline (data / composite views). */
   renderTable: (typeId: string) => ReactNode;
   /** Render a dashboard inline (dash view). */

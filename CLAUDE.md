@@ -22,19 +22,55 @@ Adding a capability usually means adding a plugin, not editing the core.
 
 ## The test gate
 
-**CI runs again** (since 2026-11-13), on every pull request and on every push
-to `main`: a `checks` job (format, lint, typecheck, unit tests, build; about
-seven minutes) and an `e2e` job (the whole Playwright suite on **one worker**,
-about fifty-five minutes). A `test` job gathers the two into the one name the
-branch ruleset requires, and `process.yml` adds four checks on the pull
-request itself: its title, its commits, secrets, and its size. A red ✗ now
-means something. Read it.
+**CI is not running** (since 2026-11-19, 11:24 UTC). The org is out of Actions
+credit for the month. Every job ends a second or two after it starts, with no
+runner and no log, on pull requests and on `main` alike, and every check on
+every pull request is red. That is the account and not the code: do not look
+for the cause in the diff, do not re-run a job more than once to confirm it,
+and do not push anything to kick it.
 
-It was not always so, and old commits and comments say otherwise: the org's
-Actions minutes ran out on 2026-08-07, and for three months every run died in
-two or three seconds with no runner and no logs. If that signature ever comes
-back — seconds, not minutes, and `main` failing the same way — it is the
-account and not the code.
+**So the local gate is the gate**, by the owner's decision (2026-11-19), and
+it has to cover everything CI covered. That is more than the gate used to
+hold, because CI did part of it:
+
+| CI did | Here |
+| --- | --- |
+| `checks`: format, lint, typecheck, unit tests | `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm test` |
+| `checks`: build | `pnpm build` |
+| `e2e` | the full Playwright suite from a clean database |
+| `process / title`, `commits`, `secrets`, `size` | `scripts/process-checks.sh "<the pull request's title>"` |
+
+`/ship` runs all of it in order. A pull request is made ready when all of it
+passes, and says so in a comment: which checks were run here, with their
+results. The red marks stay on the pull request; nothing can clear them.
+
+What a local run does not reproduce is the thing CI was best at: one worker,
+a slow shared runner, and every workspace of the run in one database, some
+seven hundred by the end. For a change to the server, to anything read across
+workspaces, or to anything that could be slow per workspace, also run the
+suite that way before pushing:
+
+```sh
+cd tests/e2e && CI=true pnpm exec playwright test --workers=1
+```
+
+About twenty minutes here, from a clean database, against the usual twelve.
+`CI=true` also turns on the one retry CI had, so read the summary for `flaky`
+as well as `failed`.
+
+**When a run takes minutes again, CI is back**, and it is what it was from
+2026-11-13 to 2026-11-19: on every pull request and on every push to `main`, a
+`checks` job (format, lint, typecheck, unit tests, build; about seven minutes)
+and an `e2e` job (the whole Playwright suite on **one worker**, thirty to
+fifty-five minutes). A `test` job gathers the two into the one name the branch
+ruleset requires, and `process.yml` adds four checks on the pull request
+itself: its title, its commits, secrets, and its size. Then a red ✗ means
+something again, and this section wants its first three paragraphs taken out.
+
+This is the second time. The org's Actions minutes ran out on 2026-08-07, and
+for three months every run died in two or three seconds with no runner and no
+logs; old commits and comments were written then and say so. The signature is
+always the same — seconds, not minutes, and `main` failing the same way.
 
 Two things about reading a CI failure:
 
@@ -48,8 +84,9 @@ Two things about reading a CI failure:
   connection per workspace (2026-11-16), and it was a fault in the product, not
   in the test.
 
-**A local full run is still what you do before pushing**: it takes twelve
-minutes rather than fifty-five, and it is the only run you can look inside.
+**A local full run is what you do before pushing**, with CI or without: it
+takes twelve minutes rather than fifty-five, and it is the only run you can
+look inside.
 Five things about it will cost you an afternoon if you meet them without
 warning:
 
@@ -205,7 +242,9 @@ that ended up in no pull request at all.
 - **The draft becomes ready** when the five required checks pass:
   `process / title`, `process / commits`, `process / secrets`,
   `process / size`, and `test` — which is green exactly when `checks` and
-  `e2e` both are.
+  `e2e` both are. While CI is not running ("The test gate", above), that
+  means: when the same five have passed here, and a comment on the pull
+  request says so.
 - **Never merge your own pull request.** Once review has started, add
   commits; do not rewrite what is there.
 - Every comment posted to GitHub ends with the Claude Code attribution footer.

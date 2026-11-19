@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import {
   defineClientPlugin,
   type AppTableSummary,
@@ -6,6 +6,7 @@ import {
   type AppViewContext,
   type AppViewPlugin,
   type AppViewProps,
+  type PlaceLink,
 } from "@simitless/plugin-sdk/client";
 
 /**
@@ -17,36 +18,68 @@ import {
 
 // ---- shared helpers --------------------------------------------------------
 
-function TableCard({ table, onClick }: { table: AppTableSummary; onClick: () => void }) {
+/**
+ * A control that goes to a place: a table, the dashboards, the workflows.
+ *
+ * A link wherever the host gives an address (B103), so it can be opened in a
+ * new tab, copied and bookmarked, and so a screen reader calls it what it is.
+ * A button calling the host's function where it does not, which is how every
+ * one of these was drawn before and is all an older host can offer.
+ */
+function Place({
+  link,
+  onOpen,
+  className,
+  style,
+  children,
+}: {
+  link: PlaceLink | undefined;
+  onOpen: () => void;
+  className: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  return link ? (
+    <a {...link} className={className} style={style}>
+      {children}
+    </a>
+  ) : (
+    <button type="button" onClick={onOpen} className={className} style={style}>
+      {children}
+    </button>
+  );
+}
+
+function TableCard({ table, context }: { table: AppTableSummary; context: AppViewContext }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Place
+      link={context.tableLink?.(table.id)}
+      onOpen={() => context.openTable(table.id)}
       className="flex items-center gap-2 rounded-lg border p-4 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
     >
       <span className="text-xl">{table.icon || "🗂"}</span>
       <span className="font-medium">{table.name}</span>
-    </button>
+    </Place>
   );
 }
 
 function SectionLinks({ context }: { context: AppViewContext }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <button
-        type="button"
+      <Place
+        link={context.dashboardsLink}
+        onOpen={context.openDashboards}
         className="rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
-        onClick={context.openDashboards}
       >
         📊 Dashboards
-      </button>
-      <button
-        type="button"
+      </Place>
+      <Place
+        link={context.workflowsLink}
+        onOpen={context.openWorkflows}
         className="rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
-        onClick={context.openWorkflows}
       >
         ⚡ Workflows
-      </button>
+      </Place>
     </div>
   );
 }
@@ -149,7 +182,7 @@ function ListsView({ context }: AppViewProps) {
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {context.tables.map((table) => (
-            <TableCard key={table.id} table={table} onClick={() => context.openTable(table.id)} />
+            <TableCard key={table.id} table={table} context={context} />
           ))}
           {context.tables.length === 0 && (
             <p className="text-gray-500 dark:text-gray-400">No tables yet.</p>
@@ -183,16 +216,16 @@ function SunView({ context }: AppViewProps) {
           const x = Math.cos(angle) * radius;
           const y = Math.sin(angle) * radius;
           return (
-            <button
+            <Place
               key={table.id}
-              type="button"
-              onClick={() => context.openTable(table.id)}
+              link={context.tableLink?.(table.id)}
+              onOpen={() => context.openTable(table.id)}
               className="absolute flex w-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 rounded-lg border bg-white p-2 text-center text-sm shadow-sm hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800"
               style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)` }}
             >
               <span className="text-lg">{table.icon || "🗂"}</span>
               <span className="truncate">{table.name}</span>
-            </button>
+            </Place>
           );
         })}
       </div>
@@ -208,24 +241,24 @@ function MobileView({ context }: AppViewProps) {
   return (
     <div className="mx-auto grid max-w-md grid-cols-2 gap-3 sm:grid-cols-3">
       {context.tables.map((table) => (
-        <button
+        <Place
           key={table.id}
-          type="button"
+          link={context.tableLink?.(table.id)}
+          onOpen={() => context.openTable(table.id)}
           className={tile}
-          onClick={() => context.openTable(table.id)}
         >
           <span className="text-3xl">{table.icon || "🗂"}</span>
           <span className="px-1 text-sm font-medium">{table.name}</span>
-        </button>
+        </Place>
       ))}
-      <button type="button" className={tile} onClick={context.openDashboards}>
+      <Place link={context.dashboardsLink} onOpen={context.openDashboards} className={tile}>
         <span className="text-3xl">📊</span>
         <span className="text-sm font-medium">Dashboards</span>
-      </button>
-      <button type="button" className={tile} onClick={context.openWorkflows}>
+      </Place>
+      <Place link={context.workflowsLink} onOpen={context.openWorkflows} className={tile}>
         <span className="text-3xl">⚡</span>
         <span className="text-sm font-medium">Workflows</span>
-      </button>
+      </Place>
     </div>
   );
 }
@@ -265,13 +298,13 @@ function DashView({ config, context }: AppViewProps) {
     return (
       <div className="text-gray-500 dark:text-gray-400">
         No dashboard yet.{" "}
-        <button
+        <Place
+          link={context.dashboardsLink}
+          onOpen={context.openDashboards}
           className="text-blue-600 hover:underline"
-          type="button"
-          onClick={context.openDashboards}
         >
           Create one
-        </button>
+        </Place>
       </div>
     );
   return <div>{context.renderDashboard(dashboardId)}</div>;
@@ -361,15 +394,15 @@ function ButtonsView({ context }: AppViewProps) {
   return (
     <div className="flex flex-wrap justify-center gap-3 py-6">
       {context.tables.map((table) => (
-        <button
+        <Place
           key={table.id}
-          type="button"
-          onClick={() => context.openTable(table.id)}
+          link={context.tableLink?.(table.id)}
+          onOpen={() => context.openTable(table.id)}
           className="rounded-xl bg-blue-600 px-6 py-4 text-lg font-medium text-white shadow hover:bg-blue-700"
         >
           {table.icon && <span className="mr-2">{table.icon}</span>}
           {table.name}
-        </button>
+        </Place>
       ))}
     </div>
   );

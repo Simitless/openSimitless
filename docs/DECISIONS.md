@@ -2328,6 +2328,59 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B103 — The front page's places are links ✅ shipped (2026-11-19)
+
+_Left undone by B90, which said so: "the front page's own buttons for a
+table are still buttons"._
+
+**What they were.** An app's front page is drawn by a view plugin (lists,
+sun, mobile tiles, a wall of buttons and so on), and each drew a `<button>`
+for every table and for the dashboards and the workflows, calling a function
+the host handed it: `openTable(id)`. A button that navigates cannot be
+opened in a new tab, has no address to copy, cannot be bookmarked, and is
+announced as a button. In the sidebar that was put right in B90. On a phone
+the sidebar is folded away and the front page is the navigation.
+
+**The host gives addresses, not only functions.** The view's context gains
+`tableLink(id)`, `dashboardsLink` and `workflowsLink`. Each is an `href`, the
+readable address, and an `onClick` that takes a plain click and goes there
+without loading the page again. A click with a modifier, or any other
+button, is left to the browser, which is what opens the new tab. They are
+the sidebar's own links, built by the same function, so a view named on the
+front page still travels with the click that opens its table (B17).
+
+The three are optional in the SDK, and the old functions stay. A view built
+against this SDK may be running in a host that predates it, and one built
+before it goes on calling `openTable`. The bundled views draw an `<a>` when
+they are given a link and the button they always drew when they are not.
+
+Rejected: handing views the address as a string and letting each write its
+own `<a href>`. Every view would then have to get the plain click right, or
+every table opened from a front page would load the application again.
+Rejected: the router's `<Link>` inside the views. A view is a plugin and
+does not get the host's router, which is the reason it was handed functions
+in the first place.
+
+**Found on the way: the sidebar's own two were half translated.** Its
+Dashboards and Workflows entries were the router's `<Link>`, which keeps the
+address it worked out when it was first drawn. An app entered by id is
+drawn before its name is known, so those two went on saying
+`/a/app_01…/dashboards` beside table links that said `/a/patients/t/…`. They
+worked, and "copy link address" gave an address nobody could read. They are
+built by the same function as the rest now. The new test found it by
+asking for a Dashboards link on the page and being given the sidebar's.
+
+**Not done.** The tabbed and accordion front pages switch between tables in
+place; those controls are not navigation and stay buttons. Records listed
+on a front page are drawn by the records area, which has its own links.
+
+**Proved by.** e2e `addresses.spec.ts`: on the front page the table, the
+dashboards and the workflows are links with the readable address; a
+ctrl-click on the table opens a tab that arrives; a plain click goes there
+without the page being loaded again; the same holds for the table in the
+sun, mobile and buttons layouts; and the sidebar's Dashboards link carries
+the readable address too. `mobile-fit.spec.ts` now reaches its table through
+the front page's link.
 ## B101 — Index builds on one table killed each other ✅ fixed (2026-11-19)
 
 _Seen in the server's output during two full runs of the suite: `[index]

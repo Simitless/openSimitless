@@ -142,3 +142,74 @@ test("two things with one name get two addresses", async () => {
   expect(named.status()).toBe(201);
   expect(((await named.json()) as { slug: string }).slug).toMatch(/^workspace(-\d+)?$/);
 });
+
+/**
+ * B103 — the front page's own controls for a table, the dashboards and the
+ * workflows. In the sidebar those became links in B90; here they stayed
+ * buttons, and on a phone, where the sidebar is folded away, these are the
+ * navigation.
+ */
+test("what opens a place from the app's front page is a link to it", async ({ browser }) => {
+  const { api, workspaceId, appId, workspaceSlug } = await clinic();
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  const home = `/w/${workspaceSlug}/a/patients`;
+  // The front page itself, not the sidebar beside it.
+  const front = page.getByTestId("app-front");
+
+  await page.goto(`/w/${workspaceId}/a/${appId}`);
+  const tour = page.getByRole("button", { name: /got it/i });
+  if (await tour.isVisible().catch(() => false)) await tour.click();
+
+  const table = front.getByRole("link", { name: /Home Visits/ });
+  await expect(table).toHaveAttribute("href", `${home}/t/home-visits`);
+  await expect(front.getByRole("link", { name: /Dashboards/ })).toHaveAttribute(
+    "href",
+    `${home}/dashboards`,
+  );
+  await expect(front.getByRole("link", { name: /Workflows/ })).toHaveAttribute(
+    "href",
+    `${home}/workflows`,
+  );
+
+  // The sidebar says the same. Its two used to keep the address they were
+  // first drawn with, which for an app entered by id still had the id in it.
+  await expect(
+    page.getByRole("navigation", { name: /data types/i }).getByRole("link", { name: /Dashboards/ }),
+  ).toHaveAttribute("href", `${home}/dashboards`);
+
+  // A new tab, which a button could not open, and it arrives.
+  const [tab] = await Promise.all([
+    context.waitForEvent("page"),
+    table.click({ modifiers: ["ControlOrMeta"] }),
+  ]);
+  await expect(tab).toHaveURL(new RegExp(`${home}/t/home-visits$`));
+  await expect(tab.getByTestId("breadcrumbs").getByText("Home Visits")).toBeVisible();
+  await tab.close();
+
+  // A plain click goes there without loading the page again: what the page
+  // was holding is still held.
+  await page.evaluate(() => {
+    (window as unknown as { samePage: boolean }).samePage = true;
+  });
+  await table.click();
+  await expect(page).toHaveURL(new RegExp(`${home}/t/home-visits$`));
+  expect(await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage)).toBe(
+    true,
+  );
+
+  // Every layout a front page can have, not only the default one.
+  for (const kind of ["sun", "mobile", "buttons"]) {
+    const set = await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+      data: { mainView: { kind, config: {} } },
+    });
+    expect(set.ok(), await set.text()).toBeTruthy();
+    await page.goto(home);
+    await expect(front.getByRole("link", { name: /Home Visits/ }), kind).toHaveAttribute(
+      "href",
+      `${home}/t/home-visits`,
+    );
+  }
+
+  await context.close();
+});
