@@ -452,6 +452,10 @@ Lifecycle — the thing legacy stalled on:
 - always `CONCURRENTLY`, always off the request path, mirroring legacy's
   `Meteor.defer`, with an explicit opt-out for bulk paths (import, restore)
   exactly like legacy's `doNotIndex`
+- **one at a time in a workspace** (B101, 2026-11-19): two concurrent builds
+  on one table deadlock, as do a build and a concurrent drop. Until then each
+  field's build ran on its own and several fields indexed together each lost
+  an index
 
 ### Built (2026-07-29), and two things it turned up
 
