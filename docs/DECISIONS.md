@@ -2328,6 +2328,69 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B99 — A table was drawn before its saved view was known, and drawn again ✅ fixed (2026-11-18)
+
+_Found by the suite: `offline-capture.spec.ts` opens a table and clicks "New
+entry" at once, and one run in three the form it had just opened closed by
+itself._
+
+**Two tables, one after the other.** The records area drew its table as soon
+as it had a table to draw, with no saved view. A moment later the saved
+views arrived, the default one (or the one the address names) was applied,
+and because the table's key is its view, that was a new table. Whatever had
+been done to the first went with it: a form opened, a search typed, a menu
+open.
+
+**How long the moment is.** As long as the saved views take to arrive. On a
+development machine that is a few dozen milliseconds and only a test is fast
+enough to click inside it. On a slow connection it is seconds, and somebody
+opens the new-record form, starts typing, and watches it close.
+
+The first drawing cost more than the form. It was a request for every
+record, unfiltered, thrown away once the view's filters were known. And when
+the view was a gallery or a board, it was a table shown in front of it.
+
+**Nothing is drawn until the view is chosen.** The area says "Loading…"
+where the records will be, and the first table it draws is the one that
+stays. The toolbar above it is drawn at once, as before.
+
+**Waiting must not become waiting forever.** The choice is also made when
+the saved views cannot be had: the request has failed after its retries, or
+it is waiting for a connection. The table is then drawn without them. That
+matters most offline, which is where a record is captured (B77) and the
+form is the way in.
+
+**Views that arrive after that are listed, not applied.** Applying them is
+the redrawing this exists to stop, and by then the person is looking at
+something. They can pick the view from the list, and a reload applies it.
+
+Rejected: keeping the table and moving what it holds (the open form, the
+search) up into the area, out of reach of the key. Every new piece of state
+in the table would be a new way to lose something, and the unfiltered
+request and the flash of the wrong view would both still be there.
+Rejected: drawing after the first failed attempt rather than after the
+retries. One dropped request would then cost somebody their default view
+for the whole visit, and a default view is often a filter ("my open
+tasks"), so what they would see instead is everybody's.
+
+**What was first believed and was wrong.** The issue said three drawings and
+suspected the gate that resolves readable addresses (B92). The count came
+from a trace of mount effects, which React's strict mode runs twice in
+development without making a new component; there were two drawings. The
+gate has nothing to do with it.
+
+**Not done.** A second table opened from the sidebar reuses the first
+table's records area, so its own default view is never applied and its
+address keeps the first table's `?ppv=`. That is a different fault, found
+on the way and filed separately.
+
+**Proved by.** e2e `table-arrival.spec.ts`: the "New entry" button arrives
+in the document once (before: twice); text typed into the form as soon as
+the table appears, with the saved views held back a second and a half, is
+still there when they arrive (before: the form was gone); and a table whose
+saved views are refused by the server, or opened with no connection, is
+still drawn. The last two were seen failing with the fallback taken out.
+
 ## B98 — One person typing was saved by everybody, and read back three times each ✅ fixed (2026-11-18)
 
 _Seen while instrumenting B97: two browsers on one record, one sentence

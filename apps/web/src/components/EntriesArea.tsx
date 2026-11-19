@@ -173,6 +173,29 @@ export default function EntriesArea({
   }, []);
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
   const [viewEpoch, setViewEpoch] = useState(0);
+  /**
+   * B99 — is it known yet which view the records are drawn with?
+   *
+   * The table used to be drawn at once, with no saved view, and drawn again
+   * when the saved views arrived and one of them applied. The second was a
+   * new table (its key is the view), so whatever had been done to the first
+   * went with it: a form opened and typed into as soon as the page appeared
+   * closed by itself, a few dozen milliseconds later on a fast connection
+   * and however long the saved views took on a slow one. The first drawing
+   * was also a request for every record unfiltered, thrown away when the
+   * view's filters were known, and a flash of a table in front of what the
+   * view was about to make a gallery.
+   *
+   * So nothing is drawn until the choice is made. It is made when the saved
+   * views arrive, or when they cannot be had — the request failed after its
+   * retries, or is waiting for a connection. A table with no views is still
+   * a table, and offline it is where a record gets captured (B77).
+   *
+   * Views that turn up after that are listed and not applied. Applying them
+   * is the redrawing this exists to stop, and the person is by then looking
+   * at something, perhaps typing into it.
+   */
+  const [viewChosen, setViewChosen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   // Who a "whoever makes the record" default names (NewEntryForm).
@@ -330,7 +353,7 @@ export default function EntriesArea({
         undefined,
         filterTree,
       ),
-    enabled: viewKind !== "table" || statsOpen,
+    enabled: viewChosen && (viewKind !== "table" || statsOpen),
   });
   const entries = { data: resolved.data?.entries };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
@@ -521,8 +544,14 @@ export default function EntriesArea({
   // and stomp on whatever the user has selected since.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once by design, see above
   useEffect(() => {
-    if (appliedDefault.current || !perspectives.data) return;
+    if (appliedDefault.current) return;
+    const unavailable = perspectives.isError || perspectives.isPaused;
+    if (!perspectives.data && !unavailable) return;
     appliedDefault.current = true;
+    // In the same pass as the perspective's own state, so the first drawing
+    // is already the chosen view.
+    setViewChosen(true);
+    if (!perspectives.data) return;
     // An embed takes its view from the document, never from the address bar:
     // the `?ppv=` on the page's URL belongs to whatever screen the reader came
     // from and has nothing to say about a view this page happens to contain.
@@ -535,7 +564,7 @@ export default function EntriesArea({
     const fallback = fromLink ?? perspectives.data.find((candidate) => candidate.isDefault);
     if (fallback) applyPerspective(fallback.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when loaded
-  }, [perspectives.data]);
+  }, [perspectives.data, perspectives.isError, perspectives.isPaused]);
 
   const setDefault = useMutation({
     mutationFn: (perspectiveId: string) =>
@@ -1199,7 +1228,9 @@ export default function EntriesArea({
           />
         )}
 
-        {viewKind === "table" ? (
+        {!viewChosen ? (
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>
+        ) : viewKind === "table" ? (
           <EntriesTable
             // Re-mount when a perspective is applied so the saved view state
             // (sort / columns / group / page size) re-seeds the table. The
