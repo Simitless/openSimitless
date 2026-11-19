@@ -13,7 +13,9 @@
 
 ## How it was tested
 
-<!-- Commands run, tests added, manual checks. -->
+<!-- Commands run, tests added, manual checks.
+     If CI did not run (CLAUDE.md, "The test gate"), say so here and give the
+     result of each check as it was run locally. -->
 
 ## Not tested / risks / follow-ups
 

@@ -182,8 +182,15 @@ expects (`Executable doesn't exist at …`), point it at the installed one
 instead of downloading another: `PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome
 pnpm --filter @simitless/e2e e2e`.
 
-**CI runs on every pull request and every push to `main`** (again, since
-2026-11-13): a `checks` job — format, lint, typecheck, unit tests, build — in
+**CI is not running as of 2026-11-19**: the org is out of Actions credit for
+the month, and every job dies in a second or two with no runner and no log.
+Until it is back the local gate below is the gate, with the production build
+(`pnpm build`) and the four pull-request checks
+(`scripts/process-checks.sh "<title>"`) added to it; `CLAUDE.md` has the
+table. What follows describes CI as it is when it runs.
+
+**CI runs on every pull request and every push to `main`** (2026-11-13 to
+2026-11-19, and again when the credit is back): a `checks` job — format, lint, typecheck, unit tests, build — in
 about seven minutes, and an `e2e` job running this whole suite on one worker in
 about fifty-five; a `test` job is green when both are, and is the name the
 branch ruleset requires. Four more checks look at the pull request itself —
