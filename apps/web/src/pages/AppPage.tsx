@@ -1,6 +1,6 @@
 import type { AppViewContext } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { lazy, type MouseEvent, Suspense, useEffect, useRef, useState } from "react";
 import { toPublicPath } from "../addresses";
 import { api, OBJECT_KIND, PAGE_KIND } from "../api";
@@ -153,18 +153,35 @@ export default function AppPage() {
   // what carries `?ppv=` along. Anything else — a middle click, ctrl, cmd,
   // shift — is the browser's to handle, and what it gets is the readable
   // address (addresses.ts), which arrives cold like any pasted one.
-  const placeLink = (typeId: string | null) => ({
-    href: toPublicPath(
-      typeId ? `/w/${workspaceId}/a/${appId}/t/${typeId}` : `/w/${workspaceId}/a/${appId}`,
-    ),
+  //
+  // The address is worked out here, on every render, rather than by the
+  // router's `<Link>`: that keeps the address it built when it was first
+  // drawn, and an app entered by id is drawn before its name is known. Its
+  // Dashboards link went on saying `/a/app_01…/dashboards` beside table links
+  // that said `/a/patients/t/…` (found by B103's test, which asked).
+  const linkTo = (path: string, go: () => void) => ({
+    href: toPublicPath(path),
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
         return;
       event.preventDefault();
-      setSelectedTableId(typeId);
-      setNavOpen(false);
+      go();
     },
   });
+  const placeLink = (typeId: string | null) =>
+    linkTo(
+      typeId ? `/w/${workspaceId}/a/${appId}/t/${typeId}` : `/w/${workspaceId}/a/${appId}`,
+      () => {
+        setSelectedTableId(typeId);
+        setNavOpen(false);
+      },
+    );
+  const openDashboards = () =>
+    void navigate({ to: "/w/$workspaceId/a/$appId/dashboards", params: { workspaceId, appId } });
+  const openWorkflows = () =>
+    void navigate({ to: "/w/$workspaceId/a/$appId/workflows", params: { workspaceId, appId } });
+  const dashboardsLink = linkTo(`/w/${workspaceId}/a/${appId}/dashboards`, openDashboards);
+  const workflowsLink = linkTo(`/w/${workspaceId}/a/${appId}/workflows`, openWorkflows);
   const selectedTable = selectedTableId
     ? tables.find((table) => table.id === selectedTableId)
     : undefined;
@@ -239,10 +256,12 @@ export default function AppPage() {
       setSelectedTableId(typeId);
       setNavOpen(false);
     },
-    openDashboards: () =>
-      void navigate({ to: "/w/$workspaceId/a/$appId/dashboards", params: { workspaceId, appId } }),
-    openWorkflows: () =>
-      void navigate({ to: "/w/$workspaceId/a/$appId/workflows", params: { workspaceId, appId } }),
+    openDashboards,
+    openWorkflows,
+    // B103 — the front page's places are links, like the sidebar's (B90).
+    tableLink: (typeId) => placeLink(typeId),
+    dashboardsLink,
+    workflowsLink,
     renderTable: renderTableArea,
     renderDashboard: (dashboardId) => (
       <Suspense fallback={<p className="text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>}>
@@ -351,24 +370,16 @@ export default function AppPage() {
           <ul className="flex flex-col gap-0.5">
             {showDashboards && (
               <li>
-                <Link
-                  className={navItem}
-                  to="/w/$workspaceId/a/$appId/dashboards"
-                  params={{ workspaceId, appId }}
-                >
+                <a className={navItem} {...dashboardsLink}>
                   📊 {t("app.dashboards")}
-                </Link>
+                </a>
               </li>
             )}
             {showWorkflows && (
               <li>
-                <Link
-                  className={navItem}
-                  to="/w/$workspaceId/a/$appId/workflows"
-                  params={{ workspaceId, appId }}
-                >
+                <a className={navItem} {...workflowsLink}>
                   ⚡ {t("app.workflows")}
-                </Link>
+                </a>
               </li>
             )}
             {maySchema(drawerTable?.id) && (
@@ -583,7 +594,9 @@ export default function AppPage() {
               {maySchema() ? t("app.noTables") : t("app.nothingYet")}
             </p>
           ) : MainView ? (
-            <MainView config={application?.mainView?.config ?? {}} context={appViewContext} />
+            <div data-testid="app-front">
+              <MainView config={application?.mainView?.config ?? {}} context={appViewContext} />
+            </div>
           ) : (
             <p className="text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>
           )}
