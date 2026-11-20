@@ -269,29 +269,47 @@ test("what the last person to leave has seen is stored, whoever typed it", async
   await openForEditing(owner, url, "agenda");
   await openForEditing(other, url, "agenda");
 
+  // Somebody whose save never arrives: a tab that crashes, a connection that
+  // drops between the last keystroke and the autosave. It is said by refusing
+  // their save, with their page still open.
+  //
+  // It was first said by closing their tab "inside the autosave pause", and
+  // that is not something a test can do. Closing a browser context takes a
+  // moment, the page lives through it, and now and then its autosave fired on
+  // the way out: the text was stored after all, by the person who typed it,
+  // and the assertion below failed for being right about the wrong thing.
+  await owner.route(`**/entries/${entryId}*`, (route) =>
+    route.request().method() === "PATCH" ? route.abort() : route.continue(),
+  );
+
   await owner.locator(".ProseMirror").first().click();
   await owner.keyboard.press("End");
-  await owner.keyboard.type(" — typed and gone");
-  await expect(other.locator(".ProseMirror").first()).toContainText("typed and gone", {
+  await owner.keyboard.type(" — typed and never saved");
+  await expect(other.locator(".ProseMirror").first()).toContainText("typed and never saved", {
     timeout: 20_000,
   });
-  // Gone before the pause that would have saved it.
-  await ownerContext.close();
 
-  const stored = async () => {
-    const body = (await (
-      await api.get(`${entryPath(workspaceId, appId)}/${entryId}?typeId=${tableId}`)
-    ).json()) as { entry: { data: Record<string, { value?: unknown } | unknown> } };
-    return JSON.stringify(body.entry.data[notes.id]);
-  };
-  // The colleague did not type, so nothing has stored it yet…
+  const record = async () =>
+    (
+      (await (
+        await api.get(`${entryPath(workspaceId, appId)}/${entryId}?typeId=${tableId}`)
+      ).json()) as { entry: { updatedBy: string | null; data: Record<string, unknown> } }
+    ).entry;
+  const stored = async () => JSON.stringify((await record()).data[notes.id]);
+  // The colleague did not type, so nothing has stored it yet: longer than the
+  // autosave pause, and the typist's own attempts are being refused.
   await other.waitForTimeout(1500);
-  expect(await stored()).not.toContain("typed and gone");
+  expect(await stored()).not.toContain("typed and never saved");
 
-  // …until they leave.
+  // …until they leave, and then it is they who stored it.
   await other.getByTestId("autosave-done").click();
-  await expect.poll(stored).toContain("typed and gone");
+  await expect.poll(stored).toContain("typed and never saved");
+  const them = (await (await colleague.api.get("/api/auth/get-session")).json()) as {
+    user: { id: string };
+  };
+  expect((await record()).updatedBy).toBe(them.user.id);
 
+  await ownerContext.close();
   await colleagueContext.close();
 });
 
