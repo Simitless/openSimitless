@@ -1,8 +1,8 @@
 import { type FieldInputContext, HelpTip, isHelperField } from "@simitless/plugin-sdk/client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ApiError, type TypeNode } from "../api";
 import { authClient } from "../auth-client";
-import { FORM_GRID, formTabs } from "../fieldLayout";
+import { FORM_GRID, formTabs, tabNamed, tabSlugs } from "../fieldLayout";
 import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
 import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
@@ -13,6 +13,7 @@ import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import { ExternalWidgetFrame, useExternalWidgets } from "./ExternalFieldWidget";
 import FieldFrame from "./FieldFrame";
 import LockableField from "./LockableField";
+import TabStrip, { panelId, tabId } from "./TabStrip";
 import { sameStored } from "../sameStored";
 
 /** 64-bit-ish hex digest of a string (two independent 32-bit hashes). */
@@ -46,6 +47,8 @@ export default function EntryFormPanel({
   onCancel,
   context,
   lockScope,
+  tab,
+  onTab,
 }: {
   fields: TypeNode[];
   initial: Record<string, unknown>;
@@ -92,6 +95,18 @@ export default function EntryFormPanel({
   context?: FieldInputContext;
   /** When editing an existing entry: enables per-field locks (legacy fieldLocker). */
   lockScope?: { workspaceId: string; appId: string; typeId: string; entryId: string };
+  /**
+   * B106 — the open tab, held by whoever is above the form, by the name
+   * `tabSlugs` gives it. A record's page holds it so that the read view and
+   * the form are on the same tab and its address can say which. By name
+   * rather than by place because the two do not always count the same tabs:
+   * the form leaves helper fields out, and a tab that starts on one is a tab
+   * the read view has and the form has not.
+   *
+   * Without `onTab` the form keeps its own, as a form for a new record does.
+   */
+  tab?: string | null;
+  onTab?: (name: string) => void;
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
   // B44 (#12) — which fields THIS session actually edited. Two jobs, both
@@ -147,10 +162,18 @@ export default function EntryFormPanel({
   // something to fill in, so it is not on the form. Not a permission: see
   // `isHelperField`.
   const { lead, tabs } = formTabs(fields.filter((field) => !isHelperField(field.config)));
-  const [activeTab, setActiveTab] = useState(0);
+  const tabNames = tabSlugs(tabs);
+  const [ownTab, setOwnTab] = useState<string | null>(null);
   // A tab that no longer exists (the maker removed it while the form was
   // open) falls back to the first rather than showing nothing.
-  const openTab = activeTab < tabs.length ? activeTab : 0;
+  const openTab = tabNamed(tabNames, onTab ? tab : ownTab);
+  const setActiveTab = (index: number) => {
+    const name = tabNames[index];
+    if (name === undefined) return;
+    if (onTab) onTab(name);
+    else setOwnTab(name);
+  };
+  const tabsId = useId();
   const localErrors = draftValueErrors(fields, data);
   const autosaving = Boolean(onAutosave && lockScope);
   const [autosave, setAutosave] = useState<{ state: AutosaveState; error: Error | null }>({
@@ -551,46 +574,32 @@ export default function EntryFormPanel({
                       stays mounted and the closed ones are hidden: a field in a
                       closed tab keeps its draft, its lock and — for rich text —
                       its place in the shared document. */}
-                  <div
-                    role="tablist"
-                    className={`flex flex-wrap gap-1 border-b ${lead.length > 0 ? "mt-4" : ""}`}
-                  >
-                    {tabs.map((tab, index) => (
-                      <button
-                        key={tab.title}
-                        type="button"
-                        role="tab"
-                        id={`form-tab-${index}`}
-                        aria-selected={index === openTab}
-                        aria-controls={`form-tabpanel-${index}`}
-                        className={`-mb-px rounded-t-lg border px-3 py-1.5 text-sm ${
-                          index === openTab
-                            ? "border-b-white bg-white font-medium dark:border-b-gray-900 dark:bg-gray-900"
-                            : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-200"
-                        }`}
-                        onClick={() => setActiveTab(index)}
-                      >
-                        {tab.title}
-                        {/* Something in a closed tab needs attention: say so
-                            on the tab, or it is an error nobody can find. */}
-                        {tab.fields.some((field) => hasError(field.id)) && (
-                          <span
-                            className="ml-1 text-red-600"
-                            data-testid="form-tab-error"
-                            title={t("form.tabHasError")}
-                          >
-                            ●
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                  <TabStrip
+                    titles={tabs.map((tab) => tab.title)}
+                    open={openTab}
+                    onOpen={setActiveTab}
+                    idPrefix={tabsId}
+                    className={lead.length > 0 ? "mt-4" : ""}
+                    // Something in a closed tab needs attention: say so on the
+                    // tab, or it is an error nobody can find.
+                    mark={(index) =>
+                      tabs[index]?.fields.some((field) => hasError(field.id)) && (
+                        <span
+                          className="ml-1 text-red-600"
+                          data-testid="form-tab-error"
+                          title={t("form.tabHasError")}
+                        >
+                          ●
+                        </span>
+                      )
+                    }
+                  />
                   {tabs.map((tab, index) => (
                     <div
-                      key={tab.title}
+                      key={tabNames[index]}
                       role="tabpanel"
-                      id={`form-tabpanel-${index}`}
-                      aria-labelledby={`form-tab-${index}`}
+                      id={panelId(tabsId, index)}
+                      aria-labelledby={tabId(tabsId, index)}
                       className={index === openTab ? `${FORM_GRID} mt-3` : "hidden"}
                     >
                       {tab.fields.map(renderField)}
