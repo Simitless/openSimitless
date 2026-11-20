@@ -22,6 +22,8 @@
  * of a phone is not a place to type.
  */
 
+import { addressSlug } from "./addresses";
+
 export type FieldWidth = "full" | "half" | "third";
 
 export const FIELD_WIDTHS: readonly FieldWidth[] = ["half", "full", "third"];
@@ -85,6 +87,47 @@ export function formTabs<F extends { kind: string; config: Record<string, unknow
     else tabs[tabs.length - 1]?.fields.push(field);
   }
   return { lead, tabs };
+}
+
+/**
+ * What each tab is called in an address (`?tab=payment-terms`), in tab order.
+ *
+ * The title, made a path-safe word the way a table's name is
+ * (`addressSlug`), so the address can be read, said aloud and typed. Not the
+ * tab's place: `?tab=2` names something else the day a maker puts a tab in
+ * front of it, and a link that silently opens the wrong tab is worse than one
+ * that opens the first.
+ *
+ * Two tabs whose titles come to the same word are told apart the way two
+ * tables are, `notes` and `notes-2` in order. A title with nothing in it to
+ * make a word of — an emoji, a dash — is named by its place after all; there
+ * is nothing else to call it, and a tab with no name could not be linked to.
+ */
+export function tabSlugs(tabs: readonly { title: string }[]): string[] {
+  const taken = new Set<string>();
+  return tabs.map((tab, index) => {
+    const base = addressSlug(tab.title) || `tab-${index + 1}`;
+    let slug = base;
+    for (let n = 2; taken.has(slug); n += 1) slug = `${base}-${n}`;
+    taken.add(slug);
+    return slug;
+  });
+}
+
+/**
+ * Which tab a name from an address opens. One that names none — the tab was
+ * renamed since the link was made, or the form has no tabs yet because its
+ * fields are still loading — opens the first rather than nothing.
+ *
+ * The name is put through the same folding as the titles were, so `Payment`
+ * typed by hand finds `payment`.
+ */
+export function tabNamed(slugs: readonly string[], name: string | null | undefined): number {
+  if (!name) return 0;
+  const exact = slugs.indexOf(name);
+  if (exact >= 0) return exact;
+  const folded = slugs.indexOf(addressSlug(name));
+  return folded >= 0 ? folded : 0;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fieldLayout, formTabs, SPAN_CLASS } from "./fieldLayout";
+import { fieldLayout, formTabs, SPAN_CLASS, tabNamed, tabSlugs } from "./fieldLayout";
 
 describe("fieldLayout", () => {
   it("is half a row unless told otherwise", () => {
@@ -76,5 +76,45 @@ describe("formTabs", () => {
     const { lead, tabs } = formTabs([field("a", "First"), field("b")]);
     expect(lead).toEqual([]);
     expect(names(tabs[0]?.fields ?? [])).toEqual(["a", "b"]);
+  });
+});
+
+describe("a tab's name in an address", () => {
+  const tabs = (...titles: string[]) => titles.map((title) => ({ title }));
+
+  it("is the title, lower-cased, with what is not a letter or a digit made a dash", () => {
+    expect(tabSlugs(tabs("Address", "Payment & Terms", "  Notes  "))).toEqual([
+      "address",
+      "payment-terms",
+      "notes",
+    ]);
+  });
+
+  it("keeps letters of any script and folds accents, as a table's address does", () => {
+    expect(tabSlugs(tabs("Livraison prévue", "配送", "Адрес"))).toEqual([
+      "livraison-prevue",
+      "配送",
+      "адрес",
+    ]);
+  });
+
+  it("tells apart two tabs whose names come to the same thing", () => {
+    // Both would be "notes": a link to the second must not open the first.
+    expect(tabSlugs(tabs("Notes", "Notes!", "notes"))).toEqual(["notes", "notes-2", "notes-3"]);
+  });
+
+  it("names a tab by its place when its title has nothing to make a name of", () => {
+    expect(tabSlugs(tabs("Address", "…", "🙂"))).toEqual(["address", "tab-2", "tab-3"]);
+  });
+
+  it("finds the tab an address names, and opens the first when it names none", () => {
+    const slugs = tabSlugs(tabs("Address", "Payment"));
+    expect(tabNamed(slugs, "payment")).toBe(1);
+    expect(tabNamed(slugs, "Payment")).toBe(1);
+    expect(tabNamed(tabSlugs(tabs("Adresse", "Livraison prévue")), "Livraison prévue")).toBe(1);
+    expect(tabNamed(slugs, "address")).toBe(0);
+    expect(tabNamed(slugs, "shipping")).toBe(0);
+    expect(tabNamed(slugs, null)).toBe(0);
+    expect(tabNamed([], "payment")).toBe(0);
   });
 });

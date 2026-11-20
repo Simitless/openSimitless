@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { createField, dataOf, freshApp } from "./helpers";
+import { createField, dataOf, entryPath, freshApp } from "./helpers";
 
 /**
  * The record form, and what a maker can say on it (B81).
@@ -288,6 +288,117 @@ test("a long form can be put in tabs, and Save opens the tab that is stopping it
   await page.getByLabel(/^Account/).fill("GB00 0000");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("cell", { name: "Harbour Stores" })).toBeVisible();
+
+  await context.close();
+});
+
+/**
+ * B106 — the tabs are there when a record is read, and the open one is in the
+ * record's address. Read, a record's tabs used to be laid end to end; and the
+ * form's open tab was nowhere but in the form, so a reload went back to the
+ * first and a link could only ever be to the top of a record.
+ */
+test("a record is read in its tabs, and its address says which is open", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const name = await createField(api, workspaceId, appId, tableId, "text", "Name");
+  const street = await createField(api, workspaceId, appId, tableId, "text", "Street", {
+    tab: "Address",
+  });
+  const account = await createField(api, workspaceId, appId, tableId, "text", "Account", {
+    tab: "Payment & terms",
+  });
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: {
+      typeId: tableId,
+      data: { [name.id]: "Harbour Stores", [street.id]: "1 Quay Road", [account.id]: "GB00 0000" },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  const record = `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${id}`;
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(record);
+
+  // Read: what comes before the first tab is always there, the first tab is
+  // open, and the second is not on screen.
+  await expect(page.getByText("Harbour Stores").first()).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Address" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("1 Quay Road")).toBeVisible();
+  await expect(page.getByText("GB00 0000")).toBeHidden();
+  // The first tab is where a record opens, so the address does not say so.
+  await expect(page).not.toHaveURL(/[?&]tab=/);
+
+  await page.getByRole("tab", { name: "Payment & terms" }).click();
+  await expect(page.getByText("GB00 0000")).toBeVisible();
+  await expect(page.getByText("1 Quay Road")).toBeHidden();
+  await expect(page).toHaveURL(/[?&]tab=payment-terms$/);
+  // Not a page of history per tab: Back leaves the record.
+  expect(await page.evaluate(() => window.history.length)).toBeLessThanOrEqual(2);
+
+  // The same tab, edited.
+  await page.getByRole("button", { name: /^edit$/i }).click();
+  await expect(page.getByRole("tab", { name: "Payment & terms" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByLabel(/^Account/)).toBeVisible();
+  // Moving in the form moves the address too, and reading again stays there.
+  await page.getByRole("tab", { name: "Address" }).click();
+  await expect(page).not.toHaveURL(/[?&]tab=/);
+  await page.getByRole("tab", { name: "Payment & terms" }).click();
+  await page.getByTestId("autosave-done").click();
+  await expect(page.getByRole("tab", { name: "Payment & terms" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByText("GB00 0000")).toBeVisible();
+
+  // The address, opened cold, opens on the tab it names.
+  const cold = await context.newPage();
+  await cold.goto(`${record}?tab=payment-terms`);
+  await expect(cold.getByRole("tab", { name: "Payment & terms" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(cold.getByText("GB00 0000")).toBeVisible();
+  // One that names nothing opens the first, rather than nothing.
+  await cold.goto(`${record}?tab=shipping`);
+  await expect(cold.getByRole("tab", { name: "Address" })).toHaveAttribute("aria-selected", "true");
+  await expect(cold.getByText("1 Quay Road")).toBeVisible();
+
+  await context.close();
+});
+
+test("a record opened over its table has tabs and leaves the table's address alone", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const name = await createField(api, workspaceId, appId, tableId, "text", "Name");
+  const account = await createField(api, workspaceId, appId, tableId, "text", "Account", {
+    tab: "Payment",
+  });
+  await createField(api, workspaceId, appId, tableId, "text", "Notes", { tab: "Notes" });
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [name.id]: "Harbour Stores", [account.id]: "GB00 0000" } },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}`);
+  await page.getByRole("button", { name: "View" }).first().click();
+  const popup = page.getByRole("dialog");
+  await expect(popup.getByRole("tab", { name: "Payment" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await popup.getByRole("tab", { name: "Notes" }).click();
+  await expect(popup.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
+  // The address is the table's. A tab of a record shown over it is not part
+  // of where the table is.
+  await expect(page).not.toHaveURL(/[?&]tab=/);
 
   await context.close();
 });

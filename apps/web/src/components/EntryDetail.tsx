@@ -2,7 +2,7 @@ import { invalidateSoon } from "../invalidateSoon";
 import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { api, OBJECT_KIND } from "../api";
 import { authClient } from "../auth-client";
 import { buildCellContext, buildInputContext } from "../fieldContext";
@@ -16,12 +16,20 @@ import { useEntryLock } from "../useEntryLock";
 import { usePlacePresence } from "../usePlacePresence";
 import CommentsPanel from "./CommentsPanel";
 import EntriesTable from "./EntriesTable";
-import { fieldLayout, SECTION_CLASS, SPAN_CLASS } from "../fieldLayout";
+import {
+  fieldLayout,
+  formTabs,
+  SECTION_CLASS,
+  SPAN_CLASS,
+  tabNamed,
+  tabSlugs,
+} from "../fieldLayout";
 import { fieldText } from "../fieldText";
 import EntryFormPanel from "./EntryFormPanel";
 import { LicenceBadge } from "./LicenceControls";
 import LinkedFrom from "./LinkedFrom";
 import PresenceStack from "./PresenceStack";
+import TabStrip, { panelId, tabId } from "./TabStrip";
 
 const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 
@@ -157,6 +165,9 @@ function HistorySection({
     </section>
   );
 }
+
+/** The read view's grid: the form's six columns, with a reader's wider gutters. */
+const READ_GRID = "grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-6";
 
 /**
  * M58 translations editor (legacy translationSwitch): one tab per declared
@@ -467,24 +478,63 @@ export default function EntryDetail({
   const activity = presenceActivity(fieldLocks.locks, fields);
   const cellContext = buildCellContext(detail.data?.refs, detail.data?.users);
 
+  /**
+   * B106 — the record's own tabs (`formTabs`), read as well as edited, and
+   * the open one in the address as `?tab=<its name>`.
+   *
+   * Held here, above both the read view and the form, so that Edit and Done
+   * do not move the reader: they were on Payment, they are on Payment. Held
+   * as the tab's *name* because that is what the address carries and because
+   * the fields may not have arrived yet when the address is first read — a
+   * place worked out then would be the first tab every time.
+   *
+   * `replaceState`, as `?ppv=` is written: a tab is where in the record you
+   * are, not somewhere you went, so Back leaves the record instead of
+   * walking back through its tabs. The first tab is not written at all — it
+   * is where a record opens, and an address that says so is only longer.
+   *
+   * Never from a popup. The address there belongs to the table underneath
+   * (the same rule as the sub-table tabs below, and as a view's `embedded`).
+   */
+  const recordTabs = formTabs(fields);
+  const tabNames = tabSlugs(recordTabs.tabs);
+  const [tabName, setTabName] = useState<string | null>(() =>
+    embedded || typeof window === "undefined"
+      ? null
+      : new URLSearchParams(window.location.search).get("tab"),
+  );
+  const openTab = tabNamed(tabNames, tabName);
+  const showTab = (name: string) => {
+    setTabName(name);
+    if (embedded) return;
+    const url = new URL(window.location.href);
+    if (name === tabNames[0]) url.searchParams.delete("tab");
+    else url.searchParams.set("tab", name);
+    window.history.replaceState(window.history.state, "", url);
+  };
+  const tabsId = useId();
+
   // B15 sub-table-as-tab (legacy `tab`): flagged sub-tables move out of the
-  // stacked flow into a shared tab bar. On the full page the active tab is a
-  // `?tab=` deep link (legacy Router.setQueryParam); embedded (popup) it
-  // stays local state — the popup already owns the query string.
+  // stacked flow into a shared tab bar. On the full page the active one is a
+  // `?sub=` deep link; embedded (popup) it stays local state — the popup
+  // already owns the query string. It was `?tab=`, as legacy had it, until
+  // B106 gave that word to the record's own tabs: both can be open at once,
+  // so they cannot share a parameter, and of the two it is the record's tabs
+  // a reader would call "the tab".
   const stackedSubTables = subTables.filter((node) => node.config.tab !== true);
   const tabbedSubTables = subTables.filter((node) => node.config.tab === true);
   const [subTab, setSubTab] = useState<string | null>(() =>
     embedded || typeof window === "undefined"
       ? null
-      : new URLSearchParams(window.location.search).get("tab"),
+      : new URLSearchParams(window.location.search).get("sub"),
   );
   const activeSubTab = tabbedSubTables.find((node) => node.id === subTab) ?? tabbedSubTables[0];
   const selectSubTab = (id: string) => {
     setSubTab(id);
     if (!embedded) {
       const url = new URL(window.location.href);
-      url.searchParams.set("tab", id);
-      window.history.replaceState(null, "", url);
+      url.searchParams.set("sub", id);
+      window.history.replaceState(window.history.state, "", url);
     }
   };
 
@@ -559,6 +609,77 @@ export default function EntryDetail({
       {noBtnLabel ? "🗑" : t("entry.delete")}
     </button>
   );
+
+  // One field of the record as it is read: the same width, section and unit
+  // as on the form (fieldLayout.ts). A function rather than a component so it
+  // closes over the record — and is called from both the lead and the open
+  // tab, which is why it is not inline in either.
+  const readField = (field: (typeof fields)[number]) => {
+    const fieldType = clientRegistry.getFieldType(field.kind);
+    const Cell = fieldType?.Cell;
+    const layout = fieldLayout(field);
+    const unit = fieldText(field.config).unit;
+    return (
+      <Fragment key={field.id}>
+        {layout.section && <h3 className={SECTION_CLASS}>{layout.section}</h3>}
+        <div className={SPAN_CLASS[layout.width]}>
+          <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            {field.name}
+            {unit && <span className="ml-1 normal-case">({unit})</span>}
+          </dt>
+          <dd className="mt-0.5">
+            {Cell ? (
+              <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
+            ) : (
+              <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>
+            )}
+            {(field.kind === "latlng" || field.kind === "latlngmap") && (
+              <BackgroundTrackButton
+                workspaceId={workspaceId}
+                appId={appId}
+                typeId={typeId}
+                entryId={entryId}
+                field={field}
+                recordTitle={title}
+              />
+            )}
+            {VOTE_KINDS.has(field.kind) && (
+              // The tally is drawn by the field's own cell, above.
+              // These are this person's vote: pressed when it is
+              // theirs, and pressed again to take it back.
+              <span className="ml-2 inline-flex gap-1">
+                {([1, -1] as const).map((way) => {
+                  const mine = myVotes.data?.[field.id] === way;
+                  return (
+                    <button
+                      key={way}
+                      type="button"
+                      className={`rounded-full border px-2 text-sm ${
+                        mine
+                          ? way === 1
+                            ? "border-green-600 bg-green-50 dark:bg-green-950"
+                            : "border-red-600 bg-red-50 dark:bg-red-950"
+                          : way === 1
+                            ? "hover:bg-green-50 dark:hover:bg-green-950"
+                            : "hover:bg-red-50 dark:hover:bg-red-950"
+                      }`}
+                      aria-label={way === 1 ? "Vote up" : "Vote down"}
+                      title={way === 1 ? "Vote up" : "Vote down"}
+                      aria-pressed={mine}
+                      disabled={vote.isPending}
+                      onClick={() => vote.mutate({ fieldId: field.id, value: mine ? 0 : way })}
+                    >
+                      {way === 1 ? "👍" : "👎"}
+                    </button>
+                  );
+                })}
+              </span>
+            )}
+          </dd>
+        </div>
+      </Fragment>
+    );
+  };
 
   return (
     <div className={embedded ? "" : "mx-auto max-w-4xl"}>
@@ -678,93 +799,48 @@ export default function EntryDetail({
           onCancel={() => (forceEdit ? undefined : setEditing(false))}
           context={buildInputContext(workspaceId, appId, typeId)}
           lockScope={{ workspaceId, appId, typeId, entryId }}
+          tab={tabName}
+          onTab={showTab}
         />
       ) : (
-        // Read in the arrangement it is filled in: the same widths and the
-        // same sections as the form (fieldLayout.ts), and the same unit beside
-        // the name. A record that changed shape between Edit and Done was two
-        // screens to learn.
-        <dl className="mb-6 grid grid-cols-1 gap-x-8 gap-y-3 rounded-lg border p-4 sm:grid-cols-6">
-          {fields.map((field) => {
-            const fieldType = clientRegistry.getFieldType(field.kind);
-            const Cell = fieldType?.Cell;
-            const layout = fieldLayout(field);
-            const unit = fieldText(field.config).unit;
-            return (
-              <Fragment key={field.id}>
-                {/* Read, a form's tabs are laid end to end under their titles:
-                    somebody looking a record over wants all of it, not a
-                    quarter of it and three things to press. */}
-                {layout.tab && <h3 className={SECTION_CLASS}>{layout.tab}</h3>}
-                {layout.section && <h3 className={SECTION_CLASS}>{layout.section}</h3>}
-                <div className={SPAN_CLASS[layout.width]}>
-                  <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                    {field.name}
-                    {unit && <span className="ml-1 normal-case">({unit})</span>}
-                  </dt>
-                  <dd className="mt-0.5">
-                    {Cell ? (
-                      <Cell
-                        value={entry.data[field.id]}
-                        config={field.config}
-                        context={cellContext}
-                      />
-                    ) : (
-                      <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>
-                    )}
-                    {(field.kind === "latlng" || field.kind === "latlngmap") && (
-                      <BackgroundTrackButton
-                        workspaceId={workspaceId}
-                        appId={appId}
-                        typeId={typeId}
-                        entryId={entryId}
-                        field={field}
-                        recordTitle={title}
-                      />
-                    )}
-                    {VOTE_KINDS.has(field.kind) && (
-                      // The tally is drawn by the field's own cell, above.
-                      // These are this person's vote: pressed when it is
-                      // theirs, and pressed again to take it back.
-                      <span className="ml-2 inline-flex gap-1">
-                        {([1, -1] as const).map((way) => {
-                          const mine = myVotes.data?.[field.id] === way;
-                          return (
-                            <button
-                              key={way}
-                              type="button"
-                              className={`rounded-full border px-2 text-sm ${
-                                mine
-                                  ? way === 1
-                                    ? "border-green-600 bg-green-50 dark:bg-green-950"
-                                    : "border-red-600 bg-red-50 dark:bg-red-950"
-                                  : way === 1
-                                    ? "hover:bg-green-50 dark:hover:bg-green-950"
-                                    : "hover:bg-red-50 dark:hover:bg-red-950"
-                              }`}
-                              aria-label={way === 1 ? "Vote up" : "Vote down"}
-                              title={way === 1 ? "Vote up" : "Vote down"}
-                              aria-pressed={mine}
-                              disabled={vote.isPending}
-                              onClick={() =>
-                                vote.mutate({ fieldId: field.id, value: mine ? 0 : way })
-                              }
-                            >
-                              {way === 1 ? "👍" : "👎"}
-                            </button>
-                          );
-                        })}
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              </Fragment>
-            );
-          })}
+        // Read in the arrangement it is filled in: the same widths, the same
+        // sections and the same tabs as the form (fieldLayout.ts), and the
+        // same unit beside the name. A record that changed shape between Edit
+        // and Done was two screens to learn.
+        //
+        // B106 — the tabs used to be laid end to end here, on the grounds
+        // that somebody looking a record over wants all of it. What they got
+        // on a record long enough to have tabs was the forty-field page the
+        // tabs were made to spare them, and a different page from the one
+        // they had just edited. Only the open tab is drawn: unlike the form,
+        // a closed tab here holds no draft and no lock to keep alive.
+        <div className="mb-6 rounded-lg border p-4">
+          {recordTabs.lead.length > 0 && (
+            <dl className={READ_GRID}>{recordTabs.lead.map(readField)}</dl>
+          )}
+          {recordTabs.tabs.length > 0 && (
+            <>
+              <TabStrip
+                titles={recordTabs.tabs.map((tab) => tab.title)}
+                open={openTab}
+                onOpen={(index) => showTab(tabNames[index] ?? "")}
+                idPrefix={tabsId}
+                className={recordTabs.lead.length > 0 ? "mt-4" : ""}
+              />
+              <div
+                role="tabpanel"
+                id={panelId(tabsId, openTab)}
+                aria-labelledby={tabId(tabsId, openTab)}
+                className="mt-3"
+              >
+                <dl className={READ_GRID}>{recordTabs.tabs[openTab]?.fields.map(readField)}</dl>
+              </div>
+            </>
+          )}
           {fields.length === 0 && (
             <p className="text-gray-500 dark:text-gray-400">{t("entry.noFields")}</p>
           )}
-        </dl>
+        </div>
       )}
 
       {mvDelBtn && !noTitleMenu && <div className="mb-4 text-right">{deleteButton}</div>}
@@ -789,7 +865,7 @@ export default function EntryDetail({
         );
       })}
 
-      {/* B15 sub-table-as-tab (legacy `tab` + `?tab=` deep link): sub-tables
+      {/* B15 sub-table-as-tab (legacy `tab`, deep-linked as `?sub=`): sub-tables
           flagged `tab` share one tab bar; only the active one renders. */}
       {tabbedSubTables.length > 0 && activeSubTab && (
         <section className="mb-6">
