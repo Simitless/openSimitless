@@ -1,4 +1,5 @@
 import { invalidateSoon } from "../invalidateSoon";
+import { shownFields } from "../shownFields";
 import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -478,7 +479,10 @@ export default function EntryDetail({
    * Never from a popup. The address there belongs to the table underneath
    * (the same rule as the sub-table tabs below, and as a view's `embedded`).
    */
-  const recordTabs = formTabs(fields);
+  // Helper fields are left out before the tabs are counted, as the form does
+  // (B108): read and edited, a record has the same fields in the same tabs.
+  const shown = shownFields(fields);
+  const recordTabs = formTabs(shown);
   const tabNames = tabSlugs(recordTabs.tabs);
   const [tabName, setTabName] = useState<string | null>(() =>
     embedded || typeof window === "undefined"
@@ -807,7 +811,7 @@ export default function EntryDetail({
               </div>
             </>
           )}
-          {fields.length === 0 && (
+          {shown.length === 0 && (
             <p className="text-gray-500 dark:text-gray-400">{t("entry.noFields")}</p>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { fieldsForView } from "../shownFields";
 import { useParams } from "@tanstack/react-router";
 import { api, type TypeNode } from "../api";
 import PublicNotice from "../components/PublicNotice";
@@ -38,8 +39,12 @@ export default function PublicPerspectivePage() {
     return <p className="p-8 text-gray-500 dark:text-gray-400">{t("share.loading")}</p>;
   if (bundle.isError || !bundle.data) return <PublicNotice>{t("share.viewGone")}</PublicNotice>;
 
-  const { name, tableName, viewKind, whiteLabel, config, fields, entries, refs, users } =
-    bundle.data;
+  const { name, tableName, viewKind, whiteLabel, config, entries, refs, users } = bundle.data;
+  // B108 — a published view shows what the view shows inside the app: not
+  // the helper fields. Tidying, as everywhere: their values are still in the
+  // bundle this page was drawn from, and a field that must not reach the
+  // public needs a read ACL, not this.
+  const fields = fieldsForView(bundle.data.fields, config);
   const cellContext = buildCellContext(refs, users);
   const renderCell = (field: TypeNode, value: unknown) => {
     const fieldType = clientRegistry.getFieldType(field.kind);
