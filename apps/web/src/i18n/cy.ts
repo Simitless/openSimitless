@@ -904,4 +904,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "schema.defaultTomorrow": "Y diwrnod wedyn",
   "schema.defaultNow": "Yr eiliad y caiff y cofnod ei greu",
   "schema.defaultCurrentUser": "Pwy bynnag sy'n creu'r cofnod",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "Hanner awr, yn dechrau pan gaiff y cofnod ei greu",
 };

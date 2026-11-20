@@ -899,4 +899,7 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "schema.defaultTomorrow": "Seuraava päivä",
   "schema.defaultNow": "Hetki, jona tietue luodaan",
   "schema.defaultCurrentUser": "Tietueen luoja",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "Puoli tuntia tietueen luontihetkestä alkaen",
 };

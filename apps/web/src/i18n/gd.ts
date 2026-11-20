@@ -925,4 +925,7 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "schema.defaultTomorrow": "An ath latha",
   "schema.defaultNow": "An dearbh àm a thèid an clàr a chruthachadh",
   "schema.defaultCurrentUser": "Ge b' e cò a chruthaicheas an clàr",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "Leth-uair, a' tòiseachadh nuair a thèid an clàr a chruthachadh",
 };

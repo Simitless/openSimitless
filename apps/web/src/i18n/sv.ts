@@ -899,4 +899,7 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "schema.defaultTomorrow": "Dagen efter",
   "schema.defaultNow": "Ögonblicket då posten skapas",
   "schema.defaultCurrentUser": "Den som skapar posten",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "En halvtimme, från det att posten skapas",
 };

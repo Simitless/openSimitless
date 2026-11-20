@@ -905,4 +905,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "schema.defaultTomorrow": "A következő nap",
   "schema.defaultNow": "A rekord létrehozásának pillanata",
   "schema.defaultCurrentUser": "Aki a rekordot létrehozza",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "Fél óra, a rekord létrehozásától kezdve",
 };

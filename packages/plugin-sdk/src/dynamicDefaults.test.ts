@@ -21,6 +21,10 @@ describe("which defaults are dynamic", () => {
   it("offers nothing for a kind that has none", () => {
     expect(dynamicDefaultsOf("number")).toEqual([]);
     expect(dynamicDefaultsOf("date")).toEqual(["today", "yesterday", "tomorrow"]);
+    // A period speaks of moments, like a date & time: "now", not "today".
+    expect(dynamicDefaultsOf("startend")).toEqual(["now", "yesterday", "tomorrow"]);
+    expect(isDynamicDefault("startend", "now")).toBe(true);
+    expect(isDynamicDefault("startend", "today")).toBe(false);
   });
 });
 
@@ -62,6 +66,45 @@ describe("resolveDefault", () => {
     expect(resolveDefault("datetime", "now", vancouver)).toBe("2026-11-16T03:20:00.000Z");
     expect(resolveDefault("datetime", "yesterday", utc)).toBe("2026-11-15T03:20:00.000Z");
     expect(resolveDefault("datetime", "tomorrow", utc)).toBe("2026-11-17T03:20:00.000Z");
+  });
+
+  it("gives a period half an hour, starting on the quarter hour nearest now", () => {
+    // 03:20 is nearer 03:15 than 03:30.
+    expect(resolveDefault("startend", "now", utc)).toEqual({
+      start: "2026-11-16T03:15:00.000Z",
+      end: "2026-11-16T03:45:00.000Z",
+    });
+    // An instant, so the reader's zone does not move it.
+    expect(resolveDefault("startend", "now", vancouver)).toEqual(
+      resolveDefault("startend", "now", utc),
+    );
+    expect(resolveDefault("startend", "yesterday", utc)).toEqual({
+      start: "2026-11-15T03:15:00.000Z",
+      end: "2026-11-15T03:45:00.000Z",
+    });
+    expect(resolveDefault("startend", "tomorrow", utc)).toEqual({
+      start: "2026-11-17T03:15:00.000Z",
+      end: "2026-11-17T03:45:00.000Z",
+    });
+  });
+
+  it("rounds a period's start up as well as down, across the hour and the day", () => {
+    const at = (iso: string) => ({ ...utc, now: new Date(iso) });
+    // Seven and a half minutes is the turn, and legacy's Math.round takes it up.
+    expect(resolveDefault("startend", "now", at("2026-11-16T03:07:29.000Z"))).toMatchObject({
+      start: "2026-11-16T03:00:00.000Z",
+    });
+    expect(resolveDefault("startend", "now", at("2026-11-16T03:08:00.000Z"))).toMatchObject({
+      start: "2026-11-16T03:15:00.000Z",
+    });
+    expect(resolveDefault("startend", "now", at("2026-11-16T03:53:00.000Z"))).toEqual({
+      start: "2026-11-16T04:00:00.000Z",
+      end: "2026-11-16T04:30:00.000Z",
+    });
+    expect(resolveDefault("startend", "now", at("2026-12-31T23:55:00.000Z"))).toEqual({
+      start: "2027-01-01T00:00:00.000Z",
+      end: "2027-01-01T00:30:00.000Z",
+    });
   });
 
   it("names the person making the record, in the shape the kind stores", () => {

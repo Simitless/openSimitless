@@ -18,10 +18,22 @@ const DYNAMIC_LABEL: Record<string, TranslationKey> = {
 };
 
 /**
- * A fixed user would have to be typed as an id, which nobody can. Those kinds
- * get "no default" where the others get "a fixed value".
+ * What a dynamic default is called on this kind of field. The same word can
+ * need different ones: "now" on a date & time is a moment, and on a period it
+ * is half an hour beginning then (B104).
  */
-const TYPABLE = (kind: string) => kind !== "userselect" && kind !== "userstags";
+const labelFor = (kind: string, name: string): TranslationKey =>
+  kind === "startend" && name === "now"
+    ? "schema.defaultHalfHour"
+    : (DYNAMIC_LABEL[name] ?? "schema.defaultFixed");
+
+/**
+ * A fixed user would have to be typed as an id, which nobody can, and a fixed
+ * period as two instants in braces. Those kinds get "no default" where the
+ * others get "a fixed value".
+ */
+const TYPABLE = (kind: string) =>
+  kind !== "userselect" && kind !== "userstags" && kind !== "startend";
 
 export default function FieldDefaultEditor({
   kind,
@@ -73,7 +85,7 @@ export default function FieldDefaultEditor({
           <option value="">{t(typable ? "schema.defaultFixed" : "schema.defaultNone")}</option>
           {dynamic.map((name) => (
             <option key={name} value={name}>
-              {t(DYNAMIC_LABEL[name] ?? "schema.defaultFixed")}
+              {t(labelFor(kind, name))}
             </option>
           ))}
         </select>
