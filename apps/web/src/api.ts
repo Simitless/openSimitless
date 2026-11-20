@@ -2653,6 +2653,11 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/votes/${fieldId}?typeId=${typeId}`,
       { method: "PUT", body: JSON.stringify({ value }) },
     ),
+  /** What I have voted on this record, by field. Never anybody else's (B105). */
+  myVotes: (workspaceId: string, appId: string, typeId: string, entryId: string) =>
+    request<Record<string, number>>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/votes?typeId=${typeId}`,
+    ),
   bulkUpdate: (
     workspaceId: string,
     appId: string,

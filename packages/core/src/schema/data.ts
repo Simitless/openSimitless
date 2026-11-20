@@ -266,19 +266,23 @@ export const entryLinks = pgTable("entry_links", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Per-user vote records; the entry's field value stores the aggregate. */
+/**
+ * Each person's current vote on a record's vote field. The record itself
+ * holds the tally. `voter` is a keyed hash, not an account id
+ * (apps/server/src/modules/votes.ts, B105).
+ */
 export const entryVotes = pgTable(
   "entry_votes",
   {
     workspaceId: text("workspace_id").notNull(),
     entryId: text("entry_id").notNull(),
     fieldId: text("field_id").notNull(),
-    userId: text("user_id").notNull(),
+    voter: text("voter").notNull(),
     value: integer("value").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    primaryKey({ columns: [table.workspaceId, table.entryId, table.fieldId, table.userId] }),
+    primaryKey({ columns: [table.workspaceId, table.entryId, table.fieldId, table.voter] }),
   ],
 );
 

@@ -86,7 +86,11 @@ const telemetrySchema = z.object({
 
 /** Dummy per-kind values so a proposed formula can be dry-evaluated. */
 function dummyValueFor(kind: string): unknown {
-  if (["number", "money", "slider", "rating", "duration", "cumulvote", "order"].includes(kind))
+  if (
+    ["number", "money", "slider", "rating", "duration", "cumulvote", "voting", "order"].includes(
+      kind,
+    )
+  )
     return 1;
   if (["checkbox", "toggle", "checkicon"].includes(kind)) return true;
   if (kind === "date") return "2026-01-01";
