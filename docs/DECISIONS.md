@@ -2328,6 +2328,73 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B108 — A helper field is off every screen, not two of them ✅ fixed (2026-11-20)
+
+_Found while doing B106, which noted it and left it: "the read view shows
+helper fields and the form does not"._
+
+**What B15 said, and what it did.** A helper field (`config.hidden`) "holds
+a value, shows nothing": a subtotal a formula needs, a code an import
+carries, a flag a workflow sets. `isHelperField` was put in the plugin SDK
+"because a view renders fields too: stopping at the app boundary would mean
+a helper absent from the form and present on somebody's kanban card". It was
+then called in two places, the form and the table's columns, and that is
+where it stopped.
+
+**So a helper was shown** wherever else a record's fields are laid out by
+default. Seen in a browser before the fix: on a record that is read (gone
+on Edit, back on Done), and on a card, which listed "Working total 42"
+beside the fields meant to be there. Read from the code and not each opened
+in a browser: every other view (they are all handed the same list and pick
+from it by position, so a helper could be a board's card title or a
+gallery's caption), a published view's public page, a record embedded in a
+page, the portal's table and form, and an open app's table.
+
+**One rule, in one function** (`shownFields.ts`), called on each of those:
+
+- `shownFields(fields)` leaves helpers out. The record's read view, the
+  record embed, the portal and the open app's table use it.
+- `fieldsForView(fields, viewConfig)` leaves helpers out *unless the view
+  has been pointed at one*. A maker who groups a board by a flag a workflow
+  sets has chosen that field, and the board has to find it. "Pointed at" is
+  read from the view's config without knowing its shape: any value that is
+  a field's id, alone or in a list. Every view names fields that way, and a
+  rule that knew each view's keys would be wrong for the next plugin. The
+  host applies it once, where it hands a view its fields, so no view plugin
+  changed and a plugin written tomorrow gets it too.
+
+Filtering inside each view was rejected for that reason: fourteen plugins
+to change and a fifteenth to forget.
+
+**The view's own editor still lists every field.** That is how a maker
+points a view at a helper. So do the filter builder and sorting: filtering
+by a working value is using it, not showing it.
+
+**Still not a permission.** Nothing here withholds anything. The value is in
+the response each of these screens was drawn from, public page included. A
+field that must not reach a reader needs `acl.read`, as B15 says.
+
+**Not done.**
+
+- A tab or a section that *starts* on a helper field goes with it: the
+  heading is hung on the field, and the field is not drawn. The form
+  already behaved this way. The read view now agrees with it, where before
+  it showed a tab the form did not have.
+- Only the read view and the card view have a browser test. The other
+  views get the same list from the same place; the public page, the record
+  embed, the portal and the open app's table are covered by the type
+  checker and by their existing specs passing, not by a test of the hiding.
+- Document templates and the record's PDF were not looked at. A template
+  names its fields explicitly.
+- The server still sends helper fields to every one of these. By design.
+
+**Proved by.** Unit `shownFields.test.ts` (helpers left out in order; only
+`hidden: true` counts; a helper named by a view kept in its place, alone or
+in a list; config that merely contains an id-like string or a nested object
+does not count) · e2e `helper-field.spec.ts`: "a helper field is not shown
+when its record is read" (the page and the popup) and "a helper field is
+not on a card". Both were run before the fix and fail there.
+
 ## B106 — A record's tabs are there when it is read, and the open one is in its address ✅ shipped (2026-11-20)
 
 _Reverses one decision of B88 and closes what it left undone: "Read, the

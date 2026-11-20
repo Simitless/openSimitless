@@ -1,4 +1,5 @@
 import { invalidateSoon } from "../invalidateSoon";
+import { fieldsForView } from "../shownFields";
 import {
   DisplayZoneProvider,
   type FieldCellContext,
@@ -1343,7 +1344,10 @@ export default function EntriesArea({
             {ViewComponent && (
               <ViewComponent
                 entries={entries.data ?? []}
-                fields={fields}
+                // B108 — not the helper fields, unless this view was pointed
+                // at one (shownFields.ts). The view's own editor above still
+                // gets every field, so a maker can point it at one.
+                fields={fieldsForView(fields, viewConfig)}
                 config={viewConfig}
                 context={viewContext}
                 renderCell={(field, value) => (
@@ -1381,7 +1385,7 @@ export default function EntriesArea({
                 url={activeExternalView.url}
                 name={activeExternalView.name}
                 entries={entries.data ?? []}
-                fields={fields}
+                fields={fieldsForView(fields, viewConfig)}
                 config={viewConfig}
                 canWrite={activeExternalView.write}
                 // The same call the built-in views' own gestures make, so a

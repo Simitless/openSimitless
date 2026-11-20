@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, type Page, test } from "./fixtures";
 import { createField, dataOf, entryPath, freshApp } from "./helpers";
 
 /**
@@ -71,6 +71,60 @@ test("a helper field is off the form and out of the table", async ({ browser }) 
   // were ever a column.
   await expect(page.getByRole("columnheader", { name: "Visible total" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Working total" })).toBeHidden();
+
+  await context.close();
+});
+
+/** Pick a display type from the toolbar's "Display as" menu (see selection-shared.spec.ts). */
+async function switchView(page: Page, name: string): Promise<void> {
+  await page.getByTitle("Display as").click();
+  await page
+    .getByTestId("view-picker")
+    .getByRole("button", { name: new RegExp(`\\s${name}$`) })
+    .click();
+}
+
+/**
+ * B108 — "off the form and out of the table" left two places a record's
+ * fields are shown: the record itself, read, and every view that is not the
+ * table. A helper was gone while a record was edited and back when it was
+ * read; and on a card, which lists each field by name.
+ */
+test("a helper field is not shown when its record is read", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await aTableWithAHelper();
+  const listed = await api.get(
+    `/api/workspaces/${workspaceId}/applications/${appId}/entries?typeId=${tableId}`,
+  );
+  const [{ id }] = (await listed.json()) as { id: string }[];
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}/e/${id}`);
+
+  // The control is there, so the absence below is about the flag.
+  await expect(page.getByText("Visible total")).toBeVisible();
+  await expect(page.getByText("Working total")).toHaveCount(0);
+
+  // And the same record opened over its table.
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}`);
+  await page.getByRole("button", { name: "View" }).first().click();
+  const popup = page.getByRole("dialog");
+  await expect(popup.getByText("Visible total")).toBeVisible();
+  await expect(popup.getByText("Working total")).toHaveCount(0);
+
+  await context.close();
+});
+
+test("a helper field is not on a card", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await aTableWithAHelper();
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}`);
+  await switchView(page, "Cards");
+
+  const card = page.getByTestId("entry-card").first();
+  await expect(card).toContainText("Order 1");
+  await expect(card).toContainText("Visible total");
+  await expect(card).not.toContainText("Working total");
 
   await context.close();
 });

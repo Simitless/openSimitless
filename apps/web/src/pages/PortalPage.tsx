@@ -1,4 +1,5 @@
 import { localZone } from "@simitless/plugin-sdk";
+import { shownFields } from "../shownFields";
 import { defaultsOf } from "../fieldText";
 import FieldFrame from "../components/FieldFrame";
 import { FORM_GRID } from "../fieldLayout";
@@ -342,6 +343,10 @@ function PortalTable({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Record<string, unknown>>({});
   const context = buildInputContext(workspaceId, appId, table.id);
+  // B108 — what a customer sees and fills in: not the helper fields. The
+  // defaults below are still worked out over every field, so a helper with
+  // one gets its value whether or not anybody saw it.
+  const shown = shownFields(table.fields);
 
   const entries = useQuery({
     queryKey: ["portal", workspaceId, appId, "entries", table.id],
@@ -372,7 +377,7 @@ function PortalTable({
     values: Record<string, unknown>,
     setValues: (updater: (previous: Record<string, unknown>) => Record<string, unknown>) => void,
   ) =>
-    table.fields.map((field) => {
+    shown.map((field) => {
       const Input = clientRegistry.getFieldType(field.kind)?.Input;
       // The same frame as the app's own form (`FieldFrame`): the maker's
       // description, unit, help, width and sections. This form drew its
@@ -450,7 +455,7 @@ function PortalTable({
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left">
             <tr>
-              {table.fields.map((field) => (
+              {shown.map((field) => (
                 <th key={field.id} className="px-3 py-2 font-medium">
                   {field.name}
                 </th>
@@ -462,7 +467,7 @@ function PortalTable({
             {(entries.data ?? []).map((entry: Entry) =>
               editingId === entry.id ? (
                 <tr key={entry.id} className="bg-blue-50/40 align-top">
-                  {table.fields.map((field) => {
+                  {shown.map((field) => {
                     const Input = clientRegistry.getFieldType(field.kind)?.Input;
                     return (
                       <td key={field.id} className="px-3 py-2">
@@ -507,7 +512,7 @@ function PortalTable({
                 </tr>
               ) : (
                 <tr key={entry.id}>
-                  {table.fields.map((field) => {
+                  {shown.map((field) => {
                     const Cell = clientRegistry.getFieldType(field.kind)?.Cell;
                     return (
                       <td key={field.id} className="px-3 py-2">
@@ -536,7 +541,7 @@ function PortalTable({
               <tr>
                 <td
                   className="px-3 py-4 text-gray-500 dark:text-gray-400"
-                  colSpan={table.fields.length + 1}
+                  colSpan={shown.length + 1}
                 >
                   {table.access === "own" ? t("portal.emptyOwn") : t("portal.emptyAll")}
                 </td>
