@@ -446,7 +446,10 @@ export function legacyWidth(forceWidth: unknown): "third" | "half" | "full" | nu
  * - **Users.** "current" survives. A fixed user is an account in another
  *   database (see USER_KINDS) and is dropped like the values are.
  * - **Periods.** v1 offered the same three words and resolved them to half an
- *   hour starting now. There is no dynamic default for a period here.
+ *   hour starting now — and "today" was written onto a period field when it
+ *   was made, so one made in the ordinary way arrives with it. They are
+ *   dynamic defaults here since B104, spelled as a date & time's are. Until
+ *   then this dropped them, and an imported period field lost its default.
  */
 export function legacyDefault(kind: string, defVal: unknown): unknown {
   if (defVal === undefined || defVal === null || defVal === "") return undefined;
@@ -456,7 +459,11 @@ export function legacyDefault(kind: string, defVal: unknown): unknown {
     return convertValue(kind, defVal);
   }
   if (USER_KINDS.has(kind)) return defVal === "current" ? "current" : undefined;
-  if (kind === "startend") return convertValue(kind, defVal);
+  if (kind === "startend") {
+    if (defVal === "today") return "now";
+    if (defVal === "yesterday" || defVal === "tomorrow") return defVal;
+    return convertValue(kind, defVal);
+  }
   return defVal;
 }
 

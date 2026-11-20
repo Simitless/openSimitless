@@ -44,6 +44,9 @@ const DYNAMIC_DEFAULTS: Readonly<Record<string, readonly string[]>> = {
   // is not an answer. The other two are that moment a day either way, as
   // legacy resolved them.
   datetime: ["now", "yesterday", "tomorrow"],
+  // A period: half an hour, starting now (`period`, below). Spoken of as a
+  // date & time is, because that is what its two ends are.
+  startend: ["now", "yesterday", "tomorrow"],
   userselect: ["current"],
   userstags: ["current"],
 };
@@ -81,6 +84,31 @@ function moment(now: Date, days: number): string {
   return new Date(whole + days * DAY_MS).toISOString();
 }
 
+/**
+ * Half an hour, starting on the quarter hour nearest `now`.
+ *
+ * Legacy's, to the letter (`defValueInit` of `startend` in its
+ * systemfields.js): the minute of the hour rounded to the nearest fifteen,
+ * seconds dropped, thirty minutes long. It was written onto a period field
+ * there when it was made, so it is what most imported ones carry.
+ *
+ * The quarter hour is why this is not `moment` above: an appointment made at
+ * 10:07 is at 10:00 or 10:15, and nobody wants to correct :07 by hand. It is
+ * rounded on the minute rather than on the instant so that it matches legacy
+ * at the half-way point (7 goes down, 8 goes up, whatever the seconds), and
+ * on the UTC minute because every zone in use is a multiple of fifteen
+ * minutes from it, so the quarter hours are the same ones everywhere.
+ */
+function period(now: Date, days: number): { start: string; end: string } {
+  const minute = Math.floor(now.getTime() / 60000) * 60000;
+  const past = new Date(minute).getUTCMinutes();
+  const start = minute + (Math.round(past / 15) * 15 - past) * 60000 + days * DAY_MS;
+  return {
+    start: new Date(start).toISOString(),
+    end: new Date(start + 30 * 60000).toISOString(),
+  };
+}
+
 const OFFSET: Readonly<Record<string, number>> = { yesterday: -1, tomorrow: 1 };
 
 /**
@@ -95,6 +123,7 @@ export function resolveDefault(kind: string, value: unknown, context: DefaultCon
   if (!isDynamicDefault(kind, value)) return value;
   if (kind === "date") return calendarDate(context.now, context.zone, OFFSET[value] ?? 0);
   if (kind === "datetime") return moment(context.now, OFFSET[value] ?? 0);
+  if (kind === "startend") return period(context.now, OFFSET[value] ?? 0);
   if (!context.userId) return undefined;
   return kind === "userstags" ? [context.userId] : context.userId;
 }

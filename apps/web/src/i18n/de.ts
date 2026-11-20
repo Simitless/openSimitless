@@ -917,4 +917,7 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "schema.defaultTomorrow": "Der Tag danach",
   "schema.defaultNow": "Der Moment, in dem der Datensatz angelegt wird",
   "schema.defaultCurrentUser": "Wer den Datensatz anlegt",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "Eine halbe Stunde, beginnend wenn der Datensatz angelegt wird",
 };

@@ -79,6 +79,81 @@ test("a maker picks 'the day the record is made', and the form opens on the read
   await context.close();
 });
 
+/**
+ * B104 — a period, which legacy defaulted to half an hour from now on every
+ * new field of the kind, and which had no dynamic default here at all.
+ */
+test("a period can default to half an hour from now, on the quarter hour", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const item = await createField(api, workspaceId, appId, tableId, "text", "Item");
+  const slot = await createField(api, workspaceId, appId, tableId, "startend", "Slot");
+
+  const context = await browser.newContext({
+    storageState: await api.storageState(),
+    timezoneId: "America/Vancouver",
+  });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}?edit=schema`);
+
+  const drawer = page.getByTestId("edit-drawer");
+  const editor = page.getByTestId("field-editor");
+  await drawer
+    .getByTitle(/Edit this field/)
+    .filter({ hasText: "Slot" })
+    .click();
+  // Nobody can type a period, so there is no box to type one in.
+  await expect(editor.getByTestId("field-default-dynamic")).toBeVisible();
+  await expect(editor.getByTestId("field-default")).toHaveCount(0);
+  // And it is not called a moment, which is what "now" is on a date & time.
+  await expect(
+    editor.getByTestId("field-default-dynamic").locator('option[value="now"]'),
+  ).toHaveText("Half an hour, starting when the record is made");
+  await editor.getByTestId("field-default-dynamic").selectOption("now");
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+
+  // Twenty past: the nearest quarter hour is a quarter past. In Vancouver
+  // that is the evening before.
+  await page.clock.setFixedTime(new Date("2026-03-10T03:20:00Z"));
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}`);
+  await page.getByRole("button", { name: "New entry" }).click();
+  const ends = page.locator('input[type="datetime-local"]');
+  await expect(ends.nth(0)).toHaveValue("2026-03-09T20:15");
+  await expect(ends.nth(1)).toHaveValue("2026-03-09T20:45");
+  await page.getByLabel(/^Item/).fill("Fitting");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "Fitting" })).toBeVisible();
+
+  const listed = await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`);
+  const [row] = (await listed.json()) as { data: Record<string, unknown> }[];
+  const saved = dataOf(row!);
+  expect(saved[item.id]).toBe("Fitting");
+  expect(saved[slot.id]).toMatchObject({
+    start: "2026-03-10T03:15:00.000Z",
+    end: "2026-03-10T03:45:00.000Z",
+  });
+
+  // With nobody looking, the server works out the same thing from its own clock.
+  const before = Date.now();
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [item.id]: "Delivery" } },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const after = Date.now();
+  const span = dataOf((await created.json()) as { data: Record<string, unknown> })[slot.id] as {
+    start: string;
+    end: string;
+  };
+  const start = Date.parse(span.start);
+  expect(start % (15 * 60_000)).toBe(0);
+  // Within the half of a quarter hour it can have been rounded by, either way.
+  expect(start).toBeGreaterThan(before - 8.5 * 60_000);
+  expect(start).toBeLessThan(after + 8.5 * 60_000);
+  expect(Date.parse(span.end) - start).toBe(30 * 60_000);
+
+  await context.close();
+});
+
 test("a create that leaves the field out gets the default worked out by the server", async () => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   const item = await createField(api, workspaceId, appId, tableId, "text", "Item");

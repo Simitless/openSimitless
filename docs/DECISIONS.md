@@ -2328,6 +2328,71 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B104 — A period can default to half an hour from now ✅ shipped (2026-11-20)
+
+_Left undone by B89, which said so: "a period (`startend`) has no dynamic
+default; legacy's was half an hour starting now"._
+
+**What legacy did.** Its period field offered the same three words as a
+date, and resolved them when a record was made (`defValueInit` of `startend`
+in its `systemfields.js`): the time now, with the minute rounded to the
+nearest quarter hour, and thirty minutes after it; a day earlier for
+"yesterday" and later for "tomorrow". And `'today'` was the kind's own
+starting default, written onto a field when it was made unless the maker
+said otherwise (`methodsTypes.js`), so a period field made in the ordinary
+way has it and its export carries it.
+
+**What that meant here.** The importer had nowhere to put the word, dropped
+it, and said so in the import report: one "a field's default could not be
+carried over" for each such field. Its new-record form opened empty where
+it used to open on "now, for half an hour".
+
+Not checked: the period field legacy made automatically for a calendar or an
+agenda. Its template names no default, and whether one was written onto it
+anyway was not traced. If it was, the import carries it now; if not, there
+was nothing to lose.
+
+**The same, here.** `startend` joins the kinds with dynamic defaults,
+spelled as a date & time's are: "now", "yesterday", "tomorrow". The form
+resolves it when it opens, so the person sees the period they are about to
+save and can change it; the server resolves it for a create that leaves the
+field out. The importer turns legacy's "today" into "now" and keeps the
+other two.
+
+**Rounded as legacy rounded.** On the minute of the hour, to the nearest
+fifteen, seconds dropped: seven minutes past goes down and eight goes up.
+That is not the same as rounding the instant, which would send 10:07:40 up,
+and the difference is kept only so that an imported app does what it did.
+It is done on the UTC minute. Every zone in use is a multiple of fifteen
+minutes from UTC, so the quarter hours are the same ones for everybody and
+the form and the server cannot disagree about which is nearest.
+
+**In the field editor.** A period has no box for a fixed default: it would
+be two instants in braces, which nobody types. And "now" is labelled for
+what it gives, half an hour starting when the record is made, where on a
+date & time the same word is labelled as a moment.
+
+Rejected: a length other than thirty minutes, chosen per field. Legacy did
+carry a duration on a fixed default, and nothing in a legacy export carries
+one on a word. A setting nobody has asked for is better added when somebody
+does.
+
+**Not done.** A fixed period as a default cannot be set in the editor. The
+importer still carries one across if a legacy app has it, and it is applied.
+The server's "now" is the server's clock; that is the same instant
+everywhere, so unlike a date's "today" it does not wait on a workspace
+having a time zone.
+
+**Proved by.** Unit `dynamicDefaults.test.ts` (the quarter hour either side
+of the turn, across the hour and across the year, and that the reader's zone
+does not move it), `legacyImport.test.ts` (`legacyDefault`) · e2e
+`dynamic-defaults.spec.ts`: a maker picks the default for a period, the
+editor offers no box and names it half an hour, a new record's form opens on
+20:15 to 20:45 in Vancouver at 03:20 UTC and saves 03:15 to 03:45, and a
+create through the API without the field gets a half hour on a quarter hour
+within a few minutes of the request. The e2e was seen failing without the
+change.
+
 ## B103 — The front page's places are links ✅ shipped (2026-11-19)
 
 _Left undone by B90, which said so: "the front page's own buttons for a

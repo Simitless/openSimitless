@@ -349,6 +349,11 @@ describe("legacyDefault", () => {
     expect(legacyDefault("datetime", "today")).toBe("now");
     expect(legacyDefault("datetime", "yesterday")).toBe("yesterday");
     expect(legacyDefault("userselect", "current")).toBe("current");
+    // A period, like a date & time: v1's "today" was half an hour from now.
+    // It was also written onto a new period field, so most arrive with it.
+    expect(legacyDefault("startend", "today")).toBe("now");
+    expect(legacyDefault("startend", "yesterday")).toBe("yesterday");
+    expect(legacyDefault("startend", "tomorrow")).toBe("tomorrow");
   });
 
   it("converts a fixed date as a stored value would be", () => {
@@ -358,8 +363,8 @@ describe("legacyDefault", () => {
   it("drops what cannot be a default here", () => {
     // Another database's account.
     expect(legacyDefault("userselect", "kX9aQm2PzL4tRw8Yc")).toBeUndefined();
-    // No dynamic default for a period.
-    expect(legacyDefault("startend", "today")).toBeUndefined();
+    // Not a period, and not one of the words for one.
+    expect(legacyDefault("startend", "soon")).toBeUndefined();
     expect(legacyDefault("date", "soon")).toBeUndefined();
     expect(legacyDefault("text", "")).toBeUndefined();
   });

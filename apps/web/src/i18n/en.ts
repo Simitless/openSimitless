@@ -904,6 +904,9 @@ export const en = {
   "schema.defaultTomorrow": "The day after",
   "schema.defaultNow": "The moment the record is made",
   "schema.defaultCurrentUser": "Whoever makes the record",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "Half an hour, starting when the record is made",
 } as const;
 
 export type TranslationKey = keyof typeof en;

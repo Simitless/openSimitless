@@ -929,4 +929,7 @@ export const fr: Record<TranslationKey, string> = {
   "schema.defaultTomorrow": "Le lendemain",
   "schema.defaultNow": "Le moment où l'enregistrement est créé",
   "schema.defaultCurrentUser": "La personne qui crée l'enregistrement",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "Une demi-heure, à partir de la création de l'enregistrement",
 };

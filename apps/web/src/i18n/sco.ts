@@ -898,4 +898,7 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "schema.defaultTomorrow": "The day efter",
   "schema.defaultNow": "The meenit the record is made",
   "schema.defaultCurrentUser": "Whaever maks the record",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "Hauf an oor, stertin whan the record is made",
 };

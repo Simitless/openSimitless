@@ -905,4 +905,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "schema.defaultTomorrow": "El día siguiente",
   "schema.defaultNow": "El momento en que se crea el registro",
   "schema.defaultCurrentUser": "Quien crea el registro",
+
+  // A period's dynamic default (B104): half an hour from when the record is made
+  "schema.defaultHalfHour": "Media hora, a partir del momento en que se crea el registro",
 };
