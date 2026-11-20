@@ -2,10 +2,11 @@ import { expect, test } from "./fixtures";
 import { createField, entryPath, freshApp } from "./helpers";
 
 /**
- * B15 sub-table-as-tab (legacy `tab` + `?tab=` deep link): a sub-table
+ * B15 sub-table-as-tab (legacy `tab`, and a `?sub=` deep link): a sub-table
  * flagged `tab` in its config leaves the record view's stacked flow and
  * joins a shared tab bar; only the active tab's table renders, and the
- * choice deep-links via `?tab=` on the full-page record.
+ * choice deep-links via `?sub=` on the full-page record. (`?tab=` until B106,
+ * which gave that word to the record's own tabs.)
  */
 test("flagged sub-tables render as tabs; unflagged ones stay stacked", async ({ browser }) => {
   const { api, workspaceId, appId, tableId } = await freshApp();
@@ -63,14 +64,14 @@ test("flagged sub-tables render as tabs; unflagged ones stay stacked", async ({ 
     "true",
   );
   await page.getByRole("tab", { name: "Invoices" }).click();
-  await expect(page).toHaveURL(/[?&]tab=/);
+  await expect(page).toHaveURL(/[?&]sub=/);
   await expect(tabs.getByRole("tab", { name: "Invoices" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
 
-  // The ?tab= deep link restores the chosen tab on a fresh load.
-  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}?tab=${contactsId}`);
+  // The ?sub= deep link restores the chosen tab on a fresh load.
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}?sub=${contactsId}`);
   await expect(page.getByRole("tablist").getByRole("tab", { name: "Contacts" })).toHaveAttribute(
     "aria-selected",
     "true",
