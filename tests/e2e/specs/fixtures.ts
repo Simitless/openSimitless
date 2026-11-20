@@ -176,9 +176,30 @@ function patchBrowser(browser: Browser, sink: () => Finding[]): void {
     const context = await original(...args);
     watch(context, sink);
     await buildByDefault(context);
+    openedByThisTest?.add(context);
+    context.on("close", () => openedByThisTest?.delete(context));
     return context;
   };
 }
+
+/**
+ * The contexts the running test has opened with `browser.newContext()` and
+ * not yet closed. Null between tests.
+ *
+ * A context a spec makes for itself is the spec's to close, and thirty-three
+ * spec files did not close all of theirs; a test that fails half-way never
+ * reaches its `context.close()` at all. The browser belongs to the worker, so
+ * what was left stayed open for the rest of the run — on the realtime socket,
+ * polling every few seconds, counted as present in whatever it had open — and
+ * a later failure was illustrated with it: Playwright attaches a snapshot of a
+ * page, and twice that was a table from a spec that had finished minutes
+ * before (found chasing B102, where it cost an afternoon's wrong guesses).
+ *
+ * So whatever a test leaves open is closed when it ends. Only what was opened
+ * *during* a test: a context made in a `beforeAll` to be shared by the tests
+ * after it is not this test's to close. No spec does that today.
+ */
+let openedByThisTest: Set<BrowserContext> | null = null;
 
 let current: Finding[] = [];
 let expected: { pattern: RegExp; reason: string }[] = [];
@@ -224,8 +245,15 @@ export const test = base.extend<{ browserSpeaks: void }, { browserPatched: void 
     async ({}, use) => {
       current = [];
       expected = [];
+      openedByThisTest = new Set();
       await use();
+      // What the browser said is read before the leftovers are closed: a page
+      // being closed under a request in flight complains, and that is this
+      // fixture's doing rather than the test's.
       const found = current;
+      const leftOpen = [...openedByThisTest];
+      openedByThisTest = null;
+      await Promise.all(leftOpen.map((context) => context.close().catch(() => {})));
       current = [];
       expected = [];
       if (found.length === 0) return;
