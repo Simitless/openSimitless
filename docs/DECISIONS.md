@@ -2328,6 +2328,87 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B107 — A workspace knows its time zone, and "today" is read in it ✅ shipped (2026-11-20)
+
+_Asked by the owner: "I thought all time was recorded as UTC. Do we need a
+time zone setting on the server?" The answer is in two halves, and the
+second is this record._
+
+**Moments need no setting.** A date & time, the two ends of a period, every
+`created_at`: stored as instants, shown in the reader's zone or the field's
+pinned one (B35). Nothing here changes that.
+
+**A date does.** A `date` field holds a calendar day with no zone in it,
+which is right: a birthday is not an instant. But "today" for one is only
+an answer once you say whose. The form has always said the reader's. The
+server said UTC's, as a constant in `prepareEntryData`, on B89's reasoning
+that a create arriving without the field "came from something with no
+calendar of its own to ask". So a workflow that files a record at eight in
+the evening in Montréal dated it tomorrow.
+
+**The workspace already had a zone and nobody could set it.** B35 P2 added
+`workspaces.settings.defaultZone`, and filters, saved rules, period locks,
+constraints and workflow conditions have read it since. But no screen showed
+it and nothing filled it in, so it was unset in every workspace and all of
+those were reading in UTC too.
+
+**Three changes.**
+
+- _A default is resolved in a zone the caller names._ `prepareEntryData`
+  takes `zone`, and the type requires it on a create. The eight create
+  paths pass one: `resolveRequestZone` where a request is behind the create
+  (the entries route, an import, the portal, the public form, a create
+  link, an inbound webhook), which is the request's own zone if it names
+  one and the workspace's otherwise; `resolveScopeZone` where nothing is (a
+  workflow, a connector sync). Required rather than defaulted, because the
+  default would be UTC, and the caller that forgot would be wrong by a day
+  for a few hours of each one with no test of its own to notice.
+- _A workspace starts in its maker's zone._ `POST /api/workspaces` stores
+  the request's `X-Time-Zone` when it names a real zone. The browser sends
+  it on every request already. A request without one leaves the zone
+  unset; the server's own `TZ` is not used, for the reason `requestZone.ts`
+  gives (where the machine is, not where anybody is).
+- _An owner sees it and changes it._ Workspace settings, under Profile,
+  beside the default language: every zone the browser knows, "Not set
+  (reads as UTC)", and a button for the reader's own.
+
+**The first person is a guess.** A workspace made by somebody travelling, or
+by a consultant for a client elsewhere, gets the wrong zone. It is still
+right far more often than Greenwich, it is visible, and it is one select to
+correct. Asking at creation was rejected: making a workspace is one field
+and a button, and a question most people cannot see the point of does not
+belong in it.
+
+**The reader's zone leads for a default; it does not for a rule.**
+`resolveScopeZone` exists because a viewer must not move a day boundary
+that decides what they may see. A default is not that: it is a value the
+person could have typed, so somebody adding a record from Auckland gets
+Auckland's today.
+
+**Not done.**
+
+- Workspaces that exist already keep no zone until an owner sets one.
+  Nothing is released, so there are none to migrate.
+- The zone is not offered when a workspace is made, and the creation API
+  takes it from the header only, not from the body. `PATCH` sets it after.
+- A scheduled workflow's *schedule* was not looked at: whether "every day
+  at 09:00" is the workspace's nine or UTC's is a separate question.
+- The wider audit of time handling (how instants are compared, exported
+  and shown across the platform) is its own piece of work and is not this.
+- The picker lists what the browser's `Intl` knows. A zone the server
+  accepts and the browser does not list is shown if it is the one set, and
+  cannot otherwise be chosen there.
+
+**Proved by.** Unit `prepare.test.ts` (a date's today in three zones at one
+instant; a moment unchanged by the zone) · e2e `workspace-zone.spec.ts`: a
+record made with no zone on the request is dated by the workspace's
+calendar, in a zone chosen at run time to be on another day from UTC, and by
+the request's own zone when it names one; a workspace takes the header's
+zone, none without one, none from a zone that is not one; a workspace made
+in a browser set to Tokyo shows Tokyo in settings, is changed, cleared, and
+set back with one press. All three e2e tests were run against the code
+before the change and fail there.
+
 ## B104 — A period can default to half an hour from now ✅ shipped (2026-11-20)
 
 _Left undone by B89, which said so: "a period (`startend`) has no dynamic
