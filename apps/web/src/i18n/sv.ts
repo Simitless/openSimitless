@@ -902,4 +902,11 @@ export const sv: Partial<Record<TranslationKey, string>> = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "En halvtimme, från det att posten skapas",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Tidszon",
+  "wsSettings.zoneUnset": "Inte angiven (läses som UTC)",
+  "wsSettings.defaultZoneHint":
+    "Vems kalender ”i dag” avser när ingen sitter vid en skärm: ett arbetsflöde, en webhook, en sparad regel. Alla ser fortfarande datum och tider i sin egen tidszon.",
+  "wsSettings.useMyZone": "Använd min ({zone})",
 };

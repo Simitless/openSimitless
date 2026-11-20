@@ -1600,6 +1600,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         isCreate: true,
         computeContext,
         actorId: currentUserId(request),
+        zone: await resolveRequestZone(request, workspaceId),
       });
       await applySequences(workspaceId, fields, data, { parentId: body.parentId ?? null });
       const errors = validateEntryData(

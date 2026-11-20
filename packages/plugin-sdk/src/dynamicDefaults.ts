@@ -28,8 +28,10 @@ import { instantToWall } from "./zone.js";
  *   their today. Somebody in Vancouver at eight in the evening is not on the
  *   server's calendar day.
  * - **On the server, for a create that left the field out** — an API client,
- *   a workflow, an inbound webhook. Nobody is looking, there is no zone to
- *   ask, and the day is UTC's.
+ *   a workflow, an inbound webhook. Nobody is looking, so the day is the
+ *   workspace's (B107: its own zone, set when it was made), and UTC's only
+ *   for a workspace that has none. A request that does say where it is
+ *   gets its own day, as the form does.
  *
  * Both call `resolveDefault`, which is why it lives here and takes its clock
  * as an argument.

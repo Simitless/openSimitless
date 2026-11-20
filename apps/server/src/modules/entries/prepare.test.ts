@@ -23,7 +23,7 @@ const run = (
   fields: FieldRow[],
   data: Record<string, unknown>,
   options: { isCreate: boolean; phase?: "create" | "write" | "recalculate" },
-) => prepareEntryData(fields, data, registry, options);
+) => prepareEntryData(fields, data, registry, { ...options, zone: "UTC" });
 
 describe("calculation modes", () => {
   it("auto (default) computes on create, write and recalculate", () => {
@@ -110,7 +110,12 @@ describe("dynamic defaults", () => {
   const fields = [received, loggedAt, owner];
 
   it("fills what a create left out, as values of each field's own kind", () => {
-    const made = prepareEntryData(fields, {}, registry, { isCreate: true, now, actorId: USER });
+    const made = prepareEntryData(fields, {}, registry, {
+      isCreate: true,
+      now,
+      actorId: USER,
+      zone: "UTC",
+    });
     expect(made).toEqual({
       "f-received": "2026-11-16",
       "f-logged": "2026-11-16T03:20:00.000Z",
@@ -123,6 +128,7 @@ describe("dynamic defaults", () => {
       isCreate: true,
       now,
       actorId: USER,
+      zone: "UTC",
     });
     expect(made["f-received"]).toBe("2020-02-02");
   });
@@ -133,7 +139,7 @@ describe("dynamic defaults", () => {
   });
 
   it("leaves a user field empty when nobody is behind the create", () => {
-    const made = prepareEntryData([owner], {}, registry, { isCreate: true, now });
+    const made = prepareEntryData([owner], {}, registry, { isCreate: true, now, zone: "UTC" });
     expect(made).toEqual({});
   });
 
@@ -144,8 +150,26 @@ describe("dynamic defaults", () => {
       name: "Note",
       config: { defaultValue: "today" },
     };
-    expect(prepareEntryData([note], {}, registry, { isCreate: true, now })).toEqual({
+    expect(prepareEntryData([note], {}, registry, { isCreate: true, now, zone: "UTC" })).toEqual({
       "f-note": "today",
     });
+  });
+
+  // B107 — whose today. Twenty past three in the morning UTC on the 16th is
+  // the evening of the 15th in Montréal and the afternoon of the 16th in Tokyo.
+  it("reads a date's today in the zone the create names", () => {
+    const made = (zone: string) =>
+      prepareEntryData([received], {}, registry, { isCreate: true, now, zone })["f-received"];
+    expect(made("America/Toronto")).toBe("2026-11-15");
+    expect(made("Asia/Tokyo")).toBe("2026-11-16");
+    expect(made("UTC")).toBe("2026-11-16");
+  });
+
+  it("gives a moment the same instant whatever the zone", () => {
+    // "Now" is an instant; a zone changes how it is shown and nothing else.
+    const made = (zone: string) =>
+      prepareEntryData([loggedAt], {}, registry, { isCreate: true, now, zone })["f-logged"];
+    expect(made("America/Toronto")).toBe(made("Asia/Tokyo"));
+    expect(made("UTC")).toBe("2026-11-16T03:20:00.000Z");
   });
 });

@@ -22,27 +22,33 @@ import type { FieldRow } from "./validate";
  * `actorId` is who is making the record, for a field whose default is
  * "whoever creates this" (B89). Only the paths with a signed-in person behind
  * them pass it; on the rest that default comes to nothing and the field is
- * left empty. "Today" is UTC's here: a create that reaches this point without
- * the field came from something with no calendar of its own to ask. The form
- * resolves both before it gets this far (apps/web/src/fieldText.ts).
+ * left empty. The form resolves both before it gets this far
+ * (apps/web/src/fieldText.ts).
+ *
+ * `zone` is whose calendar "today" is read in (B107), and a create has to
+ * say: `resolveRequestZone` where a request is behind it, `resolveScopeZone`
+ * where nothing is. It was UTC for everybody, written here as a constant,
+ * on the reasoning that a create arriving without the field "came from
+ * something with no calendar of its own to ask". The workspace has one. A
+ * workflow that files a record at eight in the evening in Montréal was
+ * dating it tomorrow.
+ *
+ * Required on a create by the type, not defaulted: a default would be UTC,
+ * and the caller that forgot would be wrong by a day for a few hours of each
+ * one, in a way no test of its own would notice.
  */
+export type PrepareOptions = {
+  computeContext?: ComputeContext;
+  phase?: ComputePhase;
+  actorId?: string | null;
+  now?: Date;
+} & ({ isCreate: false; zone?: string } | { isCreate: boolean; zone: string });
+
 export function prepareEntryData(
   fields: FieldRow[],
   data: Record<string, unknown>,
   registry: PluginRegistry,
-  {
-    isCreate,
-    computeContext,
-    phase,
-    actorId,
-    now,
-  }: {
-    isCreate: boolean;
-    computeContext?: ComputeContext;
-    phase?: ComputePhase;
-    actorId?: string | null;
-    now?: Date;
-  },
+  { isCreate, computeContext, phase, actorId, now, zone }: PrepareOptions,
 ): Record<string, unknown> {
   const computePhase: ComputePhase = phase ?? (isCreate ? "create" : "write");
   const prepared: Record<string, unknown> = { ...data };
@@ -65,7 +71,7 @@ export function prepareEntryData(
     ) {
       value = resolveDefault(field.kind, config.defaultValue, {
         now: now ?? new Date(),
-        zone: "UTC",
+        zone: zone ?? "UTC",
         userId: actorId,
       }) as typeof value;
       if (value !== undefined && value !== null && plugin.normalize) {

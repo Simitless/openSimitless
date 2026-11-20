@@ -19,7 +19,7 @@ import { readOnlyFieldErrors } from "../modules/entries/acl";
 import { contentLangsOf } from "../modules/entries/i18n";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters } from "../modules/entries/filters";
-import { resolveScopeZone } from "../modules/requestZone";
+import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
 import { writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors } from "../modules/entries/childAggregates";
 import { periodLockErrors } from "../modules/entries/periodLock";
@@ -960,7 +960,10 @@ export default async function portalRoutes(app: FastifyInstance) {
         const quotaError = await entryQuotaError(db, workspaceId, 1);
         if (quotaError) return reply.code(422).send({ errors: [{ message: quotaError }] });
         const fields = await fieldsOfType(db, workspaceId, body.typeId);
-        const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+        const data = prepareEntryData(fields, body.data, registry, {
+          isCreate: true,
+          zone: await resolveRequestZone(request, workspaceId),
+        });
         await applySequences(workspaceId, fields, data);
         const errors = validateEntryData(
           fields,

@@ -928,4 +928,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "Leth-uair, a' tòiseachadh nuair a thèid an clàr a chruthachadh",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Roinn-tìde",
+  "wsSettings.zoneUnset": "Gun suidheachadh (ga leughadh mar UTC)",
+  "wsSettings.defaultZoneHint":
+    "Cò am mìosachan a tha “an-diugh” a' ciallachadh nuair nach eil duine aig sgrìn: sruth-obrach, webhook, riaghailt air a shàbhaladh. Chì a h-uile duine cinn-là is amannan nan roinn-tìde fhèin fhathast.",
+  "wsSettings.useMyZone": "Cleachd an tè agamsa ({zone})",
 };

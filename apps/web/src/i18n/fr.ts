@@ -932,4 +932,11 @@ export const fr: Record<TranslationKey, string> = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "Une demi-heure, à partir de la création de l'enregistrement",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Fuseau horaire",
+  "wsSettings.zoneUnset": "Non défini (lu comme UTC)",
+  "wsSettings.defaultZoneHint":
+    "Le calendrier que désigne « aujourd'hui » quand personne n'est devant un écran : un flux de travail, un webhook, une règle enregistrée. Chacun continue de voir les dates et les heures dans son propre fuseau.",
+  "wsSettings.useMyZone": "Utiliser le mien ({zone})",
 };
