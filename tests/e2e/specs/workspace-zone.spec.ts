@@ -119,6 +119,11 @@ test("a workspace made in the browser shows its zone in settings, and an owner c
 
   // It is with the default language, in a section that starts closed.
   const zone = page.getByTestId("workspace-zone");
+  // The whole of the status line, exactly. "Saved" alone is also in the hint
+  // under the picker ("a saved rule"), which is on screen before anything has
+  // been saved: the check passed on the hint, and the reload after it could
+  // run ahead of the save it was meant to wait for.
+  const saved = page.getByText("Saved.", { exact: true });
   const openProfile = () => page.getByRole("button", { name: /Profile/ }).click();
   await page.goto(`/w/${workspaceId}/settings`);
   await openProfile();
@@ -128,7 +133,7 @@ test("a workspace made in the browser shows its zone in settings, and an owner c
   // Somewhere else is set, so the way back to one's own is offered.
   await expect(page.getByTestId("workspace-zone-mine")).toContainText("Asia/Tokyo");
   await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByText("Saved")).toBeVisible();
+  await expect(saved).toBeVisible();
   await page.reload();
   await openProfile();
   await expect(zone).toHaveValue("Europe/Paris");
@@ -136,7 +141,7 @@ test("a workspace made in the browser shows its zone in settings, and an owner c
   // Cleared, it says what that means rather than showing an empty box.
   await zone.selectOption("");
   await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByText("Saved")).toBeVisible();
+  await expect(saved).toBeVisible();
   await page.reload();
   await openProfile();
   await expect(zone).toHaveValue("");
