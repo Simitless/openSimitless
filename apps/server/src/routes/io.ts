@@ -34,6 +34,7 @@ import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/stor
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
+import { resolveRequestZone } from "../modules/requestZone";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -482,11 +483,14 @@ export default async function ioRoutes(app: FastifyInstance) {
       // to 5000 rows is prohibitive) — formulas using parent()/ref()/refs()
       // evaluate to null here and settle on the next edit or recompute pass.
       const rules = await writeRulesOf(db, workspaceId, body.typeId);
+      // Once for the file, not once a row: it is one person, in one place.
+      const importZone = await resolveRequestZone(request, workspaceId);
       for (const [index, payload] of payloads.entries()) {
         const data = prepareEntryData(fields, payload, registry, {
           isCreate: true,
           // A file's rows are made by the person importing it.
           actorId: currentUserId(request),
+          zone: importZone,
         });
         await applySequences(workspaceId, fields, data);
         const messages = validateEntryData(fields, data, registry, rules).map(

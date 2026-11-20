@@ -40,6 +40,7 @@ import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { toCells } from "../modules/entries/wire";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { entryQuotaError } from "../modules/quota";
+import { resolveRequestZone } from "../modules/requestZone";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { hashPassphrase, normalizePassphrase } from "./applications";
@@ -484,7 +485,10 @@ export default async function openRoutes(app: FastifyInstance) {
         .where(
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, body.typeId)),
         )) as FieldRow[];
-      const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+      const data = prepareEntryData(fields, body.data, registry, {
+        isCreate: true,
+        zone: await resolveRequestZone(request, workspaceId),
+      });
       await applySequences(workspaceId, fields, data);
       const errors = validateEntryData(
         fields,

@@ -22,7 +22,7 @@ import { logAction } from "../modules/audit";
 import { bandwidthDaysOf, bandwidthOf, dayOf, monthStart } from "../modules/egress";
 import { purgeWorkspace } from "../modules/purge";
 import { workspaceQuotaError } from "../modules/quota";
-import { invalidateZoneCache } from "../modules/requestZone";
+import { invalidateZoneCache, zoneOfHeader } from "../modules/requestZone";
 import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
 import { firstFreeSlug, nextPastSlugs, pastSlugsOf, slugBase } from "../modules/slugs";
 import { storageQuotaMbFor, usageOf } from "../modules/storageUsage";
@@ -234,13 +234,28 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         new Set(similar.flatMap((row) => [row.slug, ...pastSlugsOf(row.pastSlugs)])),
       );
 
+      // B107 — the workspace starts in the zone of whoever is making it, when
+      // the request says where that is (the browser does, on every request).
+      // It is the zone "today" is read in when nobody is there to ask: a
+      // workflow, a webhook, a saved rule. Left for an owner to set, it was
+      // set by nobody, and every workspace read in UTC. The first person is a
+      // guess at where the workspace is, and the right one far more often
+      // than Greenwich; settings is where it is corrected.
+      //
+      // A request that names no zone leaves it unset. Not the server's own:
+      // that is where the machine is (requestZone.ts, step 4).
+      const zone = zoneOfHeader(request);
+      const settings = {
+        ...(creator?.schemaTelemetry === true ? { schemaTelemetry: true } : {}),
+        ...(zone ? { defaultZone: zone } : {}),
+      };
       const [workspace] = await controlDb
         .insert(workspaces)
         .values({
           name: body.name,
           slug,
           createdBy: userId,
-          ...(creator?.schemaTelemetry === true ? { settings: { schemaTelemetry: true } } : {}),
+          ...(Object.keys(settings).length > 0 ? { settings } : {}),
         })
         .returning();
       if (!workspace) throw new Error("insert returned no row");

@@ -32,6 +32,8 @@ export interface Workspace {
     website?: string;
     supportContact?: string;
     defaultLanguage?: string;
+    /** B107: the IANA zone "today" is read in when nobody is there. Absent reads as UTC. */
+    defaultZone?: string;
     /** M37 phase 0: absent reads as no, which is why it is never written false-by-default. */
     schemaTelemetry?: boolean;
   };
@@ -1001,6 +1003,7 @@ export const api = {
       website?: string | null;
       supportContact?: string | null;
       defaultLanguage?: string | null;
+      defaultZone?: string | null;
       /** Turning this off also deletes what this workspace already contributed. */
       schemaTelemetry?: boolean;
     },

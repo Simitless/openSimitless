@@ -902,4 +902,11 @@ export const fi: Partial<Record<TranslationKey, string>> = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "Puoli tuntia tietueen luontihetkestä alkaen",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Aikavyöhyke",
+  "wsSettings.zoneUnset": "Ei asetettu (tulkitaan UTC:ksi)",
+  "wsSettings.defaultZoneHint":
+    "Kenen kalenteria ”tänään” tarkoittaa, kun kukaan ei ole ruudun ääressä: työnkulku, webhook, tallennettu sääntö. Jokainen näkee päivämäärät ja kellonajat edelleen omalla aikavyöhykkeellään.",
+  "wsSettings.useMyZone": "Käytä omaani ({zone})",
 };

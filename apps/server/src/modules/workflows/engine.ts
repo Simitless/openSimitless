@@ -207,7 +207,8 @@ function actionContext(
       fields,
       existingRow ? { ...fromStorage(fields, existingRow.data), ...input } : input,
       registry,
-      { isCreate },
+      // Nobody is there when a workflow runs: the workspace's calendar.
+      { isCreate, zone: await resolveScopeZone(context.workspaceId) },
     );
     if (isCreate) await applySequences(context.workspaceId, fields, prepared, { parentId });
     const errors = validateEntryData(

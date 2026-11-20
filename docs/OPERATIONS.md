@@ -816,9 +816,17 @@ whose 4th. The chain, resolved once in `modules/requestZone.ts`:
 
 1. the field's **pinned zone**, if the column has one;
 2. the **`X-Time-Zone` header** the web client sends on every request;
-3. **`workspaces.settings.defaultZone`** — set it for a workspace whose API
-   clients and scheduled exports should not be answered in UTC;
+3. **`workspaces.settings.defaultZone`**, the workspace's own zone. A
+   workspace made in a browser starts with its maker's (B107); an owner
+   changes it under **Workspace settings → Profile → Time zone**, or with
+   `PATCH /api/workspaces/:id {"defaultZone": "Europe/Paris"}`. One made
+   through the API with no `X-Time-Zone` has none until somebody sets it;
 4. **UTC**.
+
+The same chain decides whose "today" a date field's default is when the
+server fills it in (B107): the request's zone if it names one, else the
+workspace's, else UTC. Workflows and connector syncs have no request and
+start at step 3.
 
 **Saved rules do not follow the header.** A portal access rule or a published
 perspective's filters are the maker's rule, not the viewer's question, and the

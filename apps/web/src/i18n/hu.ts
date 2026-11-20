@@ -908,4 +908,11 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "Fél óra, a rekord létrehozásától kezdve",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Időzóna",
+  "wsSettings.zoneUnset": "Nincs beállítva (UTC-ként értelmezve)",
+  "wsSettings.defaultZoneHint":
+    "Kinek a naptárát jelenti a „ma”, amikor senki sem ül a képernyő előtt: munkafolyamat, webhook, mentett szabály. A dátumokat és időpontokat mindenki továbbra is a saját időzónájában látja.",
+  "wsSettings.useMyZone": "A sajátom használata ({zone})",
 };

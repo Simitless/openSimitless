@@ -907,4 +907,11 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "Hanner awr, yn dechrau pan gaiff y cofnod ei greu",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Cylchfa amser",
+  "wsSettings.zoneUnset": "Heb ei gosod (darllenir fel UTC)",
+  "wsSettings.defaultZoneHint":
+    "Calendr pwy yw “heddiw” pan nad oes neb wrth sgrin: llif gwaith, bachyn gwe, rheol wedi'i chadw. Mae pawb yn dal i weld dyddiadau ac amseroedd yn eu cylchfa eu hunain.",
+  "wsSettings.useMyZone": "Defnyddio f'un i ({zone})",
 };

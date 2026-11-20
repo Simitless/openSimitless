@@ -901,4 +901,11 @@ export const sco: Partial<Record<TranslationKey, string>> = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "Hauf an oor, stertin whan the record is made",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Time zone",
+  "wsSettings.zoneUnset": "No set (read as UTC)",
+  "wsSettings.defaultZoneHint":
+    "Whase calendar “the day” means whan naebody is at a screen: a workflow, a webhook, a saved rule. Awbody still sees dates an times in their ain zone.",
+  "wsSettings.useMyZone": "Uise mine ({zone})",
 };

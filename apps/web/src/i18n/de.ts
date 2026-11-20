@@ -920,4 +920,11 @@ export const de: Partial<Record<TranslationKey, string>> = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "Eine halbe Stunde, beginnend wenn der Datensatz angelegt wird",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Zeitzone",
+  "wsSettings.zoneUnset": "Nicht festgelegt (gilt als UTC)",
+  "wsSettings.defaultZoneHint":
+    "Wessen Kalender „heute“ meint, wenn niemand am Bildschirm sitzt: ein Workflow, ein Webhook, eine gespeicherte Regel. Alle sehen Datum und Uhrzeit weiterhin in ihrer eigenen Zeitzone.",
+  "wsSettings.useMyZone": "Meine verwenden ({zone})",
 };

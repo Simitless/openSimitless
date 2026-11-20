@@ -362,6 +362,7 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
     website?: string;
     supportContact?: string;
     defaultLanguage?: string;
+    defaultZone?: string;
   } | null>(null);
   const settings = workspace?.settings ?? {};
   const profileValue = <K extends keyof NonNullable<typeof profile>>(key: K): string =>
@@ -373,6 +374,7 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
         website: profileValue("website").trim() || null,
         supportContact: profileValue("supportContact").trim() || null,
         defaultLanguage: profileValue("defaultLanguage").trim() || null,
+        defaultZone: profileValue("defaultZone") || null,
       }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
   });
@@ -514,6 +516,49 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
               ))}
             </select>
           </label>
+          {/* B107 — the workspace's zone. The server has read one since B35
+              (`settings.defaultZone`) and nothing on any screen set it, so it
+              was unset everywhere and "today" was Greenwich's. A workspace
+              made in a browser now starts in its maker's; this is where that
+              guess is seen and corrected.
+
+              Every zone the browser knows, in a plain select: four hundred
+              names is long, but a select is searched by typing, and a box to
+              type a zone into is a box to mistype one into. */}
+          <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+            <span className="text-gray-500">{t("wsSettings.defaultZone")}</span>
+            <span className="flex flex-wrap items-center gap-2">
+              <select
+                className="min-w-0 flex-1 rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+                data-testid="workspace-zone"
+                disabled={!isAdmin}
+                value={profileValue("defaultZone")}
+                onChange={(event) =>
+                  setProfile((prev) => ({ ...prev, defaultZone: event.target.value }))
+                }
+              >
+                <option value="">{t("wsSettings.zoneUnset")}</option>
+                {zoneChoices(profileValue("defaultZone")).map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone}
+                  </option>
+                ))}
+              </select>
+              {isAdmin && BROWSER_ZONE && profileValue("defaultZone") !== BROWSER_ZONE && (
+                <button
+                  type="button"
+                  className="rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
+                  data-testid="workspace-zone-mine"
+                  onClick={() => setProfile((prev) => ({ ...prev, defaultZone: BROWSER_ZONE }))}
+                >
+                  {t("wsSettings.useMyZone", { zone: BROWSER_ZONE })}
+                </button>
+              )}
+            </span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {t("wsSettings.defaultZoneHint")}
+            </span>
+          </label>
           <div className="flex items-center gap-2 sm:col-span-2">
             <button
               className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
@@ -573,6 +618,36 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
 }
 
 /** The full-page route (`/w/:workspaceId/settings`), still its own address. */
+/** Where this browser is, for the "use mine" button; empty if it will not say. */
+const BROWSER_ZONE: string = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+  } catch {
+    return "";
+  }
+})();
+
+const KNOWN_ZONES: readonly string[] = (() => {
+  try {
+    return Intl.supportedValuesOf("timeZone");
+  } catch {
+    return [];
+  }
+})();
+
+/**
+ * The zones to offer, always including the one that is set.
+ *
+ * The browser's list is of canonical names and leaves some valid ones out —
+ * `UTC` itself, in Chromium — and the server accepts any zone the runtime
+ * recognises. A stored zone missing from the list would show as "not set"
+ * and be cleared by the next Save of anything else in the form.
+ */
+function zoneChoices(current: string): readonly string[] {
+  const extra = [current, BROWSER_ZONE].filter((zone) => zone && !KNOWN_ZONES.includes(zone));
+  return extra.length > 0 ? [...new Set([...extra, ...KNOWN_ZONES])] : KNOWN_ZONES;
+}
+
 export default function WorkspaceSettingsPage() {
   const { workspaceId } = useParams({ from: "/w/$workspaceId/settings" });
   return <WorkspaceSettingsPanel workspaceId={workspaceId} />;

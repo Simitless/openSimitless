@@ -62,7 +62,11 @@ function planSyncRows(
       matchFieldId && mapped[matchFieldId] !== undefined
         ? (existingByMatchValue.get(String(mapped[matchFieldId])) ?? null)
         : null;
-    const data = prepareEntryData(fields, mapped, registry, { isCreate: !existingId });
+    const data = prepareEntryData(fields, mapped, registry, {
+      isCreate: !existingId,
+      // The rules already carry the workspace's zone; a sync has no reader.
+      zone: rules.zone,
+    });
     const validation = validateEntryData(fields, data, registry, rules);
     if (validation.length > 0) {
       if (errors.length < 20)

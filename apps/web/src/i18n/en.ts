@@ -907,6 +907,13 @@ export const en = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "Half an hour, starting when the record is made",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Time zone",
+  "wsSettings.zoneUnset": "Not set (reads as UTC)",
+  "wsSettings.defaultZoneHint":
+    "Whose calendar “today” means when nobody is at a screen: a workflow, a webhook, a saved rule. Everyone still sees dates and times in their own zone.",
+  "wsSettings.useMyZone": "Use mine ({zone})",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -904,4 +904,11 @@ export const pt: Partial<Record<TranslationKey, string>> = {
 
   // A period's dynamic default (B104): half an hour from when the record is made
   "schema.defaultHalfHour": "Meia hora, a partir do momento em que o registo é criado",
+
+  // The workspace's time zone in settings (B107)
+  "wsSettings.defaultZone": "Fuso horário",
+  "wsSettings.zoneUnset": "Não definido (lido como UTC)",
+  "wsSettings.defaultZoneHint":
+    "O calendário a que «hoje» se refere quando ninguém está diante de um ecrã: um fluxo de trabalho, um webhook, uma regra guardada. Cada pessoa continua a ver as datas e horas no seu próprio fuso.",
+  "wsSettings.useMyZone": "Usar o meu ({zone})",
 };
