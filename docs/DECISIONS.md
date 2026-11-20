@@ -2328,6 +2328,87 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B106 — A record's tabs are there when it is read, and the open one is in its address ✅ shipped (2026-11-20)
+
+_Reverses one decision of B88 and closes what it left undone: "Read, the
+tabs are laid end to end under their titles" and "Tabs are not in the
+address, so a reload returns to the first"._
+
+**What was wrong with end to end.** B88's reason was that somebody looking a
+record over wants all of it. On a record long enough for its maker to have
+put it in tabs, all of it is the forty-field page the tabs were made to
+spare them, and it is a different page from the one they see on pressing
+Edit: four short ones there, one long one here. B86 had already decided
+that a record reads in the arrangement it is filled in, for widths and
+sections; tabs were the exception to it.
+
+**Now.** The read view has the same strip as the form (one component,
+`TabStrip`), the lead fields above it, and the open tab's fields under it.
+The open tab is held by the record's page, above both, so Edit and Done do
+not move the reader.
+
+**In the address, by name.** `?tab=payment-terms`: the tab's title made a
+word the way a table's name is (`addressSlug`: any script, accents folded,
+dashes for the rest). Three things decided inside that:
+
+- _A name, not a place._ `?tab=2` opens something else the day a maker puts
+  a tab in front of it, and says nothing to the person reading the link.
+  The cost is that renaming a tab breaks links to it. Such a link opens the
+  first tab: the right record, the wrong part of it, and no error page.
+- _Two tabs with the same word_ are `notes` and `notes-2`, in order, as two
+  tables are. A title with nothing to make a word of (an emoji, a dash) is
+  named by its place, `tab-3`, there being nothing else to call it.
+- _The first tab is not written._ It is where a record opens, and an
+  address that says so is only longer. Choosing it takes `?tab=` away.
+
+**Written with `replaceState`**, as `?ppv=` is. A tab is where in the record
+you are, not somewhere you went: Back leaves the record instead of walking
+back through its tabs.
+
+**Not from a popup.** A record opened over its table has the tabs and keeps
+which is open to itself. The address there is the table's.
+
+**Sub-table tabs move to `?sub=`.** B15 had given `?tab=` to the tab bar of
+sub-tables, as legacy had (its `?tab=` held a type id: `getTreeBranchActive`
+in `data/input/client/data.js`). A record can have both, open at once, so
+they cannot share a parameter, and of the two it is the record's own tabs a
+reader would call "the tab". Nothing has been released, so no link breaks.
+The sub-table's value is still an id; giving it a name is not done here.
+
+**The form takes its tab from above when it is given one** (`tab`, `onTab`)
+and keeps its own otherwise, as a new record's form does. By name rather
+than by place, because the two do not always count the same tabs: the form
+leaves helper fields out, and a tab that starts on one is a tab the read
+view has and the form has not. The form then falls back to its first.
+
+**While here.** The strip's element ids came from a fixed word, so a record
+in a popup over another record's page had two tabs called `form-tab-0` and
+`aria-controls` pointed at whichever panel came first. They come from
+`useId` now.
+
+**Not done.**
+
+- A closed tab is not drawn when reading, so the browser's find-in-page
+  does not reach it. The form hides its closed tabs rather than removing
+  them, and find does not reach those either; this is the same, not worse,
+  but it is worse than end to end was, and it is the price of the change.
+- The record's PDF and the portal's form were not changed. B88 has the
+  portal's form showing a tab's title as a heading; that was not re-checked.
+- An address naming a tab that does not exist is left as it is rather than
+  corrected.
+- The read view shows helper fields and the form does not. That is older
+  than this and was not looked into.
+- The tabs take no arrow keys, in either view. They did not before.
+
+**Proved by.** Unit `fieldLayout.test.ts` (`tabSlugs`, `tabNamed`: scripts,
+accents, duplicates, a title with no word in it, an unknown name) · e2e
+`record-form.spec.ts` "a record is read in its tabs, and its address says
+which is open" (read view, the address written and removed, no history
+entry per tab, the same tab through Edit and Done, the address opened cold,
+an unknown name) and "a record opened over its table has tabs and leaves
+the table's address alone" · `subtable-tabs.spec.ts` on `?sub=`. Both new
+e2e tests were run against the code before the change and fail there.
+
 ## B104 — A period can default to half an hour from now ✅ shipped (2026-11-20)
 
 _Left undone by B89, which said so: "a period (`startend`) has no dynamic
