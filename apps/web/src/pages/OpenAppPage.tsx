@@ -1,4 +1,5 @@
 import { appColorsCss } from "../appColors";
+import { shownFields } from "../shownFields";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -272,7 +273,9 @@ export default function OpenAppPage() {
   }
 
   const fields = (table?.fields ?? []) as TypeNode[];
-  const visibleFields = fields.filter((field) => field.kind !== OBJECT_KIND).slice(0, 6);
+  const visibleFields = shownFields(fields)
+    .filter((field) => field.kind !== OBJECT_KIND)
+    .slice(0, 6);
   const cellContext = buildCellContext(rows.data?.refs, undefined);
 
   const openBrand =

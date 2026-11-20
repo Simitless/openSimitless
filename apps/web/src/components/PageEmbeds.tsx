@@ -1,4 +1,5 @@
 import type { EmbedHost, EmbedOption, EmbedTarget } from "@simitless/plugin-sdk/client";
+import { shownFields } from "../shownFields";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useMemo } from "react";
@@ -234,7 +235,11 @@ function RecordEmbed({
 
   const { entry, refs, users } = detail.data;
   const cellContext = buildCellContext(refs, users);
-  const shown = fields.filter((field) => field.kind !== OBJECT_KIND).slice(0, 8);
+  // The first eight fields worth showing: not sub-tables, and not helpers
+  // (B108), which would otherwise use up the eight on working values.
+  const shown = shownFields(fields)
+    .filter((field) => field.kind !== OBJECT_KIND)
+    .slice(0, 8);
 
   return (
     <div className="rounded-lg border p-3" data-testid="record-embed">

@@ -99,9 +99,10 @@ export default function EntryFormPanel({
    * B106 — the open tab, held by whoever is above the form, by the name
    * `tabSlugs` gives it. A record's page holds it so that the read view and
    * the form are on the same tab and its address can say which. By name
-   * rather than by place because the two do not always count the same tabs:
-   * the form leaves helper fields out, and a tab that starts on one is a tab
-   * the read view has and the form has not.
+   * rather than by place because the name is what the address carries, and
+   * because a place is only right while both count the same tabs. They do
+   * now (B108: neither shows helper fields); they did not when this was
+   * written, and nothing here should depend on their agreeing.
    *
    * Without `onTab` the form keeps its own, as a form for a new record does.
    */
