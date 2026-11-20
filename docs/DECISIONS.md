@@ -2408,6 +2408,93 @@ entry per tab, the same tab through Edit and Done, the address opened cold,
 an unknown name) and "a record opened over its table has tabs and leaves
 the table's address alone" · `subtable-tabs.spec.ts` on `?sub=`. Both new
 e2e tests were run against the code before the change and fail there.
+## B105 — A vote field holds the tally, and each person's vote is beside it ✅ fixed (2026-11-20)
+
+_A record with a "Vote" field could not be edited once two people had voted
+the same way. Decided by the owner the same day: the field should have both
+a tally and a vote, and who voted should not be readable._
+
+**What was wrong.** Three things were true at once. The "Vote" kind checked
+its value as one person's vote: -1, 0 or 1. The vote route wrote the sum of
+everybody's votes into it. And the form's input for it was two thumbs that
+set it to 1, 0 or -1. So the second person to vote up left a 2 that the
+field's own schema refused, and every later save of that record failed on a
+field nobody had touched; and anybody who opened the form and pressed a
+thumb replaced everybody's count with their one click.
+
+**The field holds the tally.** A whole number, on both vote kinds: the votes
+for, less the votes against. That is what a column, a sort, a filter and a
+chart want from it.
+
+**Each person has one vote.** Up, down or none, kept beside the record so
+that it can be changed and is counted once however often it is pressed. It
+is theirs to read back, and there is no route that says what anybody else
+voted.
+
+**The tally moves by the difference.** When somebody votes, the number in
+the record is moved by the difference between their old vote and their new
+one, under the record's lock. It used to be recounted from the votes on
+file, and that threw away any history the number had that the table did not
+know: a tally that came in with an import, or one an editor had corrected.
+Forty imported votes became the one just cast. So the record and the table
+are allowed to disagree on purpose; the record is the truth about the tally,
+and the table is only each person's current vote.
+
+Writing the number directly stays allowed, for an import, the API or an
+editor's correction. The next vote moves it from wherever it was put.
+
+**Who voted is a key, not an account.** The owner's suggestion was a hash of
+the user's id. What is stored is an HMAC-SHA256 under the server's secret,
+over the workspace, the field and the user. The key is the point: a plain
+hash of a user id only looks anonymous, because a workspace has a few dozen
+accounts and anybody holding the table can hash each id and see which rows
+match. Collisions, the owner's other worry, are not a practical concern at
+256 bits.
+
+It is pseudonymous, not anonymous, and should not be described as more. The
+running server can still tell whether a given person has voted; it has to,
+to let them change their mind. What the key protects is the table read
+without the server: a dump, a backup, an export, an operator with a database
+client.
+
+The key is per field. Per person alone would let somebody line up one
+voter's votes across every question in a workspace. Per record as well would
+make "remove this person's votes" a walk over every record.
+
+**A form does not write a vote field.** Its input draws the tally and
+changes nothing. Voting is done where a record is read: the record's page
+shows the tally, a thumb each way, and which one is mine; pressing mine
+again takes the vote back.
+
+**The votes on file were deleted by the migration.** They held account ids
+in the clear and could not be converted in SQL, which has neither the
+server's secret nor an HMAC without an extension. Left as they were, they
+would have been account ids on file under a column that says it holds none.
+The tallies are untouched, being in the records. The cost is that somebody
+who had voted can vote once more. Nothing is released yet.
+
+Rejected: keeping the account id and relying on the routes not to show it.
+That is what was there, and it protects against the application and against
+nothing else. Rejected: a salted hash with the salt in the same database,
+which protects against nobody who can read the table. Rejected: recounting
+the tally and storing an imported number as a pseudo-voter's row, which
+keeps the table authoritative at the cost of hooking every way a record can
+be written.
+
+**Not done.** Voting from a table's cell or a card: it is on the record's
+page only, as it was. Rotating the server's secret makes everybody's earlier
+vote unrecognised (OPERATIONS.md says so). When an account is deleted its
+votes stay counted and stay filed under a key nobody can any longer derive;
+they are not removed, and cannot be found to be.
+
+**Proved by.** Unit `votes.test.ts` · e2e `votes.spec.ts`: two people vote
+the same way and the record is edited afterwards; one vote each, changed,
+taken back, and read back by its owner only; a tally of forty set by an
+editor becomes forty-one; the row on file contains no account id; the
+record's page shows the tally and my vote, remembers it across a reload, and
+its form offers nothing to press. All five failed before the change.
+`concurrent-edit.spec.ts` still passes with four people voting at once while
+the record is edited.
 ## B107 — A workspace knows its time zone, and "today" is read in it ✅ shipped (2026-11-20)
 
 _Asked by the owner: "I thought all time was recorded as UTC. Do we need a

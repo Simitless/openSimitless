@@ -11,6 +11,7 @@ import {
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
+import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
@@ -58,6 +59,7 @@ import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { forgetComments } from "../modules/comments";
 import { forgetEntryLinks, indexLinks, referencesInData } from "../modules/entryLinks";
 import { markOrphans } from "../modules/orphanObjects";
+import { movedTally, voterKey } from "../modules/votes";
 import { fileUrlsIn } from "../modules/storageKeys";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
@@ -497,46 +499,45 @@ export default async function collabRoutes(app: FastifyInstance) {
       if (!canReadField(field as FieldRow, role))
         return reply.code(403).send({ error: "you don't have access to this field" });
 
-      await db
-        .insert(entryVotes)
-        .values({ workspaceId, entryId, fieldId, userId, value })
-        .onConflictDoUpdate({
-          target: [
-            entryVotes.workspaceId,
-            entryVotes.entryId,
-            entryVotes.fieldId,
-            entryVotes.userId,
-          ],
-          set: { value, updatedAt: new Date() },
-        });
-
-      // The tally is written back into the record — as that one key, by a
-      // `jsonb_set`, under the row's lock. Two things went wrong when it was
-      // written as the whole record, from the read at the top of this
-      // handler: an edit made to the record while somebody voted was taken
-      // back, and two people voting at once could each count before the
-      // other's vote and leave the lower total. Locking the row first means
-      // every voter counts after the one before them has written; setting
-      // one key means nothing else in the record is this write's business
+      // The vote and the tally change together, under the record's lock
+      // (modules/votes.ts). Locking the row first means every voter counts
+      // after the one before them has written; setting one key means nothing
+      // else in the record is this write's business
       // (modules/entries/versionedWrite.ts, "what it is not").
+      //
+      // The tally is moved by the difference between this person's old vote
+      // and their new one. It used to be recounted from the votes on file,
+      // which threw away any number the record had that the table did not
+      // know about: an imported tally, or one an editor had corrected.
+      const voter = voterKey(env.BETTER_AUTH_SECRET, workspaceId, fieldId, userId);
       const tallyKey = storageKeyOf(field);
       const total = await db.transaction(async (tx) => {
-        await tx
-          .select({ id: entryTable.id })
+        const [locked] = await tx
+          .select({ data: entryTable.data })
           .from(entryTable)
           .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
           .for("update");
-        const [aggregate] = await tx
-          .select({ total: sql<number>`coalesce(sum(value), 0)::int` })
-          .from(entryVotes)
-          .where(
-            and(
-              eq(entryVotes.workspaceId, workspaceId),
-              eq(entryVotes.entryId, entryId),
-              eq(entryVotes.fieldId, fieldId),
-            ),
-          );
-        const counted = aggregate?.total ?? 0;
+        const mine = and(
+          eq(entryVotes.workspaceId, workspaceId),
+          eq(entryVotes.entryId, entryId),
+          eq(entryVotes.fieldId, fieldId),
+          eq(entryVotes.voter, voter),
+        );
+        const [before] = await tx.select({ value: entryVotes.value }).from(entryVotes).where(mine);
+        await tx
+          .insert(entryVotes)
+          .values({ workspaceId, entryId, fieldId, voter, value })
+          .onConflictDoUpdate({
+            target: [
+              entryVotes.workspaceId,
+              entryVotes.entryId,
+              entryVotes.fieldId,
+              entryVotes.voter,
+            ],
+            set: { value, updatedAt: new Date() },
+          });
+        const stored = (locked?.data as Record<string, unknown> | undefined)?.[tallyKey];
+        const counted = movedTally(stored, before?.value ?? 0, value);
         await tx
           .update(entryTable)
           .set({
@@ -555,6 +556,66 @@ export default async function collabRoutes(app: FastifyInstance) {
         id: entryId,
       });
       return { total, myVote: value };
+    },
+  );
+
+  /**
+   * What I have voted on this record, by field (B105).
+   *
+   * Mine only. There is no route that says what anybody else voted, and the
+   * table could not answer one: it holds a key per voter that only the voter's
+   * own request can reproduce (modules/votes.ts). That is also how this one
+   * works — every vote on the record is read, and the ones whose key is mine
+   * are returned.
+   */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/votes",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
+      const userId = currentUserId(request);
+      const role = currentRole(request);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const entryTable = entryTableFor(typeId);
+      const [entry] = await db
+        .select({ createdBy: entryTable.createdBy })
+        .from(entryTable)
+        .where(
+          and(
+            eq(entryTable.workspaceId, workspaceId),
+            eq(entryTable.appId, appId),
+            eq(entryTable.id, entryId),
+          ),
+        )
+        .limit(1);
+      if (!entry) return reply.code(404).send({ error: "entry not found" });
+      // The same people who may vote on a record may ask what they voted.
+      const [typeNode] = await db
+        .select({ config: types.config })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+        .limit(1);
+      if (typeAccessDenied(typeNode?.config, role, "read"))
+        return reply.code(403).send({ error: "you don't have access to this data type" });
+      if (ownRowsOnly(typeNode?.config, role, "read") && entry.createdBy !== userId)
+        return reply.code(403).send({ error: "you don't have access to this record" });
+
+      const cast = await db
+        .select({ fieldId: entryVotes.fieldId, voter: entryVotes.voter, value: entryVotes.value })
+        .from(entryVotes)
+        .where(and(eq(entryVotes.workspaceId, workspaceId), eq(entryVotes.entryId, entryId)));
+      const mine: Record<string, number> = {};
+      for (const vote of cast) {
+        if (vote.voter === voterKey(env.BETTER_AUTH_SECRET, workspaceId, vote.fieldId, userId)) {
+          mine[vote.fieldId] = vote.value;
+        }
+      }
+      return mine;
     },
   );
 

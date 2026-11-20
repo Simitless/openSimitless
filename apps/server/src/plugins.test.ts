@@ -118,7 +118,10 @@ describe("validators", () => {
     ["timezone", "Europe/Paris", {}, true],
     ["timezone", "Mars/Olympus", {}, false],
     ["voting", 1, {}, true],
-    ["voting", 2, {}, false],
+    // The tally, not one person's vote: two people voting up is a 2 (B105).
+    ["voting", 2, {}, true],
+    ["voting", 1.5, {}, false],
+    ["voting", "up", {}, false],
     ["cumulvote", -7, {}, true],
     ["latlng", { lat: 48.85, lng: 2.35 }, {}, true],
     ["latlng", { lat: 120, lng: 0 }, {}, false],
