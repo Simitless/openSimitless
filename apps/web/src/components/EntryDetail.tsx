@@ -412,11 +412,29 @@ export default function EntryDetail({
     enabled: Boolean(detail.data?.entry.typeId),
   });
 
+  // B105 — which way I voted on this record, so the control can say so and so
+  // that pressing the same thumb again takes the vote back. Mine only: the
+  // server has no way to say what anybody else voted. Asked for only when the
+  // record has something to vote on.
+  const votable = (types.data ?? []).some(
+    (node) => node.parentId === typeId && VOTE_KINDS.has(node.kind),
+  );
+  const myVotesKey = ["my-votes", workspaceId, appId, typeId, entryId];
+  const myVotes = useQuery({
+    queryKey: myVotesKey,
+    queryFn: () => api.myVotes(workspaceId, appId, typeId, entryId),
+    enabled: votable,
+  });
   const vote = useMutation({
     mutationFn: ({ fieldId, value }: { fieldId: string; value: number }) =>
       api.castVote(workspaceId, appId, typeId, entryId, fieldId, value),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] }),
+    onSuccess: (result, { fieldId }) => {
+      queryClient.setQueryData<Record<string, number>>(myVotesKey, (held) => ({
+        ...held,
+        [fieldId]: result.myVote,
+      }));
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
+    },
   });
 
   const update = useMutation({
@@ -705,23 +723,37 @@ export default function EntryDetail({
                       />
                     )}
                     {VOTE_KINDS.has(field.kind) && (
+                      // The tally is drawn by the field's own cell, above.
+                      // These are this person's vote: pressed when it is
+                      // theirs, and pressed again to take it back.
                       <span className="ml-2 inline-flex gap-1">
-                        <button
-                          type="button"
-                          className="rounded-full border px-2 text-sm hover:bg-green-50"
-                          title="Vote up"
-                          onClick={() => vote.mutate({ fieldId: field.id, value: 1 })}
-                        >
-                          👍
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded-full border px-2 text-sm hover:bg-red-50"
-                          title="Vote down"
-                          onClick={() => vote.mutate({ fieldId: field.id, value: -1 })}
-                        >
-                          👎
-                        </button>
+                        {([1, -1] as const).map((way) => {
+                          const mine = myVotes.data?.[field.id] === way;
+                          return (
+                            <button
+                              key={way}
+                              type="button"
+                              className={`rounded-full border px-2 text-sm ${
+                                mine
+                                  ? way === 1
+                                    ? "border-green-600 bg-green-50 dark:bg-green-950"
+                                    : "border-red-600 bg-red-50 dark:bg-red-950"
+                                  : way === 1
+                                    ? "hover:bg-green-50 dark:hover:bg-green-950"
+                                    : "hover:bg-red-50 dark:hover:bg-red-950"
+                              }`}
+                              aria-label={way === 1 ? "Vote up" : "Vote down"}
+                              title={way === 1 ? "Vote up" : "Vote down"}
+                              aria-pressed={mine}
+                              disabled={vote.isPending}
+                              onClick={() =>
+                                vote.mutate({ fieldId: field.id, value: mine ? 0 : way })
+                              }
+                            >
+                              {way === 1 ? "👍" : "👎"}
+                            </button>
+                          );
+                        })}
                       </span>
                     )}
                   </dd>

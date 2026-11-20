@@ -70,7 +70,11 @@ const { types } = dataSchema;
 
 /** A representative value per field kind, for tracing without a real record. */
 function dummyValueFor(kind: string): unknown {
-  if (["number", "money", "slider", "rating", "duration", "cumulvote", "order"].includes(kind))
+  if (
+    ["number", "money", "slider", "rating", "duration", "cumulvote", "voting", "order"].includes(
+      kind,
+    )
+  )
     return 1;
   if (["checkbox", "toggle", "checkicon", "boolean"].includes(kind)) return true;
   if (kind === "date") return "2026-01-01";

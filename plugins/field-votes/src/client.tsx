@@ -1,71 +1,39 @@
 import { defineClientPlugin } from "@simitless/plugin-sdk/client";
 
+/**
+ * A vote field in the browser (B105; the model is in
+ * apps/server/src/modules/votes.ts).
+ *
+ * The value is the tally, and that is all either of these draws. Voting is
+ * not done by writing the field: it goes through the vote route, from the
+ * controls the host puts beside the tally where a record is read
+ * (EntryDetail).
+ *
+ * So the input is not an input. It used to be two thumbs that set the field
+ * to 1, 0 or -1, and a pair of +/- buttons on the other kind — which in a
+ * form, or a table cell being edited, wrote one person's click over
+ * everybody's count. It shows the tally now, wherever a form asks for it,
+ * and changes nothing.
+ */
+function Tally({ value }: { value: unknown }) {
+  const tally = typeof value === "number" ? value : 0;
+  return (
+    <span
+      data-testid="vote-tally"
+      className={`tabular-nums ${tally > 0 ? "text-green-600" : tally < 0 ? "text-red-600" : ""}`}
+    >
+      {tally > 0 ? `+${tally}` : String(tally)}
+    </span>
+  );
+}
+
+const tallyKind = (kind: string) => ({
+  kind,
+  Input: ({ value }: { value: unknown }) => <Tally value={value} />,
+  Cell: ({ value }: { value: unknown }) => <Tally value={value} />,
+});
+
 export default defineClientPlugin({
   name: "@simitless/field-votes",
-  fieldTypes: [
-    {
-      kind: "voting",
-      Input: ({ value, onChange }) => (
-        <span className="flex items-center gap-1">
-          {([1, -1] as const).map((stance) => (
-            <button
-              key={stance}
-              type="button"
-              className={`rounded-full border px-2 py-0.5 text-sm ${
-                value === stance
-                  ? stance === 1
-                    ? "border-green-600 bg-green-50 text-green-700"
-                    : "border-red-600 bg-red-50 text-red-700"
-                  : "text-gray-500 dark:text-gray-400 hover:bg-gray-50"
-              }`}
-              onClick={() => onChange(value === stance ? 0 : stance)}
-            >
-              {stance === 1 ? "👍" : "👎"}
-            </button>
-          ))}
-        </span>
-      ),
-      Cell: ({ value }) => (
-        <span>{value === 1 ? "👍" : value === -1 ? "👎" : value === 0 ? "—" : ""}</span>
-      ),
-    },
-    {
-      kind: "cumulvote",
-      Input: ({ value, onChange }) => {
-        const current = typeof value === "number" ? value : 0;
-        return (
-          <span className="flex items-center gap-1">
-            <button
-              type="button"
-              className="rounded border px-2 py-0.5 text-sm hover:bg-gray-50"
-              onClick={() => onChange(current - 1)}
-            >
-              −
-            </button>
-            <span className="w-10 text-center tabular-nums">{current}</span>
-            <button
-              type="button"
-              className="rounded border px-2 py-0.5 text-sm hover:bg-gray-50"
-              onClick={() => onChange(current + 1)}
-            >
-              +
-            </button>
-          </span>
-        );
-      },
-      Cell: ({ value }) => (
-        <span
-          className={`tabular-nums ${
-            typeof value === "number" && value > 0
-              ? "text-green-600"
-              : typeof value === "number" && value < 0
-                ? "text-red-600"
-                : ""
-          }`}
-        >
-          {typeof value === "number" ? (value > 0 ? `+${value}` : String(value)) : ""}
-        </span>
-      ),
-    },
-  ],
+  fieldTypes: [tallyKind("voting"), tallyKind("cumulvote")],
 });
