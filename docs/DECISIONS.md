@@ -2328,6 +2328,102 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B109 — A custom domain opens what it points at: a workspace, or one app ✅ shipped (2026-11-21)
+
+_M49's backlog named "workspace-wide (multi-app) domains". The owner's
+decisions of 2026-11-21: a domain can be a workspace's or an app's, whoever
+sets it up chooses, and it serves the signed-in app as well as public pages._
+
+**What M49 had, and what it did not.** Claiming a domain, proving it by DNS
+or a file, re-checking it daily, and trusting it as an origin for sessions:
+all there, and tested. Two things were not, and the second was not known:
+
+- A domain was one app's. `app_id` was `NOT NULL` and every route lived
+  under an application.
+- **Nothing used the mapping.** `GET /api/public/domain` turns a host into a
+  workspace and an app, and no code in the web app called it. `/` was the
+  list of your workspaces whatever host it was served on. OPERATIONS.md said
+  "the portal / open page uses this to render the right application". It
+  did not, and M49's own record here says only that the resolver exists.
+
+**A domain with no app is the workspace's.** `app_id` is nullable (control
+migration `0056`) and null means the workspace. Not a second table and not a
+`kind` column beside an optional id, which could disagree with it: there is
+one thing a domain points at, and it is an app or it is everything.
+
+**Managed where the choice is.** Workspace settings lists every domain of the
+workspace with what it opens, and adds one for the workspace or for any of
+its apps (`/workspaces/:id/domains`, `workspace.edit` throughout, reading
+included, since a row carries its challenge token). App settings keeps its
+section for that app's own. One component draws both
+(`CustomDomains.tsx`), and one set of functions is behind both sets of
+routes, so that who may take over an unproved claim cannot differ by door.
+
+**The resolver says where an outsider lands.** `publicPage`: the app's open
+page, its portal, or neither, by the same rule the public-address lookup
+uses (`publicPageOf`; `isPublicApp` is now that question asked as yes or no,
+so the two cannot drift). Open before portal where an app has both: the open
+page asks nothing of a visitor. It is left out of the proxy's `ask`
+(`?domain=`), which needs a yes or a no and should not open a second
+database to get one.
+
+**`/` on a custom host goes there, and only `/`.** The rule is a pure
+function (`homeFor`, hostTarget.ts):
+
+- in the workspace: the app, or the workspace;
+- not in it, and the app has a public page: that page;
+- signed out, nothing public: nowhere, so `/` shows the sign-in form, and
+  signing in comes back through as a member;
+- signed in, not in it, nothing public: the mapped place all the same,
+  which shows the usual "we can't find that page, or you may not have
+  access to it". Their own workspaces under somebody else's name would
+  answer a question nobody on that host asked.
+
+Every other address already means the same on every host, because the app
+serves the same routes wherever it is. So nothing else needed to learn about
+hosts, and a link to a record or a published view works on a custom domain
+unchanged.
+
+**The cost on the platform's own host.** One small request at `/`, answered
+404, remembered for five minutes in the tab's session storage. Five minutes
+and not the session, because the person most likely to reload `/` on a
+custom host is the one who has just proved it and is waiting to see it
+work. A build-time list of the platform's own hosts was rejected: a
+self-hoster does not rebuild the web app to change its address. A failed
+request reads as "not a custom domain", so the app still opens offline.
+
+**Not done.**
+
+- **The shipped proxy does not serve a customer's host.** The Caddyfile has
+  one site. Until that is fixed (issue 386) this is reachable only behind a
+  proxy an operator configures themselves. It is the larger half of making
+  the feature real, and the half that touches production.
+- **Addresses are not shorter on a custom host.** `apps.acme.com` opens
+  `apps.acme.com/w/acme/a/crm`. Dropping the part the host already says
+  changes every link the app builds, and is its own piece.
+- **Signing in on a custom host by a social or single-sign-on provider**
+  lands on the platform's host (P-S9, deliberately). Password and passkey
+  sign-in were not re-tested on a custom host here: the browser test moves
+  an existing session's cookies to the second host instead.
+- An app that is deleted leaves its domains behind, pointing at nothing.
+  That is older than this; workspace settings now shows such a row as "an
+  app that no longer exists" where it can be removed.
+- No limit on how many domains a workspace may claim, and the plan gate is
+  unchanged (issue 387).
+- A domain cannot be moved from an app to the workspace: remove and add.
+
+**Proved by.** Unit `publicAddress.test.ts` (`publicPageOf`, and that it
+agrees with `isPublicApp`) · `hostTarget.test.ts` (each row of the rule) ·
+e2e `custom-domain.spec.ts`: a domain for a workspace and one for an app,
+claimed, listed, refused for another workspace's app, resolving only once
+proved, saying `open` once the app is opened, and never more than yes to
+the proxy's question; **in a browser on a second host** (`127.0.0.1`, which
+the browser treats as another origin with its own cookies), `/` opening the
+workspace, then the app, the sign-in form for a visitor, and the open page
+once the app is public; workspace settings listing and adding. Proof of
+ownership is stood in for by writing `verified_at`, as the suite does for
+email. The front-door test fails with the router change alone reverted.
+
 ## B108 — A helper field is off every screen, not two of them ✅ fixed (2026-11-20)
 
 _Found while doing B106, which noted it and left it: "the read view shows

@@ -39,7 +39,7 @@ whole suite runs on every push (GitHub Actions).
 | Plan entitlements | `PLAN_LIMITS` maps a plan (`workspaces.settings.plan`) to the limits it raises; entries, apps and storage resolve **override → plan → deployment default**, so an operator's manual grant still outranks a plan change. A hosted build registers an entitlements provider through the commercial hook for anything dynamic; billing stays in that repo, the enforcement stays here | Unit `entitlements.test.ts` · e2e `entitlements.spec.ts` |
 | Join requests | ask to join a workspace, approve/reject | Live #26 |
 | Scheduled backups & one-click restore | nightly per-workspace snapshots (definitions + entries + files manifest) to S3 or disk, daily/weekly rotation, "back up now", download, **restore as a new app** with full id remap | Unit `backups.test.ts` · e2e `backups.spec.ts` |
-| Custom domains (M49) | hostname → app, ownership proved by DNS TXT or HTTP well-known, SSRF-guarded; public resolver for on-demand TLS | Unit `domains.test.ts` |
+| Custom domains (M49, B109) | a hostname for **one app or the whole workspace**, chosen in workspace settings; ownership proved by DNS TXT or HTTP well-known, SSRF-guarded, re-checked daily; `/` on that host opens what it points at (the app or workspace for a member, the app's open page or portal for anybody else, the sign-in form otherwise); public resolver doubles as the proxy's on-demand-TLS question. The shipped proxy config does not serve customer hosts yet | Unit `domains.test.ts`, `publicAddress.test.ts`, `hostTarget.test.ts` · e2e `custom-domain.spec.ts` |
 
 ## 3. Applications & schema (M3, M10)
 
