@@ -1,0 +1,14 @@
+-- B109 — a custom domain can be the address of a whole workspace.
+--
+-- M49 made a domain the address of one application: `app_id` was NOT NULL and
+-- every route to manage one lived under an application. A team with several
+-- apps then needed a host name each, or sent people to one app and had them
+-- find the others from there.
+--
+-- NULL means "the workspace": the domain opens the workspace itself, and what
+-- is in it is whatever the visitor may see. Not a separate table, and not a
+-- `kind` column beside an optional id that could disagree with it: there is
+-- one thing a domain points at, and it is either an app or everything.
+--
+-- Existing rows keep their app. Nothing is rewritten.
+ALTER TABLE custom_domains ALTER COLUMN app_id DROP NOT NULL;

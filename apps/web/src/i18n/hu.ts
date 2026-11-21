@@ -915,4 +915,26 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "wsSettings.defaultZoneHint":
     "Kinek a naptárát jelenti a „ma”, amikor senki sem ül a képernyő előtt: munkafolyamat, webhook, mentett szabály. A dátumokat és időpontokat mindenki továbbra is a saját időzónájában látja.",
   "wsSettings.useMyZone": "A sajátom használata ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Egyéni domainek",
+  "domains.intro":
+    "Nyissa meg ezt a saját címéről. Adjon hozzá egy domaint, igazolja, hogy az Öné (DNS TXT rekorddal vagy a webhelyen elhelyezett fájllal), majd irányítsa erre a platformra.",
+  "domains.failed": "Az ellenőrzés sikertelen",
+  "domains.wholeWorkspace": "A teljes munkaterület",
+  "domains.appGone": "egy már nem létező alkalmazás",
+  "domains.opens": "Megnyitja",
+  "domains.verified": "ellenőrizve",
+  "domains.failing": "az ellenőrzés sikertelen",
+  "domains.failingUntil": "az ellenőrzés sikertelen, {days} nap múlva lejár",
+  "domains.expired": "lejárt",
+  "domains.pending": "függőben",
+  "domains.recheck": "Újraellenőrzés",
+  "domains.verify": "Ellenőrzés",
+  "domains.remove": "Eltávolítás",
+  "domains.dnsRecord": "DNS TXT rekord",
+  "domains.orHttp": "vagy szolgálja ki ezt az értéket egyszerű szövegként itt:",
+  "domains.lastCheck": "Utolsó ellenőrzés: {error}",
+  "domains.name": "Domainnév",
+  "domains.add": "Domain hozzáadása",
 };
