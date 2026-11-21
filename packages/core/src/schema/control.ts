@@ -932,11 +932,12 @@ export const platformFlags = pgTable("platform_flags", {
 });
 
 /**
- * M49 — custom domains: a hostname that resolves to one application (typically
- * its public portal / open page), so a customer can serve their app from their
- * own domain. Ownership is proven before activation via a challenge token (a
- * DNS TXT record or an HTTP well-known file). TLS/proxy is a deployment concern
- * (reverse proxy with on-demand certificates) — see docs/OPERATIONS.md.
+ * M49 — custom domains: a hostname that resolves to one application, or
+ * (B109) to a whole workspace, so a customer can serve what they built from
+ * their own domain. Ownership is proven before activation via a challenge
+ * token (a DNS TXT record or an HTTP well-known file). TLS/proxy is a
+ * deployment concern (reverse proxy with on-demand certificates) — see
+ * docs/OPERATIONS.md.
  */
 export const customDomains = pgTable("custom_domains", {
   id: text("id")
@@ -945,7 +946,8 @@ export const customDomains = pgTable("custom_domains", {
   workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
-  appId: text("app_id").notNull(),
+  /** The application this name opens. NULL (B109): the workspace itself. */
+  appId: text("app_id"),
   /** The hostname, lower-cased, no scheme or path (e.g. app.acme.com). */
   domain: text("domain").notNull().unique(),
   /** Random challenge proving control of the domain. */

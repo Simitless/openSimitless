@@ -71,10 +71,62 @@ export function isPublicApp(
   application: { open: boolean; config: unknown },
   rootTableConfigs: readonly unknown[],
 ): boolean {
-  if (application.open) return true;
-  if ((application.config as { portalSignup?: unknown } | null)?.portalSignup === true) return true;
-  return rootTableConfigs.some(
-    (config) => (config as { portal?: unknown } | null)?.portal === true,
+  return publicPageOf(application, rootTableConfigs) !== null;
+}
+
+/**
+ * Which page an app shows somebody who is not in its workspace, if it has
+ * one (B109): the open app, or its portal.
+ *
+ * The same rule as `isPublicApp`, which is now this one asked as yes or no,
+ * so the two cannot come to disagree. Open wins where an app is both: the
+ * open page needs nothing from the visitor, and the portal is a sign-in.
+ */
+export function publicPageOf(
+  application: { open: boolean; config: unknown },
+  rootTableConfigs: readonly unknown[],
+): "open" | "portal" | null {
+  if (application.open) return "open";
+  if ((application.config as { portalSignup?: unknown } | null)?.portalSignup === true)
+    return "portal";
+  return rootTableConfigs.some((config) => (config as { portal?: unknown } | null)?.portal === true)
+    ? "portal"
+    : null;
+}
+
+/**
+ * The public page of one app, read from the database: `publicPageOf` with
+ * the two lookups it needs. Null for an app that does not exist, exactly as
+ * for one that is private.
+ */
+export async function publicPageOfApp(
+  workspaceId: string,
+  appId: string,
+): Promise<"open" | "portal" | null> {
+  const { db } = await dataDbForWorkspace(workspaceId);
+  const [application] = await db
+    .select({ open: applications.open, config: applications.config })
+    .from(applications)
+    .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+    .limit(1);
+  if (!application) return null;
+  // Asked only when the cheap answers were no: most public apps are open.
+  const early = publicPageOf(application, []);
+  if (early) return early;
+  const rootTables = await db
+    .select({ config: types.config })
+    .from(types)
+    .where(
+      and(
+        eq(types.workspaceId, workspaceId),
+        eq(types.appId, appId),
+        eq(types.kind, OBJECT_KIND),
+        isNull(types.parentId),
+      ),
+    );
+  return publicPageOf(
+    application,
+    rootTables.map((table) => table.config),
   );
 }
 

@@ -939,4 +939,26 @@ export const fr: Record<TranslationKey, string> = {
   "wsSettings.defaultZoneHint":
     "Le calendrier que désigne « aujourd'hui » quand personne n'est devant un écran : un flux de travail, un webhook, une règle enregistrée. Chacun continue de voir les dates et les heures dans son propre fuseau.",
   "wsSettings.useMyZone": "Utiliser le mien ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Domaines personnalisés",
+  "domains.intro":
+    "Ouvrez ceci depuis une adresse à vous. Ajoutez un domaine, prouvez qu'il vous appartient (un enregistrement DNS TXT ou un fichier sur le site), puis faites-le pointer vers cette plateforme.",
+  "domains.failed": "La vérification a échoué",
+  "domains.wholeWorkspace": "Tout l'espace de travail",
+  "domains.appGone": "une application qui n'existe plus",
+  "domains.opens": "Ouvre",
+  "domains.verified": "vérifié",
+  "domains.failing": "le contrôle échoue",
+  "domains.failingUntil": "le contrôle échoue, expire dans {days} jours",
+  "domains.expired": "expiré",
+  "domains.pending": "en attente",
+  "domains.recheck": "Revérifier",
+  "domains.verify": "Vérifier",
+  "domains.remove": "Retirer",
+  "domains.dnsRecord": "Enregistrement DNS TXT",
+  "domains.orHttp": "ou servez cette valeur en texte brut à l'adresse",
+  "domains.lastCheck": "Dernier contrôle : {error}",
+  "domains.name": "Nom de domaine",
+  "domains.add": "Ajouter un domaine",
 };

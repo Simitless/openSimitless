@@ -1005,8 +1005,10 @@ are API-only.
 
 ## Custom domains (M49)
 
-A workspace admin can point one of their own hostnames at an application (its
-portal / open page) from **App settings → Custom domains**:
+A workspace admin can point one of their own hostnames at **one application**
+or at **the whole workspace** (B109). Both are managed in **Workspace settings
+→ Custom domains**, which lists every domain of the workspace and what it
+opens; **App settings → Custom domains** lists and adds the ones for that app.
 
 1. **Claim** the domain — the platform issues a challenge token.
 2. **Prove control** either way:
@@ -1016,8 +1018,26 @@ portal / open page) from **App settings → Custom domains**:
 3. **Verify** — the server checks both methods and marks the domain live.
 
 Once verified, `GET /api/public/domain` resolves the request `Host` (or a
-`?host=` query) to `{ workspaceId, appId }`; the portal / open page uses this to
-render the right application. Only **verified** domains resolve.
+`?host=` query) to `{ workspaceId, appId, publicPage }`. `appId` is `null` for
+a domain that is the workspace's; `publicPage` is `"open"`, `"portal"` or
+`null`, the page of that app somebody outside the workspace may see. Only
+**verified** domains resolve.
+
+**What a visitor gets at `/` on that host** (B109; the web app asks the
+resolver, at `/` only):
+
+| Who | Domain is an app's | Domain is the workspace's |
+| --- | --- | --- |
+| In the workspace | the app | the workspace |
+| Not in it, app is open or has a portal | the open app, else the portal | n/a |
+| Signed out, nothing public | the sign-in form | the sign-in form |
+| Signed in, not in it, nothing public | the app's address, which shows "we can't find that page, or you may not have access to it" | the same, for the workspace |
+
+Every other address means on a custom host what it means on the platform's:
+a link to a record, a published view or a create link works unchanged. Until
+B109 nothing asked the resolver, and `/` was the list of your workspaces on
+every host; an earlier version of this section said the open page and the
+portal used it, which they did not.
 
 ### Serving a custom domain (B111)
 
