@@ -909,4 +909,26 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "wsSettings.defaultZoneHint":
     "Kenen kalenteria ”tänään” tarkoittaa, kun kukaan ei ole ruudun ääressä: työnkulku, webhook, tallennettu sääntö. Jokainen näkee päivämäärät ja kellonajat edelleen omalla aikavyöhykkeellään.",
   "wsSettings.useMyZone": "Käytä omaani ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Omat verkkotunnukset",
+  "domains.intro":
+    "Avaa tämä omasta osoitteestasi. Lisää verkkotunnus, osoita että se on sinun (DNS TXT -tietue tai tiedosto sivustolla) ja ohjaa se sitten tälle alustalle.",
+  "domains.failed": "Vahvistus epäonnistui",
+  "domains.wholeWorkspace": "Koko työtila",
+  "domains.appGone": "sovellus, jota ei enää ole",
+  "domains.opens": "Avaa",
+  "domains.verified": "vahvistettu",
+  "domains.failing": "tarkistus epäonnistuu",
+  "domains.failingUntil": "tarkistus epäonnistuu, vanhenee {days} päivän kuluttua",
+  "domains.expired": "vanhentunut",
+  "domains.pending": "odottaa",
+  "domains.recheck": "Tarkista uudelleen",
+  "domains.verify": "Vahvista",
+  "domains.remove": "Poista",
+  "domains.dnsRecord": "DNS TXT -tietue",
+  "domains.orHttp": "tai tarjoa tuo arvo pelkkänä tekstinä osoitteessa",
+  "domains.lastCheck": "Viimeisin tarkistus: {error}",
+  "domains.name": "Verkkotunnus",
+  "domains.add": "Lisää verkkotunnus",
 };

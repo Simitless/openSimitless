@@ -911,4 +911,26 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "wsSettings.defaultZoneHint":
     "O calendário a que «hoje» se refere quando ninguém está diante de um ecrã: um fluxo de trabalho, um webhook, uma regra guardada. Cada pessoa continua a ver as datas e horas no seu próprio fuso.",
   "wsSettings.useMyZone": "Usar o meu ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Domínios próprios",
+  "domains.intro":
+    "Abra isto a partir de um endereço seu. Adicione um domínio, prove que é seu (um registo DNS TXT ou um ficheiro no site) e depois aponte-o para esta plataforma.",
+  "domains.failed": "A verificação falhou",
+  "domains.wholeWorkspace": "Todo o espaço de trabalho",
+  "domains.appGone": "uma aplicação que já não existe",
+  "domains.opens": "Abre",
+  "domains.verified": "verificado",
+  "domains.failing": "a verificação está a falhar",
+  "domains.failingUntil": "a verificação está a falhar, expira em {days} dias",
+  "domains.expired": "expirado",
+  "domains.pending": "pendente",
+  "domains.recheck": "Verificar novamente",
+  "domains.verify": "Verificar",
+  "domains.remove": "Remover",
+  "domains.dnsRecord": "Registo DNS TXT",
+  "domains.orHttp": "ou sirva esse valor como texto simples em",
+  "domains.lastCheck": "Última verificação: {error}",
+  "domains.name": "Nome de domínio",
+  "domains.add": "Adicionar domínio",
 };

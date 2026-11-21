@@ -914,4 +914,26 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "wsSettings.defaultZoneHint":
     "Calendr pwy yw “heddiw” pan nad oes neb wrth sgrin: llif gwaith, bachyn gwe, rheol wedi'i chadw. Mae pawb yn dal i weld dyddiadau ac amseroedd yn eu cylchfa eu hunain.",
   "wsSettings.useMyZone": "Defnyddio f'un i ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Parthau personol",
+  "domains.intro":
+    "Agorwch hwn o'ch cyfeiriad eich hun. Ychwanegwch barth, profwch mai chi sy'n berchen arno (cofnod DNS TXT, neu ffeil ar y wefan), yna pwyntiwch ef at y platfform hwn.",
+  "domains.failed": "Methodd y dilysu",
+  "domains.wholeWorkspace": "Y gweithle cyfan",
+  "domains.appGone": "ap nad yw'n bodoli mwyach",
+  "domains.opens": "Yn agor",
+  "domains.verified": "wedi'i ddilysu",
+  "domains.failing": "gwiriad yn methu",
+  "domains.failingUntil": "gwiriad yn methu, yn dod i ben ymhen {days} diwrnod",
+  "domains.expired": "wedi dod i ben",
+  "domains.pending": "yn aros",
+  "domains.recheck": "Ailwirio",
+  "domains.verify": "Dilysu",
+  "domains.remove": "Tynnu",
+  "domains.dnsRecord": "Cofnod DNS TXT",
+  "domains.orHttp": "neu gweinwch y gwerth hwnnw fel testun plaen yn",
+  "domains.lastCheck": "Gwiriad diwethaf: {error}",
+  "domains.name": "Enw parth",
+  "domains.add": "Ychwanegu parth",
 };

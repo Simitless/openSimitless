@@ -6,6 +6,7 @@ import { useSession } from "../auth-client";
 import AiProviderSection from "../components/AiProviderSection";
 import BackupsPanel from "../components/BackupsPanel";
 import CredentialsPanel from "../components/CredentialsPanel";
+import CustomDomains from "../components/CustomDomains";
 import MembersPanel from "../components/MembersPanel";
 import RolesPanel from "../components/RolesPanel";
 import ScimPanel from "../components/ScimPanel";
@@ -583,6 +584,16 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
           open on a screenful of controls, and the sweep found the page
           leading with two of them. */}
       {isAdmin && <RolesPanel workspaceId={workspaceId} />}
+
+      {/* B109 — every custom domain of the workspace, and where one for the
+          whole workspace is made. Admins only: the server asks for
+          `workspace.edit` even to list them, since a row carries its
+          challenge token. */}
+      {isAdmin && (
+        <SettingsSection title={t("domains.title")} testId="workspace-domains">
+          <CustomDomains workspaceId={workspaceId} />
+        </SettingsSection>
+      )}
 
       {isAdmin && <BackupsPanel workspaceId={workspaceId} />}
 
