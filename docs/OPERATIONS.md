@@ -58,7 +58,7 @@ backups and scaling. Development setup lives in the root README.
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin` — once the account at that address has **verified** it (see §Admin). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | B28: offer Google sign-in to **portal end-users**. Both or neither — a half-set pair offers nothing. Redirect URI to register with the provider: `<BETTER_AUTH_URL>/api/auth/callback/google`. Maker sign-in is unaffected. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | The same for GitHub; callback `<BETTER_AUTH_URL>/api/auth/callback/github`. |
-| `TRUST_PROXY` | unset (`1` in `docker-compose.prod.yml`) | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. The compose stack sets `1` because Caddy is always exactly one hop in front of it; put a CDN or cloud balancer in front of Caddy and set `TRUST_PROXY=2` in `.env`. A count trusts a hop only when the peer presenting it is on a private or loopback address (Fastify 5.12 dropped bare hop counts because they let a direct client spoof the header); a proxy on a public address is listed by IP/CIDR instead. |
+| `TRUST_PROXY` | unset (`1` in `docker-compose.prod.yml`) | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. The compose stack sets `1` because Caddy is always exactly one hop in front of it; with a CDN in front of Caddy it is **not** `2` but a list, and Caddy needs `TRUSTED_PROXIES` too — see §Custom domains, "A CDN in front". A count trusts a hop only when the peer presenting it is on a private or loopback address (Fastify 5.12 dropped bare hop counts because they let a direct client spoof the header); a proxy on a public address is listed by IP/CIDR instead. |
 | `SHUTDOWN_DRAIN_MS` | `0` | On `SIGTERM`, how long `/api/ready` answers `503` before the server stops listening — the window a load balancer has to stop sending it traffic. See §Monitoring. |
 | `RATE_LIMIT_SIGNUP_PER_HOUR` | `50` | Accounts one address may mint per hour (sign-up, guest sign-in, magic link). `0` = off. |
 | `RATE_LIMIT_WORKSPACES_PER_HOUR` | `30` | Workspaces one address may create per hour. `0` = off. |
@@ -355,7 +355,9 @@ Two settings decide whether any of this works in production:
   whole userbase together instead of the abuser. Set it to the number of proxy
   hops (`1` for Caddy on the same host) — each hop is trusted only from a
   private or loopback peer, so a caller that bypasses the proxy still cannot
-  choose its address. Do **not** set it to `true` on a directly
+  choose its address. A CDN is not a second hop for this purpose: it
+  is on a public address, so it has to be listed (§Custom domains, "A CDN in
+  front"). Do **not** set it to `true` on a directly
   exposed server: a caller could forge the header and mint a fresh bucket per
   request.
 - **`REDIS_URL`.** Counters live in Redis when configured and in per-process
@@ -1017,26 +1019,128 @@ Once verified, `GET /api/public/domain` resolves the request `Host` (or a
 `?host=` query) to `{ workspaceId, appId }`; the portal / open page uses this to
 render the right application. Only **verified** domains resolve.
 
-**TLS & routing are a deployment concern.** Terminate HTTPS at your reverse
-proxy and forward the original `Host` header to the app. A proxy with on-demand
-certificate issuance (e.g. Caddy `on_demand_tls`, or a wildcard/managed cert)
-lets customer domains obtain certificates automatically:
+### Serving a custom domain (B111)
 
-```caddy
-# Caddyfile — issue certs on demand for verified custom domains.
-{
-  on_demand_tls {
-    ask http://127.0.0.1:3001/api/public/domain   # 200 ⇒ allowed to issue
-  }
-}
-https:// {
-  tls { on_demand }
-  reverse_proxy 127.0.0.1:3001
-}
+The stack this repository ships serves verified custom domains by itself.
+`docker/caddy/Caddyfile` has two sites with one body: the platform's own
+address, and a catch-all for every other host whose certificate is obtained
+the first time somebody connects.
+
+Before Caddy orders a certificate it asks the server,
+`GET /api/public/domain?domain=<host>`, on the internal network. The answer is
+200 only for a **verified** domain, so pointing a name here is not enough to
+have a certificate ordered for it. That question is exempt from the public
+rate limit when it arrives from inside with no `X-Forwarded-For`
+(`modules/proxyAsk.ts`): all of Caddy's questions come from one address, and
+would otherwise share one visitor's allowance across every custom domain.
+
+**What the customer puts in DNS.**
+
+| Their name | Record |
+| --- | --- |
+| A subdomain, `apps.acme.com` | `CNAME` to the name you give them (below) |
+| A bare domain, `acme.com` | `A` (and `AAAA`) to the server's address, or `ALIAS`/`ANAME` where their DNS host offers it. A `CNAME` is not allowed at the top of a zone. |
+| Proof of control | `TXT` at `_simitless-challenge.<domain>`, **left in place** |
+
+The `TXT` record has to stay: the domain is re-checked every day (below).
+The other way to prove control, a file at
+`/.well-known/simitless-domain-challenge`, works only **before** the name
+points here, because afterwards that path is this platform's and it does not
+serve a customer's token. That is deliberate. If it did, anybody could claim
+a name that already points here, and pass.
+
+**What you give them to point at.** If visitors reach your platform's own name
+directly, that name. If your own name goes through a CDN, see the next
+section: it must be a different one.
+
+**Rate limits.** Certificates come from a public authority that limits how
+many it issues per registered domain and per account
+(<https://letsencrypt.org/docs/rate-limits/>), and Caddy itself makes at most
+10 attempts per account every 10 seconds. One customer adding one name is
+nowhere near either. A workspace adding hundreds is, which is the reason for a
+limit on domains per workspace (issue 387).
+
+**Check a change to the Caddyfile before deploying it.** Nothing in the test
+suite runs Caddy:
+
+```sh
+docker run --rm -e DOMAIN=localhost \
+  -v "$PWD/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+  caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
 ```
 
-The `ask` endpoint returns `{"matched":true,…}` only for verified domains, so
-certificates are never issued for unclaimed hosts.
+`caddyfile.test.ts` reads the file as text and pins what the design rests on
+(one body for both sites, the question asked before a certificate, no
+forwarded address believed by default). It cannot tell whether a directive is
+spelled the way your Caddy wants.
+
+**Another proxy instead of Caddy** needs the same three things: forward the
+original `Host`; send `/api/*`, `/ws`, `/files/*`, `/robots.txt` and
+`/sitemap.xml` to the server and the rest to the web container, as the
+Caddyfile does; and get certificates only for names the resolver says yes to.
+An earlier version of this section gave a Caddy recipe that sent every request
+to the API. The API does not serve the web app, so that recipe served no page.
+
+### A CDN in front (Cloudflare and others)
+
+Two things change, and both are easy to get wrong.
+
+**1. Customers' domains cannot go through your CDN.** A customer's `CNAME` to
+a name that *your* Cloudflare zone proxies is refused by Cloudflare unless you
+buy its custom-hostnames product; and Caddy cannot get a certificate for a
+name whose traffic it never sees. So give customers a second name that is
+**DNS-only** (grey cloud) and resolves straight to the server, for example
+`domains.example.com`, and keep the CDN for your own name. Nobody visits
+`domains.example.com` itself; it is only something to point at. This is from
+how Cloudflare documents its behaviour, not from a test against a live zone.
+
+That gives the deployment two ways in: your own name through the CDN, and
+customers' names direct.
+
+**2. The client address.** Every per-IP limit and every sign-in signal uses
+the address the server believes a request came from. Through a CDN that
+address is in a header the CDN wrote, and two settings decide whether it is
+believed:
+
+```sh
+# .env — the CDN's published ranges (https://www.cloudflare.com/ips/ for
+# Cloudflare). Space-separated for Caddy, comma-separated for the server,
+# and the server's list also names the Docker network Caddy is on.
+TRUSTED_PROXIES=198.51.100.0/24 2001:db8::/32
+TRUST_PROXY=172.16.0.0/12,198.51.100.0/24,2001:db8::/32
+```
+
+- `TRUSTED_PROXIES` is Caddy's. Without it Caddy discards the CDN's header and
+  reports the CDN's own address, for every visitor.
+- `TRUST_PROXY` is the server's. **It is not `2`.** A count trusts a hop only
+  from a private address, and a CDN is on a public one, so at `2` every visitor
+  through the CDN has the CDN's address: one rate-limit bucket for all of
+  them. This section and the compose file both said `2` until B111.
+  `trustProxy.test.ts` shows each case.
+
+With both set, a visitor through the CDN and a visitor on a customer's domain
+are each seen as themselves, and neither can choose their address: Caddy
+believes the header only from the CDN's ranges, and a direct visitor is not in
+them.
+
+**What this does not close.** Trusting a CDN's ranges trusts everybody who can
+send traffic from them, which for a shared CDN includes its other customers.
+One of them could reach your server through the CDN from their own account
+and, depending on what the CDN lets them set, influence the address you see.
+The usual answer is to accept connections only from the CDN, and customers'
+domains rule that out, because they have to arrive directly. If you do not need
+the CDN, the simpler deployment is not to have one in front of the app.
+
+**Check it after deploying.** The server logs the address it believed:
+
+```sh
+curl -s -o /dev/null -H 'X-Forwarded-For: 10.9.9.9' https://your.domain/api/health
+docker compose -f docker-compose.prod.yml logs --since 1m server | grep remoteAddress | tail -3
+```
+
+`remoteAddress` should be your own public address: not `10.9.9.9`, not the
+CDN's, not `172.…`. Do it once through your own name and once through a
+customer's.
 
 ### Re-verification and expiry (P2)
 

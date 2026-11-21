@@ -186,6 +186,11 @@ Self-hosting means these are yours, and the platform will not do them for you:
 
 - **Backups**, per §3. Nothing offsite happens by default.
 - **TLS renewal** is Caddy's, automatically, as long as port 80 stays reachable.
+- **Customers' own domains** are served by the same Caddy, each with a
+  certificate obtained the first time it is visited, once the domain is
+  verified in the app. Ports 80 and 443 have to be reachable directly for
+  those names. What a customer puts in DNS, and what changes with a CDN in
+  front, is in [OPERATIONS.md](OPERATIONS.md) §Custom domains.
 - **Postgres upgrades** — the compose file pins a major version on purpose; a
   major-version jump needs `pg_upgrade` or a dump/restore.
 - **Watching the disk.** Uploads and Postgres share the box's disk unless you
