@@ -2328,6 +2328,127 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B110 — The zone the server uses when nobody is looking ✅ decided (2026-11-21)
+
+_From the time-zone audit (#389), before any of its fixes are written. Four
+of them (#391, #393, #397, #403) need the server to turn an instant into
+text, or a wall clock into an instant, with no reader to ask. Left to each
+fix, there would be four fallbacks. Numbered B110 because #388 was open and
+holding B109._
+
+**Where it stood.** B35 settled storage (an instant) and display (the
+field's pin, else the view's zone, else the reader's). For the server it
+said "the field's pinned zone or UTC — never the host's `TZ`". Then B35 P2
+gave filters a longer chain (pin, the request's zone, the workspace's, UTC),
+and B107 gave "today" the workspace's zone. So by 2026-11-21 the server had
+three answers to one question, and the audit found the third one leaking:
+
+- an export, an email or an invoice from a workspace in Vancouver prints UTC
+  wall clocks, correctly labelled, which nobody there reads;
+- `{{when}}` in a workflow prompt is a raw UTC instant;
+- `2026-08-04T14:00` sent by an n8n flow or the MCP server is stored as
+  14:00 UTC, though a filter for the same string from the same client is
+  read in the workspace's zone.
+
+**Two rules, deliberately not the same.**
+
+1. **Text the server writes is in the field's pin, else the workspace's
+   zone, else UTC.** The request's zone is never used. This covers exports,
+   record emails, document templates, the PDF sheet, a record's display
+   value, workflow placeholders and formula results. All of it outlives the
+   request and goes to other people. Two people downloading the same export
+   get the same file, and a formula's stored value cannot depend on who
+   saved last. The offset is still printed (`2026-08-04 07:00 -07:00`), so a
+   reader elsewhere loses nothing; B35's reason for printing it stands.
+
+2. **A wall clock read by the server is in the field's pin, else the zone
+   the request declares, else the workspace's, else UTC.** This covers an
+   API write with no offset (`normalize`), an imported cell (`deserialize`),
+   and a filter operand (#404). It is the chain `requestZone.ts` already
+   has: the person who typed `14:00` meant their own 14:00, which is the
+   rule the form has always applied in the browser. Where there is no
+   request (a workflow, a connector sync, a kind conversion) it is
+   `resolveScopeZone`, the workspace's.
+
+They differ for B107's reason. Reading input belongs to whoever wrote it;
+writing output is the workspace's, because it is shared.
+
+_The second rule reverses B35's "pin, else UTC" for `normalize`._ Both
+rules were agreed by the owner on 2026-11-21: the first when asked, the
+second on this record's pull request (#406).
+
+**Rejected for the second rule.**
+
+- _Keep UTC._ It is predictable, and wrong for most clients that would
+  send a wall clock: an n8n flow, an LLM through the MCP server, a literal
+  typed into a workflow's "create a record". It also disagrees with the
+  filter, so a record written as `2026-08-05T01:00` is not found by "on the
+  5th" from the same client.
+- _Refuse a time without an offset._ It is the cleanest rule for a machine,
+  and it breaks B35's promise that a client written against the old shape
+  keeps working. It also turns the most natural input from an MCP agent or a
+  workflow maker into a 400. Legacy accepted a wall clock everywhere and
+  read it in the zone of whoever typed it (`moment.tz(wall, displayZone)`).
+  If a client ever needs strictness, it can be a per-token option later.
+- _The host's `TZ`._ No, for B35's reason.
+
+**What it costs.** The same payload means a different instant in two
+workspaces, and in one workspace before and after an owner changes its
+zone. Accepted: a workspace is a place, and stored values never move. Only
+the reading of new input changes. To keep it visible:
+
+- the response already carries the stored instant;
+- the OpenAPI description and the MCP tool descriptions will say "a time
+  without an offset is read in the workspace's zone; send `Z` or an offset
+  to be exact", in the same change as `normalize`.
+
+**Why now.** Nothing is released (B107), so no client depends on the UTC
+reading yet. After a release this would be a breaking change to the API.
+
+**The SDK change both rules need.** The three field hooks that cross between
+a wall clock and an instant are given a zone that the host has already
+resolved:
+
+```ts
+export interface ZoneContext {
+  /** An IANA zone, resolved by the host. The field's own pin still wins. */
+  zone: string;
+}
+deserialize?(raw: unknown, config: FieldConfig, context: ZoneContext): FieldValue;
+normalize?(value: FieldValue, config: FieldConfig, context: ZoneContext): FieldValue;
+toText?(value: FieldValue, config: FieldConfig, context: ZoneContext): string;
+```
+
+- **Required at every call site**, as B107 made `zone` required on
+  `prepareEntryData`. A caller that forgets would otherwise be quietly UTC,
+  with no test of its own to notice. A plugin that has no use for a zone
+  ignores the third argument. Only `field-datetime` needs one today.
+- **The pin is applied inside the plugin**, as `field-datetime` does today
+  with `config.zone`. The host does not need to know which kinds have one.
+- **Exporter plugins keep their signature**: the host hands them a `toText`
+  already bound to the workspace's zone.
+- **Formulas** get the same zone in their evaluation context (#397), by the
+  first rule. A function is handed a value, not a field, so a formula does
+  not see a field's pin. That is accepted for now, and written in
+  `FORMULA-FUNCTIONS.md` when #397 lands.
+
+**Not changed.**
+
+- Storage, display, the browser form, B107's dynamic defaults, and `date`
+  and `time`, which stay zone-less.
+- Platform accounting days (the AI budget, retention, platform stats). These
+  are the operator's, and stay UTC.
+- Migration 0033's `simitless.legacy_datetime_zone`. It is a one-off,
+  deployment-wide conversion of rows written before B35, not a reading of
+  new input.
+- Emails go in the workspace's zone, not the recipient's. A recipient's
+  remembered zone (☆) would be better for mail sent to one person, but it is
+  only readable inside the table today (#398). That waits.
+
+**Proved by.** Nothing yet: this is a decision, and each issue that
+implements it carries its own failing test. #391 (`deserialize`), #393
+(`toText`), #397 (formulas), #403 (placeholders) and #404 (filters).
+
 ## B109 — A custom domain opens what it points at: a workspace, or one app ✅ shipped (2026-11-21)
 
 _M49's backlog named "workspace-wide (multi-app) domains". The owner's
