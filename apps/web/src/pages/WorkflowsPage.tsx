@@ -5,6 +5,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type Workflow } from "../api";
 import WizardsSection from "../components/WizardsSection";
+import ScheduleZoneNote from "../components/ScheduleZoneNote";
 import { ConfigFieldControl } from "../components/WorkflowConfigField";
 import WorkflowFlowchart from "../components/WorkflowFlowchart";
 import { useT } from "../i18n";
@@ -236,6 +237,9 @@ export default function WorkflowsPage() {
           appFields={appFields}
         />
       ))}
+      {selectedTriggerMeta?.configFields?.some((field) => field.kind === "cron") && (
+        <ScheduleZoneNote workspaceId={workspaceId} />
+      )}
     </span>
   );
 

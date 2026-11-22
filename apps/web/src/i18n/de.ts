@@ -949,4 +949,8 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "domains.lastCheck": "Letzte Prüfung: {error}",
   "domains.name": "Domainname",
   "domains.add": "Domain hinzufügen",
+
+  // The zone a schedule is read in (#390)
+  "schedule.zone": "Läuft in der Zeitzone {zone}",
+  "schedule.zoneUnset": "Läuft in UTC: Für diesen Arbeitsbereich ist keine Zeitzone festgelegt",
 };
