@@ -21,6 +21,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
+  inZone,
   ApiError,
   api,
   type Entry,
@@ -1131,24 +1132,29 @@ export default function EntriesTable({
       offset,
       parentId,
       (selectionIds ?? issueIds)?.join(",") ?? "",
+      // The zone the rows are filtered in: switching it is a new question,
+      // so it is part of the key and re-asks on its own (#398).
+      metaZone,
     ],
     queryFn: () =>
-      api.entriesResolved(
-        workspaceId,
-        appId,
-        table.id,
-        query || undefined,
-        filters,
-        parentId,
-        pageSize,
-        filterMatch,
-        effectiveSort,
-        offset,
-        filterTree,
-        // An explicit "show only selected" (legacy filter-to-selection)
-        // takes precedence over the M62 P2 issue filter — both narrow to an
-        // id list, and only one can be showing at a time.
-        { ids: selectionIds ?? issueIds },
+      inZone(metaZone, () =>
+        api.entriesResolved(
+          workspaceId,
+          appId,
+          table.id,
+          query || undefined,
+          filters,
+          parentId,
+          pageSize,
+          filterMatch,
+          effectiveSort,
+          offset,
+          filterTree,
+          // An explicit "show only selected" (legacy filter-to-selection)
+          // takes precedence over the M62 P2 issue filter — both narrow to an
+          // id list, and only one can be showing at a time.
+          { ids: selectionIds ?? issueIds },
+        ),
       ),
   });
   const pageRows = resolved.data?.entries ?? [];
@@ -1219,15 +1225,18 @@ export default function EntriesTable({
   const wholePageSelected = pageRows.length > 0 && pageRows.every((row) => selectedSet.has(row.id));
   const selectAllMatching = useMutation({
     mutationFn: () =>
-      api.entryIds(
-        workspaceId,
-        appId,
-        table.id,
-        query || undefined,
-        filters,
-        parentId,
-        filterMatch,
-        filterTree,
+      // The same rows the page shows, so the same zone they were filtered in.
+      inZone(metaZone, () =>
+        api.entryIds(
+          workspaceId,
+          appId,
+          table.id,
+          query || undefined,
+          filters,
+          parentId,
+          filterMatch,
+          filterTree,
+        ),
       ),
     onSuccess: ({ ids }) => setSelected(ids),
   });
