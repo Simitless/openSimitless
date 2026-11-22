@@ -91,6 +91,7 @@ test("the schedule box says which zone its time is read in", async ({ browser })
   // No zone on the workspace: the note says UTC, and why. This is the case a
   // maker most needs told, because that nine is probably not theirs.
   await page.goto(`/w/${workspaceId}/a/${appId}/workflows`);
+  await page.getByRole("button", { name: /new workflow/i }).click();
   await page.getByTestId("workflow-trigger-kind").selectOption("schedule");
   await expect(note).toHaveText("Runs on UTC time: this workspace has no time zone set");
 
@@ -99,6 +100,7 @@ test("the schedule box says which zone its time is read in", async ({ browser })
   });
   expect(patched.status(), await patched.text()).toBe(200);
   await page.reload();
+  await page.getByRole("button", { name: /new workflow/i }).click();
   await page.getByTestId("workflow-trigger-kind").selectOption("schedule");
   await expect(note).toHaveText("Runs on Asia/Kolkata time");
 

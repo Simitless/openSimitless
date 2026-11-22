@@ -61,9 +61,9 @@ const MAX_STEPS = 2_000;
  *
  * - **Spring forward.** 02:30 does not exist on 8 March in Los Angeles, and
  *   croner moves it to 03:30, but only when it is asked from before 02:00.
- *   Asked from inside the gap it answers with the next day. A scan runs once
- *   a minute, so every scan that day asks from somewhere in the gap or after
- *   it, and the run was simply missed.
+ *   Asked from 02:00 on, it answers with the next day. A scan asks about the
+ *   last minute: the scans before the gap are too early to be due, and the
+ *   scans after it ask from inside the gap or later, so the run was missed.
  * - **Fall back.** Asked from inside the repeated hour on 1 November, croner
  *   answers with 01:30 PDT: a time in the past. A scan normally asks from the
  *   workflow's last run, which is before that hour, so it does not show. But a
