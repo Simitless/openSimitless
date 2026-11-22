@@ -2373,9 +2373,9 @@ three answers to one question, and the audit found the third one leaking:
 They differ for B107's reason. Reading input belongs to whoever wrote it;
 writing output is the workspace's, because it is shared.
 
-_The second rule reverses B35's "pin, else UTC" for `normalize`._ The owner
-agreed the first rule (2026-11-21). The second was proposed with this record
-and is confirmed on its pull request.
+_The second rule reverses B35's "pin, else UTC" for `normalize`._ Both
+rules were agreed by the owner on 2026-11-21: the first when asked, the
+second on this record's pull request (#406).
 
 **Rejected for the second rule.**
 
