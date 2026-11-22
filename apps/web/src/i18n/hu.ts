@@ -937,4 +937,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "domains.lastCheck": "Utolsó ellenőrzés: {error}",
   "domains.name": "Domainnév",
   "domains.add": "Domain hozzáadása",
+
+  // The zone a schedule is read in (#390)
+  "schedule.zone": "{zone} szerinti idő alapján fut",
+  "schedule.zoneUnset": "UTC szerint fut: ehhez a munkaterülethez nincs időzóna beállítva",
 };

@@ -266,6 +266,17 @@ Four jobs run in-process (croner), started at boot:
 | Custom-domain re-verification | 02:15 daily | always (expiry needs `DOMAIN_RECHECK_GRACE_DAYS > 0`) |
 | Demo reaper | 01:35 daily | `DEMO_REAP_IDLE_DAYS > 0` (default 30) |
 
+**Whose clock.** A workflow's schedule and a connector's sync schedule are
+read in **the workspace's time zone** (workspace settings, under Profile),
+and in UTC for a workspace that has none. Never in the server's own `TZ`:
+the same `0 9 * * *` runs at the same moment on every machine. On the two
+clock-change days each wall-clock time runs once. A time the spring-forward
+day skips runs an hour later; a time the fall-back day repeats runs the first
+time only. See B112 in DECISIONS.md.
+
+The nightly jobs in the table are the operator's, not any workspace's: their
+times are on the server process's clock, which is UTC on the shipped images.
+
 **Multi-instance:** every instance arms every job, and each run happens on
 **one** of them. The nightly jobs take a Postgres advisory lock on the control
 database (`modules/jobLock.ts`, one fixed key per job) and an instance that

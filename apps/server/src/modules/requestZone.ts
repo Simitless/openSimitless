@@ -1,6 +1,6 @@
 import { controlSchema } from "@simitless/core";
 import { isValidZone } from "@simitless/plugin-sdk";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { controlDb } from "../db/control";
 
@@ -102,4 +102,33 @@ export async function resolveRequestZone(
 export async function resolveScopeZone(workspaceId: string | undefined): Promise<string> {
   if (!workspaceId) return "UTC";
   return (await workspaceDefaultZone(workspaceId)) ?? "UTC";
+}
+
+/**
+ * Every workspace's zone, in one query: for a sweep that visits them all, such
+ * as the once-a-minute schedule scans (#390).
+ *
+ * Not `resolveScopeZone` in the loop. Its cache lasts thirty seconds and the
+ * scans run every sixty, so it would be a control-plane query per workspace
+ * per scan, twice over, which is the shape that once had the sitemap opening a
+ * connection per workspace (CLAUDE.md). A workspace missing from the map, or
+ * holding a zone the runtime does not know, reads as UTC, as it does there.
+ */
+export async function workspaceZones(): Promise<Map<string, string>> {
+  const rows = await controlDb
+    .select({
+      id: controlSchema.workspaces.id,
+      zone: sql<string | null>`${controlSchema.workspaces.settings}->>'defaultZone'`,
+    })
+    .from(controlSchema.workspaces);
+  const zones = new Map<string, string>();
+  for (const row of rows) {
+    if (typeof row.zone === "string" && isValidZone(row.zone)) zones.set(row.id, row.zone);
+  }
+  return zones;
+}
+
+/** A workspace's zone out of {@link workspaceZones}, UTC when it has none. */
+export function zoneIn(zones: Map<string, string>, workspaceId: string): string {
+  return zones.get(workspaceId) ?? "UTC";
 }

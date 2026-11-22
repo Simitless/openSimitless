@@ -957,4 +957,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "domains.lastCheck": "An sgrùdadh mu dheireadh: {error}",
   "domains.name": "Ainm àrainne",
   "domains.add": "Cuir àrainn ris",
+
+  // The zone a schedule is read in (#390)
+  "schedule.zone": "A' ruith air uair {zone}",
+  "schedule.zoneUnset":
+    "A' ruith air uair UTC: chan eil roinn-tìde air a suidheachadh dhan àite-obrach seo",
 };

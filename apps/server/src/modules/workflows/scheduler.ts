@@ -6,6 +6,7 @@ import { env } from "../../config";
 import { dataDbForWorkspace, forEachWorkspace } from "../../db/routing";
 import { registry } from "../../plugins";
 import { leaderLock } from "../jobLock";
+import { workspaceZones, zoneIn } from "../requestZone";
 import { runData, runWorkflow } from "./engine";
 
 const { workflows } = dataSchema;
@@ -71,15 +72,21 @@ export function dueNow(
   trigger: { kind: string; [key: string]: unknown },
   since: number,
   now: number,
+  zone: string,
 ): boolean {
   const plugin = registry.getWorkflowTrigger(trigger.kind);
-  return Boolean(plugin?.isDue?.(trigger, { since, now }));
+  return Boolean(plugin?.isDue?.(trigger, { since, now, zone }));
 }
 
 async function scan(): Promise<void> {
   const now = Date.now();
   if (!(await acquireScanSlot(now))) return;
-  await forEachWorkspace(async (_workspaceId, db) => {
+  // Read once a scan, for every workspace: a schedule is read on its
+  // workspace's clock (#390), and asking per workspace would be a
+  // control-plane query each, every minute.
+  const zones = await workspaceZones();
+  await forEachWorkspace(async (workspaceId, db) => {
+    const zone = zoneIn(zones, workspaceId);
     const rows = (await db
       .select()
       .from(workflows)
@@ -87,7 +94,7 @@ async function scan(): Promise<void> {
     for (const workflow of rows) {
       const trigger = registry.getWorkflowTrigger(workflow.trigger.kind);
       const since = lastFired.get(workflow.id) ?? now - SCAN_INTERVAL_MS;
-      if (!dueNow(workflow.trigger, since, now)) continue;
+      if (!dueNow(workflow.trigger, since, now, zone)) continue;
       lastFired.set(workflow.id, now);
       const event: WorkflowEvent = {
         kind: workflow.trigger.kind,

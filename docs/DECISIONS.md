@@ -2397,6 +2397,98 @@ pivot by day shows the 4th, then the 5th after a switch to Tokyo. The first
 e2e test failed before the change; the pivot test passed, for the reason
 above.
 
+## B112 — A schedule is read on the workspace's clock ✅ fixed (2026-11-22)
+
+_From the time-zone audit (#389): #390. B107 said it had not looked at this:
+"whether every day at 09:00 is the workspace's nine or UTC's is a separate
+question". It was neither. Numbered B112 because #406 (B110) and #407 (B111)
+were open._
+
+**What it was.** A workflow's `schedule` trigger and a connector's sync
+schedule handed their cron expression to croner with no zone, so it was read
+in the server process's `TZ`. On the shipped images that is UTC: a workspace
+in Vancouver that wrote `0 9 * * *` got its run at two in the morning. On a
+self-hosted machine with `TZ` set, the same expression ran at a different
+moment again. Every other path in the platform refuses the host's zone
+(`requestZone.ts` calls it "a deployment accident"); this one used nothing
+else.
+
+**Now.** The schedule is read in the workspace's zone (B107's setting),
+else UTC. Both scans read every workspace's zone in one control-plane query
+per scan (`workspaceZones`), not one per workspace per minute: the sitemap
+lesson in CLAUDE.md. A trigger's `isDue` is handed the zone in its window,
+so a third-party time-driven trigger gets it too. The connector scan calls
+the schedule trigger's own `dueIn`, so a sync and a workflow cannot disagree
+about what an expression means.
+
+**The workspace's, not the maker's or the reader's.** A schedule runs with
+nobody watching, and B110's rule for that is the workspace's clock. The
+person who typed the expression may be travelling; the workspace is not.
+
+**The two clock-change days.** Each wall-clock time runs once, by the rule
+`zone.ts` already applies to a typed wall clock:
+
+- a time the spring-forward day skips (02:30 on 8 March in Los Angeles) runs
+  once, an hour on, at 03:30;
+- a time the fall-back day repeats (01:30 on 1 November) runs once, the first
+  time;
+- an every-half-hour schedule does not run the repeated hour a second time.
+  For a schedule meant as an interval, that is an hour without a run once a
+  year. Accepted: an interval is better written as a connector's or a
+  trigger's own logic than as wall-clock times, and running the repeated hour
+  would run fixed-time schedules twice.
+
+**croner needed help to keep that rule.** Given a zone, croner 10.0.1 answers
+"when is the next run?" differently depending on where it is asked from, and
+both clock-change days broke the obvious `nextRun(since) <= now`:
+
+- asked from inside the spring-forward gap it skips to the next day, and a
+  scan asks once a minute, so the 02:30 run was simply missed;
+- asked from inside the repeated hour it answers with a time *before* the
+  point asked from, so a server started inside that hour ran a daily workflow
+  on every scan until the second 01:30: twenty-six times in the test that
+  found it.
+
+`dueIn` (in `workflow-triggers`) asks from an hour before the window, steps
+through croner's answers, moves on by a minute when an answer goes backwards,
+and counts only a run strictly inside the window. The tests replay the
+scanner's own loop, a scan a minute through each clock-change night, because
+one window at a time both days looked right.
+
+Rejected: matching each minute of the window against the expression
+ourselves. It would need a second cron parser, and a window can be a day
+long, since a daily workflow's window starts at its last run.
+
+**The editor says which zone.** Beside the schedule box, on a workflow's
+trigger and a connector's sync: "Runs on Asia/Kolkata time", or "Runs on UTC
+time: this workspace has no time zone set". The second is the one a maker
+most needs to see.
+
+**Not done.**
+
+- The nightly jobs (backups, retention, dormancy, domain checks, the demo
+  reaper) still run on the server's clock. They are the operator's, not any
+  workspace's, and OPERATIONS.md now says whose clock that is.
+- Changing a workspace's zone moves its schedules from the next scan, with
+  no warning in the settings screen.
+- A workflow's `{{now}}` is still the UTC instant, and its date part UTC's
+  day: #403.
+- Legacy had no scheduled workflows (only `manual` is enabled in its
+  `workflowConfig.js`), so there was nothing to be faithful to. Its own
+  housekeeping cron was pinned to UTC (`settings.js`, `utc: true`).
+
+**Proved by.** Unit `workflow-triggers/index.test.ts`: nine in Los Angeles
+and in Kolkata; the scanner's loop replayed across the spring-forward night,
+the fall-back night, a server started inside the repeated hour, and an
+every-half-hour schedule; a long window catches up once; a zone that is not
+one never fires. `workflows/scheduler.test.ts`: the zone reaches the trigger,
+and the answer is the same with the process's `TZ` set to Kolkata.
+`connectors/scheduler.test.ts`: a sync schedule on the workspace's clock.
+e2e `schedule-zone.spec.ts`: a real run at a minute named on a Kolkata
+workspace's clock, which nothing reads the same in UTC, and the editor's
+note in both states. The unit tests for the zone and the e2e run failed
+before the change.
+
 ## B110 — The zone the server uses when nobody is looking ✅ decided (2026-11-21)
 
 _From the time-zone audit (#389), before any of its fixes are written. Four
