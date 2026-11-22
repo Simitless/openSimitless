@@ -1,3 +1,4 @@
+import { CommercialWorkspaceSettings } from "@commercial";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -11,8 +12,8 @@ import MembersPanel from "../components/MembersPanel";
 import RolesPanel from "../components/RolesPanel";
 import ScimPanel from "../components/ScimPanel";
 import SettingsSection from "../components/SettingsSection";
-import { IconPicker, type IconValue } from "../icons";
 import { LOCALES, useT } from "../i18n";
+import { IconPicker, type IconValue } from "../icons";
 import { readPluginCatalogue } from "../pluginCatalogue";
 
 /** Pending join requests with approve/reject (M26, legacy requestJoinWorkspace). */
@@ -606,6 +607,9 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
       {isAdmin && <ScimPanel workspaceId={workspaceId} />}
 
       {isAdmin && <ResearchSection workspaceId={workspaceId} />}
+
+      {/* Plan and billing, when a commercial build supplies them (M47). */}
+      {CommercialWorkspaceSettings && <CommercialWorkspaceSettings workspaceId={workspaceId} />}
 
       {myRole === "owner" && (
         <SettingsSection title={t("wsSettings.danger")} danger>

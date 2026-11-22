@@ -193,6 +193,12 @@ export interface CommercialServerContext<
      * know, so a typo fails the boot instead of refusing every request.
      */
     requireCapability: (capability: string) => CommercialGuard<H>;
+    /**
+     * The deployment's operators (a verified address in `ADMIN_EMAILS`), for
+     * routes that act across workspaces — a billing back office, say. Runs
+     * after `requireUser`.
+     */
+    requirePlatformAdmin: CommercialGuard<H>;
   };
   marketplace: {
     setInstallGate: (gate: MarketplaceInstallGate) => void;
