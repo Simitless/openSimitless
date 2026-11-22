@@ -389,8 +389,16 @@ export interface WorkflowTriggerPlugin {
    * once a minute and passes the window since this workflow last fired, so an
    * expression that fires more often than that still fires once per scan.
    * A trigger without `isDue` is never scanned.
+   *
+   * `zone` is the workspace's time zone (UTC when it has none), already
+   * checked to be a real one. A trigger that reads a clock — "every day at
+   * 9" — reads it there, never in the server process's own zone, which is
+   * where the machine is and not where anybody is (#390, B112).
    */
-  isDue?(config: Record<string, unknown>, window: { since: number; now: number }): boolean;
+  isDue?(
+    config: Record<string, unknown>,
+    window: { since: number; now: number; zone: string },
+  ): boolean;
   /**
    * Placeholder values this trigger contributes to the run it starts —
    * `schedule` supplies `{{now}}` this way. The triggering record's own values

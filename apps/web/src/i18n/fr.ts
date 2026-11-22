@@ -961,4 +961,9 @@ export const fr: Record<TranslationKey, string> = {
   "domains.lastCheck": "Dernier contrôle : {error}",
   "domains.name": "Nom de domaine",
   "domains.add": "Ajouter un domaine",
+
+  // The zone a schedule is read in (#390)
+  "schedule.zone": "S'exécute à l'heure de {zone}",
+  "schedule.zoneUnset":
+    "S'exécute à l'heure UTC : aucun fuseau horaire n'est défini pour cet espace de travail",
 };

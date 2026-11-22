@@ -936,6 +936,10 @@ export const en = {
   "domains.lastCheck": "Last check: {error}",
   "domains.name": "Domain name",
   "domains.add": "Add domain",
+
+  // The zone a schedule is read in (#390)
+  "schedule.zone": "Runs on {zone} time",
+  "schedule.zoneUnset": "Runs on UTC time: this workspace has no time zone set",
 } as const;
 
 export type TranslationKey = keyof typeof en;

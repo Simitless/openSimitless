@@ -232,7 +232,7 @@ e2e `import-v1.spec.ts`.
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
-| Triggers | manual, entryCreated, entryUpdated, **schedule (cron)** | Unit `scheduler.test.ts` · Live #24 |
+| Triggers | manual, entryCreated, entryUpdated, **schedule (cron)**, read in the workspace's time zone (B112), with each wall-clock time run once on a clock-change day | Unit `scheduler.test.ts`, `workflow-triggers/index.test.ts` · e2e `schedule-zone.spec.ts` · Live #24 |
 | Actions | createEntry, updateEntry, webhook (logged to `webhooks_log`), **AI step** (M38), generateSeries (B43), **stop** | Unit `engine.test.ts`, `index.test.ts` |
 | **Conditional steps** | any step may carry a `when` filter — the same filter object a view and a `valFilt` constraint carry — and runs only for triggering records that match it; two steps with opposite conditions are the if and the else, `stop` plus a condition is the guard that ends a run early. A condition that cannot be evaluated does not run its step | Unit `stepCondition.test.ts` · e2e `workflow-conditions.spec.ts` |
 | Templating | `{{fieldId}}` placeholders, cascade guard | Unit `engine.test.ts` |
@@ -362,7 +362,7 @@ Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
 | Ask-your-data | question → answer over the records **this reader** may see: all three read controls resolved before the model is reached — type ACL (403, ahead of the AI-configuration check, so a refusal never depends on whether a provider is set up), row-level security, then the field scrub. Read-only by construction | Unit `ai.test.ts` · e2e `document-acl.spec.ts` |
 | AI in the builder | NL→formula (dry-evaluated), suggest-fields, CSV mapping proposal, NL→workflow **draft** (returned for review, never auto-created) | Unit `ai.test.ts` |
 | Workflow AI step | an action that calls the model mid-automation | Unit `engine.test.ts` |
-| External connectors (M39) | `ConnectorPlugin` contract + `http-json`/`csv-url` connectors: pull external data into a table, on demand or on a cron schedule, append or upsert-by-key | Unit `connector-http/index.test.ts`, `connectors/sync.test.ts`, `connectors/scheduler.test.ts` · e2e `connectors.spec.ts` |
+| External connectors (M39) | `ConnectorPlugin` contract + `http-json`/`csv-url` connectors: pull external data into a table, on demand or on a cron schedule (read in the workspace's time zone, B112), append or upsert-by-key | Unit `connector-http/index.test.ts`, `connectors/sync.test.ts`, `connectors/scheduler.test.ts` · e2e `connectors.spec.ts` |
 | Credential vault | workspace secrets AES-256-GCM at rest, never echoed; multi-key pool with per-key rate limits for enrichment/connectors | Unit `credentials.test.ts`, `credentialPool.test.ts` · e2e `credentials.spec.ts` |
 
 Design and risks: [AI.md](AI.md).

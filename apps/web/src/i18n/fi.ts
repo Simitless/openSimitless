@@ -931,4 +931,8 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "domains.lastCheck": "Viimeisin tarkistus: {error}",
   "domains.name": "Verkkotunnus",
   "domains.add": "Lisää verkkotunnus",
+
+  // The zone a schedule is read in (#390)
+  "schedule.zone": "Ajetaan aikavyöhykkeen {zone} mukaan",
+  "schedule.zoneUnset": "Ajetaan UTC-ajassa: tälle työtilalle ei ole asetettu aikavyöhykettä",
 };
