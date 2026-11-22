@@ -30,12 +30,61 @@ export const bool = (value: Value): boolean => Boolean(value) && value !== "" &&
 export const arr = (value: Value): Value[] =>
   Array.isArray(value) ? value : value == null ? [] : [value];
 
-/** Anything → a Date. Unparseable values become the epoch (never Invalid Date). */
+/** A date & time in ISO shape with no zone: `2026-08-04T10:00`, or with a space. */
+const NAIVE_ISO = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/;
+
+/** ISO date-only forms, which the language already reads as UTC. */
+const ISO_DATE_ONLY = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/;
+
+/** Text that names its own zone: `Z`, an offset, or GMT/UTC. */
+const NAMES_ZONE = /\d(?:Z|\s*[+-]\d{2}:?\d{2})\s*$|\b(?:GMT|UTC|Z)\b/i;
+
+/**
+ * Anything → a Date. Unparseable values become the epoch (never Invalid Date).
+ *
+ * **A date or time written without a zone is read as UTC**, whatever form it
+ * is in (#396). The library works in UTC throughout (functions/dates.ts), and
+ * `new Date()` does not: it reads `2026-08-04T10:00` and `Aug 4, 2026` in the
+ * server process's own zone. The library's own date & times are written in
+ * that first form, so every function chained on another's answer used to
+ * move with `TZ`: `hour(datetime(2026, 8, 4, 10, 0))` was 17 on a server in
+ * Vancouver. A computed value is stored and hashed, so the same build gave
+ * different stored data on two machines.
+ *
+ * - ISO shape with no zone: read with a `Z` added.
+ * - A date-only ISO form, or text naming its zone (`Z`, `+02:00`, `GMT`):
+ *   `Date` already reads it right, and it is kept.
+ * - Anything else (`Aug 4, 2026`, `4 August 2026 10:00`): `Date` reads its
+ *   wall clock in the host's zone, so that wall clock is taken back out and
+ *   read as UTC instead. The reading of the words is the engine's; only the
+ *   zone it was put in is corrected.
+ */
 export const date = (value: Value): Date => {
-  const parsed = new Date(
-    typeof value === "string" || typeof value === "number" ? value : Number.NaN,
+  if (typeof value === "number") {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
+  }
+  if (typeof value !== "string") return new Date(0);
+  const text = value.trim();
+  const iso = NAIVE_ISO.exec(text);
+  if (iso) {
+    const parsed = new Date(`${iso[1]}T${iso[2]}Z`);
+    return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
+  }
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return new Date(0);
+  if (ISO_DATE_ONLY.test(text) || NAMES_ZONE.test(text)) return parsed;
+  return new Date(
+    Date.UTC(
+      parsed.getFullYear(),
+      parsed.getMonth(),
+      parsed.getDate(),
+      parsed.getHours(),
+      parsed.getMinutes(),
+      parsed.getSeconds(),
+      parsed.getMilliseconds(),
+    ),
   );
-  return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
 };
 
 /**

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run && TZ=America/Vancouver vitest run && TZ=Asia/Kolkata vitest run"
   },
   "dependencies": {
     "@simitless/plugin-sdk": "workspace:*",
