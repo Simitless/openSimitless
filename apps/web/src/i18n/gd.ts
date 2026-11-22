@@ -935,4 +935,26 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "wsSettings.defaultZoneHint":
     "Cò am mìosachan a tha “an-diugh” a' ciallachadh nuair nach eil duine aig sgrìn: sruth-obrach, webhook, riaghailt air a shàbhaladh. Chì a h-uile duine cinn-là is amannan nan roinn-tìde fhèin fhathast.",
   "wsSettings.useMyZone": "Cleachd an tè agamsa ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Àrainnean gnàthaichte",
+  "domains.intro":
+    "Fosgail seo bhon t-seòladh agad fhèin. Cuir àrainn ris, dearbh gur ann leatsa a tha i (clàr DNS TXT, no faidhle air an làraich), an uair sin stiùir chun an ùrlair seo i.",
+  "domains.failed": "Dh'fhàillig an dearbhadh",
+  "domains.wholeWorkspace": "An raon-obrach gu lèir",
+  "domains.appGone": "aplacaid nach eil ann tuilleadh",
+  "domains.opens": "Fosglaidh",
+  "domains.verified": "dearbhte",
+  "domains.failing": "tha an sgrùdadh a' fàilligeadh",
+  "domains.failingUntil": "tha an sgrùdadh a' fàilligeadh, falbhaidh an ùine air ann an {days} là",
+  "domains.expired": "dh'fhalbh an ùine air",
+  "domains.pending": "ri thighinn",
+  "domains.recheck": "Ath-sgrùd",
+  "domains.verify": "Dearbh",
+  "domains.remove": "Thoir air falbh",
+  "domains.dnsRecord": "Clàr DNS TXT",
+  "domains.orHttp": "no thoir seachad an luach sin mar theacsa lom aig",
+  "domains.lastCheck": "An sgrùdadh mu dheireadh: {error}",
+  "domains.name": "Ainm àrainne",
+  "domains.add": "Cuir àrainn ris",
 };

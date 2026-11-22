@@ -908,4 +908,26 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "wsSettings.defaultZoneHint":
     "Whase calendar “the day” means whan naebody is at a screen: a workflow, a webhook, a saved rule. Awbody still sees dates an times in their ain zone.",
   "wsSettings.useMyZone": "Uise mine ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Custom domains",
+  "domains.intro":
+    "Open this frae an address o yer ain. Add a domain, pruive it is yours (a DNS TXT record, or a file on the site), syne pynt it at this platform.",
+  "domains.failed": "Verification failed",
+  "domains.wholeWorkspace": "The hale workspace",
+  "domains.appGone": "an app that nae langer exists",
+  "domains.opens": "Opens",
+  "domains.verified": "verified",
+  "domains.failing": "check failin",
+  "domains.failingUntil": "check failin, expires in {days} days",
+  "domains.expired": "expired",
+  "domains.pending": "pendin",
+  "domains.recheck": "Re-check",
+  "domains.verify": "Verify",
+  "domains.remove": "Remuive",
+  "domains.dnsRecord": "DNS TXT record",
+  "domains.orHttp": "or serve that value as plain text at",
+  "domains.lastCheck": "Last check: {error}",
+  "domains.name": "Domain name",
+  "domains.add": "Add domain",
 };

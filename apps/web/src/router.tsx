@@ -9,6 +9,7 @@ import {
   lazyRouteComponent,
   Outlet,
   useRouterState,
+  Navigate,
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import AuthForm from "./AuthForm";
@@ -22,6 +23,7 @@ import {
 } from "./addresses";
 import { api } from "./api";
 import { signOut, useSession } from "./auth-client";
+import { homeFor, useHostTarget } from "./hostTarget";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FeedbackWidget from "./components/FeedbackWidget";
 import FilePreviewHost from "./components/FilePreview";
@@ -119,6 +121,15 @@ function AuthedShell() {
   const wantsSignUp = useRouterState({
     select: (state) => String((state.location.search as Record<string, unknown>).signup) === "1",
   });
+  const atFrontDoor = pathname === "/";
+  const hostTarget = useHostTarget(atFrontDoor);
+  // Whether this person is in the workspace the host belongs to. The same
+  // list, under the same key, that the front page fetches anyway.
+  const memberships = useQuery({
+    queryKey: ["workspaces"],
+    queryFn: api.workspaces,
+    enabled: atFrontDoor && Boolean(session.data) && Boolean(hostTarget.data),
+  });
 
   // Public share, open-app and password-reset pages render without a session
   // or the app chrome (the file-preview overlay still applies — public
@@ -157,6 +168,22 @@ function AuthedShell() {
 
   if (session.isPending) {
     return <div className="p-8 text-gray-500 dark:text-gray-400">{t("shell.loading")}</div>;
+  }
+  // B109 — on a custom domain, `/` is whatever the domain was pointed at
+  // (hostTarget.ts). Asked for at `/` only, and decided here, before the
+  // sign-in wall, because one of the answers is a public page that has to
+  // render for somebody with no session.
+  if (atFrontDoor) {
+    if (hostTarget.isPending || (session.data && hostTarget.data && memberships.isPending)) {
+      return <div className="p-8 text-gray-500 dark:text-gray-400">{t("shell.loading")}</div>;
+    }
+    const home = homeFor(hostTarget.data ?? null, {
+      signedIn: Boolean(session.data),
+      memberOf: (memberships.data ?? []).map((workspace) => workspace.id),
+    });
+    // `replace`: the front door is not somewhere to come back to, and Back
+    // from the app would otherwise land on it and be sent forward again.
+    if (home) return <Navigate {...home} replace />;
   }
   if (!session.data) {
     /**

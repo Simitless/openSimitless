@@ -914,6 +914,28 @@ export const en = {
   "wsSettings.defaultZoneHint":
     "Whose calendar “today” means when nobody is at a screen: a workflow, a webhook, a saved rule. Everyone still sees dates and times in their own zone.",
   "wsSettings.useMyZone": "Use mine ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Custom domains",
+  "domains.intro":
+    "Open this from an address of your own. Add a domain, prove it is yours (a DNS TXT record, or a file on the site), then point it at this platform.",
+  "domains.failed": "Verification failed",
+  "domains.wholeWorkspace": "The whole workspace",
+  "domains.appGone": "an app that no longer exists",
+  "domains.opens": "Opens",
+  "domains.verified": "verified",
+  "domains.failing": "check failing",
+  "domains.failingUntil": "check failing, expires in {days} days",
+  "domains.expired": "expired",
+  "domains.pending": "pending",
+  "domains.recheck": "Re-check",
+  "domains.verify": "Verify",
+  "domains.remove": "Remove",
+  "domains.dnsRecord": "DNS TXT record",
+  "domains.orHttp": "or serve that value as plain text at",
+  "domains.lastCheck": "Last check: {error}",
+  "domains.name": "Domain name",
+  "domains.add": "Add domain",
 } as const;
 
 export type TranslationKey = keyof typeof en;

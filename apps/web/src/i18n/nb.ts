@@ -910,4 +910,26 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "wsSettings.defaultZoneHint":
     "Hvem sin kalender «i dag» betyr når ingen sitter ved en skjerm: en arbeidsflyt, en webhook, en lagret regel. Alle ser fortsatt datoer og klokkeslett i sin egen tidssone.",
   "wsSettings.useMyZone": "Bruk min ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Egne domener",
+  "domains.intro":
+    "Åpne dette fra en egen adresse. Legg til et domene, bevis at det er ditt (en DNS TXT-oppføring eller en fil på nettstedet), og pek det deretter mot denne plattformen.",
+  "domains.failed": "Verifiseringen mislyktes",
+  "domains.wholeWorkspace": "Hele arbeidsområdet",
+  "domains.appGone": "en app som ikke finnes lenger",
+  "domains.opens": "Åpner",
+  "domains.verified": "verifisert",
+  "domains.failing": "kontrollen feiler",
+  "domains.failingUntil": "kontrollen feiler, utløper om {days} dager",
+  "domains.expired": "utløpt",
+  "domains.pending": "venter",
+  "domains.recheck": "Kontroller på nytt",
+  "domains.verify": "Verifiser",
+  "domains.remove": "Fjern",
+  "domains.dnsRecord": "DNS TXT-oppføring",
+  "domains.orHttp": "eller server den verdien som ren tekst på",
+  "domains.lastCheck": "Siste kontroll: {error}",
+  "domains.name": "Domenenavn",
+  "domains.add": "Legg til domene",
 };

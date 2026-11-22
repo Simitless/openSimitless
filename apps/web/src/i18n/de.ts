@@ -927,4 +927,26 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "wsSettings.defaultZoneHint":
     "Wessen Kalender „heute“ meint, wenn niemand am Bildschirm sitzt: ein Workflow, ein Webhook, eine gespeicherte Regel. Alle sehen Datum und Uhrzeit weiterhin in ihrer eigenen Zeitzone.",
   "wsSettings.useMyZone": "Meine verwenden ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Eigene Domains",
+  "domains.intro":
+    "Öffnen Sie dies unter einer eigenen Adresse. Fügen Sie eine Domain hinzu, weisen Sie nach, dass sie Ihnen gehört (ein DNS-TXT-Eintrag oder eine Datei auf der Website), und richten Sie sie dann auf diese Plattform.",
+  "domains.failed": "Überprüfung fehlgeschlagen",
+  "domains.wholeWorkspace": "Der gesamte Arbeitsbereich",
+  "domains.appGone": "eine App, die nicht mehr existiert",
+  "domains.opens": "Öffnet",
+  "domains.verified": "bestätigt",
+  "domains.failing": "Prüfung schlägt fehl",
+  "domains.failingUntil": "Prüfung schlägt fehl, läuft in {days} Tagen ab",
+  "domains.expired": "abgelaufen",
+  "domains.pending": "ausstehend",
+  "domains.recheck": "Erneut prüfen",
+  "domains.verify": "Bestätigen",
+  "domains.remove": "Entfernen",
+  "domains.dnsRecord": "DNS-TXT-Eintrag",
+  "domains.orHttp": "oder stellen Sie diesen Wert als reinen Text bereit unter",
+  "domains.lastCheck": "Letzte Prüfung: {error}",
+  "domains.name": "Domainname",
+  "domains.add": "Domain hinzufügen",
 };

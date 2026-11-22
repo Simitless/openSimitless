@@ -1,0 +1,247 @@
+import postgres from "postgres";
+import { expect, test } from "./fixtures";
+import { createApp, freshApp, openSettingsSection, type signUp } from "./helpers";
+
+/**
+ * B109 — a custom domain opens what it was pointed at: a workspace, or one
+ * app.
+ *
+ * M49 could claim a domain, prove it and resolve it, for one app only, and
+ * nothing in the web app asked the resolver anything: `/` on a customer's
+ * host was the list of your workspaces. These tests are the two halves that
+ * were missing — a domain for a whole workspace, and a front door that goes
+ * where the domain points.
+ *
+ * ## Standing in for DNS
+ *
+ * Proving a domain needs a DNS record or a file served from it, which a test
+ * run has neither of. `verifiedInDb` writes the fact the proof establishes,
+ * as `markEmailVerified` does for an address: not a way round the check, the
+ * thing the check would have recorded. The check itself has unit tests
+ * (`domains.test.ts`).
+ *
+ * ## A second host with no DNS at all
+ *
+ * The browser half needs the web app on a host that is not the platform's.
+ * `127.0.0.1` is one: the dev server answers on it, the browser treats it as
+ * a different origin from `localhost` with its own cookies, and the server
+ * accepts it as a host name. So it is claimed as a "domain". It can only be
+ * claimed by one workspace at a time, which is why this file runs serially
+ * and clears the claim before each test.
+ */
+
+const CONTROL_DB =
+  process.env.CONTROL_DATABASE_URL ??
+  "postgres://simitless:simitless@localhost:5433/simitless_control";
+const OTHER_HOST = "127.0.0.1";
+const OTHER_ORIGIN = `http://${OTHER_HOST}:5173`;
+
+test.describe.configure({ mode: "serial" });
+
+async function control<T>(run: (sql: ReturnType<typeof postgres>) => Promise<T>): Promise<T> {
+  const sql = postgres(CONTROL_DB, { onnotice: () => {} });
+  try {
+    return await run(sql);
+  } finally {
+    await sql.end();
+  }
+}
+
+const verifiedInDb = (domainId: string) =>
+  control((sql) => sql`UPDATE custom_domains SET verified_at = now() WHERE id = ${domainId}`);
+
+const forget = (domain: string) =>
+  control((sql) => sql`DELETE FROM custom_domains WHERE domain = ${domain}`);
+
+const named = (prefix: string) =>
+  `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.example.test`;
+
+type Api = Awaited<ReturnType<typeof signUp>>["api"];
+
+async function claim(api: Api, workspaceId: string, domain: string, appId?: string | null) {
+  const response = await api.post(`/api/workspaces/${workspaceId}/domains`, {
+    data: { domain, ...(appId === undefined ? {} : { appId }) },
+  });
+  return response;
+}
+
+const resolve = async (api: Api, query: string) => {
+  const response = await api.get(`/api/public/domain?${query}`);
+  return { status: response.status(), body: (await response.json()) as Record<string, unknown> };
+};
+
+test.beforeEach(async () => {
+  await forget(OTHER_HOST);
+});
+test.afterAll(async () => {
+  await forget(OTHER_HOST);
+});
+
+test("a domain can be a whole workspace's, or one app's, and says which", async () => {
+  const { api, workspaceId, appId } = await freshApp();
+  const forWorkspace = named("team");
+  const forApp = named("crm");
+
+  // No app named: the workspace itself.
+  const whole = await claim(api, workspaceId, forWorkspace);
+  expect(whole.status(), await whole.text()).toBe(201);
+  const wholeRow = (await whole.json()) as { id: string; appId: string | null };
+  expect(wholeRow.appId).toBeNull();
+
+  const one = await claim(api, workspaceId, forApp, appId);
+  expect(one.status(), await one.text()).toBe(201);
+  const oneRow = (await one.json()) as { id: string; appId: string | null };
+  expect(oneRow.appId).toBe(appId);
+
+  // An app of somebody else's workspace is not one a domain here can open.
+  const other = await freshApp();
+  const stolen = await claim(api, workspaceId, named("theirs"), other.appId);
+  expect(stolen.status()).toBe(404);
+  // And somebody else cannot manage this workspace's domains at all.
+  expect((await other.api.get(`/api/workspaces/${workspaceId}/domains`)).status()).not.toBe(200);
+
+  // Both are in the workspace's list; only the app's is in the app's.
+  const listed = (await (await api.get(`/api/workspaces/${workspaceId}/domains`)).json()) as {
+    domain: string;
+  }[];
+  expect(listed.map((row) => row.domain).sort()).toEqual([forApp, forWorkspace].sort());
+  const ofApp = (await (
+    await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/domains`)
+  ).json()) as { domain: string }[];
+  expect(ofApp.map((row) => row.domain)).toEqual([forApp]);
+
+  // Claimed is not proved: nothing resolves, and no certificate is offered.
+  expect((await resolve(api, `host=${forWorkspace}`)).status).toBe(404);
+
+  await verifiedInDb(wholeRow.id);
+  await verifiedInDb(oneRow.id);
+
+  expect((await resolve(api, `host=${forWorkspace}`)).body).toEqual({
+    matched: true,
+    workspaceId,
+    appId: null,
+    publicPage: null,
+  });
+  // A private app: its makers are sent in, nobody else is sent anywhere.
+  expect((await resolve(api, `host=${forApp}`)).body).toEqual({
+    matched: true,
+    workspaceId,
+    appId,
+    publicPage: null,
+  });
+
+  // Opened to visitors, the domain says where they land.
+  const opened = await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { open: true },
+  });
+  expect(opened.ok(), await opened.text()).toBeTruthy();
+  expect((await resolve(api, `host=${forApp}`)).body.publicPage).toBe("open");
+  // The proxy's question (`?domain=`) is only ever yes or no.
+  const asked = await resolve(api, `domain=${forApp}`);
+  expect(asked.status).toBe(200);
+  expect(asked.body.publicPage).toBeNull();
+
+  // Removed through the workspace's door, it stops resolving.
+  expect((await api.delete(`/api/workspaces/${workspaceId}/domains/${oneRow.id}`)).status()).toBe(
+    204,
+  );
+  expect((await resolve(api, `host=${forApp}`)).status).toBe(404);
+});
+
+test("the front door of a custom domain opens the workspace or the app it points at", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId } = await freshApp();
+  const second = await createApp(api, workspaceId);
+
+  // The same account, on the other host. Cookies are per host, as they are
+  // on a real custom domain; this stands in for signing in there.
+  const state = await api.storageState();
+  const onOtherHost = {
+    ...state,
+    cookies: state.cookies.map((cookie) => ({ ...cookie, domain: OTHER_HOST })),
+  };
+
+  // 1. The domain is the workspace's.
+  const whole = await claim(api, workspaceId, OTHER_HOST);
+  expect(whole.status(), await whole.text()).toBe(201);
+  await verifiedInDb(((await whole.json()) as { id: string }).id);
+
+  const member = await browser.newContext({ storageState: onOtherHost });
+  const page = await member.newPage();
+  await page.goto(`${OTHER_ORIGIN}/`);
+  await expect(page).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/w/[^/]+$`));
+  // Both apps: it is the workspace, not one of them.
+  await expect(page.getByRole("link", { name: second.name }).first()).toBeVisible();
+  // Not a page to come back to: Back leaves, it does not bounce.
+  expect(await page.evaluate(() => window.history.length)).toBeLessThanOrEqual(2);
+  await member.close();
+
+  // Signed out, a workspace has nothing public: the sign-in form, at `/`.
+  const visitor = await browser.newContext();
+  const outside = await visitor.newPage();
+  await outside.goto(`${OTHER_ORIGIN}/`);
+  await expect(outside.getByRole("button", { name: /sign in/i }).first()).toBeVisible();
+  await expect(outside).toHaveURL(`${OTHER_ORIGIN}/`);
+  await visitor.close();
+
+  // 2. The domain is one app's.
+  await forget(OTHER_HOST);
+  const one = await claim(api, workspaceId, OTHER_HOST, appId);
+  expect(one.status(), await one.text()).toBe(201);
+  await verifiedInDb(((await one.json()) as { id: string }).id);
+
+  const again = await browser.newContext({ storageState: onOtherHost });
+  const inApp = await again.newPage();
+  await inApp.goto(`${OTHER_ORIGIN}/`);
+  await expect(inApp).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/w/[^/]+/a/[^/?]+`));
+  await expect(inApp.getByTestId("app-front")).toBeVisible();
+  await again.close();
+
+  // 3. The app is opened to visitors: somebody with no account lands on it.
+  const opened = await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { open: true },
+  });
+  expect(opened.ok(), await opened.text()).toBeTruthy();
+  const stranger = await browser.newContext();
+  const publicPage = await stranger.newPage();
+  await publicPage.goto(`${OTHER_ORIGIN}/`);
+  await expect(publicPage).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/open/[^/]+/[^/]+`));
+  await stranger.close();
+});
+
+test("workspace settings lists every domain and what it opens, and adds one for the workspace", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId } = await freshApp();
+  const forApp = named("shop");
+  expect((await claim(api, workspaceId, forApp, appId)).status()).toBe(201);
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/settings`);
+  await openSettingsSection(page, /Custom domains/);
+  const section = page.getByTestId("workspace-domains");
+
+  // The app's domain is here too, with the app it opens.
+  const existing = section.getByTestId("custom-domain").filter({ hasText: forApp });
+  await expect(existing).toContainText("Opens");
+  await expect(existing).toContainText("pending");
+
+  // One for the whole workspace: the choice is the first in the list.
+  const forWorkspace = named("team");
+  await section.getByLabel("Domain name").fill(forWorkspace);
+  await expect(section.getByTestId("domain-target")).toHaveValue("");
+  await section.getByRole("button", { name: "Add domain" }).click();
+  const added = section.getByTestId("custom-domain").filter({ hasText: forWorkspace });
+  await expect(added).toContainText("The whole workspace");
+  // What to put in DNS is shown until it is proved.
+  await expect(added).toContainText(`_simitless-challenge.${forWorkspace}`);
+
+  await added.getByRole("button", { name: "Remove" }).click();
+  await expect(section.getByTestId("custom-domain").filter({ hasText: forWorkspace })).toHaveCount(
+    0,
+  );
+
+  await context.close();
+});

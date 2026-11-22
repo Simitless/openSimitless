@@ -726,7 +726,8 @@ export interface ConfigVersion {
 export interface CustomDomain {
   id: string;
   workspaceId: string;
-  appId: string;
+  /** The app this name opens; null (B109) is the workspace itself. */
+  appId: string | null;
   domain: string;
   verificationToken: string;
   verifiedAt: string | null;
@@ -736,6 +737,17 @@ export interface CustomDomain {
   lastCheckError: string | null;
   /** Days until a failing domain loses its verified state (null = not failing). */
   expiresInDays: number | null;
+}
+
+/**
+ * B109 — what the host this page is served on was pointed at, if it is a
+ * verified custom domain. `publicPage` is where somebody who is not in the
+ * workspace lands: the app's open page, its portal, or neither.
+ */
+export interface HostTarget {
+  workspaceId: string;
+  appId: string | null;
+  publicPage: "open" | "portal" | null;
 }
 
 export interface DomainInstructions {
@@ -971,6 +983,12 @@ function cellValue(item: { kind: string; value: unknown; raw?: unknown }): unkno
 }
 
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+
+function domainsBase(workspaceId: string, scope: string): string {
+  return scope === "workspace"
+    ? `/api/workspaces/${workspaceId}/domains`
+    : `/api/workspaces/${workspaceId}/applications/${scope}/domains`;
+}
 
 export const api = {
   health: () => request<{ ok: boolean }>("/api/health"),
@@ -2064,6 +2082,44 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/domains/${domainId}`, {
       method: "DELETE",
     }),
+  // B109 — every domain of a workspace, and one for the workspace itself.
+  workspaceDomains: (workspaceId: string) =>
+    request<CustomDomain[]>(`/api/workspaces/${workspaceId}/domains`),
+  claimWorkspaceDomain: (workspaceId: string, domain: string, appId: string | null) =>
+    request<CustomDomain & { instructions: DomainInstructions }>(
+      `/api/workspaces/${workspaceId}/domains`,
+      json({ domain, appId }),
+    ),
+  /**
+   * Verify or remove through the door the list came from: `scope` is an app's
+   * id in app settings (whose editors may not be workspace admins) and
+   * `"workspace"` in workspace settings.
+   */
+  verifyWorkspaceDomain: (workspaceId: string, domainId: string, scope: string) =>
+    request<{ verified: boolean; method?: string; detail?: string }>(
+      `${domainsBase(workspaceId, scope)}/${domainId}/verify`,
+      json({}),
+    ),
+  deleteWorkspaceDomain: (workspaceId: string, domainId: string, scope: string) =>
+    request<void>(`${domainsBase(workspaceId, scope)}/${domainId}`, { method: "DELETE" }),
+  /**
+   * What this host was pointed at, or null when it is not a custom domain —
+   * the platform's own address, a domain not yet proved, one that lapsed.
+   * Asked of the host the page is on, never of one a caller names.
+   */
+  hostTarget: async (): Promise<HostTarget | null> => {
+    try {
+      const found = await request<HostTarget & { matched: boolean }>(
+        `/api/public/domain?host=${encodeURIComponent(window.location.host)}`,
+      );
+      return found.matched
+        ? { workspaceId: found.workspaceId, appId: found.appId, publicPage: found.publicPage }
+        : null;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
 
   // M39 external data connectors.
   connectorKinds: () => request<ConnectorMeta[]>("/api/meta/connectors"),

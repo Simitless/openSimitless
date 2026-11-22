@@ -909,4 +909,26 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "wsSettings.defaultZoneHint":
     "Vems kalender ”i dag” avser när ingen sitter vid en skärm: ett arbetsflöde, en webhook, en sparad regel. Alla ser fortfarande datum och tider i sin egen tidszon.",
   "wsSettings.useMyZone": "Använd min ({zone})",
+
+  // Custom domains, in app and workspace settings (M49, B109)
+  "domains.title": "Egna domäner",
+  "domains.intro":
+    "Öppna detta från en egen adress. Lägg till en domän, visa att den är din (en DNS TXT-post eller en fil på webbplatsen) och peka den sedan mot den här plattformen.",
+  "domains.failed": "Verifieringen misslyckades",
+  "domains.wholeWorkspace": "Hela arbetsytan",
+  "domains.appGone": "en app som inte längre finns",
+  "domains.opens": "Öppnar",
+  "domains.verified": "verifierad",
+  "domains.failing": "kontrollen misslyckas",
+  "domains.failingUntil": "kontrollen misslyckas, upphör om {days} dagar",
+  "domains.expired": "upphörd",
+  "domains.pending": "väntar",
+  "domains.recheck": "Kontrollera igen",
+  "domains.verify": "Verifiera",
+  "domains.remove": "Ta bort",
+  "domains.dnsRecord": "DNS TXT-post",
+  "domains.orHttp": "eller servera det värdet som ren text på",
+  "domains.lastCheck": "Senaste kontroll: {error}",
+  "domains.name": "Domännamn",
+  "domains.add": "Lägg till domän",
 };
