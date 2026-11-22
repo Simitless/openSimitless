@@ -936,4 +936,9 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "domains.lastCheck": "Gwiriad diwethaf: {error}",
   "domains.name": "Enw parth",
   "domains.add": "Ychwanegu parth",
+
+  // The zone a schedule is read in (#390)
+  "schedule.zone": "Yn rhedeg ar amser {zone}",
+  "schedule.zoneUnset":
+    "Yn rhedeg ar amser UTC: does dim cylchfa amser wedi'i gosod ar gyfer y man gwaith hwn",
 };

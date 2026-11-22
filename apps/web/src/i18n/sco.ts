@@ -930,4 +930,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "domains.lastCheck": "Last check: {error}",
   "domains.name": "Domain name",
   "domains.add": "Add domain",
+
+  // The zone a schedule is read in (#390)
+  "schedule.zone": "Rins on {zone} time",
+  "schedule.zoneUnset": "Rins on UTC time: this wirkspace haes nae time zone set",
 };
