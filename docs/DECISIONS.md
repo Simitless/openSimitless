@@ -2366,6 +2366,72 @@ filter for "on or before the 31st" does not return the accepted posting, so
 the filter and the lock agree about it. Both tests failed before the change:
 the April posting was refused with a 422.
 
+## B116 — A typed wall clock is read in the writer's zone ✅ fixed (2026-11-23)
+
+_B110's second rule, implemented: #391. B116 because B111, B114 and B115
+were held by open pull requests (#407, #411, #414)._
+
+**What it was.** A date & time sent with no zone of its own was read in
+three different ways, none of them the writer's:
+
+- through the API, or as an imported cell in the `T` form
+  (`2026-08-04T14:00`): UTC, or the field's pin (B35);
+- as an imported cell with a space (`2026-08-04 14:00`) or written out
+  (`Aug 4, 2026 2:00 PM`): `new Date()`, so the **server process's** `TZ`,
+  and a pin was ignored;
+- a written-out *date* (`8/4/2026`) into a `date` field: local midnight read
+  back with UTC getters, so the day before on any server east of UTC.
+
+So `14:00` from an n8n flow, an AI agent or a spreadsheet in Vancouver landed
+seven hours early, while a filter for the same string from the same client
+was read in its own zone. The import route already knew the importer's zone,
+and used it only for a default's "today".
+
+**Now.** `deserialize` and `normalize` are handed a `ZoneContext` the host
+resolved: the request's zone (`resolveRequestZone`) where a request is
+behind the write, the workspace's (`resolveScopeZone`) where none is. In
+`field-datetime`, one reader (`readWallOrInstant`) takes all three shapes:
+ISO in either form, read in the zone; text naming its zone, kept; written-out
+text, whose wall clock the engine read in the host's `TZ` and which is taken
+back out with local getters (which undo exactly that) and read in the zone.
+A bare date into a date & time is that day's midnight there. A field's pin
+still wins over the writer's zone.
+
+A `date` field takes its day from the same reader: written-out text keeps
+the day it names on any server, and a moment (`…T23:30:00-07:00`) is dated by
+the writer's calendar.
+
+**`prepareEntryData` needs a zone on every call now**, not only a create:
+a PATCH with `14:00` in it means somebody's 14:00 as much as a create does.
+Updates from the API and the portal pass the request's zone; a snapshot
+restore, a recalculation, the background recompute and a collaborative edit
+(whose browser form already sent instants) pass the workspace's.
+
+**Which hooks.** Only the two reading hooks changed. `toText`, the writing
+side and B110's first rule (the workspace's zone for text the server
+writes), is #393's and #403's, so each pull request carries the part of the
+SDK change it needs and is complete on its own.
+
+**What a client sees.** The OpenAPI description and the MCP `create_entry`
+and `update_entry` tools say how a time without an offset is read, and how
+to be exact. OPERATIONS.md says it beside the query chain.
+
+**Not changed.** Excel's `3/1/26 14:30`, which SheetJS hands over as month
+first and the reader cannot parse: #392. The v1 importer, whose values are
+instants and plain days already, goes through the same hooks with the
+workspace's zone.
+
+**Proved by.** Unit `field-datetime/index.test.ts` ("a typed wall clock is
+read in the writer's zone"): an API write in the writer's zone and in a pin's;
+the `T` and space forms alike, pinned or not; written-out text; a bare date;
+moments naming their zone; a period's two halves; a written-out date on its
+day; a moment dated by the writer's calendar. The package's tests run under
+UTC, America/Vancouver and Asia/Kolkata; 7 of these failed on a UTC server
+before the change and 8 under Kolkata. e2e `wall-clock-zone.spec.ts`: an API
+create read in the request's zone, then UTC with none, then the workspace's;
+an update read the same way; an import in either form, a pinned column and
+a written-out date. Both failed before the change.
+
 ## B114 — A formula reads a date the same on every server ✅ fixed (2026-11-22)
 
 _From the time-zone audit (#389): #396. B114 because B111 to B113 were held

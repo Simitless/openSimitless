@@ -10,6 +10,7 @@ import { prepareEntryData } from "./prepare";
 import { atVersion, CHANGED_MEANWHILE, redoWhileChanged, rowVersion } from "./versionedWrite";
 import { fromStorage, storageKeyOf, toStorage } from "./storageEncoding";
 import { keyLiteral } from "./valueExpr";
+import { resolveScopeZone } from "../requestZone";
 import { childTableTypeIdsOf } from "./typeScope";
 import type { FieldRow } from "./validate";
 
@@ -225,6 +226,8 @@ async function recompute(
       );
       const recomputed = prepareEntryData(fields, currentData, registry, {
         isCreate: false,
+        // Stored values, recomputed with nobody watching.
+        zone: await resolveScopeZone(workspaceId),
         computeContext,
       });
       if (JSON.stringify(recomputed) === JSON.stringify(currentData)) return "unchanged";

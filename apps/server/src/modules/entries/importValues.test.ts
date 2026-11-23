@@ -33,6 +33,7 @@ describe("an import from outside (drop)", () => {
       { "f-body": `<p>hi</p><img src=x onerror="alert(1)"><script>alert(2)</script>` },
       registry,
       "drop",
+      "UTC",
     );
     expect(data["f-body"]).toBe("<p>hi</p>");
     expect(dropped).toEqual([]);
@@ -48,6 +49,7 @@ describe("an import from outside (drop)", () => {
       },
       registry,
       "drop",
+      "UTC",
     );
     expect(data).toEqual({ "f-name": "kept" });
     expect(dropped.map((value) => value.fieldId).sort()).toEqual(["f-doc", "f-site"]);
@@ -58,7 +60,7 @@ describe("an import from outside (drop)", () => {
       string,
       unknown
     >;
-    const { data, dropped } = normalizeImportedData(FIELDS, payload, registry, "drop");
+    const { data, dropped } = normalizeImportedData(FIELDS, payload, registry, "drop", "UTC");
     expect(Object.keys(data)).toEqual([]);
     expect(dropped).toHaveLength(2);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -70,6 +72,7 @@ describe("an import from outside (drop)", () => {
       { "f-name": null, "f-body": undefined },
       registry,
       "drop",
+      "UTC",
     );
     expect(Object.keys(data)).toEqual([]);
     expect(dropped).toEqual([]);
@@ -83,6 +86,7 @@ describe("a restore of our own snapshot (keep)", () => {
       { "f-body": `<p onclick="x()">a</p><script>1</script>` },
       registry,
       "keep",
+      "UTC",
     );
     expect(data["f-body"]).toBe("<p>a</p>");
   });
@@ -94,6 +98,7 @@ describe("a restore of our own snapshot (keep)", () => {
       { "f-body": "x".repeat(200_001), orphan: "from a deleted field" },
       registry,
       "keep",
+      "UTC",
     );
     expect((data["f-body"] as string).length).toBe(200_001);
     expect(data.orphan).toBe("from a deleted field");
@@ -114,6 +119,7 @@ describe("a restored row", () => {
         i18n: { de: { a: "<p>gut</p><script>1</script>" } } as unknown as StoredI18n,
       },
       registry,
+      "UTC",
     );
     expect(row.data).toEqual({ a: "<p>ok</p>", b: "name", z: "orphan" });
     expect(row.i18n).toEqual({ de: { a: "<p>gut</p>" } });
@@ -121,7 +127,12 @@ describe("a restored row", () => {
 
   it("copes with a row that has no translations", () => {
     const keyed: FieldRow[] = [{ ...field("f-name", "text"), storageKey: "a" }];
-    const row = normalizeStoredRow(keyed, { data: asStored({ a: "x" }), i18n: null }, registry);
+    const row = normalizeStoredRow(
+      keyed,
+      { data: asStored({ a: "x" }), i18n: null },
+      registry,
+      "UTC",
+    );
     expect(row.i18n).toEqual({});
   });
 });

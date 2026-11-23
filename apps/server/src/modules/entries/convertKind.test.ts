@@ -16,7 +16,7 @@ const convert = (
   value: unknown,
   sourceConfig: Record<string, unknown> = {},
   targetConfig: Record<string, unknown> = {},
-) => convertValue(registry, sourceKind, sourceConfig, targetKind, targetConfig, value);
+) => convertValue(registry, sourceKind, sourceConfig, targetKind, targetConfig, value, "UTC");
 
 describe("convertValue (M59 field-kind conversion)", () => {
   it("keeps values the target already accepts (same storage shape)", () => {

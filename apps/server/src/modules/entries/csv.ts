@@ -78,6 +78,12 @@ export function rowsToEntryData(
   columns: (string | null)[],
   rows: string[][],
   registry: PluginRegistry,
+  /**
+   * Where the file was written, for a cell with a wall clock and no zone: the
+   * importer's (B110's second rule, #391). It was UTC, or the server's own
+   * zone for the space form.
+   */
+  zone: string,
   columnOptions?: (ColumnOption | null)[],
 ): Record<string, unknown>[] {
   const fieldsById = new Map(fields.map((field) => [field.id, field]));
@@ -91,7 +97,7 @@ export function rowsToEntryData(
       const cell = applyColumnOption(raw, columnOptions?.[index]);
       const plugin = registry.getFieldType(field.kind);
       const config = (field.config ?? {}) as FieldConfig;
-      const value = plugin?.deserialize ? plugin.deserialize(cell, config) : cell;
+      const value = plugin?.deserialize ? plugin.deserialize(cell, config, { zone }) : cell;
       if (value !== null && value !== undefined && value !== "") data[fieldId] = value;
     });
     return data;

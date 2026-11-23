@@ -103,7 +103,7 @@ import { forgetComments } from "../modules/comments";
 import { forgetEntryLinks, indexLinks, referencesInData } from "../modules/entryLinks";
 import { markOrphans } from "../modules/orphanObjects";
 import { entryQuotaError } from "../modules/quota";
-import { resolveRequestZone } from "../modules/requestZone";
+import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
 import { fileUrlsIn } from "../modules/storageKeys";
 import { triggerWorkflows } from "../modules/workflows/engine";
 
@@ -1137,6 +1137,8 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
       const restored = prepareEntryData(fields, fromStorage(fields, snapshot.data), registry, {
         isCreate: false,
+        // Stored values, not typed ones: nobody's wall clock is in them.
+        zone: await resolveScopeZone(workspaceId),
       });
       // Re-validate: constraints (required/pattern/unique) may have been added
       // since the snapshot, so a historic value could now be invalid.
@@ -1376,6 +1378,7 @@ export default async function entryRoutes(app: FastifyInstance) {
             : undefined;
           const recomputed = prepareEntryData(fields, currentData, registry, {
             isCreate: false,
+            zone: await resolveScopeZone(workspaceId),
             computeContext,
             // The one explicit-recalculation path: manual-mode fields compute
             // here and only here. Init-mode fields still don't — an explicit
@@ -1803,6 +1806,8 @@ export default async function entryRoutes(app: FastifyInstance) {
         : undefined;
       const merged = prepareEntryData(fields, mergedInput, registry, {
         isCreate: false,
+        // A wall clock in the PATCH is the writer's (B110, #391).
+        zone: await resolveRequestZone(request, workspaceId),
         computeContext,
       });
       const errors = validateEntryData(

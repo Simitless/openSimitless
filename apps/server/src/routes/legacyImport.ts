@@ -34,6 +34,7 @@ import { remapIdsInJson } from "../modules/remapIds";
 import { ArchiveTooLarge } from "../modules/zipRead";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { resolveScopeZone } from "../modules/requestZone";
 
 const { types } = dataSchema;
 
@@ -145,13 +146,16 @@ export default async function legacyImportRoutes(app: FastifyInstance) {
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, application.id)));
 
+      // v1 stored moments as instants and dates as plain days, so a zone only
+      // matters for a stray wall clock: read it as the workspace's.
+      const importZone = await resolveScopeZone(workspaceId);
       const byType = new Map<string, Record<string, unknown>[]>();
       let refused = 0;
       for (const entry of remappedJson.entries) {
         // Through the plugins' own normalize + validate, like every other
         // write: this is where rich text is sanitised and a `javascript:` URL
         // refused, and an import that skipped it was a stored XSS.
-        const vetted = normalizeImportedData(fieldRows, entry.data, registry, "drop");
+        const vetted = normalizeImportedData(fieldRows, entry.data, registry, "drop", importZone);
         refused += vetted.dropped.length;
         const row = {
           id: entry.id,

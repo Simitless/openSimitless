@@ -8,21 +8,27 @@ describe("save-time transforms (M11b)", () => {
   const number = registry.getFieldType("number")!;
 
   it("text: uppercase / slug / trim", () => {
-    expect(text.normalize?.("abc-12é", { transform: "uppercase" })).toBe("ABC-12É");
-    expect(text.normalize?.("Crème Brûlée!", { transform: "slug" })).toBe("creme-brulee");
-    expect(text.normalize?.("  padded  ", { transform: "trim" })).toBe("padded");
-    expect(text.normalize?.("unchanged", {})).toBe("unchanged");
+    expect(text.normalize?.("abc-12é", { transform: "uppercase" }, { zone: "UTC" })).toBe(
+      "ABC-12É",
+    );
+    expect(text.normalize?.("Crème Brûlée!", { transform: "slug" }, { zone: "UTC" })).toBe(
+      "creme-brulee",
+    );
+    expect(text.normalize?.("  padded  ", { transform: "trim" }, { zone: "UTC" })).toBe("padded");
+    expect(text.normalize?.("unchanged", {}, { zone: "UTC" })).toBe("unchanged");
   });
 
   it("number: round with precision / floor / abs", () => {
-    expect(number.normalize?.(3.14159, { transform: "round", precision: 2 })).toBe(3.14);
-    expect(number.normalize?.(3.9, { transform: "floor" })).toBe(3);
-    expect(number.normalize?.(-5, { transform: "abs" })).toBe(5);
-    expect(number.normalize?.(1.5, {})).toBe(1.5);
+    expect(number.normalize?.(3.14159, { transform: "round", precision: 2 }, { zone: "UTC" })).toBe(
+      3.14,
+    );
+    expect(number.normalize?.(3.9, { transform: "floor" }, { zone: "UTC" })).toBe(3);
+    expect(number.normalize?.(-5, { transform: "abs" }, { zone: "UTC" })).toBe(5);
+    expect(number.normalize?.(1.5, {}, { zone: "UTC" })).toBe(1.5);
   });
 
   it("ignores values of the wrong shape", () => {
-    expect(text.normalize?.(42 as never, { transform: "uppercase" })).toBe(42);
-    expect(number.normalize?.("x" as never, { transform: "round" })).toBe("x");
+    expect(text.normalize?.(42 as never, { transform: "uppercase" }, { zone: "UTC" })).toBe(42);
+    expect(number.normalize?.("x" as never, { transform: "round" }, { zone: "UTC" })).toBe("x");
   });
 });

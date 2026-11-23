@@ -76,6 +76,26 @@ export type FilterOperator =
  * stats panel) are contributed separately via the web plugin entry so the
  * server never imports client code.
  */
+/**
+ * Where the value being read was written (B110, #391).
+ *
+ * A wall clock with no zone of its own (`2026-08-04T14:00`, a spreadsheet
+ * cell, an n8n payload) means the writer's wall clock, and the host is the
+ * one that knows where that is: the zone the request names, else the
+ * workspace's, else UTC (`requestZone.ts`). A kind that has its own notion of
+ * zone, like a date & time field pinned to one, applies that first.
+ *
+ * Required at every call site rather than defaulted, because the default
+ * would be UTC and the caller that forgot would be wrong by hours for
+ * everybody outside Greenwich, with no test of its own to notice (B107's
+ * reasoning for `prepareEntryData`'s zone). A kind that has no use for it
+ * leaves the argument off.
+ */
+export interface ZoneContext {
+  /** An IANA zone, already resolved and validated by the host. */
+  zone: string;
+}
+
 export interface FieldTypePlugin {
   /** Unique kind across the registry, e.g. "text", "number", "gps". */
   kind: string;
@@ -83,13 +103,18 @@ export interface FieldTypePlugin {
   name: string;
   /** Validate a stored value against the field's config. */
   validate(value: FieldValue, config: FieldConfig): ValidationResult;
-  /** Convert a raw imported value (CSV cell, API payload) into the stored representation. */
-  deserialize?(raw: unknown, config: FieldConfig): FieldValue;
+  /**
+   * Convert a raw imported value (CSV cell, API payload) into the stored
+   * representation. `context.zone` is where a wall clock in it was written:
+   * see {@link ZoneContext}.
+   */
+  deserialize?(raw: unknown, config: FieldConfig, context: ZoneContext): FieldValue;
   /**
    * Rewrite a value before validation and storage on every write — e.g.
-   * sanitize HTML, trim, clamp. Must be idempotent.
+   * sanitize HTML, trim, clamp. Must be idempotent. `context.zone` as for
+   * `deserialize`.
    */
-  normalize?(value: FieldValue, config: FieldConfig): FieldValue;
+  normalize?(value: FieldValue, config: FieldConfig, context: ZoneContext): FieldValue;
   /**
    * Produce a value for entries created without one (auto-generated
    * identifiers, sequence codes). Only called on create, never on update.
