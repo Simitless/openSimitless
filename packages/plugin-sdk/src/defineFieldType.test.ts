@@ -110,7 +110,7 @@ describe("hooks that must not throw on a bad value", () => {
   it("hands normalize's input back untouched when it does not parse", () => {
     // Normalize runs before validation, so an unparseable value here is not an
     // error — it is the one validate is about to report.
-    expect(number.normalize?.("nope", {})).toBe("nope");
+    expect(number.normalize?.("nope", {}, { zone: "UTC" })).toBe("nope");
   });
 
   it("degrades toText to empty rather than throwing", () => {

@@ -181,7 +181,7 @@ server.tool(
 
 server.tool(
   "create_entry",
-  "Create a record. data maps field ids to values (see get_app_schema for the fields and list_field_kinds for value shapes). parentId is required for nested-table records.",
+  "Create a record. data maps field ids to values (see get_app_schema for the fields and list_field_kinds for value shapes). parentId is required for nested-table records. A date & time without an offset (2026-08-04T14:00) is read in the workspace's time zone, or UTC if it has none; add Z or an offset (+02:00) to be exact.",
   {
     workspaceId: entityId("workspace"),
     appId: entityId("application"),
@@ -200,7 +200,7 @@ server.tool(
 
 server.tool(
   "update_entry",
-  "Update fields of a record (partial data, keyed by field id). typeId is the record's table — records live in one table per type, so an id alone does not say where to look.",
+  "Update fields of a record (partial data, keyed by field id). typeId is the record's table — records live in one table per type, so an id alone does not say where to look. A date & time without an offset is read as for create_entry.",
   {
     workspaceId: entityId("workspace"),
     appId: entityId("application"),

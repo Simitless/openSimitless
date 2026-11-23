@@ -7,6 +7,7 @@ import type {
   FieldValue,
   FilterOperator,
   ValidationResult,
+  ZoneContext,
 } from "./index.js";
 
 /**
@@ -81,9 +82,9 @@ export interface TypedFieldTypeSpec<K extends string, VS extends z.ZodType, CS e
    */
   validate?(value: z.infer<VS>, config: z.infer<CS>): ValidationResult;
   /** Rewrite before validation and storage. Must be idempotent. */
-  normalize?(value: z.infer<VS>, config: z.infer<CS>): z.infer<VS>;
+  normalize?(value: z.infer<VS>, config: z.infer<CS>, context: ZoneContext): z.infer<VS>;
   /** Turn an imported cell or API payload into the stored shape. Sees raw input. */
-  deserialize?(raw: unknown, config: z.infer<CS>): unknown;
+  deserialize?(raw: unknown, config: z.infer<CS>, context: ZoneContext): unknown;
   /** Null means "no default" — e.g. a sequential identifier the host allocates. */
   generateDefault?(config: z.infer<CS>): z.infer<VS> | null;
   compute?(
@@ -169,7 +170,11 @@ export function defineFieldType<K extends string, VS extends z.ZodType, CS exten
   // change behaviour rather than preserve it.
   if (spec.normalize) {
     const normalize = spec.normalize;
-    plugin.normalize = (value: FieldValue, config: FieldConfig): FieldValue => {
+    plugin.normalize = (
+      value: FieldValue,
+      config: FieldConfig,
+      context: ZoneContext,
+    ): FieldValue => {
       const parsedConfig = parseConfig(config);
       if (!parsedConfig.success) return value;
       const parsedValue = valueSchemaFor(parsedConfig.data as Config).safeParse(value);
@@ -186,19 +191,24 @@ export function defineFieldType<K extends string, VS extends z.ZodType, CS exten
       // value schema unless `normalize` is what makes it true**; when it is,
       // the check goes in `validate`, which runs after.
       if (!parsedValue.success) return value;
-      return normalize(parsedValue.data as Value, parsedConfig.data as Config) as FieldValue;
+      return normalize(
+        parsedValue.data as Value,
+        parsedConfig.data as Config,
+        context,
+      ) as FieldValue;
     };
   }
 
   if (spec.deserialize) {
     const deserialize = spec.deserialize;
-    plugin.deserialize = (raw: unknown, config: FieldConfig): FieldValue => {
+    plugin.deserialize = (raw: unknown, config: FieldConfig, context: ZoneContext): FieldValue => {
       const parsedConfig = parseConfig(config);
       // Deserialize is the one hook whose input is meant to be raw — a CSV
       // cell, a webhook payload — so only the config is parsed for it.
       return deserialize(
         raw,
         (parsedConfig.success ? parsedConfig.data : {}) as Config,
+        context,
       ) as FieldValue;
     };
   }

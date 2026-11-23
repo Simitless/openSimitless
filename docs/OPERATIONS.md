@@ -839,6 +839,14 @@ server fills it in (B107): the request's zone if it names one, else the
 workspace's, else UTC. Workflows and connector syncs have no request and
 start at step 3.
 
+It also decides how a **wall clock with no zone of its own** is read when it
+is written (B110, #391): `2026-08-04T14:00` sent through the API, or a cell
+in an imported file, means the writer's 14:00. That is the field's pinned
+zone if it has one, else the request's `X-Time-Zone`, else the workspace's,
+else UTC. A value that names its zone (`Z`, `+02:00`) is kept as it is. A
+client that wants to be exact sends one. Before #391 such a value was read
+as UTC, which put every wall clock sent from Vancouver seven hours early.
+
 **Saved rules do not follow the header.** A portal access rule or a published
 perspective's filters are the maker's rule, not the viewer's question, and the
 viewer controls the header — so those resolve through `resolveScopeZone`,

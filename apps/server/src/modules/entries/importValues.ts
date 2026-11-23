@@ -58,6 +58,8 @@ export function normalizeImportedData(
   data: Record<string, unknown>,
   registry: PluginRegistry,
   policy: "drop" | "keep",
+  /** The workspace's: these are stored values, not anybody's typing (#391). */
+  zone: string,
 ): ImportedData {
   const byId = new Map(fields.map((field) => [field.id, field]));
   // Null prototype: keys come from a file somebody uploaded, and a
@@ -83,7 +85,9 @@ export function normalizeImportedData(
     const config = (field.config ?? {}) as FieldConfig;
     let value: FieldValue;
     try {
-      value = plugin.normalize ? plugin.normalize(raw as FieldValue, config) : (raw as FieldValue);
+      value = plugin.normalize
+        ? plugin.normalize(raw as FieldValue, config, { zone })
+        : (raw as FieldValue);
     } catch (error) {
       dropped.push({
         fieldId,
@@ -124,9 +128,10 @@ export function normalizeStoredRow(
   fields: FieldRow[],
   row: { data: StoredData; i18n: StoredI18n | null | undefined },
   registry: PluginRegistry,
+  zone: string,
 ): { data: StoredData; i18n: StoredI18n } {
   const vet = (values: Record<string, unknown>) =>
-    normalizeImportedData(fields, values, registry, "keep").data;
+    normalizeImportedData(fields, values, registry, "keep", zone).data;
   const data = toStorage(fields, vet(fromStorage(fields, row.data)));
   const translations = row.i18n ? i18nFromStorage(fields, row.i18n) : {};
   const i18n = i18nToStorage(

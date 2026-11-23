@@ -22,15 +22,20 @@ describe("datetime — storage is a UTC instant (B35)", () => {
   });
 
   it("normalizes a naive wall clock into an instant, in the field's zone", () => {
-    // No pin: UTC, because the server's own zone is a deployment accident.
-    expect(datetime.normalize?.("2026-08-04T12:00", {})).toBe("2026-08-04T12:00:00.000Z");
+    // No pin: the zone the host hands over (UTC here; the writer's, since
+    // #391), never the server's own, which is a deployment accident.
+    expect(datetime.normalize?.("2026-08-04T12:00", {}, { zone: "UTC" })).toBe(
+      "2026-08-04T12:00:00.000Z",
+    );
     // Pinned: the wall clock is read as Paris summer time, two hours ahead.
-    expect(datetime.normalize?.("2026-08-04T14:00", PARIS)).toBe("2026-08-04T12:00:00.000Z");
+    expect(datetime.normalize?.("2026-08-04T14:00", PARIS, { zone: "UTC" })).toBe(
+      "2026-08-04T12:00:00.000Z",
+    );
   });
 
   it("normalizes idempotently, as the hook contract requires", () => {
-    const once = datetime.normalize?.("2026-08-04T14:00", PARIS);
-    expect(datetime.normalize?.(once, PARIS)).toBe(once);
+    const once = datetime.normalize?.("2026-08-04T14:00", PARIS, { zone: "UTC" });
+    expect(datetime.normalize?.(once, PARIS, { zone: "UTC" })).toBe(once);
   });
 
   it("still reads a value written before the migration", () => {
@@ -48,35 +53,39 @@ describe("datetime — storage is a UTC instant (B35)", () => {
   });
 
   it("deserializes the forms an import can arrive in", () => {
-    expect(datetime.deserialize?.("2026-08-04T12:00:00.000Z", {})).toBe("2026-08-04T12:00:00.000Z");
-    // A bare wall clock has no zone of its own, so it takes the field's.
-    expect(datetime.deserialize?.("2026-08-04T14:00", PARIS)).toBe("2026-08-04T12:00:00.000Z");
-    // One that carries an offset already names an instant — the pin must not
-    // override what the data itself says.
-    expect(datetime.deserialize?.("2026-08-04 14:00 +02:00", { zone: "Asia/Kolkata" })).toBe(
+    expect(datetime.deserialize?.("2026-08-04T12:00:00.000Z", {}, { zone: "UTC" })).toBe(
       "2026-08-04T12:00:00.000Z",
     );
-    expect(datetime.deserialize?.("", {})).toBeNull();
-    expect(datetime.deserialize?.("not a date", {})).toBeNull();
+    // A bare wall clock has no zone of its own, so it takes the field's.
+    expect(datetime.deserialize?.("2026-08-04T14:00", PARIS, { zone: "UTC" })).toBe(
+      "2026-08-04T12:00:00.000Z",
+    );
+    // One that carries an offset already names an instant — the pin must not
+    // override what the data itself says.
+    expect(
+      datetime.deserialize?.("2026-08-04 14:00 +02:00", { zone: "Asia/Kolkata" }, { zone: "UTC" }),
+    ).toBe("2026-08-04T12:00:00.000Z");
+    expect(datetime.deserialize?.("", {}, { zone: "UTC" })).toBeNull();
+    expect(datetime.deserialize?.("not a date", {}, { zone: "UTC" })).toBeNull();
   });
 
   it("round-trips its own rendering back to the same instant", () => {
     const stored = "2026-08-04T12:00:00.000Z";
     const exported = datetime.toText?.(stored, PARIS);
-    expect(datetime.deserialize?.(exported, PARIS)).toBe(stored);
+    expect(datetime.deserialize?.(exported, PARIS, { zone: "UTC" })).toBe(stored);
   });
 });
 
 describe("date — zone-less, and no longer a day early west of UTC", () => {
   it("keeps the day it was given", () => {
-    expect(date.deserialize?.("2020-01-05", {})).toBe("2020-01-05");
+    expect(date.deserialize?.("2020-01-05", {}, { zone: "UTC" })).toBe("2020-01-05");
     expect(date.validate?.("2020-01-05", {})).toEqual({ ok: true });
   });
 
   it("does not shift a parsed date across midnight", () => {
     // `new Date("2020-01-05").toISOString().slice(0,10)` is the legacy
     // off-by-one: parsed as UTC midnight, then read back in a local zone.
-    expect(date.deserialize?.("2020-01-05T00:00:00Z", {})).toBe("2020-01-05");
+    expect(date.deserialize?.("2020-01-05T00:00:00Z", {}, { zone: "UTC" })).toBe("2020-01-05");
   });
 
   it("has no zone config to get wrong", () => {
@@ -89,6 +98,7 @@ describe("startend — both halves are instants", () => {
     const normalized = startend.normalize?.(
       { start: "2026-08-01T11:00", end: "2026-08-01T12:00" },
       PARIS,
+      { zone: "UTC" },
     );
     expect(normalized).toEqual({
       start: "2026-08-01T09:00:00.000Z",
@@ -106,10 +116,86 @@ describe("startend — both halves are instants", () => {
   });
 
   it("deserializes a CSV pair in the field's zone", () => {
-    expect(startend.deserialize?.("2026-08-01T11:00 / 2026-08-01T12:00", PARIS)).toEqual({
+    expect(
+      startend.deserialize?.("2026-08-01T11:00 / 2026-08-01T12:00", PARIS, { zone: "UTC" }),
+    ).toEqual({
       start: "2026-08-01T09:00:00.000Z",
       end: "2026-08-01T10:00:00.000Z",
     });
+  });
+});
+
+/**
+ * B110's second rule (#391): a wall clock with no zone of its own is read in
+ * the zone the host hands over (the request's, else the workspace's), unless
+ * the field is pinned. Before, it was read in UTC, or, for the space form and
+ * written-out text, in the server process's own zone. The package's `test`
+ * script runs these again under America/Vancouver and Asia/Kolkata, which is
+ * where the second half of that bug lived.
+ */
+describe("a typed wall clock is read in the writer's zone (#391)", () => {
+  const VANCOUVER = { zone: "America/Vancouver" };
+  const KOLKATA = { zone: "Asia/Kolkata" };
+  /** 14:00 on 4 August in Vancouver (PDT, UTC-7). */
+  const TWO_PM_VANCOUVER = "2026-08-04T21:00:00.000Z";
+
+  it("normalizes an API write in the writer's zone, or the pin's", () => {
+    expect(datetime.normalize?.("2026-08-04T14:00", {}, VANCOUVER)).toBe(TWO_PM_VANCOUVER);
+    // A pinned column means its own zone, whoever writes to it.
+    expect(datetime.normalize?.("2026-08-04T14:00", PARIS, VANCOUVER)).toBe(
+      "2026-08-04T12:00:00.000Z",
+    );
+    // An instant is already a moment: left alone.
+    expect(datetime.normalize?.(TWO_PM_VANCOUVER, {}, KOLKATA)).toBe(TWO_PM_VANCOUVER);
+  });
+
+  it("reads the T form and the space form as the same moment", () => {
+    for (const cell of ["2026-08-04T14:00", "2026-08-04 14:00", "2026-08-04 14:00:00"]) {
+      expect(datetime.deserialize?.(cell, {}, VANCOUVER), cell).toBe(TWO_PM_VANCOUVER);
+      // The space form used to ignore a pin, and to follow the server's TZ.
+      expect(datetime.deserialize?.(cell, PARIS, VANCOUVER), cell).toBe("2026-08-04T12:00:00.000Z");
+    }
+  });
+
+  it("reads a written-out wall clock in the writer's zone, not the server's", () => {
+    expect(datetime.deserialize?.("Aug 4, 2026 2:00 PM", {}, VANCOUVER)).toBe(TWO_PM_VANCOUVER);
+    expect(datetime.deserialize?.("4 August 2026 14:00", {}, KOLKATA)).toBe(
+      "2026-08-04T08:30:00.000Z",
+    );
+  });
+
+  it("takes a bare date into a date & time as that day's midnight there", () => {
+    expect(datetime.deserialize?.("2026-08-04", {}, VANCOUVER)).toBe("2026-08-04T07:00:00.000Z");
+    expect(datetime.deserialize?.("2026-08-04", PARIS, VANCOUVER)).toBe("2026-08-03T22:00:00.000Z");
+  });
+
+  it("keeps a moment that names its own zone", () => {
+    expect(datetime.deserialize?.("2026-08-04T14:00:00-07:00", {}, KOLKATA)).toBe(TWO_PM_VANCOUVER);
+    expect(datetime.deserialize?.("2026-08-04 21:00 Z", {}, KOLKATA)).toBe(TWO_PM_VANCOUVER);
+    expect(datetime.deserialize?.("Tue, 04 Aug 2026 21:00:00 GMT", {}, KOLKATA)).toBe(
+      TWO_PM_VANCOUVER,
+    );
+  });
+
+  it("reads a period's two halves the same way", () => {
+    expect(startend.deserialize?.("2026-08-04 14:00,2026-08-04 15:00", {}, VANCOUVER)).toEqual({
+      start: TWO_PM_VANCOUVER,
+      end: "2026-08-04T22:00:00.000Z",
+    });
+  });
+
+  it("keeps a written-out date on its day, whatever the server's zone", () => {
+    // `new Date("8/4/2026")` is local midnight; read back in UTC it was the
+    // 3rd on any server east of Greenwich.
+    expect(date.deserialize?.("8/4/2026", {}, VANCOUVER)).toBe("2026-08-04");
+    expect(date.deserialize?.("Aug 4, 2026", {}, KOLKATA)).toBe("2026-08-04");
+    expect(date.deserialize?.("2026-08-04 00:00", {}, KOLKATA)).toBe("2026-08-04");
+  });
+
+  it("dates a moment by the writer's calendar", () => {
+    // 23:30 on the 4th in Vancouver is the 5th in UTC and in Kolkata.
+    expect(date.deserialize?.("2026-08-04T23:30:00-07:00", {}, VANCOUVER)).toBe("2026-08-04");
+    expect(date.deserialize?.("2026-08-04T23:30:00-07:00", {}, KOLKATA)).toBe("2026-08-05");
   });
 });
 
