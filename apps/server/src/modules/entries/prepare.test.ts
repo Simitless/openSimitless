@@ -134,7 +134,12 @@ describe("dynamic defaults", () => {
   });
 
   it("does not come back on an edit that clears the field", () => {
-    const edited = prepareEntryData(fields, {}, registry, { isCreate: false, now, actorId: USER });
+    const edited = prepareEntryData(fields, {}, registry, {
+      isCreate: false,
+      now,
+      actorId: USER,
+      zone: "UTC",
+    });
     expect(edited).toEqual({});
   });
 

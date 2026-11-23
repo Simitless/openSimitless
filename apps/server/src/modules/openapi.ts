@@ -416,7 +416,10 @@ export function buildOpenApiDocument(options: OpenApiOptions): Record<string, un
         "Authenticate with a session cookie or a personal `sim_…` token " +
         "(`Authorization: Bearer sim_…`); tokens can be scoped to one workspace and/or " +
         "read-only. Identifiers are typed ids (`ws_…`, `app_…`, `rec_…`): the prefix names " +
-        "the entity, so a cross-wired id is refused with an error naming both.",
+        "the entity, so a cross-wired id is refused with an error naming both. " +
+        "A date & time sent without an offset (`2026-08-04T14:00`) is read in the zone named " +
+        "by the `X-Time-Zone` header, else the workspace's time zone, else UTC (or in the " +
+        "field's own zone if it is pinned to one); send `Z` or an offset to be exact.",
     },
     servers: [{ url: options.serverUrl }],
     components: {

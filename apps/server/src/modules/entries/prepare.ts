@@ -42,7 +42,15 @@ export type PrepareOptions = {
   phase?: ComputePhase;
   actorId?: string | null;
   now?: Date;
-} & ({ isCreate: false; zone?: string } | { isCreate: boolean; zone: string });
+  /**
+   * Whose calendar "today" is read in (B107), and, since #391, the zone a
+   * wall clock with no zone of its own was written in (B110's second rule,
+   * handed to `normalize`). Required on an update too, now: a PATCH with
+   * `14:00` in it means somebody's 14:00 as much as a create does.
+   */
+  zone: string;
+  isCreate: boolean;
+};
 
 export function prepareEntryData(
   fields: FieldRow[],
@@ -59,7 +67,7 @@ export function prepareEntryData(
     let value = prepared[field.id];
 
     if (value !== undefined && value !== null && plugin.normalize) {
-      value = plugin.normalize(value, config);
+      value = plugin.normalize(value, config, { zone });
     }
     // A configured default value (legacy field default) fills absent values on
     // create, ahead of any plugin-generated default (e.g. auto identifiers).
@@ -71,11 +79,11 @@ export function prepareEntryData(
     ) {
       value = resolveDefault(field.kind, config.defaultValue, {
         now: now ?? new Date(),
-        zone: zone ?? "UTC",
+        zone,
         userId: actorId,
       }) as typeof value;
       if (value !== undefined && value !== null && plugin.normalize) {
-        value = plugin.normalize(value, config);
+        value = plugin.normalize(value, config, { zone });
       }
     }
     if ((value === undefined || value === null) && isCreate && plugin.generateDefault) {

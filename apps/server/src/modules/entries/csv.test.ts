@@ -39,6 +39,7 @@ describe("rowsToEntryData", () => {
       ["f-name", null, "f-price", "f-tags", "f-done"],
       [["Hammer", "ignored", "19,5", "a; b", "oui"]],
       registry,
+      "UTC",
     );
     expect(payload).toEqual({
       "f-name": "Hammer",
@@ -77,6 +78,7 @@ describe("applyColumnOption (B19 per-column converters)", () => {
       ["f-price", "f-tags"],
       [["1 234,56", "x|y"]],
       registry,
+      "UTC",
       [{ decimalComma: true }, { split: "|" }],
     );
     expect(payload).toEqual({ "f-price": 1234.56, "f-tags": ["x", "y"] });
