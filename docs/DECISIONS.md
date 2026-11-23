@@ -2328,6 +2328,75 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B113 — A switched zone belongs to the view that switched it ✅ fixed (2026-11-22)
+
+_From the time-zone audit (#389): #398. Numbered B113 because B111 and B112
+were held by open pull requests (#407, #408)._
+
+**What it was.** B35 P2 made the 🌐 switcher move the question as well as
+the rendering: a table read in Tokyo is filtered on Tokyo's days. It did that
+by writing one module-level zone in `api.ts` that every later request
+carried as `X-Time-Zone`, and nothing set it back. Switch a table to Tokyo,
+leave it, and the tab went on asking in Tokyo. A dashboard bucketed Tokyo's
+days with nothing on screen saying so. An import read its wall clocks in
+Tokyo. And a workspace made next was stored as Tokyo's (B107), so every
+record made in it with nobody watching was dated by Tokyo's calendar. Seen
+in a Vancouver browser before the fix: the new workspace came back with
+`defaultZone: "Asia/Tokyo"`.
+
+**Two zones, kept apart.**
+
+- _The reader's own_ goes on every request: their remembered zone (☆) if they
+  set one, else the browser's. It is set at the root, from the display
+  preferences the root already loads, and nowhere else. The table read its
+  preferences under a cache key of its own (`["me-prefs"]`); it now shares
+  the root's, so remembering a zone at the table moves the reader's zone too.
+- _A view's_ goes only on the reads that view makes for itself: its rows, the
+  ids behind "select all matching", a sub-table's children, the pivot's
+  aggregate. They go out through `inZone(zone, call)`, and the zone is part
+  of each query's key, so a switch is a new question that asks itself
+  instead of an invalidation.
+
+**Writes are the reader's.** A record created, edited or imported from a
+table switched to Tokyo is still made by somebody in their own zone. A
+default of "today" (B107) and a wall clock in an imported file (B110's second
+rule) are theirs, not the view's. That is a change for imports, which used to
+carry whatever the switcher last said.
+
+**Why a scoped helper and not an argument.** `inZone` holds only while its
+call runs synchronously. That is enough, because every function in `api`
+builds its request, headers included, before its first `await`, and
+`request` reads the zone on its first line. A unit test covers a request
+started while a scoped one is still in flight. Rejected: a zone argument on
+each function a view calls, some of which already take eleven positional
+arguments, where the next one added would be the one that forgot it.
+
+**The pivot.** The audit said the pivot kept its old buckets after a switch.
+In a browser it did not, but only by accident. Its effect depended on a
+value that changes on every render, so it re-asked on every render, the
+switch included (#410). Its query key now carries the zone, so it re-asks
+on a switch on purpose, and still will when #410 stops the rest.
+
+**Not done.**
+
+- An export link is a plain navigation and carries no header. Its zone is
+  B110's (the workspace's), and that is #393's.
+- System timestamps outside the table (history, comments, notifications)
+  still show in the browser's zone, not the switched or remembered one.
+- The first requests after a page loads use the browser's zone until the
+  preferences arrive, for a reader who remembered another.
+
+**Proved by.** Unit `apps/web/src/requestZone.test.ts`: the reader's zone by
+default; a view's inside `inZone` and the reader's straight after; not
+leaking into a request started while a scoped one is in flight; nesting and
+unwinding; the device's zone with none remembered, and an invalid one
+ignored. e2e `request-zone.spec.ts`: in a Vancouver browser a table is
+switched to Tokyo and still asks in Tokyo; after leaving it, no request
+carries Tokyo and a workspace made from the page is stored as Vancouver; a
+pivot by day shows the 4th, then the 5th after a switch to Tokyo. The first
+e2e test failed before the change; the pivot test passed, for the reason
+above.
+
 ## B112 — A schedule is read on the workspace's clock ✅ fixed (2026-11-22)
 
 _From the time-zone audit (#389): #390. B107 said it had not looked at this:

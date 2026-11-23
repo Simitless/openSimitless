@@ -6,6 +6,7 @@ import {
   rememberTables,
   rememberWorkspaces,
 } from "./addresses";
+import { isValidZone } from "@simitless/plugin-sdk";
 import type { DisplayPrefs, DisplayPrefsUpdate } from "./displayPrefs";
 import { uploadFile as uploadOne, type UploadOptions } from "./upload";
 
@@ -834,29 +835,69 @@ export class ApiError extends Error {
 }
 
 /**
- * B35 P2 — the zone this session is reading in, sent on every request.
+ * B35 P2 — the zone a request is asked in, sent on every request.
  *
  * A stored `datetime` is an instant, so "entries on the 4th" has no answer
- * until the server knows whose 4th. It starts as the browser's zone and
- * follows the 🌐 switcher: someone reading a table in Tokyo time means Tokyo's
- * 4th, and a filter that disagreed with the column beside it would be worse
- * than either answer alone.
+ * until the server knows whose 4th. Two zones answer it, and they are kept
+ * apart on purpose (#398):
  *
- * Module-level rather than threaded through every call because it is a
- * property of the session, not of any one request — the alternative is adding
- * a zone argument to ~200 call sites, where the one that forgot would answer
- * in UTC without saying so.
+ * - **The reader's own**, for everything: their remembered zone (☆) if they
+ *   set one, else the browser's. Set once, at the root, from the display
+ *   preferences (`router.tsx`), and by nothing else.
+ * - **A view's**, for the requests a switched view makes for itself: rows, the
+ *   ids behind "select all", a pivot's aggregate, an import. The 🌐 switcher
+ *   moves the question as well as the rendering, so a column read in Tokyo is
+ *   filtered on Tokyo's days. Those calls go through {@link inZone}.
+ *
+ * Until #398 the switcher wrote the one module-level zone, and nothing put it
+ * back. Switch a table to Tokyo, leave it, and the tab went on asking in
+ * Tokyo: a dashboard bucketed Tokyo's days with nothing on screen saying so,
+ * and a workspace made next was stored as Tokyo's (B107).
+ *
+ * Module-level rather than threaded through every call because the reader's
+ * zone is a property of the session: the alternative is a zone argument on
+ * ~200 call sites, where the one that forgot would answer in UTC.
  */
-let sessionZone: string = (() => {
+function browserZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   } catch {
     return "UTC";
   }
-})();
+}
 
-export function setRequestZone(zone: string): void {
-  sessionZone = zone;
+let readerZone: string = browserZone();
+
+/** The reader's remembered zone, or `null` to follow this device. */
+export function setReaderZone(zone: string | null | undefined): void {
+  readerZone = zone && isValidZone(zone) ? zone : browserZone();
+}
+
+/** The zone of the {@link inZone} call in progress, if any. */
+let scopedZone: string | null = null;
+
+/**
+ * Make `call`'s requests in `zone` instead of the reader's.
+ *
+ * It holds for exactly as long as `call` runs synchronously, which is enough:
+ * every function in `api` builds its request, headers included, before its
+ * first `await` (`request` reads the zone on its first line). So
+ * `inZone(zone, () => api.entries(…))` sends `zone`, and the next request
+ * anywhere sends the reader's again. A call that awaited something *before*
+ * reaching `request` would escape it; none does, and a new one must not.
+ *
+ * Rejected: a zone argument on each function a view calls. Some already take
+ * eleven positional arguments, and the next one added would be the one that
+ * forgot it.
+ */
+export function inZone<T>(zone: string, call: () => Promise<T>): Promise<T> {
+  const outer = scopedZone;
+  scopedZone = zone;
+  try {
+    return call();
+  } finally {
+    scopedZone = outer;
+  }
 }
 
 /**
@@ -890,6 +931,8 @@ export class OfflineError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // First, before any await: `inZone` is only in force synchronously.
+  const zone = scopedZone ?? readerZone;
   // Only send a JSON content-type when there's a body — otherwise Fastify's
   // body parser rejects a bodyless DELETE/GET with 400 "Body cannot be empty".
   let response: Response;
@@ -898,7 +941,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: {
         ...(init?.body != null ? { "Content-Type": "application/json" } : {}),
-        "X-Time-Zone": sessionZone,
+        "X-Time-Zone": zone,
         ...init?.headers,
       },
     });
