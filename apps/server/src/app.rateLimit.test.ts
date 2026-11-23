@@ -155,4 +155,31 @@ describe("rate limits are wired to the abusable routes", () => {
     );
     for (const read of reads) expect(read.statusCode).not.toBe(429);
   });
+  // B111 — Caddy asks this before it gets a certificate for a customer's
+  // domain, and all of its questions come from one address. `localhost` is
+  // refused as a name before any lookup, so this stays off the database.
+  const ask = (remoteAddress: string, headers: Record<string, string> = {}) =>
+    app.inject({
+      method: "GET",
+      url: "/api/public/domain?domain=localhost",
+      remoteAddress,
+      headers,
+    });
+
+  it("does not limit the proxy's own certificate question", async () => {
+    for (let asked = 0; asked < 5; asked++) {
+      expect((await ask("172.18.0.5")).statusCode, `question ${asked + 1}`).toBe(404);
+    }
+  });
+
+  it("still limits the same question from anybody else", async () => {
+    // From the internet directly.
+    expect((await ask("203.0.113.140")).statusCode).toBe(404);
+    expect((await ask("203.0.113.140")).statusCode).toBe(429);
+    // And through the proxy, which is how a visitor's request arrives: from a
+    // private address, but carrying the header the proxy wrote.
+    const viaProxy = { "x-forwarded-for": "203.0.113.141" };
+    expect((await ask("172.18.0.66", viaProxy)).statusCode).toBe(404);
+    expect((await ask("172.18.0.66", viaProxy)).statusCode).toBe(429);
+  });
 });
