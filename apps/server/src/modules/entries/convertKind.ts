@@ -169,6 +169,11 @@ export function convertValue(
   targetKind: string,
   targetConfig: FieldConfig,
   value: unknown,
+  /**
+   * The workspace's (`resolveScopeZone`): a text value becoming a date & time
+   * was typed by somebody, once, and the workspace is the best guess of where.
+   */
+  zone: string,
   args?: ConvertArgs,
 ): ConvertOutcome {
   if (value === undefined || value === null) return { value: null, lossy: false };
@@ -182,7 +187,9 @@ export function convertValue(
   // because sanitising is normalize's job.
   const keep = (converted: FieldValue): ConvertOutcome => {
     try {
-      const value = target.normalize ? target.normalize(converted, targetConfig) : converted;
+      const value = target.normalize
+        ? target.normalize(converted, targetConfig, { zone })
+        : converted;
       return value === null || value === undefined
         ? { value: null, lossy: true }
         : { value, lossy: false };
@@ -202,7 +209,7 @@ export function convertValue(
   const text = applyConvertArgs(source.toText?.(value as FieldValue, sourceConfig) ?? "", args);
   if (text.trim() === "") return { value: null, lossy: true };
   if (target.deserialize) {
-    const parsed = target.deserialize(text, targetConfig);
+    const parsed = target.deserialize(text, targetConfig, { zone });
     if (parsed !== null && parsed !== undefined && target.validate(parsed, targetConfig).ok) {
       return keep(parsed);
     }

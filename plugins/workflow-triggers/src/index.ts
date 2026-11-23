@@ -43,6 +43,52 @@ const manual: WorkflowTriggerPlugin = {
   label: "Manual",
 };
 
+/**
+ * How far before a window `dueIn` starts asking: the longest gap a clock change
+ * leaves in any zone in use (an hour; Lord Howe's is half that).
+ */
+const LOOKBACK_MS = 60 * 60 * 1000;
+
+/** Enough steps for an every-minute schedule over the lookback and a long window. */
+const MAX_STEPS = 2_000;
+
+/**
+ * Did a run of `cron` fall in `(since, now]`?
+ *
+ * The obvious answer, `cron.nextRun(since) <= now`, is what this used to be,
+ * and with a zone croner (10.0.1) breaks it on both clock-change days. Each was
+ * found by asking it from inside the hour concerned:
+ *
+ * - **Spring forward.** 02:30 does not exist on 8 March in Los Angeles, and
+ *   croner moves it to 03:30, but only when it is asked from before 02:00.
+ *   Asked from 02:00 on, it answers with the next day. A scan asks about the
+ *   last minute: the scans before the gap are too early to be due, and the
+ *   scans after it ask from inside the gap or later, so the run was missed.
+ * - **Fall back.** Asked from inside the repeated hour on 1 November, croner
+ *   answers with 01:30 PDT: a time in the past. A scan normally asks from the
+ *   workflow's last run, which is before that hour, so it does not show. But a
+ *   server started inside the hour asks from a minute ago, `<= now` is true on
+ *   every scan until 01:30 PST, and a daily workflow ran twenty-six times.
+ *
+ * So the question is asked from an hour before the window, croner is stepped
+ * forward through its answers, and only a run strictly inside the window
+ * counts. An answer at or before the point it was asked from moves the cursor
+ * on by a minute, so a backwards answer cannot hold the loop in place.
+ *
+ * The lookback costs an every-minute schedule sixty steps a scan, all of them
+ * in memory.
+ */
+export function dueIn(cron: Cron, since: number, now: number): boolean {
+  let cursor = since - LOOKBACK_MS;
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const next = cron.nextRun(new Date(cursor))?.getTime();
+    if (next === undefined || next > now) return false;
+    if (next > since) return true;
+    cursor = next > cursor ? next : cursor + 60_000;
+  }
+  return false;
+}
+
 const schedule: WorkflowTriggerPlugin = {
   kind: "schedule",
   label: "On a schedule (cron)",
@@ -50,13 +96,29 @@ const schedule: WorkflowTriggerPlugin = {
     { key: "cron", label: "Schedule", kind: "cron", required: true, help: "e.g. 0 9 * * *" },
     { key: "typeId", label: "Table (optional)", kind: "type" },
   ],
+  /**
+   * The expression is read on the workspace's clock (#390). croner was given
+   * no zone before, so it read the server process's `TZ`: UTC on the shipped
+   * images, so "every day at 9" in a Vancouver workspace ran at two in the
+   * morning, and something else again on a self-hosted machine.
+   *
+   * The rule on the two clock-change days is `zone.ts`'s rule for a wall
+   * clock: a time the spring-forward day skips runs once, an hour on, and a
+   * time the fall-back day repeats runs once, the first time. So each
+   * wall-clock time runs once, and an every-half-hour schedule does not run
+   * the repeated hour a second time.
+   *
+   * croner does not hold to that on its own, which is what `dueIn` is for.
+   */
   isDue(config, window) {
     if (typeof config.cron !== "string" || !config.cron) return false;
     try {
-      const next = new Cron(config.cron).nextRun(new Date(window.since));
-      return next !== null && next.getTime() <= window.now;
+      return dueIn(new Cron(config.cron, { timezone: window.zone }), window.since, window.now);
     } catch {
-      return false; // an invalid expression never fires, rather than throwing every minute
+      // An invalid expression, or a zone croner cannot use, never fires rather
+      // than throwing every minute. The host validates zones before handing
+      // them over, so the second is a guard, not a path.
+      return false;
     }
   },
   // A scheduled run has no triggering record, so {{now}} is the only

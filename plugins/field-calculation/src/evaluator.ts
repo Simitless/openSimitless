@@ -55,6 +55,19 @@ const UNIT_MS: Record<string, number> = {
   week: 604_800_000,
 };
 
+/**
+ * A unit's length, from the word somebody wrote: any case, singular or plural.
+ * `dateadd(x, 1, "hours")` used to add a *day*, because "hours" was not a key
+ * here and an unknown unit falls back to a day (#396). The fallback stays, for
+ * the formulas already stored with some other word.
+ */
+function unitMs(unit: Value): number {
+  const word = str(unit || "day")
+    .trim()
+    .toLowerCase();
+  return UNIT_MS[word] ?? UNIT_MS[word.replace(/s$/, "")] ?? UNIT_MS.day!;
+}
+
 /** Node alias for evaluation code; the canonical type lives in ./ast.ts. */
 type Node = FormulaNode;
 
@@ -318,12 +331,12 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   day: (value) => date(value).getUTCDate(),
   weekday: (value) => date(value).getUTCDay(),
   dateadd: (value, amount, unit) => {
-    const ms = UNIT_MS[str(unit || "day")] ?? UNIT_MS.day!;
+    const ms = unitMs(unit);
     const result = new Date(date(value).getTime() + num(amount) * ms);
     return result.toISOString().slice(0, str(value).length > 10 ? 16 : 10);
   },
   datediff: (a, b, unit) => {
-    const ms = UNIT_MS[str(unit || "day")] ?? UNIT_MS.day!;
+    const ms = unitMs(unit);
     return Math.round((date(b).getTime() - date(a).getTime()) / ms);
   },
   // arrays
@@ -543,6 +556,10 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
       dateStyle: (["short", "medium", "long", "full"].includes(str(style))
         ? str(style)
         : "medium") as "short" | "medium" | "long" | "full",
+      // UTC, as `dayname` and `monthname` already were: without it this
+      // formatted in the server's zone, so "2026-08-04" read as Aug 3 on a
+      // server in Vancouver (#396).
+      timeZone: "UTC",
     }).format(d);
   },
   age: (value) => {

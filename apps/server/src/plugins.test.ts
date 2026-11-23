@@ -147,11 +147,13 @@ describe("validators", () => {
 
   it("normalizes on write (sanitize, clamp)", () => {
     const richtext = registry.getFieldType("richtext")!;
-    expect(richtext.normalize?.("<p>hi</p><script>alert(1)</script>", {})).toBe("<p>hi</p>");
+    expect(richtext.normalize?.("<p>hi</p><script>alert(1)</script>", {}, { zone: "UTC" })).toBe(
+      "<p>hi</p>",
+    );
     const slider = registry.getFieldType("slider")!;
-    expect(slider.normalize?.(500, { min: 0, max: 100 })).toBe(100);
+    expect(slider.normalize?.(500, { min: 0, max: 100 }, { zone: "UTC" })).toBe(100);
     const postal = registry.getFieldType("postal")!;
-    expect(postal.normalize?.(" 75011 ", {})).toBe("75011");
+    expect(postal.normalize?.(" 75011 ", {}, { zone: "UTC" })).toBe("75011");
   });
 
   it("generates defaults for identifiers", () => {
@@ -186,12 +188,12 @@ describe("validators", () => {
 
   it("deserializes imported values", () => {
     const duration = registry.getFieldType("duration")!;
-    expect(duration.deserialize?.("01:30", {})).toBe(5400);
+    expect(duration.deserialize?.("01:30", {}, { zone: "UTC" })).toBe(5400);
     const tags = registry.getFieldType("tags")!;
-    expect(tags.deserialize?.("a, b; c", {})).toEqual(["a", "b", "c"]);
+    expect(tags.deserialize?.("a, b; c", {}, { zone: "UTC" })).toEqual(["a", "b", "c"]);
     const checkbox = registry.getFieldType("checkbox")!;
-    expect(checkbox.deserialize?.("oui", {})).toBe(true);
+    expect(checkbox.deserialize?.("oui", {}, { zone: "UTC" })).toBe(true);
     const color = registry.getFieldType("color")!;
-    expect(color.deserialize?.("A1B2C3", {})).toBe("#a1b2c3");
+    expect(color.deserialize?.("A1B2C3", {}, { zone: "UTC" })).toBe("#a1b2c3");
   });
 });

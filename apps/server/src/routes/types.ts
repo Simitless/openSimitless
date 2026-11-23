@@ -65,6 +65,7 @@ import { createTypeTable, dropTypeTable } from "../modules/entries/typeTables";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { resolveScopeZone } from "../modules/requestZone";
 
 const { types } = dataSchema;
 
@@ -137,7 +138,12 @@ function invalidDefaultValue(kind: string, config: unknown): string | null {
   const plugin = registry.getFieldType(kind);
   if (!plugin) return null; // object/container nodes have no default semantics
   const raw: unknown = cfg.defaultValue;
-  const normalized: unknown = plugin.normalize ? plugin.normalize(raw as never, cfg as never) : raw;
+  // Whether the default is a value of its kind does not depend on where it is
+  // read, so any zone answers. It is stored as typed, and read in the zone of
+  // each create that uses it.
+  const normalized: unknown = plugin.normalize
+    ? plugin.normalize(raw as never, cfg as never, { zone: "UTC" })
+    : raw;
   const result = plugin.validate(normalized as never, cfg as never);
   return result.ok ? null : (result.message ?? "invalid default value");
 }
@@ -654,6 +660,9 @@ export default async function typeRoutes(app: FastifyInstance) {
 
       const stats = emptyStats();
       const BATCH = 500;
+      // Once for the conversion: a text value becoming a date & time is read
+      // as the workspace's wall clock (#391).
+      const conversionZone = await resolveScopeZone(workspaceId);
 
       // Converting into an options-validated kind: seed the options list from
       // the data first (distinct values, capped) — with an empty list every
@@ -720,6 +729,7 @@ export default async function typeRoutes(app: FastifyInstance) {
             body.kind,
             targetConfig,
             before,
+            conversionZone,
             body.args,
           );
           tallyConversion(stats, before, outcome);

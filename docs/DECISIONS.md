@@ -2328,6 +2328,443 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B116 — A typed wall clock is read in the writer's zone ✅ fixed (2026-11-23)
+
+_B110's second rule, implemented: #391. B116 because B111, B114 and B115
+were held by open pull requests (#407, #411, #414)._
+
+**What it was.** A date & time sent with no zone of its own was read in
+three different ways, none of them the writer's:
+
+- through the API, or as an imported cell in the `T` form
+  (`2026-08-04T14:00`): UTC, or the field's pin (B35);
+- as an imported cell with a space (`2026-08-04 14:00`) or written out
+  (`Aug 4, 2026 2:00 PM`): `new Date()`, so the **server process's** `TZ`,
+  and a pin was ignored;
+- a written-out *date* (`8/4/2026`) into a `date` field: local midnight read
+  back with UTC getters, so the day before on any server east of UTC.
+
+So `14:00` from an n8n flow, an AI agent or a spreadsheet in Vancouver landed
+seven hours early, while a filter for the same string from the same client
+was read in its own zone. The import route already knew the importer's zone,
+and used it only for a default's "today".
+
+**Now.** `deserialize` and `normalize` are handed a `ZoneContext` the host
+resolved: the request's zone (`resolveRequestZone`) where a request is
+behind the write, the workspace's (`resolveScopeZone`) where none is. In
+`field-datetime`, one reader (`readWallOrInstant`) takes all three shapes:
+ISO in either form, read in the zone; text naming its zone, kept; written-out
+text, whose wall clock the engine read in the host's `TZ` and which is taken
+back out with local getters (which undo exactly that) and read in the zone.
+A bare date into a date & time is that day's midnight there. A field's pin
+still wins over the writer's zone.
+
+A `date` field takes its day from the same reader: written-out text keeps
+the day it names on any server, and a moment (`…T23:30:00-07:00`) is dated by
+the writer's calendar.
+
+**`prepareEntryData` needs a zone on every call now**, not only a create:
+a PATCH with `14:00` in it means somebody's 14:00 as much as a create does.
+Updates from the API and the portal pass the request's zone; a snapshot
+restore, a recalculation, the background recompute and a collaborative edit
+(whose browser form already sent instants) pass the workspace's.
+
+**Which hooks.** Only the two reading hooks changed. `toText`, the writing
+side and B110's first rule (the workspace's zone for text the server
+writes), is #393's and #403's, so each pull request carries the part of the
+SDK change it needs and is complete on its own.
+
+**What a client sees.** The OpenAPI description and the MCP `create_entry`
+and `update_entry` tools say how a time without an offset is read, and how
+to be exact. OPERATIONS.md says it beside the query chain.
+
+**Not changed.** Excel's `3/1/26 14:30`, which SheetJS hands over as month
+first and the reader cannot parse: #392. The v1 importer, whose values are
+instants and plain days already, goes through the same hooks with the
+workspace's zone.
+
+**Proved by.** Unit `field-datetime/index.test.ts` ("a typed wall clock is
+read in the writer's zone"): an API write in the writer's zone and in a pin's;
+the `T` and space forms alike, pinned or not; written-out text; a bare date;
+moments naming their zone; a period's two halves; a written-out date on its
+day; a moment dated by the writer's calendar. The package's tests run under
+UTC, America/Vancouver and Asia/Kolkata; 7 of these failed on a UTC server
+before the change and 8 under Kolkata. e2e `wall-clock-zone.spec.ts`: an API
+create read in the request's zone, then UTC with none, then the workspace's;
+an update read the same way; an import in either form, a pinned column and
+a written-out date. Both failed before the change.
+
+## B115 — A period lock reads a pinned date & time in its pin ✅ fixed (2026-11-22)
+
+_From the time-zone audit (#389): #401. B115 because B111, B113 and B114 were
+held by open pull requests (#407, #409, #411)._
+
+**What it was.** B41 reads a period lock's days in the workspace's zone, on
+`resolveScopeZone`'s reasoning: where the month ends is the maker's clock,
+not each writer's. It never looked at a field's pinned zone (B35), which
+everything else reading that column honours: its cell, a filter on it
+(`zoneForField`), a dashboard's buckets, a child aggregate's condition. So
+in a workspace in Vancouver, a ledger whose "Posted" column is pinned to
+Tokyo and closed through 31 March froze a posting at 01:00 on 1 April in
+Tokyo, because it is still the 31st in Vancouver. Every filter on the
+column called that record April, and every write to it was refused as
+March.
+
+**Now.** `dayOf` reads a date & time through `zoneForField`: the pin if it
+is a real zone, else the workspace's. One function, so creates, edits,
+deletes and a sub-table's lines all follow it.
+
+**Why the pin wins here as well.** A pinned column is a statement about
+what the value means ("posted, Tokyo time"), and B35 made it binding on
+every reader. A lock that disagreed with the filter on the same column
+would freeze a record nobody could find by filtering for the closed
+period.
+
+**Not changed.** A `date` field has no zone and is read as it is. The
+closing day itself (`until`) is a calendar date, as before.
+
+**Proved by.** Unit `periodLock.test.ts`: a Tokyo-pinned value at 16:00Z on
+the 31st is 1 April, one at 14:00Z is the 31st, and a pin that is not a zone
+is ignored. e2e `period-lock.spec.ts`: in a Vancouver workspace with the
+column pinned to Tokyo and closed through 31 March, a posting at 01:00 on 1
+April Tokyo time is accepted, one at 23:00 on 31 March is refused, and a
+filter for "on or before the 31st" does not return the accepted posting, so
+the filter and the lock agree about it. Both tests failed before the change:
+the April posting was refused with a 422.
+
+## B114 — A formula reads a date the same on every server ✅ fixed (2026-11-22)
+
+_From the time-zone audit (#389): #396. B114 because B111 to B113 were held
+by open pull requests (#407, #408, #409)._
+
+**What it was.** The formula library says "everything here is UTC", and
+its getters were. Its parser was not. `date()` handed strings to
+`new Date()`, which reads a date or time written without a zone in the
+server process's own zone. The library writes its own date & times in
+exactly that form (`2026-08-04T10:00`, no `Z`), so every function chained
+on another's answer moved with `TZ`. On a server in Vancouver,
+`hour(datetime(2026, 8, 4, 10, 0))` was 17, `dateadd` by an hour gave
+18:00, and `formatdate("2026-08-04")` said Aug 3, because it formatted
+without `timeZone`. In Kolkata, `datevalue("Aug 4, 2026")` gave the 3rd. A
+computed value is stored, recomputed and hashed into the certification
+digest, so the same build wrote different data on two machines. The whole
+unit suite passed under four zones, because nothing chained.
+
+**Now.** `date()` reads an ISO date & time with no zone as UTC, keeps
+anything that names its zone as written, and for other text (`Aug 4,
+2026`) takes the wall clock the engine read and puts it in UTC instead of
+the host's zone. The engine still decides what the words mean; only the
+zone is corrected. `formatdate` formats in UTC, as `dayname` and
+`monthname` already did.
+
+**On a UTC host nothing changes**, and the shipped images are UTC. So the
+values already stored by them are what this computes. Values stored on a
+self-hosted machine with another `TZ` will change when they are next
+recomputed, to what a UTC host always gave.
+
+**The tests now run where the bug lives.** The package's `test` script runs
+the suite three times: in the caller's zone, in America/Vancouver, and in
+Asia/Kolkata (half an hour off, so an hour-only correction would not pass).
+One test already set `TZ` itself (`dates.test.ts`), and it covered the
+getters, not the parse.
+
+**Also in passing.** `dateadd(x, 1, "hours")` added a day: the unit table
+knows "hour", and an unknown unit falls back to a day. Units are now read in
+any case, singular or plural. The fallback is kept for a formula stored with
+some other word.
+
+**Not changed.** Whose *day* `today()`, `now()` and `day({a date & time})`
+answer: still UTC's in every workspace. That is #397, under B110's first
+rule.
+
+**Proved by.** Unit `hostZone.test.ts`: the library's own date & time read
+back, chained, formatted, written out with no zone, with a zone, and
+units in the plural. All but the units test pass on a UTC host whatever the
+code does; under Vancouver and Kolkata five failed before the change, and
+the units test failed everywhere.
+
+## B113 — A switched zone belongs to the view that switched it ✅ fixed (2026-11-22)
+
+_From the time-zone audit (#389): #398. Numbered B113 because B111 and B112
+were held by open pull requests (#407, #408)._
+
+**What it was.** B35 P2 made the 🌐 switcher move the question as well as
+the rendering: a table read in Tokyo is filtered on Tokyo's days. It did that
+by writing one module-level zone in `api.ts` that every later request
+carried as `X-Time-Zone`, and nothing set it back. Switch a table to Tokyo,
+leave it, and the tab went on asking in Tokyo. A dashboard bucketed Tokyo's
+days with nothing on screen saying so. An import read its wall clocks in
+Tokyo. And a workspace made next was stored as Tokyo's (B107), so every
+record made in it with nobody watching was dated by Tokyo's calendar. Seen
+in a Vancouver browser before the fix: the new workspace came back with
+`defaultZone: "Asia/Tokyo"`.
+
+**Two zones, kept apart.**
+
+- _The reader's own_ goes on every request: their remembered zone (☆) if they
+  set one, else the browser's. It is set at the root, from the display
+  preferences the root already loads, and nowhere else. The table read its
+  preferences under a cache key of its own (`["me-prefs"]`); it now shares
+  the root's, so remembering a zone at the table moves the reader's zone too.
+- _A view's_ goes only on the reads that view makes for itself: its rows, the
+  ids behind "select all matching", a sub-table's children, the pivot's
+  aggregate. They go out through `inZone(zone, call)`, and the zone is part
+  of each query's key, so a switch is a new question that asks itself
+  instead of an invalidation.
+
+**Writes are the reader's.** A record created, edited or imported from a
+table switched to Tokyo is still made by somebody in their own zone. A
+default of "today" (B107) and a wall clock in an imported file (B110's second
+rule) are theirs, not the view's. That is a change for imports, which used to
+carry whatever the switcher last said.
+
+**Why a scoped helper and not an argument.** `inZone` holds only while its
+call runs synchronously. That is enough, because every function in `api`
+builds its request, headers included, before its first `await`, and
+`request` reads the zone on its first line. A unit test covers a request
+started while a scoped one is still in flight. Rejected: a zone argument on
+each function a view calls, some of which already take eleven positional
+arguments, where the next one added would be the one that forgot it.
+
+**The pivot.** The audit said the pivot kept its old buckets after a switch.
+In a browser it did not, but only by accident. Its effect depended on a
+value that changes on every render, so it re-asked on every render, the
+switch included (#410). Its query key now carries the zone, so it re-asks
+on a switch on purpose, and still will when #410 stops the rest.
+
+**Not done.**
+
+- An export link is a plain navigation and carries no header. Its zone is
+  B110's (the workspace's), and that is #393's.
+- System timestamps outside the table (history, comments, notifications)
+  still show in the browser's zone, not the switched or remembered one.
+- The first requests after a page loads use the browser's zone until the
+  preferences arrive, for a reader who remembered another.
+
+**Proved by.** Unit `apps/web/src/requestZone.test.ts`: the reader's zone by
+default; a view's inside `inZone` and the reader's straight after; not
+leaking into a request started while a scoped one is in flight; nesting and
+unwinding; the device's zone with none remembered, and an invalid one
+ignored. e2e `request-zone.spec.ts`: in a Vancouver browser a table is
+switched to Tokyo and still asks in Tokyo; after leaving it, no request
+carries Tokyo and a workspace made from the page is stored as Vancouver; a
+pivot by day shows the 4th, then the 5th after a switch to Tokyo. The first
+e2e test failed before the change; the pivot test passed, for the reason
+above.
+
+## B112 — A schedule is read on the workspace's clock ✅ fixed (2026-11-22)
+
+_From the time-zone audit (#389): #390. B107 said it had not looked at this:
+"whether every day at 09:00 is the workspace's nine or UTC's is a separate
+question". It was neither. Numbered B112 because #406 (B110) and #407 (B111)
+were open._
+
+**What it was.** A workflow's `schedule` trigger and a connector's sync
+schedule handed their cron expression to croner with no zone, so it was read
+in the server process's `TZ`. On the shipped images that is UTC: a workspace
+in Vancouver that wrote `0 9 * * *` got its run at two in the morning. On a
+self-hosted machine with `TZ` set, the same expression ran at a different
+moment again. Every other path in the platform refuses the host's zone
+(`requestZone.ts` calls it "a deployment accident"); this one used nothing
+else.
+
+**Now.** The schedule is read in the workspace's zone (B107's setting),
+else UTC. Both scans read every workspace's zone in one control-plane query
+per scan (`workspaceZones`), not one per workspace per minute: the sitemap
+lesson in CLAUDE.md. A trigger's `isDue` is handed the zone in its window,
+so a third-party time-driven trigger gets it too. The connector scan calls
+the schedule trigger's own `dueIn`, so a sync and a workflow cannot disagree
+about what an expression means.
+
+**The workspace's, not the maker's or the reader's.** A schedule runs with
+nobody watching, and B110's rule for that is the workspace's clock. The
+person who typed the expression may be travelling; the workspace is not.
+
+**The two clock-change days.** Each wall-clock time runs once, by the rule
+`zone.ts` already applies to a typed wall clock:
+
+- a time the spring-forward day skips (02:30 on 8 March in Los Angeles) runs
+  once, an hour on, at 03:30;
+- a time the fall-back day repeats (01:30 on 1 November) runs once, the first
+  time;
+- an every-half-hour schedule does not run the repeated hour a second time.
+  For a schedule meant as an interval, that is an hour without a run once a
+  year. Accepted: an interval is better written as a connector's or a
+  trigger's own logic than as wall-clock times, and running the repeated hour
+  would run fixed-time schedules twice.
+
+**croner needed help to keep that rule.** Given a zone, croner 10.0.1 answers
+"when is the next run?" differently depending on where it is asked from, and
+both clock-change days broke the obvious `nextRun(since) <= now`:
+
+- asked from inside the spring-forward gap it skips to the next day, and a
+  scan asks once a minute, so the 02:30 run was simply missed;
+- asked from inside the repeated hour it answers with a time *before* the
+  point asked from, so a server started inside that hour ran a daily workflow
+  on every scan until the second 01:30: twenty-six times in the test that
+  found it.
+
+`dueIn` (in `workflow-triggers`) asks from an hour before the window, steps
+through croner's answers, moves on by a minute when an answer goes backwards,
+and counts only a run strictly inside the window. The tests replay the
+scanner's own loop, a scan a minute through each clock-change night, because
+one window at a time both days looked right.
+
+Rejected: matching each minute of the window against the expression
+ourselves. It would need a second cron parser, and a window can be a day
+long, since a daily workflow's window starts at its last run.
+
+**The editor says which zone.** Beside the schedule box, on a workflow's
+trigger and a connector's sync: "Runs on Asia/Kolkata time", or "Runs on UTC
+time: this workspace has no time zone set". The second is the one a maker
+most needs to see.
+
+**Not done.**
+
+- The nightly jobs (backups, retention, dormancy, domain checks, the demo
+  reaper) still run on the server's clock. They are the operator's, not any
+  workspace's, and OPERATIONS.md now says whose clock that is.
+- Changing a workspace's zone moves its schedules from the next scan, with
+  no warning in the settings screen.
+- A workflow's `{{now}}` is still the UTC instant, and its date part UTC's
+  day: #403.
+- Legacy had no scheduled workflows (only `manual` is enabled in its
+  `workflowConfig.js`), so there was nothing to be faithful to. Its own
+  housekeeping cron was pinned to UTC (`settings.js`, `utc: true`).
+
+**Proved by.** Unit `workflow-triggers/index.test.ts`: nine in Los Angeles
+and in Kolkata; the scanner's loop replayed across the spring-forward night,
+the fall-back night, a server started inside the repeated hour, and an
+every-half-hour schedule; a long window catches up once; a zone that is not
+one never fires. `workflows/scheduler.test.ts`: the zone reaches the trigger,
+and the answer is the same with the process's `TZ` set to Kolkata.
+`connectors/scheduler.test.ts`: a sync schedule on the workspace's clock.
+e2e `schedule-zone.spec.ts`: a real run at a minute named on a Kolkata
+workspace's clock, which nothing reads the same in UTC, and the editor's
+note in both states. The unit tests for the zone and the e2e run failed
+before the change.
+
+## B110 — The zone the server uses when nobody is looking ✅ decided (2026-11-21)
+
+_From the time-zone audit (#389), before any of its fixes are written. Four
+of them (#391, #393, #397, #403) need the server to turn an instant into
+text, or a wall clock into an instant, with no reader to ask. Left to each
+fix, there would be four fallbacks. Numbered B110 because #388 was open and
+holding B109._
+
+**Where it stood.** B35 settled storage (an instant) and display (the
+field's pin, else the view's zone, else the reader's). For the server it
+said "the field's pinned zone or UTC — never the host's `TZ`". Then B35 P2
+gave filters a longer chain (pin, the request's zone, the workspace's, UTC),
+and B107 gave "today" the workspace's zone. So by 2026-11-21 the server had
+three answers to one question, and the audit found the third one leaking:
+
+- an export, an email or an invoice from a workspace in Vancouver prints UTC
+  wall clocks, correctly labelled, which nobody there reads;
+- `{{when}}` in a workflow prompt is a raw UTC instant;
+- `2026-08-04T14:00` sent by an n8n flow or the MCP server is stored as
+  14:00 UTC, though a filter for the same string from the same client is
+  read in the workspace's zone.
+
+**Two rules, deliberately not the same.**
+
+1. **Text the server writes is in the field's pin, else the workspace's
+   zone, else UTC.** The request's zone is never used. This covers exports,
+   record emails, document templates, the PDF sheet, a record's display
+   value, workflow placeholders and formula results. All of it outlives the
+   request and goes to other people. Two people downloading the same export
+   get the same file, and a formula's stored value cannot depend on who
+   saved last. The offset is still printed (`2026-08-04 07:00 -07:00`), so a
+   reader elsewhere loses nothing; B35's reason for printing it stands.
+
+2. **A wall clock read by the server is in the field's pin, else the zone
+   the request declares, else the workspace's, else UTC.** This covers an
+   API write with no offset (`normalize`), an imported cell (`deserialize`),
+   and a filter operand (#404). It is the chain `requestZone.ts` already
+   has: the person who typed `14:00` meant their own 14:00, which is the
+   rule the form has always applied in the browser. Where there is no
+   request (a workflow, a connector sync, a kind conversion) it is
+   `resolveScopeZone`, the workspace's.
+
+They differ for B107's reason. Reading input belongs to whoever wrote it;
+writing output is the workspace's, because it is shared.
+
+_The second rule reverses B35's "pin, else UTC" for `normalize`._ Both
+rules were agreed by the owner on 2026-11-21: the first when asked, the
+second on this record's pull request (#406).
+
+**Rejected for the second rule.**
+
+- _Keep UTC._ It is predictable, and wrong for most clients that would
+  send a wall clock: an n8n flow, an LLM through the MCP server, a literal
+  typed into a workflow's "create a record". It also disagrees with the
+  filter, so a record written as `2026-08-05T01:00` is not found by "on the
+  5th" from the same client.
+- _Refuse a time without an offset._ It is the cleanest rule for a machine,
+  and it breaks B35's promise that a client written against the old shape
+  keeps working. It also turns the most natural input from an MCP agent or a
+  workflow maker into a 400. Legacy accepted a wall clock everywhere and
+  read it in the zone of whoever typed it (`moment.tz(wall, displayZone)`).
+  If a client ever needs strictness, it can be a per-token option later.
+- _The host's `TZ`._ No, for B35's reason.
+
+**What it costs.** The same payload means a different instant in two
+workspaces, and in one workspace before and after an owner changes its
+zone. Accepted: a workspace is a place, and stored values never move. Only
+the reading of new input changes. To keep it visible:
+
+- the response already carries the stored instant;
+- the OpenAPI description and the MCP tool descriptions will say "a time
+  without an offset is read in the workspace's zone; send `Z` or an offset
+  to be exact", in the same change as `normalize`.
+
+**Why now.** Nothing is released (B107), so no client depends on the UTC
+reading yet. After a release this would be a breaking change to the API.
+
+**The SDK change both rules need.** The three field hooks that cross between
+a wall clock and an instant are given a zone that the host has already
+resolved:
+
+```ts
+export interface ZoneContext {
+  /** An IANA zone, resolved by the host. The field's own pin still wins. */
+  zone: string;
+}
+deserialize?(raw: unknown, config: FieldConfig, context: ZoneContext): FieldValue;
+normalize?(value: FieldValue, config: FieldConfig, context: ZoneContext): FieldValue;
+toText?(value: FieldValue, config: FieldConfig, context: ZoneContext): string;
+```
+
+- **Required at every call site**, as B107 made `zone` required on
+  `prepareEntryData`. A caller that forgets would otherwise be quietly UTC,
+  with no test of its own to notice. A plugin that has no use for a zone
+  ignores the third argument. Only `field-datetime` needs one today.
+- **The pin is applied inside the plugin**, as `field-datetime` does today
+  with `config.zone`. The host does not need to know which kinds have one.
+- **Exporter plugins keep their signature**: the host hands them a `toText`
+  already bound to the workspace's zone.
+- **Formulas** get the same zone in their evaluation context (#397), by the
+  first rule. A function is handed a value, not a field, so a formula does
+  not see a field's pin. That is accepted for now, and written in
+  `FORMULA-FUNCTIONS.md` when #397 lands.
+
+**Not changed.**
+
+- Storage, display, the browser form, B107's dynamic defaults, and `date`
+  and `time`, which stay zone-less.
+- Platform accounting days (the AI budget, retention, platform stats). These
+  are the operator's, and stay UTC.
+- Migration 0033's `simitless.legacy_datetime_zone`. It is a one-off,
+  deployment-wide conversion of rows written before B35, not a reading of
+  new input.
+- Emails go in the workspace's zone, not the recipient's. A recipient's
+  remembered zone (☆) would be better for mail sent to one person, but it is
+  only readable inside the table today (#398). That waits.
+
+**Proved by.** Nothing yet: this is a decision, and each issue that
+implements it carries its own failing test. #391 (`deserialize`), #393
+(`toText`), #397 (formulas), #403 (placeholders) and #404 (filters).
+
 ## B109 — A custom domain opens what it points at: a workspace, or one app ✅ shipped (2026-11-21)
 
 _M49's backlog named "workspace-wide (multi-app) domains". The owner's

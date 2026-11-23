@@ -63,6 +63,7 @@ import { movedTally, voterKey } from "../modules/votes";
 import { fileUrlsIn } from "../modules/storageKeys";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { resolveScopeZone } from "../modules/requestZone";
 
 const { applications, entryVotes, types } = dataSchema;
 
@@ -676,7 +677,10 @@ export default async function collabRoutes(app: FastifyInstance) {
             fields,
             { ...fromStorage(fields, row.data), ...body.data },
             registry,
-            { isCreate: false },
+            // The workspace's zone: a collaborative edit arrives from the
+            // browser's form, which has already turned any wall clock into an
+            // instant, and the socket carries no zone of the writer's.
+            { isCreate: false, zone: await resolveScopeZone(workspaceId) },
           );
           const validation = validateEntryData(fields, merged, registry, rules);
           if (validation.length > 0) {

@@ -112,6 +112,19 @@ reads and writes UTC; `dates.test.ts` pins this by running the assertions under
 values on a UTC host and on a self-hoster's — the same class of bug as a
 non-deterministic function.
 
+**A date or time written without a zone is read as UTC too** (#396). That
+one test did not catch the parser: `new Date()` reads `2026-08-04T10:00`,
+the form the library's own date & times are written in, and `Aug 4, 2026`
+in the host's zone, so `hour(datetime(2026, 8, 4, 10, 0))` was 17 on a
+server in Vancouver and `formatdate("2026-08-04")` said Aug 3. `date()` now
+reads both as UTC, and keeps a value that names its own zone (`Z`, `+02:00`,
+`GMT`) as written. The package's `test` script runs the whole suite three
+times, the third time under `TZ=Asia/Kolkata`, so a getter or a parse that
+reads the host's zone fails in the gate rather than on somebody's server.
+
+`dateadd` and `datediff` take their unit in any case, singular or plural:
+`"hours"` used to fall back to a day.
+
 ## 5. Regex safety
 
 A formula is authored by a schema editor but evaluated on **every write**,

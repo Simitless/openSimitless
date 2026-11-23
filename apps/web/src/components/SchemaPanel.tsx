@@ -19,6 +19,7 @@ import AiSchemaTools from "./AiSchemaTools";
 import EmbedSnippet from "./EmbedSnippet";
 import GroupRulesEditor from "./GroupRulesEditor";
 import RecordRulesEditor from "./RecordRulesEditor";
+import ScheduleZoneNote from "./ScheduleZoneNote";
 import { LicencePicker } from "./LicenceControls";
 import { useT } from "../i18n";
 
@@ -166,6 +167,7 @@ function ScheduleEditor({
       <HelpTip label={t("schema.helpSyncSchedule")}>
         {t("schema.proseSyncSchedule", { example: "0 * * * *" })}
       </HelpTip>
+      {value.trim() !== "" && <ScheduleZoneNote workspaceId={workspaceId} />}
       {draft !== null && draft !== stored && (
         <button
           className="text-xs text-blue-600 hover:underline disabled:opacity-50"

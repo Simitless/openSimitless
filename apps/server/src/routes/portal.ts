@@ -1066,7 +1066,7 @@ export default async function portalRoutes(app: FastifyInstance) {
           fields,
           { ...fromStorage(fields, existing.data), ...body.data },
           registry,
-          { isCreate: false },
+          { isCreate: false, zone: await resolveRequestZone(request, workspaceId) },
         );
         const errors = validateEntryData(
           fields,

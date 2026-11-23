@@ -4,6 +4,7 @@ import {
   type ViewConfigEditorProps,
   type ViewPlugin,
   type ViewProps,
+  useDisplayZone,
 } from "@simitless/plugin-sdk/client";
 import { useEffect, useState } from "react";
 import {
@@ -49,8 +50,11 @@ function PivotView({ fields, config, context }: ViewProps) {
   const aggregate = context?.aggregate;
   const ready = pivot.rows.length > 0 && aggregate;
   // The query restated as a string so the effect re-runs exactly when the
-  // question changes — not when an unrelated render makes a new object.
-  const queryKey = JSON.stringify(pivot);
+  // question changes — not when an unrelated render makes a new object. The
+  // zone is part of the question: a day bucket is a day on somebody's clock,
+  // and switching the view's clock asks again (#398).
+  const zone = useDisplayZone();
+  const queryKey = JSON.stringify({ pivot, zone });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: queryKey IS the whole query, serialised; pivot and aggregate are re-derived from it each render
   useEffect(() => {

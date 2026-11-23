@@ -1,6 +1,12 @@
 import type { FastifyRequest } from "fastify";
 import { describe, expect, it } from "vitest";
-import { resolveRequestZone, resolveScopeZone, ZONE_HEADER, zoneOfHeader } from "./requestZone";
+import {
+  resolveRequestZone,
+  resolveScopeZone,
+  ZONE_HEADER,
+  zoneIn,
+  zoneOfHeader,
+} from "./requestZone";
 
 /** Just enough of a request for the header reader. */
 const withHeader = (value: string | string[] | undefined): FastifyRequest =>
@@ -54,5 +60,15 @@ describe("resolveScopeZone — a rule about what someone may see", () => {
     // The call that would leak it does not typecheck, which is the point:
     // there is no argument to pass a request through.
     expect(resolveScopeZone.length).toBe(1);
+  });
+});
+
+describe("zoneIn — a workspace's zone out of the sweep's map", () => {
+  it("is the workspace's own, or UTC for one that has none", () => {
+    // `workspaceZones` leaves out a workspace with no zone, or one the runtime
+    // does not know, so absent is the only case left to answer.
+    const zones = new Map([["ws_a", "Asia/Kolkata"]]);
+    expect(zoneIn(zones, "ws_a")).toBe("Asia/Kolkata");
+    expect(zoneIn(zones, "ws_b")).toBe("UTC");
   });
 });

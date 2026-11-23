@@ -266,6 +266,17 @@ Four jobs run in-process (croner), started at boot:
 | Custom-domain re-verification | 02:15 daily | always (expiry needs `DOMAIN_RECHECK_GRACE_DAYS > 0`) |
 | Demo reaper | 01:35 daily | `DEMO_REAP_IDLE_DAYS > 0` (default 30) |
 
+**Whose clock.** A workflow's schedule and a connector's sync schedule are
+read in **the workspace's time zone** (workspace settings, under Profile),
+and in UTC for a workspace that has none. Never in the server's own `TZ`:
+the same `0 9 * * *` runs at the same moment on every machine. On the two
+clock-change days each wall-clock time runs once. A time the spring-forward
+day skips runs an hour later; a time the fall-back day repeats runs the first
+time only. See B112 in DECISIONS.md.
+
+The nightly jobs in the table are the operator's, not any workspace's: their
+times are on the server process's clock, which is UTC on the shipped images.
+
 **Multi-instance:** every instance arms every job, and each run happens on
 **one** of them. The nightly jobs take a Postgres advisory lock on the control
 database (`modules/jobLock.ts`, one fixed key per job) and an instance that
@@ -829,6 +840,14 @@ The same chain decides whose "today" a date field's default is when the
 server fills it in (B107): the request's zone if it names one, else the
 workspace's, else UTC. Workflows and connector syncs have no request and
 start at step 3.
+
+It also decides how a **wall clock with no zone of its own** is read when it
+is written (B110, #391): `2026-08-04T14:00` sent through the API, or a cell
+in an imported file, means the writer's 14:00. That is the field's pinned
+zone if it has one, else the request's `X-Time-Zone`, else the workspace's,
+else UTC. A value that names its zone (`Z`, `+02:00`) is kept as it is. A
+client that wants to be exact sends one. Before #391 such a value was read
+as UTC, which put every wall clock sent from Vancouver seven hours early.
 
 **Saved rules do not follow the header.** A portal access rule or a published
 perspective's filters are the maker's rule, not the viewer's question, and the

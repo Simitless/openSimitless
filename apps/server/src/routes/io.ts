@@ -460,11 +460,15 @@ export default async function ioRoutes(app: FastifyInstance) {
         }
       }
 
+      // Once for the file, not once a row: it is one person, in one place. A
+      // cell's wall clock is theirs (#391), as is a default's "today" (B107).
+      const importZone = await resolveRequestZone(request, workspaceId);
       const payloads = rowsToEntryData(
         fields,
         body.columns,
         body.rows,
         registry,
+        importZone,
         body.columnOptions,
       );
       const userId = currentUserId(request);
@@ -483,8 +487,6 @@ export default async function ioRoutes(app: FastifyInstance) {
       // to 5000 rows is prohibitive) — formulas using parent()/ref()/refs()
       // evaluate to null here and settle on the next edit or recompute pass.
       const rules = await writeRulesOf(db, workspaceId, body.typeId);
-      // Once for the file, not once a row: it is one person, in one place.
-      const importZone = await resolveRequestZone(request, workspaceId);
       for (const [index, payload] of payloads.entries()) {
         const data = prepareEntryData(fields, payload, registry, {
           isCreate: true,

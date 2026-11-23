@@ -35,6 +35,7 @@ import { appQuotaError, entryQuotaError } from "../modules/quota";
 import { remapIdsInJson } from "../modules/remapIds";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { resolveScopeZone } from "../modules/requestZone";
 
 const { workspaceBackups } = controlSchema;
 const { types } = dataSchema;
@@ -201,9 +202,12 @@ export default async function backupRoutes(app: FastifyInstance) {
         })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, application.id)));
+      // A backup holds stored values, not anybody's typing; the zone only
+      // matters for a wall clock written before B35, read as it would be now.
+      const restoreZone = await resolveScopeZone(workspaceId);
       const byType = new Map<string, Record<string, unknown>[]>();
       for (const entry of combined.entries) {
-        const vetted = normalizeStoredRow(fieldRows, entry, registry);
+        const vetted = normalizeStoredRow(fieldRows, entry, registry, restoreZone);
         const row = {
           id: entry.id,
           workspaceId,

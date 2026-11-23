@@ -15,8 +15,8 @@ import {
   externalViewKind,
   type FilterTree,
   isExternalViewKind,
+  inZone,
   isFilterGroup,
-  setRequestZone,
   type TypeNode,
 } from "../api";
 import { CapturesPanel } from "../capture/CapturesPanel";
@@ -240,7 +240,9 @@ export default function EntriesArea({
    * this device", which is deliberately not the same as a stored copy of
    * today's zone: someone who travels should travel with the app.
    */
-  const prefs = useQuery({ queryKey: ["me-prefs"], queryFn: api.mePrefs });
+  // The root's key (router.tsx): one cached copy, so remembering a zone here
+  // updates the reader's request zone there too.
+  const prefs = useQuery({ queryKey: ["me", "prefs"], queryFn: api.mePrefs });
   const rememberedZone = prefs.data?.displayPrefs?.zone ?? null;
   // Adopt it once it arrives, unless the reader has already switched away.
   const [zoneTouched, setZoneTouched] = useState(false);
@@ -250,7 +252,7 @@ export default function EntriesArea({
 
   const rememberZone = useMutation({
     mutationFn: (zone: string | null) => api.setMePrefs({ displayPrefs: { zone } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["me-prefs"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["me", "prefs"] }),
   });
 
   /**
@@ -260,11 +262,14 @@ export default function EntriesArea({
    * request declares, so switching to Tokyo has to re-ask: otherwise the
    * column renders Tokyo times while the rows in it were selected by Paris's
    * midnight, which is a worse answer than either zone alone would give.
+   *
+   * So this view's reads go out `inZone(displayZone, …)` and carry the zone in
+   * their query keys, and a switch is a new question that asks itself. It used
+   * to write a zone every later request in the tab carried, and nothing put it
+   * back (#398). Writes are not in it: a record made or imported from a table
+   * read in Tokyo is still made by somebody in their own zone, and its
+   * "today" and wall clocks are theirs.
    */
-  useEffect(() => {
-    setRequestZone(displayZone);
-    void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
-  }, [displayZone, queryClient, workspaceId, appId, table.id]);
 
   const views = clientRegistry.listViews();
   const activeView = clientRegistry.getView(viewKind);
@@ -332,20 +337,23 @@ export default function EntriesArea({
       "resolved",
       JSON.stringify(filterTree),
       pageSize,
+      displayZone,
     ],
     queryFn: () =>
-      api.entriesResolved(
-        workspaceId,
-        appId,
-        table.id,
-        undefined,
-        undefined,
-        undefined,
-        pageSize,
-        undefined,
-        undefined,
-        undefined,
-        filterTree,
+      inZone(displayZone, () =>
+        api.entriesResolved(
+          workspaceId,
+          appId,
+          table.id,
+          undefined,
+          undefined,
+          undefined,
+          pageSize,
+          undefined,
+          undefined,
+          undefined,
+          filterTree,
+        ),
       ),
     enabled: viewChosen && (viewKind !== "table" || statsOpen),
   });
@@ -731,7 +739,9 @@ export default function EntriesArea({
     typeConfig: (table.config ?? {}) as Record<string, unknown>,
     subTables: subTables.map((subTable) => ({ id: subTable.id, name: subTable.name })),
     listChildren: (typeId: string, parentEntryId: string) =>
-      api.entries(workspaceId, appId, typeId, undefined, undefined, parentEntryId),
+      inZone(displayZone, () =>
+        api.entries(workspaceId, appId, typeId, undefined, undefined, parentEntryId),
+      ),
     members: (members.data ?? []).map((member) => ({
       id: member.userId,
       label: member.name || member.email,
@@ -742,13 +752,16 @@ export default function EntriesArea({
       groupBy: { fieldId: string; bucket?: "day" | "month" | "year" }[];
       measures: { fieldId: string; fn: "sum" | "avg" | "min" | "max" }[];
     }) =>
-      api.aggregateEntries(
-        workspaceId,
-        appId,
-        table.id,
-        params.groupBy,
-        params.measures,
-        filterTree,
+      // Day buckets are read in the zone the view is read in (B35 P3).
+      inZone(displayZone, () =>
+        api.aggregateEntries(
+          workspaceId,
+          appId,
+          table.id,
+          params.groupBy,
+          params.measures,
+          filterTree,
+        ),
       ),
     // B32 drag-to-reorder: one atomic renumber, then re-read.
     reorder: async (fieldId: string, orderedIds: string[]) => {

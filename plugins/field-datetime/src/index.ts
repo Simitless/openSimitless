@@ -62,9 +62,72 @@ const NAIVE_RE = NAIVE_PATTERN;
  * UTC rather than the server's own zone is the point — `process.env.TZ` is a
  * deployment accident, and letting it decide would make the same payload mean
  * different instants on two machines running the same code.
+ *
+ * This is the zone *rendering* uses (`toText`). Reading a typed wall clock
+ * uses {@link writerZone}.
  */
 function serverZone(config: { zone?: string | undefined }): string {
   return config.zone && isValidZone(config.zone) ? config.zone : "UTC";
+}
+
+/**
+ * The zone a typed wall clock was written in (B110's second rule, #391): the
+ * field's pinned zone if it has one, else the zone the host resolved for the
+ * write (the request's, else the workspace's), else UTC.
+ *
+ * It was the pin or UTC (B35). So `14:00` from an n8n flow, an AI agent or a
+ * spreadsheet in Vancouver was stored as Greenwich's 14:00, seven hours early,
+ * while a filter for the same string from the same client was read in its own
+ * zone. A pin still wins: a column that means "Paris time" means it whoever
+ * writes to it.
+ */
+function writerZone(
+  config: { zone?: string | undefined },
+  context: { zone?: string } | undefined,
+): string {
+  if (config.zone && isValidZone(config.zone)) return config.zone;
+  return context?.zone && isValidZone(context.zone) ? context.zone : "UTC";
+}
+
+/** An ISO date & time with no zone, in the `T` form or with a space. */
+const NAIVE_ANY = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+
+/** An ISO calendar date and nothing else. */
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Text that names its own zone: `Z`, an offset, or GMT/UTC. */
+const NAMES_ZONE = /\d(?:\s*Z|\s*[+-]\d{2}:?\d{2})\s*$|\b(?:GMT|UTC)\b/i;
+
+/**
+ * A typed date & time as the instant it names, read in `zone` when it does not
+ * name its own; null when it is not a date & time at all.
+ *
+ * The three shapes an import or an API client actually sends:
+ *
+ * - **ISO with no zone**, either form (`2026-08-04T14:00`, `2026-08-04 14:00`).
+ *   The space form used to fall through to `new Date()`, which reads it in the
+ *   server's `TZ` and ignored a pinned zone.
+ * - **Something naming its zone** (`…Z`, `…+02:00`, `… GMT`): already a moment,
+ *   and kept, whatever `zone` says.
+ * - **Written out** (`Aug 4, 2026 2:00 PM`): the engine reads the words, and
+ *   puts the result in the server's `TZ`. The wall clock it read is taken back
+ *   out with local getters, which undo exactly that, and read in `zone`.
+ *
+ * A bare date is midnight of that day in `zone`.
+ */
+function readWallOrInstant(text: string, zone: string): Date | null {
+  const iso = NAIVE_ANY.exec(text);
+  if (iso) return wallToInstant(`${iso[1]}T${iso[2]}${iso[3] ? `:${iso[3]}` : ""}`, zone);
+  if (DAY_ONLY.test(text)) return wallToInstant(`${text}T00:00`, zone);
+  const normalised = text
+    .replace(/^(\d{4}-\d{2}-\d{2}) /, "$1T")
+    .replace(/ (?=[+-]\d{2}:?\d{2}$|Z$)/, "");
+  const parsed = new Date(normalised);
+  if (Number.isNaN(parsed.getTime())) return null;
+  if (NAMES_ZONE.test(text)) return parsed;
+  const pad = (part: number) => String(part).padStart(2, "0");
+  const wall = `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}:${pad(parsed.getSeconds())}`;
+  return wallToInstant(wall, zone);
 }
 
 /** An instant string from anything already known to be a real date. */
@@ -150,17 +213,23 @@ function zonelessKind(kind: "date" | "time", name: string) {
       .refine((value) => (kind === "time" ? isRealTime(value) : !Number.isNaN(Date.parse(value))), {
         error: kind === "time" ? "not a real time" : "not a real date",
       }),
-    deserialize(raw) {
+    deserialize(raw, _config, context) {
       if (raw == null) return null;
       const text = String(raw).trim();
       if (pattern.re.test(text)) return text;
       if (kind === "time") return null;
-      const parsed = new Date(text);
-      if (Number.isNaN(parsed.getTime())) return null;
       // `toISOString` would shift a date west of UTC onto the previous day —
-      // the off-by-one legacy shipped. A date has no zone to convert *from*,
-      // so read the digits the parse produced in the same frame it read them.
-      return `${parsed.getUTCFullYear()}-${String(parsed.getUTCMonth() + 1).padStart(2, "0")}-${String(parsed.getUTCDate()).padStart(2, "0")}`;
+      // the off-by-one legacy shipped. And the UTC getters this used instead
+      // did the same thing east of it: `new Date("8/4/2026")` is the
+      // server's local midnight, which in Kolkata is the 3rd in UTC (#391).
+      //
+      // So a date is read as a wall clock in the writer's zone and its day
+      // taken there. Text with no zone keeps the day it names on any server;
+      // a moment (`…T23:30:00-07:00`) is dated by the writer's calendar,
+      // which is the only calendar the question has.
+      const zone = context?.zone && isValidZone(context.zone) ? context.zone : "UTC";
+      const instant = readWallOrInstant(text, zone);
+      return instant ? instantToWall(instant, zone).slice(0, 10) : null;
     },
     toText(value) {
       return value;
@@ -188,9 +257,9 @@ const datetime = defineFieldType({
    * in the field's pinned zone or UTC. Idempotent, as the hook requires: an
    * instant passes through untouched.
    */
-  normalize(value, config) {
+  normalize(value, config, context) {
     if (INSTANT_RE.test(value)) return value;
-    const instant = datetimeInstant(value, serverZone(config));
+    const instant = datetimeInstant(value, writerZone(config, context));
     return instant ? toInstant(instant) : value;
   },
   validate(value) {
@@ -198,21 +267,17 @@ const datetime = defineFieldType({
       ? valid
       : invalid("datetime must be a UTC instant (YYYY-MM-DDTHH:MM:SS.sssZ)");
   },
-  deserialize(raw, config) {
+  deserialize(raw, config, context) {
     if (raw == null) return null;
     const text = String(raw).trim();
     if (text === "") return null;
     if (INSTANT_RE.test(text)) return text;
-    // A bare wall clock in an imported cell has no zone of its own, so it is
-    // read in the field's — the same rule the migration uses for stored rows.
-    if (NAIVE_RE.test(text)) {
-      const instant = wallToInstant(text.slice(0, 16), serverZone(config));
-      return instant ? toInstant(instant) : null;
-    }
-    // Anything carrying its own offset ("2026-08-04 14:00 +02:00", an RFC 3339
-    // string) already names an instant; `Date` reads it and we keep it.
-    const parsed = new Date(text.replace(" ", "T").replace(/ (?=[+-]\d{2}:\d{2}$|Z$)/, ""));
-    return Number.isNaN(parsed.getTime()) ? null : toInstant(parsed);
+    // A wall clock with no zone of its own is the writer's (#391); one that
+    // carries an offset ("2026-08-04 14:00 +02:00", an RFC 3339 string)
+    // already names an instant and keeps it. `readWallOrInstant` has the
+    // three shapes.
+    const instant = readWallOrInstant(text, writerZone(config, context));
+    return instant ? toInstant(instant) : null;
   },
   toText(value, config) {
     const instant = datetimeInstant(value, serverZone(config));
@@ -404,8 +469,8 @@ const startend = defineFieldType({
    * span that starts at a wall clock starts at a different moment for each
    * person reading it. Idempotent: an instant is left alone.
    */
-  normalize(value, config) {
-    const zone = serverZone(config);
+  normalize(value, config, context) {
+    const zone = writerZone(config, context);
     const convert = (part: string): string => {
       if (INSTANT_RE.test(part)) return part;
       const instant = datetimeInstant(part, zone);
@@ -426,14 +491,14 @@ const startend = defineFieldType({
     }
     return valid;
   },
-  deserialize(raw, config) {
+  deserialize(raw, config, context) {
     // Accept "start/end" or "start,end" from CSV imports.
     const match = String(raw ?? "").split(/\s*[/,]\s*/);
     if (match.length !== 2) return null;
     const [start, end] = match as [string, string];
-    const zone = serverZone(config);
-    const from = datetimeInstant(start.trim(), zone);
-    const to = datetimeInstant(end.trim(), zone);
+    const zone = writerZone(config, context);
+    const from = readWallOrInstant(start.trim(), zone);
+    const to = readWallOrInstant(end.trim(), zone);
     if (!from || !to) return null;
     return { start: toInstant(from), end: toInstant(to) };
   },

@@ -931,4 +931,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "domains.lastCheck": "Senaste kontroll: {error}",
   "domains.name": "Domännamn",
   "domains.add": "Lägg till domän",
+
+  // The zone a schedule is read in (#390)
+  "schedule.zone": "Körs enligt tiden i {zone}",
+  "schedule.zoneUnset": "Körs enligt UTC: arbetsytan har ingen tidszon angiven",
 };
