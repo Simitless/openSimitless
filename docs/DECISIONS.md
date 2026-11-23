@@ -2328,6 +2328,57 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B114 — A formula reads a date the same on every server ✅ fixed (2026-11-22)
+
+_From the time-zone audit (#389): #396. B114 because B111 to B113 were held
+by open pull requests (#407, #408, #409)._
+
+**What it was.** The formula library says "everything here is UTC", and
+its getters were. Its parser was not. `date()` handed strings to
+`new Date()`, which reads a date or time written without a zone in the
+server process's own zone. The library writes its own date & times in
+exactly that form (`2026-08-04T10:00`, no `Z`), so every function chained
+on another's answer moved with `TZ`. On a server in Vancouver,
+`hour(datetime(2026, 8, 4, 10, 0))` was 17, `dateadd` by an hour gave
+18:00, and `formatdate("2026-08-04")` said Aug 3, because it formatted
+without `timeZone`. In Kolkata, `datevalue("Aug 4, 2026")` gave the 3rd. A
+computed value is stored, recomputed and hashed into the certification
+digest, so the same build wrote different data on two machines. The whole
+unit suite passed under four zones, because nothing chained.
+
+**Now.** `date()` reads an ISO date & time with no zone as UTC, keeps
+anything that names its zone as written, and for other text (`Aug 4,
+2026`) takes the wall clock the engine read and puts it in UTC instead of
+the host's zone. The engine still decides what the words mean; only the
+zone is corrected. `formatdate` formats in UTC, as `dayname` and
+`monthname` already did.
+
+**On a UTC host nothing changes**, and the shipped images are UTC. So the
+values already stored by them are what this computes. Values stored on a
+self-hosted machine with another `TZ` will change when they are next
+recomputed, to what a UTC host always gave.
+
+**The tests now run where the bug lives.** The package's `test` script runs
+the suite three times: in the caller's zone, in America/Vancouver, and in
+Asia/Kolkata (half an hour off, so an hour-only correction would not pass).
+One test already set `TZ` itself (`dates.test.ts`), and it covered the
+getters, not the parse.
+
+**Also in passing.** `dateadd(x, 1, "hours")` added a day: the unit table
+knows "hour", and an unknown unit falls back to a day. Units are now read in
+any case, singular or plural. The fallback is kept for a formula stored with
+some other word.
+
+**Not changed.** Whose *day* `today()`, `now()` and `day({a date & time})`
+answer: still UTC's in every workspace. That is #397, under B110's first
+rule.
+
+**Proved by.** Unit `hostZone.test.ts`: the library's own date & time read
+back, chained, formatted, written out with no zone, with a zone, and
+units in the plural. All but the units test pass on a UTC host whatever the
+code does; under Vancouver and Kolkata five failed before the change, and
+the units test failed everywhere.
+
 ## B113 — A switched zone belongs to the view that switched it ✅ fixed (2026-11-22)
 
 _From the time-zone audit (#389): #398. Numbered B113 because B111 and B112
