@@ -2394,6 +2394,44 @@ create read in the request's zone, then UTC with none, then the workspace's;
 an update read the same way; an import in either form, a pinned column and
 a written-out date. Both failed before the change.
 
+## B115 — A period lock reads a pinned date & time in its pin ✅ fixed (2026-11-22)
+
+_From the time-zone audit (#389): #401. B115 because B111, B113 and B114 were
+held by open pull requests (#407, #409, #411)._
+
+**What it was.** B41 reads a period lock's days in the workspace's zone, on
+`resolveScopeZone`'s reasoning: where the month ends is the maker's clock,
+not each writer's. It never looked at a field's pinned zone (B35), which
+everything else reading that column honours: its cell, a filter on it
+(`zoneForField`), a dashboard's buckets, a child aggregate's condition. So
+in a workspace in Vancouver, a ledger whose "Posted" column is pinned to
+Tokyo and closed through 31 March froze a posting at 01:00 on 1 April in
+Tokyo, because it is still the 31st in Vancouver. Every filter on the
+column called that record April, and every write to it was refused as
+March.
+
+**Now.** `dayOf` reads a date & time through `zoneForField`: the pin if it
+is a real zone, else the workspace's. One function, so creates, edits,
+deletes and a sub-table's lines all follow it.
+
+**Why the pin wins here as well.** A pinned column is a statement about
+what the value means ("posted, Tokyo time"), and B35 made it binding on
+every reader. A lock that disagreed with the filter on the same column
+would freeze a record nobody could find by filtering for the closed
+period.
+
+**Not changed.** A `date` field has no zone and is read as it is. The
+closing day itself (`until`) is a calendar date, as before.
+
+**Proved by.** Unit `periodLock.test.ts`: a Tokyo-pinned value at 16:00Z on
+the 31st is 1 April, one at 14:00Z is the 31st, and a pin that is not a zone
+is ignored. e2e `period-lock.spec.ts`: in a Vancouver workspace with the
+column pinned to Tokyo and closed through 31 March, a posting at 01:00 on 1
+April Tokyo time is accepted, one at 23:00 on 31 March is refused, and a
+filter for "on or before the 31st" does not return the accepted posting, so
+the filter and the lock agree about it. Both tests failed before the change:
+the April posting was refused with a 422.
+
 ## B114 — A formula reads a date the same on every server ✅ fixed (2026-11-22)
 
 _From the time-zone audit (#389): #396. B114 because B111 to B113 were held

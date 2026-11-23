@@ -34,6 +34,18 @@ describe("dayOf", () => {
     expect(dayOf(datetimeField, "2026-03-31T23:30:00.000Z", "Europe/Paris")).toBe("2026-04-01");
   });
 
+  it("reads a pinned date & time in its own zone, not the workspace's (#401)", () => {
+    // A column pinned to Tokyo means Tokyo for everybody: its cell, a filter
+    // on it (zoneForField) and a dashboard all read it there. 16:00Z on the
+    // 31st is 01:00 on 1 April in Tokyo and 09:00 on the 31st in Vancouver.
+    const pinned = { id: "f4", kind: "datetime", name: "Posted", config: { zone: "Asia/Tokyo" } };
+    expect(dayOf(pinned, "2026-03-31T16:00:00.000Z", "America/Vancouver")).toBe("2026-04-01");
+    expect(dayOf(pinned, "2026-03-31T14:00:00.000Z", "America/Vancouver")).toBe("2026-03-31");
+    // A pin that is not a zone is ignored, as zoneForField ignores it.
+    const badPin = { ...pinned, config: { zone: "Mars/Olympus_Mons" } };
+    expect(dayOf(badPin, "2026-03-31T16:00:00.000Z", "America/Vancouver")).toBe("2026-03-31");
+  });
+
   it("an unparseable or absent value belongs to no period", () => {
     expect(dayOf(dateField, "", "UTC")).toBeNull();
     expect(dayOf(dateField, undefined, "UTC")).toBeNull();

@@ -5,6 +5,7 @@ import { instantToWall, parseStoredInstant } from "@simitless/plugin-sdk";
 import type { DataDb } from "../../db/routing";
 import { resolveScopeZone } from "../requestZone";
 import { entryTableFor } from "./entryTable";
+import { zoneForField } from "./filterOps";
 import { fromStorage } from "./storageEncoding";
 import type { DataTx } from "./unique";
 import type { FieldRow } from "./validate";
@@ -29,7 +30,8 @@ import type { FieldRow } from "./validate";
  *   is loaded rather than trusted.
  *
  * Days are read in the WORKSPACE zone (`resolveScopeZone`'s reasoning): where
- * the month ends is the maker's clock, not each writer's request header.
+ * the month ends is the maker's clock, not each writer's request header. A
+ * field pinned to a zone is read in its pin instead, as a filter on it is.
  * Cascade deletes are exempt like every other group rule — and a frozen
  * parent cannot be deleted in the first place, so a cascade never reaches
  * frozen lines through an open door.
@@ -43,15 +45,25 @@ const { types } = dataSchema;
 
 const DATE_KINDS = new Set(["date", "datetime"]);
 
-/** The day (YYYY-MM-DD, in `zone`) a record's period field names, or null. */
+/**
+ * The day (YYYY-MM-DD) a record's period field names, or null.
+ *
+ * A date & time is read in the field's pinned zone when it has one, and in
+ * `zone` (the workspace's) otherwise: `zoneForField`, the rule a filter on the
+ * same column already follows (#401). A column pinned to Tokyo means Tokyo for
+ * everybody, so a posting at 01:00 on 1 April there is in April, and the lock
+ * used to call it March because the workspace is in Vancouver. The record
+ * then looked open to every filter and frozen to every write.
+ */
 export function dayOf(field: FieldRow | undefined, value: unknown, zone: string): string | null {
   if (!field || !DATE_KINDS.has(field.kind)) return null;
   if (typeof value !== "string" || value.length < 10) return null;
   if (field.kind === "date") {
     return /^\d{4}-\d{2}-\d{2}$/.test(value.slice(0, 10)) ? value.slice(0, 10) : null;
   }
-  const instant = parseStoredInstant(value, zone);
-  return instant ? instantToWall(instant, zone).slice(0, 10) : null;
+  const own = zoneForField(field, zone);
+  const instant = parseStoredInstant(value, own);
+  return instant ? instantToWall(instant, own).slice(0, 10) : null;
 }
 
 /**
