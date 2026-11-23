@@ -21,7 +21,7 @@ import {
   publicRefs,
   toPublicPath,
 } from "./addresses";
-import { api } from "./api";
+import { api, setReaderZone } from "./api";
 import { signOut, useSession } from "./auth-client";
 import { homeFor, useHostTarget } from "./hostTarget";
 import Breadcrumbs from "./components/Breadcrumbs";
@@ -96,6 +96,10 @@ function DisplayPrefsSync({ children }: { children: ReactNode }) {
     enabled: Boolean(session.data),
   });
   const applied = useAppliedDisplayPrefs(prefs.data?.displayPrefs);
+  // The reader's own zone, for every request that is not a switched view's
+  // (api.ts). Remembered (☆) if they set one, else this device's. This is the
+  // only place it is set.
+  useEffect(() => setReaderZone(applied.zone), [applied.zone]);
   return <DateFormatProvider preference={dateFormatOf(applied)}>{children}</DateFormatProvider>;
 }
 

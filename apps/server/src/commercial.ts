@@ -2,12 +2,13 @@ import { CAPABILITY_KEYS, type CapabilityKey, controlSchema } from "@simitless/c
 import type { PluginManifest, PluginRegistry } from "@simitless/plugin-sdk";
 import {
   COMMERCIAL_CONTRACT_VERSION,
-  type CommercialServerContext as ContractContext,
   type CommercialServerModuleExports,
+  type CommercialServerContext as ContractContext,
   commercialContractMismatch,
 } from "@simitless/plugin-sdk/commercial";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireAppAccess } from "./auth/appAccess";
+import { requirePlatformAdmin } from "./auth/requirePlatformAdmin";
 import { requireCapability, requireUser, requireWorkspaceMember } from "./auth/session";
 import { controlDb, controlSql } from "./db/control";
 import { setEntitlementsProvider } from "./modules/entitlements";
@@ -120,6 +121,7 @@ export function commercialContext(app: FastifyInstance): CommercialServerContext
       requireWorkspaceMember,
       requireAppAccess,
       requireCapability: capabilityGuard,
+      requirePlatformAdmin,
     },
     marketplace: {
       setInstallGate: setMarketplaceInstallGate,

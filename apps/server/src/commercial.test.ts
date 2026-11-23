@@ -60,6 +60,11 @@ describe("the context handed to the module", () => {
     expect(typeof context.entitlements.invalidate).toBe("function");
   });
 
+  it("hands over the same platform-admin guard /admin uses, for back-office routes", async () => {
+    const { requirePlatformAdmin } = await import("./auth/requirePlatformAdmin");
+    expect(commercialContext({} as never).guards.requirePlatformAdmin).toBe(requirePlatformAdmin);
+  });
+
   it("refuses a misspelt capability at registration rather than every request after", () => {
     expect(() => capabilityGuard("workspace.biling")).toThrow(/unknown capability/);
     expect(typeof capabilityGuard("workspace.billing")).toBe("function");
