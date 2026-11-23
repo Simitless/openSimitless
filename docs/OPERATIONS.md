@@ -52,6 +52,7 @@ backups and scaling. Development setup lives in the root README.
 | `STEP_UP_TTL_MINUTES` | `15` | **B57:** how long a step-up proof stands before bulk export, the app zip, a backup download or a bulk print asks again. `0` turns the gate off. API tokens are never asked (a script cannot answer), and neither is a guest account, which has no password, no second factor and no directory behind it. An **SSO-only account is asked** (B61): it is sent back to `OIDC_ISSUER` with `prompt=login` and `max_age=0`, and an `auth_time` older than five minutes is refused — so an IdP that quietly ignores the re-authentication request does not buy a proof. |
 | `MAX_ENTRIES_PER_WORKSPACE` | `0` | Per-workspace entry quota; `0` = unlimited. |
 | `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
+| `MAX_CUSTOM_DOMAINS_PER_WORKSPACE` | `10` | Custom domains one workspace may claim, proved or not; `0` = unlimited. On by default because every claimed name can have a certificate ordered for it. A plan (`customDomains`) or `workspaces.settings.quotaCustomDomains` raises one workspace. |
 | `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
 | `MAX_APPS_PER_USER_PER_HOUR` | `30` | Apps one user may create per hour (anti-runaway); `0` = off. |
 | `MAX_WORKSPACES_PER_USER` | `0` | Workspaces one user may **own**; `0` = unlimited. Membership of somebody else's workspace does not count. A plan raises it with `maxWorkspacesPerUser` — see *Plans* under Scaling. |
@@ -516,19 +517,23 @@ wrong answer in both directions.
   `webhooks_log`. A copy that names a single `entries` table is copying a table
   that was dropped by migration 0031 and will silently move no records — see
   [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §3.
-- **Quotas:** `MAX_ENTRIES_PER_WORKSPACE` and `MAX_APPS_PER_WORKSPACE` guard
-  runaway workspaces on shared infrastructure. Both accept a per-workspace
-  override in `workspaces.settings` (`quotaEntries` / `quotaApps`), so a single
-  customer can be raised without changing the deployment default. Creating apps
+- **Quotas:** `MAX_ENTRIES_PER_WORKSPACE`, `MAX_APPS_PER_WORKSPACE` and
+  `MAX_CUSTOM_DOMAINS_PER_WORKSPACE` guard runaway workspaces on shared
+  infrastructure. Each accepts a per-workspace override in
+  `workspaces.settings` (`quotaEntries` / `quotaApps` / `quotaCustomDomains`),
+  so a single customer can be raised without changing the deployment default.
+  The domain limit counts claims whether or not they are proved, is checked
+  only when a domain is claimed, and never takes an existing domain away. Creating apps
   additionally requires the `workspace.createApp` capability (admin by default;
   grantable to members through a custom role).
 - **Plans:** `PLAN_LIMITS` is a JSON table of plan → limits, matched against
   `workspaces.settings.plan` (case-insensitively). It sits **between** the
   per-workspace override and the deployment default: an override still wins,
   because support raised that ceiling deliberately and a plan change must not
-  undo it. Entries, apps, storage, the daily AI spend (`aiSpendPerDay`, in
-  micro-cents like `AI_MAX_SPEND_PER_DAY_PER_WORKSPACE`) and the workspaces a
-  user may own (`maxWorkspacesPerUser`) can all be set this way; `0` means
+  undo it. Entries, apps, storage, custom domains (`customDomains`), the
+  daily AI spend (`aiSpendPerDay`, in micro-cents like
+  `AI_MAX_SPEND_PER_DAY_PER_WORKSPACE`) and the workspaces a user may own
+  (`maxWorkspacesPerUser`) can all be set this way; `0` means
   unlimited, as everywhere else. The last is per *user*, so it is read from
   the plans of the workspaces the user already owns, most generous first. A
   workspace on no plan, or on a plan the table does not list, sees the
