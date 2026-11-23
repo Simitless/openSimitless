@@ -1108,6 +1108,17 @@ docker run --rm -e DOMAIN=localhost \
   caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
 ```
 
+It ends with `Valid configuration`. Run it from the repository root: if the
+path is wrong Docker creates an empty directory there and fails with "mount a
+directory onto a file". Where bind mounts are awkward (Docker Desktop on
+Windows), pipe the file in instead:
+
+```sh
+docker run --rm -i -e DOMAIN=localhost caddy:2-alpine \
+  sh -c 'cat > /tmp/Caddyfile && caddy validate --config /tmp/Caddyfile --adapter caddyfile' \
+  < docker/caddy/Caddyfile
+```
+
 `caddyfile.test.ts` reads the file as text and pins what the design rests on
 (one body for both sites, the question asked before a certificate, no
 forwarded address believed by default). It cannot tell whether a directive is
