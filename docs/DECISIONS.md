@@ -2328,6 +2328,82 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B119 — The domains screen says what to put in DNS ✅ shipped (2026-11-24)
+
+_Left open twice: B111 noted that the settings screen offers both proofs of
+ownership "without saying which survives", and nothing had ever said what a
+domain should be pointed at._
+
+**What the screen did.** Its introduction ended "then point it at this
+platform". It did not say at what, because nothing in the app knew: the
+address is the operator's to choose, and it reached nobody but the reader of
+OPERATIONS.md. So the person who had just proved a domain was theirs had to
+ask somebody what to do next.
+
+It also showed a pending domain two ways to prove ownership as equals: a
+`TXT` record, "or serve that value as plain text at" a path on the site.
+They are not equals. Once the domain points here that path is the
+platform's, which does not serve a customer's token (B111: if it did,
+anybody could claim a name already pointed here). The daily re-check then
+passes by the record alone, and a customer who used the file loses the
+domain seven days after pointing it here. And once a domain was verified
+the instructions disappeared, so the record looked finished with.
+
+**Now each domain shows the records, in the order the job is done.**
+
+- _Prove it_ (until proved): the `TXT` record, "leave this record in
+  place", and the file with "only works until the domain points here".
+- _Point it here_ (always): `CNAME <domain> → <target>`, and for a domain
+  with no subdomain, where a `CNAME` is not allowed, an `ALIAS`/`ANAME` to
+  the same name or an `A` record to its address.
+- _Once proved_: "Keep the TXT record, which is checked every day", by name.
+
+On every row and not once for the screen, because each row is a set of
+instructions somebody follows on its own, and the pointing record is what
+they come back for when a site stops answering.
+
+**The target is a setting, with a default that is right when nothing is
+unusual.** `CUSTOM_DOMAIN_TARGET`; unset, the host of `WEB_URL`. A CDN in
+front of the platform's own name is the case that needs it set, to the
+second, DNS-only name B111 describes. It cannot be guessed, and showing the
+wrong one sends every customer to a name their `CNAME` is refused at.
+OPERATIONS.md says so beside the CDN instructions.
+
+- _A name, never an address._ An address is what an operator changes when
+  they move the server, and a name moves with it. The one case that needs
+  an address (an `A` record at a bare domain) is told to look it up from the
+  name. The cost: those customers have to change their record if the
+  address changes, which is true of any `A` record and is why the sentence
+  offers `ALIAS`/`ANAME` first.
+- _A setting that is not a host name is passed over_ for the platform's
+  own, on the grounds that a record somebody copies into their DNS has to
+  be one that can work.
+- _Whether a domain is bare is not guessed._ `acme.co.uk` has three labels
+  and no subdomain; telling which needs the public suffix list. Both
+  sentences are shown for every domain.
+
+**The file method stays offered.** It is how somebody proves a domain whose
+DNS they can serve files from before they can edit records, and it is
+honest now about what it is good for. Removing it was considered and left:
+it does no harm said plainly.
+
+**Not done.**
+
+- The screen does not check that the domain actually points at the target,
+  or say when it does not. A domain can be proved and pointed nowhere.
+- Nothing tells a customer who already proved by file that they need the
+  record: it is said on the screen for a pending domain, and the daily
+  re-check's failure is shown when it comes.
+- The setting is one name for the whole deployment.
+
+**Proved by.** Unit `domainTarget.test.ts` (the platform's host by default,
+the operator's when set, a bare host out of a pasted URL, a setting that is
+not a host passed over) · e2e `custom-domain.spec.ts`: a claim and the lists
+carry the target; the settings screen shows the `CNAME`, the bare-domain
+sentence, "leave this record in place" and what the file is good for on a
+pending domain, and on a proved one the record to keep by name, without the
+instructions for proving.
+
 ## B116 — A typed wall clock is read in the writer's zone ✅ fixed (2026-11-23)
 
 _B110's second rule, implemented: #391. B116 because B111, B114 and B115
