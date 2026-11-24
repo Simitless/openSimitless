@@ -274,9 +274,21 @@ export async function readSchemasTolerantly<Row>(
   table: string,
   select: (qualifiedTable: string) => string,
   batchSize = 100,
+  /**
+   * Told each schema that was left out. For a caller that acts on what it
+   * reads: a sitemap missing one workspace is a smaller sitemap, but a
+   * schedule scan missing one is a run that did not happen, and that has to
+   * be said somewhere (B118).
+   */
+  onUnreadable?: (schema: string) => void,
 ): Promise<Row[]> {
   // One statement per schema, which is also what checks the names.
-  return unionTolerantly(run, crossSchemaStatements(schemas, table, select, 1), batchSize);
+  return unionTolerantly(
+    run,
+    crossSchemaStatements(schemas, table, select, 1),
+    batchSize,
+    onUnreadable && ((index) => onUnreadable(schemas[index] as string)),
+  );
 }
 
 /**
@@ -292,6 +304,8 @@ export async function unionTolerantly<Row>(
   run: (statement: string) => Promise<Row[]>,
   parts: readonly string[],
   batchSize = 100,
+  /** Told the place in `parts` of each one that could not be read. */
+  onUnreadable?: (index: number) => void,
 ): Promise<Row[]> {
   const rows: Row[] = [];
   for (let start = 0; start < parts.length; start += batchSize) {
@@ -299,11 +313,12 @@ export async function unionTolerantly<Row>(
     try {
       rows.push(...(await run(batch.join(" UNION ALL "))));
     } catch {
-      for (const part of batch) {
+      for (const [offset, part] of batch.entries()) {
         try {
           rows.push(...(await run(part)));
         } catch {
           // This is the one. Everybody else's rows are still wanted.
+          onUnreadable?.(start + offset);
         }
       }
     }
@@ -315,13 +330,18 @@ export async function unionTolerantly<Row>(
  * Read one table across **every** workspace, in a few statements rather than
  * one connection per workspace.
  *
- * `forEachWorkspace` below is the right tool for a sweep that *does*
- * something in each workspace on a timer. It is the wrong one for a request
- * somebody is waiting on: it opens and closes a connection per workspace, so
- * its cost is a connection handshake times the number of tenants. That is what
- * `/sitemap.xml` did — a public, unauthenticated URL — and it is how the
- * end-to-end suite found it: by the 581st test the database held some seven
- * hundred workspaces and the sitemap took over a minute.
+ * `forEachWorkspace` below is the right tool for a sweep that *changes*
+ * something in each workspace, rarely: the nightly retention pass. It is the
+ * wrong one for anything that only reads, whoever is waiting: it opens and
+ * closes a connection per workspace, so its cost is a connection handshake
+ * times the number of tenants. That is what `/sitemap.xml` did — a public,
+ * unauthenticated URL — and it is how the end-to-end suite found it: by the
+ * 581st test the database held some seven hundred workspaces and the sitemap
+ * took over a minute.
+ *
+ * This comment used to say it was right for any sweep on a timer. The two
+ * schedule scans were that, once a minute each, and at 582 workspaces one of
+ * them took 24 seconds to find out that almost nothing was due (B118).
  *
  * Here: one control query for who lives where, then per data database one
  * connection, one catalogue query for which of those schemas actually have
@@ -335,6 +355,8 @@ export async function unionTolerantly<Row>(
 export async function readAcrossWorkspaces<Row extends Record<string, unknown>>(
   table: string,
   select: (qualifiedTable: string) => string,
+  /** Told each workspace whose table was there and could not be read. */
+  onUnreadable?: (workspaceId: string) => void,
 ): Promise<Row[]> {
   const rows: Row[] = [];
   await forEachDataDatabase(async (run, workspaceIds) => {
@@ -344,6 +366,8 @@ export async function readAcrossWorkspaces<Row extends Record<string, unknown>>(
         await schemasHaving(run, table, workspaceIds),
         table,
         select,
+        undefined,
+        onUnreadable,
       )),
     );
   });
