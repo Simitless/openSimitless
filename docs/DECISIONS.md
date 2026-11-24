@@ -2328,6 +2328,73 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B117 — Custom domains are counted, not sold ✅ shipped (2026-11-23)
+
+_The owner, 2026-11-21, asked whether a custom domain should be a paid
+feature: "I think we should have minimum blockers to adoption. We charge for
+the workspace hosting mostly."_
+
+**Where it stood.** COMMERCIAL.md listed "custom domain" under the Studio
+tier, and the platform has a `customDomain` plan feature that a plan can
+withhold. No plan named it, here or in the commercial repository, so nobody
+was in fact refused. And nothing limited how many a workspace could claim.
+
+**Not sold.** A custom domain costs the deployment a row and a certificate.
+It is also the thing that makes a published app look like the customer's
+own, which is the moment they show it to somebody else. Putting that behind
+the second paid tier charges for the cheapest thing the product does at the
+point where it would spread.
+
+**But counted.** What a custom domain can cost is somebody else's: once the
+shipped proxy serves customers' hosts (B111), each claimed name can have a
+certificate ordered for it, out of an allowance the certificate authority
+gives the whole deployment. One workspace claiming hundreds of names could
+use it up for everybody. A price does not stop that and a count does.
+
+- `MAX_CUSTOM_DOMAINS_PER_WORKSPACE`, **ten** by default, and on by default
+  where the entry and app quotas are off: those protect an operator's disk,
+  which is the operator's to judge, and this protects an allowance that is
+  not theirs to raise. Ten is far more than a workspace with a name per
+  customer-facing app needs. Zero is no limit, as everywhere.
+- **Claims are counted whether or not they are proved.** An unproved claim
+  is one DNS record away from a certificate order, and a limit that counted
+  only proved ones could be walked past by never proving any.
+- **Resolved like every other limit**: an operator's override on the
+  workspace (`quotaCustomDomains`), then the plan (`customDomains`, a new
+  key a plan can set), then the default. So a plan can still sell *more*
+  domains, to an agency with a name per client, without the first one
+  costing anything.
+- **Checked only when a domain is claimed.** Lowering a limit takes nothing
+  away, for the reason the plan gate never did: a billing or configuration
+  change must not take a customer's site off the air.
+- Claiming one's own pending domain again is not one more domain, and a
+  name that is already taken is refused for that before the limit is
+  mentioned.
+
+**The feature flag stays in the contract.** `customDomain` is part of the
+versioned interface a commercial build compiles against; removing it is a
+breaking change to save one line. It is documented as unused, and the check
+that honours it stays, so a build that does name it is still obeyed.
+
+**Not done.**
+
+- No screen shows the limit or how much of it is used; the refusal is the
+  first a person hears of it, and it says both numbers.
+- No limit across a deployment, or per account across workspaces. Somebody
+  with many workspaces has ten in each. The per-user workspace limit is what
+  bounds that today.
+- Nothing rate-limits *claiming and removing* in a loop, beyond the
+  capability it needs (`workspace.edit` or `app.edit`).
+
+**Proved by.** Unit `domains.test.ts` (`domainLimitError`: under, at and
+over the limit, the singular, zero as no limit) · e2e
+`custom-domain.spec.ts` "a workspace is refused one domain more than its
+limit, and told the numbers": ten accepted with nothing configured, the
+eleventh refused through the workspace's door and the app's, room made by
+removing one, a pending domain re-claimed, an operator's override raising it
+and zero lifting it, and another workspace unaffected. It fails without the
+check (the eleventh is accepted).
+
 ## B116 — A typed wall clock is read in the writer's zone ✅ fixed (2026-11-23)
 
 _B110's second rule, implemented: #391. B116 because B111, B114 and B115
