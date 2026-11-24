@@ -1,5 +1,53 @@
 # Caddy provisions TLS automatically when DOMAIN is a public domain.
 # For a local prod-like run, set DOMAIN=localhost (self-signed cert).
+#
+# Two sites, one body (B111):
+#
+#   $DOMAIN   the platform's own address
+#   https://    every other host: a customer's own domain (M49, B109)
+#
+# Check a change to this file before deploying it — nothing else does:
+#
+#   docker run --rm -e DOMAIN=localhost \
+#     -v "$PWD/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+#     caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+
+{
+	# A certificate for a customer's domain is obtained the first time
+	# somebody connects to it, and only if the server says the name is a
+	# verified custom domain. Caddy asks `…?domain=<name>`; 2xx is yes, and
+	# the resolver answers 404 for everything it has not seen proved. Without
+	# this question anybody could point any name at this address and have a
+	# certificate ordered for it, until the certificate authority stopped
+	# answering this deployment at all.
+	#
+	# Straight to the server on the internal network, never through the
+	# sites below: it is Caddy's own question, and the server treats it as
+	# one (modules/proxyAsk.ts) rather than as a visitor to rate-limit.
+	on_demand_tls {
+		ask http://server:3001/api/public/domain
+	}
+
+	# Whose `X-Forwarded-For` to believe. By default nobody's: Caddy throws
+	# away what a client sends and writes the address it saw, which is right
+	# when visitors connect to Caddy directly, and is what stops a visitor
+	# choosing the address every per-IP limit keys on.
+	#
+	# Behind a CDN the address Caddy sees is the CDN's, and the visitor's is
+	# in the header the CDN wrote. Set TRUSTED_PROXIES in .env to the CDN's
+	# published ranges (space-separated CIDRs) and Caddy keeps that header for
+	# connections from those ranges only — a visitor who reaches Caddy
+	# directly, as every custom domain's visitors do, is still not believed.
+	# The server needs the same ranges in TRUST_PROXY: docs/OPERATIONS.md,
+	# "Custom domains", has both lines.
+	#
+	# The default trusts loopback, which is nobody: no visitor's connection
+	# arrives from inside this container. It is there because the option
+	# needs at least one range and "none" has no spelling.
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
+}
 
 # The Content-Security-Policy for the web app's own document, with the one
 # part that differs by route — who may frame it — as the argument.
@@ -28,7 +76,12 @@
 	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: https:; connect-src 'self' https: wss:; frame-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors {args[0]}"
 }
 
-{$DOMAIN} {
+# Everything a site serves: the web app, the API, the headers on both. One
+# snippet imported by both sites below, so that a customer's domain cannot
+# end up with a weaker content-security policy or a different framing rule
+# than the platform's own — the failure a second, hand-copied site block
+# would arrive at the first time one of them was edited.
+(simitless_site) {
 	# Compressed on the way out. The web container serves plain files and the
 	# API answers uncompressed JSON; this is the one place both pass through.
 	encode zstd gzip
@@ -107,4 +160,35 @@
 		import spa_csp 'none'
 		reverse_proxy web:80
 	}
+}
+
+# The platform's own address. Its certificate is obtained at start-up.
+{$DOMAIN} {
+	import simitless_site
+}
+
+# Any other host: a customer's own domain, pointed here by a CNAME (or an
+# A record, for a bare domain). The most specific site wins, so $DOMAIN
+# never lands here. `on_demand` is what makes the certificate wait for the
+# first connection instead of being listed in this file; the `ask` above is
+# what keeps that from being an open door.
+#
+# The web app serves the same routes on every host, and at `/` asks the
+# server what this host was pointed at (apps/web/src/hostTarget.ts).
+https:// {
+	tls {
+		on_demand
+	}
+	import simitless_site
+}
+
+# Plain http on a host that is not $DOMAIN: send it to https. $DOMAIN
+# gets this from Caddy by itself; a host Caddy has no name for in this file
+# is not promised it, and somebody typing a customer's bare domain into an
+# address bar arrives on http.
+#
+# This does not answer the certificate authority's own http challenge, which
+# Caddy handles before any site is consulted.
+http:// {
+	redir https://{host}{uri} permanent
 }

@@ -108,7 +108,9 @@ describe(".env.example covers the configuration schema", () => {
     //
     // POSTGRES_PASSWORD and DOMAIN are read by docker-compose rather than by
     // the server, so they are documented here and absent from the schema.
-    const composeOnly = new Set(["POSTGRES_PASSWORD", "DOMAIN"]);
+    // TRUSTED_PROXIES (B111) is the proxy's: compose hands it to Caddy, which
+    // decides with it whose forwarded address to keep.
+    const composeOnly = new Set(["POSTGRES_PASSWORD", "DOMAIN", "TRUSTED_PROXIES"]);
     const declared = new Set([...schemaKeys(), ...directEnvKeys()]);
     const stale = exampleKeys().filter((key) => !declared.has(key) && !composeOnly.has(key));
     expect(stale, "these are in .env.example but nothing reads them").toEqual([]);

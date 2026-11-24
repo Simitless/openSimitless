@@ -2711,6 +2711,104 @@ workspace's clock, which nothing reads the same in UTC, and the editor's
 note in both states. The unit tests for the zone and the e2e run failed
 before the change.
 
+## B111 — The shipped proxy serves a customer's domain ✅ shipped (2026-11-21)
+
+_M49 called TLS and routing "a deployment concern" and gave a recipe. The
+owner's decision of 2026-11-21: production is the Caddy stack in
+`docker-compose.prod.yml`, possibly with Cloudflare in front. Numbered B111
+because B109 and B110 were held by open pull requests._
+
+**What was there.** The Caddyfile had one site, the platform's own name. A
+request for any other host got no certificate and no page, so a verified
+custom domain was served by nothing this repository ships. The recipe in
+OPERATIONS.md had an on-demand site that sent every request to the API, which
+does not serve the web app: followed exactly, it served no page either.
+
+**Two sites, one body.** The site's whole body (routes to the API and the web
+container, compression, the content-security policy, the framing rules) is a
+snippet, imported by the platform's own site and by a catch-all, `https://`,
+for every other host. A second site written out by hand was rejected: the
+first edit to one of them would leave a customer's domain with a weaker
+policy than the platform's own, and nothing would say so. `caddyfile.test.ts`
+holds the two site blocks to an import and nothing else.
+
+**A certificate on first visit, after asking.** The catch-all uses on-demand
+TLS, and Caddy asks `GET /api/public/domain?domain=<host>` first. The
+resolver has answered 200 only for a verified domain since M49, for this
+purpose. The question goes straight to the server on the internal network.
+
+**That question is not rate-limited as a visitor.** It is a public route with
+a per-address limit, and every one of Caddy's questions comes from Caddy's
+address: one bucket, 120 a minute. A few hundred custom domains reloading
+after a proxy restart would have some refused, and anybody opening
+connections with invented host names could keep the bucket full. It is
+recognised by three things together (that route with `?domain=`, a private
+peer, no `X-Forwarded-For`), because everything that comes through a proxy
+carries that header and only something already inside does not. A shared
+secret between Caddy and the server was rejected as one more thing to
+generate, rotate and leak, to protect a yes-or-no about a host name.
+
+**The client address, and a correction.** With a CDN in front there are two
+ways in: the platform's name through the CDN, customers' names direct. The
+compose file and OPERATIONS.md both said to set `TRUST_PROXY=2` behind a CDN.
+That is wrong twice over:
+
+- Caddy, by default, discards an incoming `X-Forwarded-For` and writes the
+  address it saw, which behind a CDN is the CDN's;
+- and the server's hop count trusts a hop only from a private address
+  (`trustProxy.ts`, since Fastify 5.12), which a CDN is not.
+
+So at `2`, every visitor through a CDN had the CDN's address: one rate-limit
+bucket for all of them, and every sign-in from the same place.
+`trustProxy.test.ts` now shows it through Fastify itself. The setting that
+works is the CDN's ranges, given to both: `TRUSTED_PROXIES` for Caddy
+(`servers { trusted_proxies static … }`), and a list for `TRUST_PROXY` that
+also names the Docker network. With both, a visitor is seen as themselves on
+either way in and cannot choose their address on either. Whether anybody ran
+a deployment at `2` is not known; nothing has been released.
+
+Caddy's default for that option is loopback, which is nobody. The private
+ranges were rejected as a default: behind Docker's port mapping a visitor's
+connection can arrive from one, and would then be believed.
+
+**Plain http on a customer's host is redirected**, explicitly. Caddy does
+that by itself for a host it has a name for; whether it does for a catch-all
+is not something its documentation states.
+
+**Not done, and not proved.**
+
+- **Caddy has parsed this Caddyfile once, by hand.** There was no Caddy
+  binary where it was written, so the owner ran `caddy validate` on it with
+  the `caddy:2-alpine` image on 2026-11-23: "Valid configuration", with
+  automatic redirects on the https server and none on the http catch-all,
+  as intended, and one cosmetic warning that the file is not in `caddy fmt`
+  layout. No test does this, so it is true of that day's file and has to be
+  repeated after any edit; the command is at the top of the file. The test
+  that reads it as text pins the design, not the syntax.
+- **Nothing has been run against a real certificate authority or a real
+  CDN.** What Cloudflare refuses (a `CNAME` to a name another zone proxies)
+  and what it writes in `X-Forwarded-For` are from its documentation.
+- Trusting a shared CDN's ranges trusts its other customers too. OPERATIONS.md
+  says so and does not close it; customers' domains have to arrive directly,
+  which rules out accepting connections only from the CDN.
+- The file-based proof of ownership stops passing once the domain points
+  here, since the platform does not serve a customer's token (if it did,
+  anybody could claim a name already pointed here). The DNS record keeps
+  working. The settings screen still offers both without saying which
+  survives; that wants a line of help, on the pull request that owns that
+  screen.
+- No limit on domains per workspace (issue 387), which is what stands
+  between one workspace and the certificate authority's allowance.
+
+**Proved by.** `proxyAsk.test.ts` (the three conditions, each alone not
+enough) · `app.rateLimit.test.ts` (Caddy's question five times with a limit
+of one; the same question refused from the internet and through the proxy;
+fails without the change) · `trustProxy.test.ts` (the visitor's address with
+one hop; the CDN's at `2`; the visitor's with the ranges listed, on both ways
+in; not a forged one) · `caddyfile.test.ts` (one body for both sites, the
+question before a certificate at a route the server serves, loopback as the
+only trusted proxy by default, nothing substituted inside a comment).
+
 ## B110 — The zone the server uses when nobody is looking ✅ decided (2026-11-21)
 
 _From the time-zone audit (#389), before any of its fixes are written. Four
@@ -2927,7 +3025,6 @@ workspace, then the app, the sign-in form for a visitor, and the open page
 once the app is public; workspace settings listing and adding. Proof of
 ownership is stood in for by writing `verified_at`, as the suite does for
 email. The front-door test fails with the router change alone reverted.
-
 ## B108 — A helper field is off every screen, not two of them ✅ fixed (2026-11-20)
 
 _Found while doing B106, which noted it and left it: "the read view shows

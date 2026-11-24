@@ -18,6 +18,7 @@ import { verifyFileSig } from "./modules/fileUrls";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
 import { HOUR_MS, MINUTE_MS, tooManyAttempts, tooManyRequests } from "./modules/rateLimit";
 import { SITE_LOCALES } from "./modules/seo";
+import { isProxyCertificateQuestion } from "./modules/proxyAsk";
 import { trustProxyOption } from "./modules/trustProxy";
 import { bus, loadWorkspaceIds } from "./realtime";
 import adminRoutes from "./routes/admin";
@@ -269,6 +270,17 @@ export async function buildApp(): Promise<FastifyInstance> {
     const path = request.url.split("?")[0] ?? "";
     const isPublicApi = PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
     if (!isPublicApi && !isPublicSeoPath(path)) return;
+    // B111 — the proxy asking whether it may get a certificate is not a
+    // visitor, and must not share one visitor's budget across every custom
+    // domain there is (modules/proxyAsk.ts).
+    if (
+      isProxyCertificateQuestion({
+        url: request.url,
+        peer: request.raw.socket.remoteAddress,
+        forwardedFor: request.headers["x-forwarded-for"],
+      })
+    )
+      return;
     const limited = await tooManyRequests(request, reply, {
       bucket: "public-read",
       windowMs: MINUTE_MS,

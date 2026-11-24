@@ -33,8 +33,14 @@ x-server-env: &server-env
   # Caddy is the one hop in front of the server. Without this every request
   # appears to come from Caddy's address: each per-IP limit becomes a single
   # bucket shared by the whole internet, sign-in risk signals all read as
-  # 127.0.0.1, and `request.protocol` says http for an https site. Put another
-  # proxy (a CDN, a cloud balancer) in front of Caddy and this becomes 2.
+  # 127.0.0.1, and `request.protocol` says http for an https site.
+  #
+  # With a CDN in front of Caddy this is NOT 2, which is what this comment
+  # said until B111. A count trusts a hop only from a private address
+  # (modules/trustProxy.ts), and a CDN is on a public one, so at 2 every
+  # visitor through the CDN has the CDN's address. List the ranges instead,
+  # with the Docker network Caddy is on, and give Caddy the same ranges in
+  # TRUSTED_PROXIES below: docs/OPERATIONS.md, "Custom domains".
   TRUST_PROXY: ${TRUST_PROXY:-1}
   SMTP_URL: ${SMTP_URL:-}
   EMAIL_FROM: ${EMAIL_FROM:-Simitless <no-reply@${DOMAIN}>}
@@ -143,6 +149,10 @@ services:
       - "443:443"
     environment:
       DOMAIN: ${DOMAIN}
+      # Whose X-Forwarded-For Caddy believes: a CDN's published ranges,
+      # space-separated, when there is one in front. Loopback by default,
+      # which is nobody. See the Caddyfile's `servers` block.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
     volumes:
       - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
