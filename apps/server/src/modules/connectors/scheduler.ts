@@ -1,16 +1,13 @@
-import { dataSchema } from "@simitless/core";
 import { dueIn } from "@simitless/workflow-triggers";
 import { Cron } from "croner";
 import { Redis } from "ioredis";
 import { env } from "../../config";
-import { forEachWorkspace } from "../../db/routing";
+import { dataDbForWorkspace, readAcrossWorkspaces } from "../../db/routing";
 import { registry } from "../../plugins";
 import { leaderLock } from "../jobLock";
 import { workspaceZones, zoneIn } from "../requestZone";
 import { fieldsOfType } from "./fields";
 import { type SyncableConnector, syncConnector } from "./sync";
-
-const { connectors } = dataSchema;
 
 const SCAN_INTERVAL_MS = 60_000;
 
@@ -65,26 +62,54 @@ async function acquireScanSlot(now: number): Promise<boolean> {
   }
 }
 
+/**
+ * Every connector of one workspace that has a schedule at all, as a `SELECT`
+ * for `readAcrossWorkspaces`. Exported for tests.
+ *
+ * `->>` gives the schedule as text whatever JSON it was stored as, so a value
+ * that is not a string still comes back here and is refused by
+ * `connectorDueNow`, as it was when every connector was read.
+ */
+export function scheduledConnectorsSelect(from: string): string {
+  return `SELECT id, workspace_id AS "workspaceId", app_id AS "appId", type_id AS "typeId", kind, config, last_sync_at AS "lastSyncAt" FROM ${from} WHERE coalesce(config->>'schedule', '') <> ''`;
+}
+
+type ScheduledConnector = SyncableConnector & { lastSyncAt: Date | null };
+
+/**
+ * B118 — one read across every workspace, and a workspace's connection opened
+ * only to sync something that is due. See the workflow scan, which had the
+ * same shape and the same cost: this one doubled it, every minute.
+ */
 async function scan(): Promise<void> {
   const now = Date.now();
   if (!(await acquireScanSlot(now))) return;
   const zones = await workspaceZones();
-  await forEachWorkspace(async (workspaceId, db) => {
-    const zone = zoneIn(zones, workspaceId);
-    const rows = (await db.select().from(connectors)) as unknown as (SyncableConnector & {
-      lastSyncAt: Date | null;
-    })[];
-    for (const connector of rows) {
-      const since = (connector.lastSyncAt ?? new Date(0)).getTime();
-      if (!connectorDueNow(connector.config, since, now, zone)) continue;
-      try {
-        const fields = await fieldsOfType(db, workspaceId, connector.typeId);
-        await syncConnector(db, registry, connector, fields);
-      } catch (error) {
-        console.error(`[connectors] scheduled sync "${connector.id}" failed:`, error);
-      }
+  const unreadable: string[] = [];
+  const rows = await readAcrossWorkspaces<ScheduledConnector & Record<string, unknown>>(
+    "connectors",
+    scheduledConnectorsSelect,
+    (workspaceId) => unreadable.push(workspaceId),
+  );
+  if (unreadable.length > 0) {
+    console.error(
+      `[connectors] schedule scan could not read ${unreadable.length} workspace(s): ${unreadable.slice(0, 5).join(", ")}${unreadable.length > 5 ? ", …" : ""}`,
+    );
+  }
+  for (const connector of rows) {
+    // A sync that did not happen is still owed: `since` is the connector's
+    // own last sync, so the next scan finds it due again.
+    const since = (connector.lastSyncAt ? new Date(connector.lastSyncAt) : new Date(0)).getTime();
+    if (!connectorDueNow(connector.config, since, now, zoneIn(zones, connector.workspaceId)))
+      continue;
+    try {
+      const { db } = await dataDbForWorkspace(connector.workspaceId);
+      const fields = await fieldsOfType(db, connector.workspaceId, connector.typeId);
+      await syncConnector(db, registry, connector, fields);
+    } catch (error) {
+      console.error(`[connectors] scheduled sync "${connector.id}" failed:`, error);
     }
-  });
+  }
 }
 
 let timer: NodeJS.Timeout | null = null;
