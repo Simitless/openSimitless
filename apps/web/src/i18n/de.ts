@@ -953,4 +953,13 @@ export const de: Partial<Record<TranslationKey, string>> = {
   // The zone a schedule is read in (#390)
   "schedule.zone": "Läuft in der Zeitzone {zone}",
   "schedule.zoneUnset": "Läuft in UTC: Für diesen Arbeitsbereich ist keine Zeitzone festgelegt",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "Lassen Sie diesen Eintrag bestehen. Die Domain wird jeden Tag erneut geprüft, und dies ist der Nachweis, der weiter funktioniert, sobald sie hierher zeigt.",
+  "domains.httpUntil": "Die Datei funktioniert nur, bis die Domain hierher zeigt.",
+  "domains.pointHere": "Hierhin verweisen:",
+  "domains.pointApex":
+    "Für eine Domain ohne Subdomain (example.com), bei der kein CNAME erlaubt ist, verwenden Sie einen ALIAS- oder ANAME-Eintrag auf {target} oder einen A-Eintrag auf dessen Adresse.",
+  "domains.verifiedKeep": "Behalten Sie den TXT-Eintrag, der täglich geprüft wird:",
 };

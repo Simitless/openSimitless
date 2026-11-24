@@ -8,6 +8,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { invalidateOriginCache } from "../modules/domainOrigins";
+import { domainTarget } from "../modules/domainTarget";
 import { publicPageOfApp } from "../modules/publicAddress";
 import { PLAN_FEATURE_REFUSALS, planAllowsFeature } from "../modules/entitlements";
 import {
@@ -39,6 +40,10 @@ function withDeadline(row: DomainRow, now: number) {
   const grace = env.DOMAIN_RECHECK_GRACE_DAYS;
   return {
     ...row,
+    // B119 — what to point this domain at, so the screen can say it. The
+    // same for every row, and on each one because each is a set of
+    // instructions somebody follows on its own.
+    pointAt: domainTarget(env.CUSTOM_DOMAIN_TARGET, env.WEB_URL),
     failingDays: failingDays(row.verificationFailedAt, now),
     expiresInDays:
       row.verificationFailedAt && grace > 0
@@ -88,9 +93,12 @@ async function claimDomain(
     .insert(customDomains)
     .values({ workspaceId, appId, domain, verificationToken })
     .returning();
-  return reply
-    .code(201)
-    .send({ ...created, instructions: instructionsFor(domain, verificationToken) });
+  return reply.code(201).send({
+    ...created,
+    // What to point it at, with what proves it: the two halves of the job.
+    pointAt: domainTarget(env.CUSTOM_DOMAIN_TARGET, env.WEB_URL),
+    instructions: instructionsFor(domain, verificationToken),
+  });
 }
 
 /**

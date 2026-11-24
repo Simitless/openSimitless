@@ -215,7 +215,17 @@ test("workspace settings lists every domain and what it opens, and adds one for 
 }) => {
   const { api, workspaceId, appId } = await freshApp();
   const forApp = named("shop");
-  expect((await claim(api, workspaceId, forApp, appId)).status()).toBe(201);
+  const claimed = await claim(api, workspaceId, forApp, appId);
+  expect(claimed.status()).toBe(201);
+  const appDomain = (await claimed.json()) as { id: string; pointAt: string | null };
+  // B119 — the answer to a claim, and every row after it, says what to point
+  // the domain at: here, the test deployment's own name, since nothing else
+  // is configured.
+  expect(appDomain.pointAt).toBe("localhost");
+  const listed = (await (await api.get(`/api/workspaces/${workspaceId}/domains`)).json()) as {
+    pointAt: string | null;
+  }[];
+  expect(listed.map((row) => row.pointAt)).toEqual(["localhost"]);
 
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
@@ -237,6 +247,28 @@ test("workspace settings lists every domain and what it opens, and adds one for 
   await expect(added).toContainText("The whole workspace");
   // What to put in DNS is shown until it is proved.
   await expect(added).toContainText(`_simitless-challenge.${forWorkspace}`);
+  // B119 — and the other half of the job, which the screen never named: the
+  // record that points the domain here, as something to copy.
+  const pointAt = added.getByTestId("domain-point-at");
+  await expect(pointAt).toContainText("CNAME");
+  await expect(pointAt).toContainText(forWorkspace);
+  await expect(pointAt).toContainText("localhost");
+  await expect(pointAt).toContainText("ALIAS or ANAME record to localhost");
+  // The two proofs are not equals, and the screen says which one lasts.
+  await expect(added).toContainText("Leave this record in place");
+  await expect(added).toContainText("The file only works until the domain points here");
+
+  // Proved, the instructions for proving go, and the record to keep stays named.
+  await verifiedInDb(appDomain.id);
+  await page.reload();
+  await openSettingsSection(page, /Custom domains/);
+  const proved = section.getByTestId("custom-domain").filter({ hasText: forApp });
+  await expect(proved).toContainText("verified");
+  await expect(proved).not.toContainText("Leave this record in place");
+  await expect(proved.getByTestId("domain-point-at")).toContainText(
+    `Keep the TXT record, which is checked every day: _simitless-challenge.${forApp}`,
+  );
+  await expect(proved.getByTestId("domain-point-at")).toContainText("localhost");
 
   await added.getByRole("button", { name: "Remove" }).click();
   await expect(section.getByTestId("custom-domain").filter({ hasText: forWorkspace })).toHaveCount(

@@ -942,4 +942,13 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "schedule.zone": "Se ejecuta en la hora de {zone}",
   "schedule.zoneUnset":
     "Se ejecuta en hora UTC: este espacio de trabajo no tiene zona horaria definida",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "Deje este registro en su sitio. El dominio se vuelve a comprobar cada día, y esta es la prueba que sigue funcionando cuando apunta aquí.",
+  "domains.httpUntil": "El archivo solo funciona hasta que el dominio apunte aquí.",
+  "domains.pointHere": "Apúntelo aquí:",
+  "domains.pointApex":
+    "Para un dominio sin subdominio (example.com), donde no se permite un CNAME, use un registro ALIAS o ANAME hacia {target}, o un registro A hacia su dirección.",
+  "domains.verifiedKeep": "Conserve el registro TXT, que se comprueba cada día:",
 };

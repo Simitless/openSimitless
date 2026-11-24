@@ -941,4 +941,13 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "schedule.zone": "Yn rhedeg ar amser {zone}",
   "schedule.zoneUnset":
     "Yn rhedeg ar amser UTC: does dim cylchfa amser wedi'i gosod ar gyfer y man gwaith hwn",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "Gadewch y cofnod hwn yn ei le. Caiff y parth ei wirio eto bob dydd, a dyma'r prawf sy'n dal i weithio unwaith y bydd yn pwyntio yma.",
+  "domains.httpUntil": "Dim ond nes bydd y parth yn pwyntio yma y mae'r ffeil yn gweithio.",
+  "domains.pointHere": "Pwyntiwch ef yma:",
+  "domains.pointApex":
+    "Ar gyfer parth heb is-barth (example.com), lle na chaniateir CNAME, defnyddiwch gofnod ALIAS neu ANAME at {target}, neu gofnod A at ei gyfeiriad.",
+  "domains.verifiedKeep": "Cadwch y cofnod TXT, a gaiff ei wirio bob dydd:",
 };
