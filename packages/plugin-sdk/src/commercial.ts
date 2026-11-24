@@ -132,7 +132,13 @@ export interface MarketplaceListingSummary {
 // ---- Entitlements ----------------------------------------------------------
 
 /** The limits a plan can raise. Named, not free-form: each one has a caller. */
-export type LimitKey = "entries" | "apps" | "storageMb" | "aiSpendPerDay" | "maxWorkspacesPerUser";
+export type LimitKey =
+  | "entries"
+  | "apps"
+  | "storageMb"
+  | "aiSpendPerDay"
+  | "maxWorkspacesPerUser"
+  | "customDomains";
 
 export const LIMIT_KEYS: readonly LimitKey[] = [
   "entries",
@@ -143,6 +149,10 @@ export const LIMIT_KEYS: readonly LimitKey[] = [
   // Workspaces a user may OWN. Resolved across the plans of the workspaces
   // they already own, since the one being created has no plan yet.
   "maxWorkspacesPerUser",
+  // Custom domains a workspace may claim, proved or not (B117). A count a
+  // plan can raise, in place of the `customDomain` feature a plan could
+  // withhold: see the note on features below.
+  "customDomains",
 ];
 
 export interface PlanEntitlements {
@@ -150,7 +160,10 @@ export interface PlanEntitlements {
   limits?: Partial<Record<LimitKey, number>>;
   /**
    * Named capabilities of the plan (not user roles). The host gates
-   * `customDomain` and `whiteLabel` on these. A provider that answers with a
+   * `customDomain` and `whiteLabel` on these. `customDomain` is kept for a
+   * build that already names it, and nothing in the open platform does: the
+   * owner's decision (2026-11-21) is that a custom domain is not sold, and
+   * what bounds it is the `customDomains` limit above. A provider that answers with a
    * `features` list is authoritative for every feature; without a list it has
    * no opinion, and the host allows the feature unless `PLAN_LIMITS` gates it.
    */

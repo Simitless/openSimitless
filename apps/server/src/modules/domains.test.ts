@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   CHALLENGE_PATH,
+  domainLimitError,
   newVerificationToken,
   normaliseDomain,
   verifyDomainOwnership,
@@ -64,5 +65,28 @@ describe("verifyDomainOwnership HTTP method", () => {
   it("fails when the token does not match", async () => {
     const result = await verifyDomainOwnership(host, "wrong-token", { allowLocal: true });
     expect(result.ok).toBe(false);
+  });
+});
+
+// B117 — a count per workspace in place of a paywall.
+describe("the limit on a workspace's custom domains", () => {
+  it("lets a workspace under its limit claim another", () => {
+    expect(domainLimitError(0, 10)).toBeNull();
+    expect(domainLimitError(9, 10)).toBeNull();
+  });
+
+  it("refuses at the limit, and says both numbers", () => {
+    expect(domainLimitError(10, 10)).toBe(
+      "this workspace has 10 custom domains, and its limit is 10; remove one, or ask for the limit to be raised",
+    );
+    // Over it, as after an operator lowers a limit: nothing is taken away,
+    // and nothing more is added.
+    expect(domainLimitError(12, 10)).toContain("has 12 custom domains");
+    expect(domainLimitError(1, 1)).toContain("has 1 custom domain,");
+  });
+
+  it("reads zero as no limit, as every quota here does", () => {
+    expect(domainLimitError(0, 0)).toBeNull();
+    expect(domainLimitError(5000, 0)).toBeNull();
   });
 });
