@@ -1103,8 +1103,8 @@ many it issues per registered domain and per account
 10 attempts per account every 10 seconds. One customer adding one name is
 nowhere near either. A workspace adding hundreds is, which is the reason a
 workspace may claim ten unless you say otherwise
-(`MAX_CUSTOM_DOMAINS_PER_WORKSPACE`, B117; see §Quotas for raising one
-workspace).
+(`MAX_CUSTOM_DOMAINS_PER_WORKSPACE`, B117). The "Quotas" note under
+§Scaling says how to raise it for one workspace.
 
 **Check a change to the Caddyfile before deploying it.** Nothing in the test
 suite runs Caddy:
