@@ -198,6 +198,17 @@ const envSchema = z.object({
   MAX_ENTRIES_PER_WORKSPACE: z.coerce.number().default(0),
   /** Cap on applications per workspace (0 = unlimited); overridable per workspace. */
   MAX_APPS_PER_WORKSPACE: z.coerce.number().default(0),
+  /**
+   * B117 — custom domains one workspace may claim, proved or not
+   * (0 = unlimited); a plan or a per-workspace override can raise it.
+   *
+   * On by default, unlike the two above: every claimed name can have a
+   * certificate ordered for it, and the certificate authority's allowance is
+   * the deployment's, not the workspace's. Ten is far more than a workspace
+   * with one app per customer-facing name needs and far fewer than it takes
+   * to use that allowance up.
+   */
+  MAX_CUSTOM_DOMAINS_PER_WORKSPACE: z.coerce.number().default(10),
   /** Cap on applications one user may create in a workspace (0 = unlimited). */
   MAX_APPS_PER_USER: z.coerce.number().default(0),
   /**

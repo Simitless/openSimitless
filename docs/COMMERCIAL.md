@@ -145,7 +145,7 @@ billing system saying what it wants to be.
 | **Autonome** (self-host) | free forever, AGPL | Everything. The sovereignty proof. |
 | **Hosted Découverte** | €0 | 1 workspace, modest entry/storage quota, community support. The guest/try-without-an-account flow feeds it. |
 | **Hosted Atelier** | ~€19 / workspace / mo | Serious quotas, unlimited members, email/SMTP, workflows. The TPE/association tier. |
-| **Hosted Studio** | ~€49–79 / workspace / mo | Big quotas, portals + custom domain + branding (M48–52), priority support. The agency/PME tier — one workspace per client is an agency's natural unit, so this tier quietly *is* the partner programme. |
+| **Hosted Studio** | ~€49–79 / workspace / mo | Big quotas, portals + branding (M48–52), more custom domains, priority support. The agency/PME tier — one workspace per client is an agency's natural unit, so this tier quietly *is* the partner programme. |
 | **Souverain / Enterprise** | from ~€300–500 / mo, or annual | Dedicated Postgres (BYO-database), certification/audit features, SSO when it lands, support contract, optional assisted self-host. |
 
 **Two rules that are not negotiable:**
@@ -197,11 +197,20 @@ And what a plan can now *gate*, all through `modules/entitlements.ts`:
   plan's `maxWorkspacesPerUser`, counting workspaces a user *owns*;
 - **AI spend per day** — a plan's `aiSpendPerDay`, which used to be parsed and
   ignored;
-- **Studio's custom domain and branding** — `customDomain` and `whiteLabel`
-  plan features. Gated only once a plan names them, so rule 2 above holds by
-  construction: a self-host configures no plan and loses nothing. SSO is on
-  the Enterprise line but is configured per deployment, so there is no
-  per-workspace switch for a plan to withhold.
+- **Studio's branding** — the `whiteLabel` plan feature. Gated only once a
+  plan names it, so rule 2 above holds by construction: a self-host
+  configures no plan and loses nothing. SSO is on the Enterprise line but is
+  configured per deployment, so there is no per-workspace switch for a plan to
+  withhold.
+- **Custom domains are in every plan** (owner, 2026-11-21: "minimum blockers
+  to adoption; we charge for the workspace hosting mostly"). A custom domain
+  costs the deployment a row and a certificate, and it is what makes a
+  published app look like the customer's own, which is when they show it to
+  somebody else. What bounds it is a count, `customDomains`
+  (`MAX_CUSTOM_DOMAINS_PER_WORKSPACE`, ten by default), which a plan can
+  raise: an agency with a name per client is a reason to sell *more* of them,
+  not the first one. The `customDomain` feature is still in the contract for
+  a build that names it, and no plan here does.
 
 The commercial build reaches all of this through one versioned contract,
 `@simitless/plugin-sdk/commercial` (`CommercialServerContext`,

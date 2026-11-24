@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { requireAppAccess } from "../auth/appAccess";
@@ -10,10 +10,12 @@ import { dataDbForWorkspace } from "../db/routing";
 import { invalidateOriginCache } from "../modules/domainOrigins";
 import { domainTarget } from "../modules/domainTarget";
 import { publicPageOfApp } from "../modules/publicAddress";
+import { customDomainQuotaFor } from "../modules/quota";
 import { PLAN_FEATURE_REFUSALS, planAllowsFeature } from "../modules/entitlements";
 import {
   CHALLENGE_PATH,
   CHALLENGE_TXT_PREFIX,
+  domainLimitError,
   failingDays,
   newVerificationToken,
   normaliseDomain,
@@ -66,21 +68,46 @@ async function claimDomain(
 ) {
   const domain = normaliseDomain(rawDomain);
   if (!domain) return reply.code(400).send({ error: "invalid domain name" });
-  // A Studio-tier feature on a hosted plan (COMMERCIAL.md §2bis), and
-  // a no-op everywhere nobody has said so — see `featureAllowed`.
-  // Only claiming is gated: a domain already attached keeps verifying
-  // and serving, because a downgrade that took a customer's site
-  // offline would punish their visitors for a billing change.
+  // A feature a plan *can* withhold, and none does: the owner's decision
+  // (2026-11-21, B117) is that a custom domain is not sold, so no plan in
+  // this repository names it and this is a no-op — see `featureAllowed`.
+  // The check stays because the commercial contract still carries the
+  // feature and a build that names it must keep being obeyed.
+  // Only claiming is gated, here and by the limit below: a domain already
+  // attached keeps verifying and serving, because a change of plan or of
+  // limit that took a customer's site offline would punish their visitors.
   if (!(await planAllowsFeature(workspaceId, "customDomain")))
     return reply.code(403).send({ error: PLAN_FEATURE_REFUSALS.customDomain });
 
   const [existing] = await controlDb
-    .select({ id: customDomains.id, verifiedAt: customDomains.verifiedAt })
+    .select({
+      id: customDomains.id,
+      workspaceId: customDomains.workspaceId,
+      verifiedAt: customDomains.verifiedAt,
+    })
     .from(customDomains)
     .where(eq(customDomains.domain, domain))
     .limit(1);
   if (existing?.verifiedAt)
     return reply.code(409).send({ error: "domain already claimed and verified" });
+
+  // B117 — a count, not a price. Asked after the name is known to be free,
+  // so somebody at their limit who mistypes a taken name is told about the
+  // name; and not counting the claim about to be replaced when it is this
+  // workspace's own, so claiming a pending domain again (to get a fresh
+  // token, or to point it at another app) is not refused for being the
+  // domain it already is.
+  const [held] = await controlDb
+    .select({ total: count() })
+    .from(customDomains)
+    .where(
+      existing?.workspaceId === workspaceId
+        ? and(eq(customDomains.workspaceId, workspaceId), ne(customDomains.id, existing.id))
+        : eq(customDomains.workspaceId, workspaceId),
+    );
+  const refused = domainLimitError(held?.total ?? 0, await customDomainQuotaFor(workspaceId));
+  if (refused) return reply.code(403).send({ error: refused });
+
   if (existing) {
     // Evict a stale UNVERIFIED claim so the real owner can take over a
     // squatted (or abandoned/typo'd) hostname instead of being blocked

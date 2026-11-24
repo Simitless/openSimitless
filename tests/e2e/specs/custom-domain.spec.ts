@@ -277,3 +277,58 @@ test("workspace settings lists every domain and what it opens, and adds one for 
 
   await context.close();
 });
+
+/**
+ * B117 — a custom domain is not sold, and what bounds it is a count: ten a
+ * workspace unless an operator or a plan says otherwise. Every claimed name
+ * can have a certificate ordered for it, out of an allowance the whole
+ * deployment shares.
+ */
+test("a workspace is refused one domain more than its limit, and told the numbers", async () => {
+  const { api, workspaceId, appId } = await freshApp();
+
+  // The default, with nothing configured: ten, proved or not.
+  const claimed: string[] = [];
+  for (let made = 0; made < 10; made++) {
+    const domain = named(`n${made}`);
+    const response = await claim(api, workspaceId, domain, made % 2 ? appId : null);
+    expect(response.status(), await response.text()).toBe(201);
+    claimed.push(((await response.json()) as { id: string }).id);
+  }
+  const eleventh = await claim(api, workspaceId, named("n10"));
+  expect(eleventh.status()).toBe(403);
+  expect(((await eleventh.json()) as { error: string }).error).toContain(
+    "has 10 custom domains, and its limit is 10",
+  );
+  // The app's own door is the same limit, not a way round it.
+  const byApp = await api.post(`/api/workspaces/${workspaceId}/applications/${appId}/domains`, {
+    data: { domain: named("n11") },
+  });
+  expect(byApp.status()).toBe(403);
+
+  // Removing one makes room for one.
+  expect((await api.delete(`/api/workspaces/${workspaceId}/domains/${claimed[0]}`)).status()).toBe(
+    204,
+  );
+  const again = named("again");
+  expect((await claim(api, workspaceId, again)).status()).toBe(201);
+  // Claiming a pending domain of one's own again is not one more domain.
+  expect((await claim(api, workspaceId, again, appId)).status()).toBe(201);
+
+  // An operator raises one workspace without touching the deployment…
+  const setQuota = (quota: number) =>
+    control(
+      (sql) =>
+        sql`UPDATE workspaces SET settings = coalesce(settings, '{}'::jsonb) || ${sql.json({ quotaCustomDomains: quota })} WHERE id = ${workspaceId}`,
+    );
+  await setQuota(11);
+  expect((await claim(api, workspaceId, named("raised"))).status()).toBe(201);
+  expect((await claim(api, workspaceId, named("over"))).status()).toBe(403);
+  // …and zero is no limit at all.
+  await setQuota(0);
+  expect((await claim(api, workspaceId, named("free"))).status()).toBe(201);
+
+  // Somebody else's workspace has its own ten.
+  const other = await freshApp();
+  expect((await claim(other.api, other.workspaceId, named("theirs"))).status()).toBe(201);
+});
