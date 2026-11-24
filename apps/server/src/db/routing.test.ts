@@ -106,4 +106,24 @@ describe("readSchemasTolerantly", () => {
     expect(await readSchemasTolerantly(run, [], "applications", select)).toEqual([]);
     expect(statements).toEqual([]);
   });
+
+  // B118 — a caller that acts on what it reads has to be told who was left
+  // out: for a schedule scan, that is a run that did not happen.
+  it("says which schema it left out, to a caller that asks", async () => {
+    const { run } = database(WS(120));
+    const unreadable: string[] = [];
+    await readSchemasTolerantly(run, schemas, "applications", select, 100, (schema) =>
+      unreadable.push(schema),
+    );
+    expect(unreadable).toEqual([WS(120)]);
+  });
+
+  it("says nothing when every schema was read", async () => {
+    const { run } = database(null);
+    const unreadable: string[] = [];
+    await readSchemasTolerantly(run, schemas, "applications", select, 100, (schema) =>
+      unreadable.push(schema),
+    );
+    expect(unreadable).toEqual([]);
+  });
 });

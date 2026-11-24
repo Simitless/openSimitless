@@ -31,8 +31,16 @@ describe("commercialContractMismatch", () => {
 
 describe("the contract's shape", () => {
   it("names every limit a plan can raise, including the per-user workspace cap", () => {
+    // `customDomains` (B117): the count that replaced selling the first one.
     expect([...LIMIT_KEYS].sort()).toEqual(
-      ["aiSpendPerDay", "apps", "entries", "maxWorkspacesPerUser", "storageMb"].sort(),
+      [
+        "aiSpendPerDay",
+        "apps",
+        "customDomains",
+        "entries",
+        "maxWorkspacesPerUser",
+        "storageMb",
+      ].sort(),
     );
   });
 

@@ -90,6 +90,26 @@ async function appQuotaFor(workspaceId: string): Promise<number> {
   return limitFor(workspaceId, "apps", override, env.MAX_APPS_PER_WORKSPACE);
 }
 
+/**
+ * B117 — how many custom domains this workspace may claim (0 = unlimited):
+ * the operator's override (`workspaces.settings.quotaCustomDomains`), else
+ * its plan, else `MAX_CUSTOM_DOMAINS_PER_WORKSPACE`.
+ *
+ * Read fresh each time, with no cache of its own: it is asked once per
+ * claim, which is something a person does a handful of times in the life of
+ * a workspace.
+ */
+export async function customDomainQuotaFor(workspaceId: string): Promise<number> {
+  const [workspace] = await controlDb
+    .select({ settings: controlSchema.workspaces.settings })
+    .from(controlSchema.workspaces)
+    .where(eq(controlSchema.workspaces.id, workspaceId))
+    .limit(1);
+  const raw = (workspace?.settings as { quotaCustomDomains?: unknown } | null)?.quotaCustomDomains;
+  const override = typeof raw === "number" && raw >= 0 ? raw : undefined;
+  return limitFor(workspaceId, "customDomains", override, env.MAX_CUSTOM_DOMAINS_PER_WORKSPACE);
+}
+
 /** Current app count and the quota in force (0 = unlimited) for a workspace. */
 export async function appUsage(
   db: DataDb,

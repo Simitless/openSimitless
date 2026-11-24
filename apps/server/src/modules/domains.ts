@@ -37,6 +37,22 @@ export function normaliseDomain(input: string): string | null {
   return host;
 }
 
+/**
+ * B117 — why a workspace may not claim one more domain, or null when it may.
+ *
+ * `held` counts every domain the workspace has claimed, proved or not: an
+ * unproved claim is one name away from a certificate order too, and a limit
+ * that only counted proved ones could be walked past by never proving any.
+ * Zero is no limit, as in all the platform's quotas.
+ *
+ * The sentence says both numbers, because the person reading it is deciding
+ * between removing a domain and asking for more.
+ */
+export function domainLimitError(held: number, limit: number): string | null {
+  if (limit <= 0 || held < limit) return null;
+  return `this workspace has ${held} custom domain${held === 1 ? "" : "s"}, and its limit is ${limit}; remove one, or ask for the limit to be raised`;
+}
+
 export function newVerificationToken(): string {
   return `simitless-verify-${randomBytes(16).toString("hex")}`;
 }

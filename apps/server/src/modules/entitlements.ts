@@ -220,8 +220,11 @@ export async function hasPlanFeature(workspaceId: string, feature: string): Prom
 }
 
 /**
- * The plan features the platform gates, and only these: the Studio tier's
- * custom domain and white-label (COMMERCIAL.md §2bis). SSO is on the same
+ * The plan features the platform gates, and only these: white-label, which
+ * the Studio tier sells, and custom domains, which no plan does any more
+ * (B117: they are in every plan, bounded by the `customDomains` *limit*).
+ * `customDomain` stays here because it is in the commercial contract, and a
+ * build that names it is still obeyed (COMMERCIAL.md §2bis). SSO is on the same
  * tier list but is configured per *deployment* (`OIDC_*`, `SAML_*`), so there
  * is no per-workspace route at which a plan could refuse it.
  */

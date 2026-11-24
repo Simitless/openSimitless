@@ -2401,6 +2401,160 @@ name arrives, one with braces and quotes arrives as written, a stray
 override the derived one, and a setting nobody set is absent. Two of the
 five fail on the compose file as it was.
 
+## B118 — The schedule scans read every workspace at once ✅ fixed (2026-11-24)
+
+_Found by a test that failed once: `schedule-zone.spec.ts` (B112) waits for a
+real scheduled run and got none inside its hundred seconds, late in a
+two-worker run. Run alone it passed, with sixteen seconds to spare._
+
+**What the scans did.** The workflow scheduler and the connector scheduler
+each wake once a minute and each walked the workspaces with
+`forEachWorkspace`: open a connection, one `SELECT`, close it, next
+workspace. Measured on an idle machine, the workflow scan's sweep alone:
+
+| Workspaces | A connection each | One read across all |
+| --- | --- | --- |
+| 284 | 7.0 to 7.5 s | 70 to 81 ms |
+| 582 | 23.5 to 24.4 s | not measured |
+
+About 25 to 40 ms a workspace, nearly all of it the connection, twice a
+minute (once per scheduler), whether or not anything anywhere was scheduled.
+
+**What that cost.**
+
+- _Runs were late by the sweep._ Workspaces are visited in the order they
+  were made, so the newest fired last: up to sixty seconds for where the
+  scan's tick falls in the minute, plus the sweep. At 582 workspaces that is
+  84 seconds with nothing else running, and the test allows 100.
+- _In a straight line with size._ At about 1,450 workspaces on this machine
+  the sweep is longer than the minute between scans.
+- _A workspace that could not be read lost its run in silence._
+  `forEachWorkspace` returns its failures and the scan did not look at them.
+
+The same shape as the sitemap (2026-11-16) and the admin counts, and already
+solved for them: `readAcrossWorkspaces` reads one table across every schema
+in a `UNION ALL` a hundred at a time. Its own comment said `forEachWorkspace`
+was "the right tool for a sweep that does something in each workspace on a
+timer", which is how the two scans came to be left on it. That comment is
+corrected: it is right for a sweep that *changes* something everywhere,
+rarely (the nightly retention pass, an admin clearing every webhook log),
+and wrong for anything that only reads.
+
+**Now.** Each scan is one read across all workspaces, and a workspace's
+pooled connection is opened only when something in it is due. Two `SELECT`s
+written by hand replace two Drizzle queries, so a database test holds the
+new rows to the old ones: the same workflows, JSON columns as objects, a
+connector's last sync as a moment.
+
+**A workspace that cannot be read is said.** `readSchemasTolerantly` already
+left such a schema out, which is right for a sitemap. For a scan it is a run
+that did not happen, so the readers take a callback and the scan logs which
+workspaces, and that their runs for the minute are skipped. Not retried: the
+next scan asks about the next minute, and a table that cannot be read is
+almost always a workspace being made or deleted. A connector is different by
+construction and loses nothing: it is due from its own last sync, so the next
+scan finds it due again.
+
+**How a trigger decides it is due is untouched.** The windows, the hour of
+lookback and the clock-change handling of B112 are exactly as they were;
+only how the rows are found changed.
+
+**Proposed in the issue and not done.**
+
+- _"A scan still running when the next is due does not start a second."_
+  With the sweep gone, a scan is long only when a *run* is: runs are awaited
+  one after another inside it. Refusing to start the next scan would then
+  skip that minute's runs for everybody, which is worse than two scans
+  overlapping. Within one process a workflow cannot fire twice for a minute
+  (`lastFired`), so overlap is harmless there.
+- _"The next scan still covers the minute"_ for a workspace that could not be
+  read. Logged instead, for the reason above.
+
+**Noticed, not changed, and not reproduced.**
+
+- Runs are awaited in turn, across workspaces: one workspace's slow workflow
+  (a webhook that takes thirty seconds) delays everybody's after it in that
+  scan.
+- A scan asks about the sixty seconds before its own tick, and ticks are
+  sixty seconds apart *at least*. A tick that comes late leaves a gap the
+  width of its lateness between two windows, and a schedule whose minute
+  falls in that gap would be missed. This is from reading the code; no test
+  here shows it happening.
+
+**Proved by.** `routing.test.ts` (the reader names the schema it left out,
+and names none when all were read) · `scheduler.db.test.ts`, against a real
+Postgres with three provisioned workspaces: the enabled workflows of every
+workspace equal to what the per-workspace read returns, a paused one not
+handed over; connectors with a schedule and not those without, with the last
+sync as a moment or null; a workspace whose table is the wrong shape named
+and everybody else still read · e2e `schedule-zone.spec.ts`, unchanged, now
+with the sweep's seconds back in its margin.
+## B117 — Custom domains are counted, not sold ✅ shipped (2026-11-23)
+
+_The owner, 2026-11-21, asked whether a custom domain should be a paid
+feature: "I think we should have minimum blockers to adoption. We charge for
+the workspace hosting mostly."_
+
+**Where it stood.** COMMERCIAL.md listed "custom domain" under the Studio
+tier, and the platform has a `customDomain` plan feature that a plan can
+withhold. No plan named it, here or in the commercial repository, so nobody
+was in fact refused. And nothing limited how many a workspace could claim.
+
+**Not sold.** A custom domain costs the deployment a row and a certificate.
+It is also the thing that makes a published app look like the customer's
+own, which is the moment they show it to somebody else. Putting that behind
+the second paid tier charges for the cheapest thing the product does at the
+point where it would spread.
+
+**But counted.** What a custom domain can cost is somebody else's: once the
+shipped proxy serves customers' hosts (B111), each claimed name can have a
+certificate ordered for it, out of an allowance the certificate authority
+gives the whole deployment. One workspace claiming hundreds of names could
+use it up for everybody. A price does not stop that and a count does.
+
+- `MAX_CUSTOM_DOMAINS_PER_WORKSPACE`, **ten** by default, and on by default
+  where the entry and app quotas are off: those protect an operator's disk,
+  which is the operator's to judge, and this protects an allowance that is
+  not theirs to raise. Ten is far more than a workspace with a name per
+  customer-facing app needs. Zero is no limit, as everywhere.
+- **Claims are counted whether or not they are proved.** An unproved claim
+  is one DNS record away from a certificate order, and a limit that counted
+  only proved ones could be walked past by never proving any.
+- **Resolved like every other limit**: an operator's override on the
+  workspace (`quotaCustomDomains`), then the plan (`customDomains`, a new
+  key a plan can set), then the default. So a plan can still sell *more*
+  domains, to an agency with a name per client, without the first one
+  costing anything.
+- **Checked only when a domain is claimed.** Lowering a limit takes nothing
+  away, for the reason the plan gate never did: a billing or configuration
+  change must not take a customer's site off the air.
+- Claiming one's own pending domain again is not one more domain, and a
+  name that is already taken is refused for that before the limit is
+  mentioned.
+
+**The feature flag stays in the contract.** `customDomain` is part of the
+versioned interface a commercial build compiles against; removing it is a
+breaking change to save one line. It is documented as unused, and the check
+that honours it stays, so a build that does name it is still obeyed.
+
+**Not done.**
+
+- No screen shows the limit or how much of it is used; the refusal is the
+  first a person hears of it, and it says both numbers.
+- No limit across a deployment, or per account across workspaces. Somebody
+  with many workspaces has ten in each. The per-user workspace limit is what
+  bounds that today.
+- Nothing rate-limits *claiming and removing* in a loop, beyond the
+  capability it needs (`workspace.edit` or `app.edit`).
+
+**Proved by.** Unit `domains.test.ts` (`domainLimitError`: under, at and
+over the limit, the singular, zero as no limit) · e2e
+`custom-domain.spec.ts` "a workspace is refused one domain more than its
+limit, and told the numbers": ten accepted with nothing configured, the
+eleventh refused through the workspace's door and the app's, room made by
+removing one, a pending domain re-claimed, an operator's override raising it
+and zero lifting it, and another workspace unaffected. It fails without the
+check (the eleventh is accepted).
 ## B116 — A typed wall clock is read in the writer's zone ✅ fixed (2026-11-23)
 
 _B110's second rule, implemented: #391. B116 because B111, B114 and B115

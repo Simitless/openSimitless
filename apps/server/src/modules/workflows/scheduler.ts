@@ -1,15 +1,11 @@
-import { dataSchema } from "@simitless/core";
 import type { WorkflowEvent } from "@simitless/plugin-sdk";
-import { eq } from "drizzle-orm";
 import { Redis } from "ioredis";
 import { env } from "../../config";
-import { dataDbForWorkspace, forEachWorkspace } from "../../db/routing";
+import { dataDbForWorkspace, readAcrossWorkspaces } from "../../db/routing";
 import { registry } from "../../plugins";
 import { leaderLock } from "../jobLock";
 import { workspaceZones, zoneIn } from "../requestZone";
 import { runData, runWorkflow } from "./engine";
-
-const { workflows } = dataSchema;
 
 const SCAN_INTERVAL_MS = 60_000;
 
@@ -78,6 +74,31 @@ export function dueNow(
   return Boolean(plugin?.isDue?.(trigger, { since, now, zone }));
 }
 
+/**
+ * Every enabled workflow of one workspace, as a `SELECT` for
+ * `readAcrossWorkspaces`, with the columns named as the scan reads them.
+ * Exported for tests.
+ */
+export function enabledWorkflowsSelect(from: string): string {
+  return `SELECT id, workspace_id AS "workspaceId", app_id AS "appId", name, enabled, trigger, actions FROM ${from} WHERE enabled`;
+}
+
+/**
+ * B118 — the scan reads every workspace's workflows in a few statements, and
+ * opens a workspace's connection only to run something that is due.
+ *
+ * It used to visit each workspace in turn (`forEachWorkspace`): a connection
+ * opened, one `SELECT`, the connection closed, per tenant, every minute. That
+ * was 24 seconds for 582 workspaces on an idle machine, to learn that almost
+ * nothing was due. Workspaces are visited in the order they were made, so the
+ * newest fired last: a run could land a minute and a half after its minute,
+ * and the sweep passed the scan interval itself at about 1,450 workspaces.
+ * And a workspace whose connection could not be had was skipped without a
+ * word, its run lost with it.
+ *
+ * Which workflows are due is decided exactly as before; only how they are
+ * found changed.
+ */
 async function scan(): Promise<void> {
   const now = Date.now();
   if (!(await acquireScanSlot(now))) return;
@@ -85,40 +106,47 @@ async function scan(): Promise<void> {
   // workspace's clock (#390), and asking per workspace would be a
   // control-plane query each, every minute.
   const zones = await workspaceZones();
-  await forEachWorkspace(async (workspaceId, db) => {
-    const zone = zoneIn(zones, workspaceId);
-    const rows = (await db
-      .select()
-      .from(workflows)
-      .where(eq(workflows.enabled, true))) as unknown as ScheduledRow[];
-    for (const workflow of rows) {
-      const trigger = registry.getWorkflowTrigger(workflow.trigger.kind);
-      const since = lastFired.get(workflow.id) ?? now - SCAN_INTERVAL_MS;
-      if (!dueNow(workflow.trigger, since, now, zone)) continue;
-      lastFired.set(workflow.id, now);
-      const event: WorkflowEvent = {
-        kind: workflow.trigger.kind,
-        at: now,
+  const unreadable: string[] = [];
+  const rows = await readAcrossWorkspaces<ScheduledRow & Record<string, unknown>>(
+    "workflows",
+    enabledWorkflowsSelect,
+    (workspaceId) => unreadable.push(workspaceId),
+  );
+  if (unreadable.length > 0) {
+    // Said, because for this caller a workspace left out is a run that did
+    // not happen. Not retried: the next scan asks about the next minute, and
+    // a table that cannot be read is almost always a workspace being made or
+    // deleted, which has nothing scheduled worth chasing.
+    console.error(
+      `[workflows] schedule scan could not read ${unreadable.length} workspace(s), whose runs this minute are skipped: ${unreadable.slice(0, 5).join(", ")}${unreadable.length > 5 ? ", …" : ""}`,
+    );
+  }
+  for (const workflow of rows) {
+    const trigger = registry.getWorkflowTrigger(workflow.trigger.kind);
+    const since = lastFired.get(workflow.id) ?? now - SCAN_INTERVAL_MS;
+    if (!dueNow(workflow.trigger, since, now, zoneIn(zones, workflow.workspaceId))) continue;
+    lastFired.set(workflow.id, now);
+    const event: WorkflowEvent = {
+      kind: workflow.trigger.kind,
+      at: now,
+      workspaceId: workflow.workspaceId,
+      appId: workflow.appId,
+      typeId: workflow.trigger.typeId,
+    };
+    await runWorkflow(
+      workflow,
+      {
         workspaceId: workflow.workspaceId,
         appId: workflow.appId,
-        typeId: workflow.trigger.typeId,
-      };
-      await runWorkflow(
-        workflow,
-        {
-          workspaceId: workflow.workspaceId,
-          appId: workflow.appId,
-          typeId: workflow.trigger.typeId ?? "",
-          data: runData(trigger, workflow.trigger, event, {}),
-          depth: 1, // scheduled runs never cascade into event workflows
-        },
-        // The sweep's connection is single-use and closed when this workspace
-        // is done; a workflow run outlives that, so it takes the workspace's
-        // pooled connection instead.
-        await dataDbForWorkspace(workflow.workspaceId),
-      ).catch((error) => console.error(`[workflows] scheduled "${workflow.name}" failed:`, error));
-    }
-  });
+        typeId: workflow.trigger.typeId ?? "",
+        data: runData(trigger, workflow.trigger, event, {}),
+        depth: 1, // scheduled runs never cascade into event workflows
+      },
+      // The workspace's pooled connection, opened only now that there is
+      // something to run in it.
+      await dataDbForWorkspace(workflow.workspaceId),
+    ).catch((error) => console.error(`[workflows] scheduled "${workflow.name}" failed:`, error));
+  }
 }
 
 let timer: NodeJS.Timeout | null = null;
