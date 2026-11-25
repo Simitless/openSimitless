@@ -61,6 +61,29 @@
  * workspaces to learn them from, so they are learned one address at a time
  * from a public lookup (`rememberPublicApp`), which only ever answers for an
  * app that is already public.
+ *
+ * ## On a custom domain, the part the domain already says is left out
+ *
+ * `apps.acme.com` is Acme's own name for one workspace, and `crm.acme.com`
+ * may be its name for one app (B109). Under either, `/w/acme/a/crm/…`
+ * repeats what the host has just said, so the public spelling drops it
+ * (B121): `apps.acme.com/a/crm/t/customers`, `crm.acme.com/t/customers`.
+ * Same place in the code, same rule — the router still matches the full
+ * internal path, and the host's prefix is put back on the way in.
+ *
+ * The markers stay: `/t/customers`, never `/customers`. A bare name at the
+ * root would share a namespace with the product's own pages, and a table
+ * called "Account" or an app called "Templates" is not far-fetched. With the
+ * marker, the first segment of a short address is always one of a handful of
+ * fixed words (`HOST_ADDRESS_HEADS`), none of which is a page.
+ *
+ * Only addresses *inside* what the host names are shortened. On an app's
+ * domain the workspace's settings are still `/w/acme/settings` — reachable,
+ * and plainly somewhere else. The public pages (`/open/…`, `/portal/…`) are
+ * not shortened at all: the proxy hands link-preview crawlers on those paths
+ * to the server, which reads the workspace and app out of the path.
+ *
+ * The long spelling keeps working on the custom host, as ids do everywhere.
  */
 
 /** `ws_` + 26 Crockford base32 characters — see packages/core/src/ids.ts. */
@@ -258,10 +281,65 @@ export function rememberPublicApp(
   announce();
 }
 
+/** What the host is somebody's own name for: a workspace, or one app in it. */
+export interface HostScope {
+  workspaceId: string;
+  appId: string | null;
+}
+
+// `undefined` is "nobody has asked yet", which is not the same as `null`,
+// "asked, and this is the platform's own host". Before the answer a short
+// address cannot be told from one that does not exist, and the router holds
+// the page back for exactly that case (`mayBeHostAddress`).
+let hostScope: HostScope | null | undefined;
+
+/** What this host points at, from the domain lookup (`hostTarget.ts`). */
+export function rememberHost(scope: HostScope | null): void {
+  const next = scope ? { workspaceId: scope.workspaceId, appId: scope.appId } : null;
+  const same =
+    hostScope !== undefined &&
+    hostScope?.workspaceId === next?.workspaceId &&
+    hostScope?.appId === next?.appId;
+  hostScope = next;
+  // The bar may be showing a long address that can now be the short one.
+  if (!same) announce();
+}
+
+/**
+ * The first segment of every address a custom domain shortens, by what the
+ * domain names. `/w/{workspace}/settings` on the workspace's domain is
+ * `/settings`; `/w/{workspace}/a/{app}/t/…` on the app's is `/t/…`.
+ *
+ * A closed list, not "whatever follows the prefix", because the way in has
+ * to recognise a short address by its first word alone — and must not take
+ * `/account` or `/terms` for one. A route added under `/w/` without being
+ * added here keeps its long address, which works; `addresses.test.ts` reads
+ * the router's paths and fails until the list and the routes agree.
+ */
+export const HOST_ADDRESS_HEADS = {
+  workspace: ["a", "settings"],
+  application: ["t", "dashboards", "workflows", "pages"],
+} as const;
+
+const WORKSPACE_HEADS: ReadonlySet<string> = new Set(HOST_ADDRESS_HEADS.workspace);
+const APPLICATION_HEADS: ReadonlySet<string> = new Set(HOST_ADDRESS_HEADS.application);
+
+/**
+ * Whether an address could be a short one — on some custom domain, not
+ * necessarily this one. True for nothing the product serves on its own host,
+ * so "ask what this host is before deciding the page does not exist" costs a
+ * request only where the answer would otherwise have been "not found".
+ */
+export function mayBeHostAddress(pathname: string): boolean {
+  const head = split(pathname)[0];
+  return head !== undefined && (WORKSPACE_HEADS.has(head) || APPLICATION_HEADS.has(head));
+}
+
 /** Test seam: the registry is module state. */
 export function forgetAddresses(): void {
   workspaceNames.forget();
   for (const map of Object.values(scoped)) map.clear();
+  hostScope = undefined;
 }
 
 /** The public surfaces whose address is `/{surface}/{workspace}/{application}`. */
@@ -363,14 +441,80 @@ function translate(pathname: string, direction: "toIds" | "toSlugs"): string {
   return changed ? join(segments, pathname) : pathname;
 }
 
-/** What the address bar shows for an internal path. Ids not yet known stay ids. */
+/**
+ * How many leading segments of a `/w/…` path this host makes redundant: 2 on
+ * the workspace's domain, 4 on an app's, 0 for anything the host does not
+ * name or that has no short spelling.
+ *
+ * Decided on ids, whichever way the path was written, so `/w/acme/…` and
+ * `/w/ws_…/…` are shortened alike — and a workspace whose name is not known
+ * yet is simply not shortened until it is.
+ */
+function hostPrefixLength(segments: readonly string[]): number {
+  if (!hostScope || segments[0] !== "w" || segments.length < 2) return 0;
+  const workspaceRef = segments[1]!;
+  const workspaceId = isIdOf("workspace", workspaceRef)
+    ? workspaceRef
+    : workspaceNames.idOf(workspaceRef);
+  if (workspaceId !== hostScope.workspaceId) return 0;
+  if (!hostScope.appId) {
+    return segments.length === 2 || WORKSPACE_HEADS.has(segments[2]!) ? 2 : 0;
+  }
+  if (segments[2] !== "a" || segments.length < 4) return 0;
+  const appRef = segments[3]!;
+  const appId = isIdOf("application", appRef)
+    ? appRef
+    : scoped.application.get(workspaceId)?.idOf(appRef);
+  if (appId !== hostScope.appId) return 0;
+  return segments.length === 4 || APPLICATION_HEADS.has(segments[4]!) ? 4 : 0;
+}
+
+/**
+ * The page this host is the name of — the workspace's, or the app's — as an
+ * internal path; null on the platform's own host, or before anybody asked.
+ *
+ * Its address on the host is `/`. That is also where the front door is
+ * (B109), and the two cannot be different pages behind one address: the
+ * router reads every address back from the bar, so a front door at `/` that
+ * sent a member on to a page whose address is `/` would be sent there again,
+ * for ever. So `/` *is* this page, and the shell asks the front door's
+ * question — is this visitor better served by the public page? — when it is
+ * about to show it (router.tsx).
+ */
+export function hostHomePath(): string | null {
+  if (!hostScope) return null;
+  const { workspaceId, appId } = hostScope;
+  return appId ? `/w/${workspaceId}/a/${appId}` : `/w/${workspaceId}`;
+}
+
+/** A short address on this host, with the prefix the host stands for put back. */
+function lengthen(pathname: string): string {
+  if (!hostScope) return pathname;
+  const segments = split(pathname);
+  const head = segments[0];
+  if (head === undefined) return hostHomePath() ?? pathname;
+  const { workspaceId, appId } = hostScope;
+  if (!(appId ? APPLICATION_HEADS : WORKSPACE_HEADS).has(head)) return pathname;
+  const prefix = appId ? ["w", workspaceId, "a", appId] : ["w", workspaceId];
+  return join([...prefix, ...segments], pathname);
+}
+
+/**
+ * What the address bar shows for an internal path. Ids not yet known stay
+ * ids; on a custom domain, what the domain already names is left out.
+ */
 export function toPublicPath(pathname: string): string {
-  return translate(pathname, "toSlugs");
+  const named = translate(pathname, "toSlugs");
+  const redundant = hostPrefixLength(split(pathname));
+  if (redundant === 0) return named;
+  // Translating changes what a segment says, never how many there are.
+  const rest = split(named).slice(redundant);
+  return rest.length === 0 ? "/" : join(rest, named);
 }
 
 /** What the router matches for an address. Names not yet known stay names. */
 export function toInternalPath(pathname: string): string {
-  return translate(pathname, "toIds");
+  return translate(lengthen(pathname), "toIds");
 }
 
 /**

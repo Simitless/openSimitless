@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { rememberHost } from "./addresses";
 import { api, type HostTarget } from "./api";
 
 /**
@@ -14,6 +15,10 @@ import { api, type HostTarget } from "./api";
  * Only `/` is redirected. Every other address already means the same thing
  * on every host — the app serves the same routes wherever it is — so a link
  * to a record or a public page works on a custom domain without this.
+ *
+ * The same answer is what lets an address on the host leave out the
+ * workspace and app the host already names (B121, `addresses.ts`), so
+ * whatever is learned here is passed on to it.
  */
 
 /** Where the front door of this host leads, or null to leave `/` as it is. */
@@ -68,12 +73,27 @@ export function homeFor(
 const TTL_MS = 5 * 60_000;
 const storageKey = (host: string) => `simitless.hostTarget:${host}`;
 
-function remembered(host: string, now: number): HostTarget | null | undefined {
+interface Saved {
+  at: number;
+  target: HostTarget | null;
+}
+
+/**
+ * The last answer for this host, however old.
+ *
+ * In `localStorage`, not the session's: a short address (B121) only opens
+ * once the host's target is known, and the commonest way to meet one is a
+ * link opened in a new tab, which starts with an empty session store. Shared
+ * between tabs, that tab reads the address right the first time instead of
+ * showing "Loading…" for a round trip. Nothing in it is private — it is what
+ * a public endpoint says about the host the page is already on.
+ */
+function saved(host: string): Saved | undefined {
   try {
-    const raw = window.sessionStorage.getItem(storageKey(host));
+    const raw = window.localStorage.getItem(storageKey(host));
     if (!raw) return undefined;
-    const saved = JSON.parse(raw) as { at: number; target: HostTarget | null };
-    return now - saved.at < TTL_MS ? saved.target : undefined;
+    const parsed = JSON.parse(raw) as Saved;
+    return typeof parsed?.at === "number" ? parsed : undefined;
   } catch {
     // Private windows and blocked storage: ask the server, as if never asked.
     return undefined;
@@ -82,22 +102,66 @@ function remembered(host: string, now: number): HostTarget | null | undefined {
 
 function remember(host: string, target: HostTarget | null, now: number): void {
   try {
-    window.sessionStorage.setItem(storageKey(host), JSON.stringify({ at: now, target }));
+    window.localStorage.setItem(storageKey(host), JSON.stringify({ at: now, target }));
   } catch {
     // Nothing depends on it having been kept.
   }
 }
 
+const currentHost = () => (typeof window === "undefined" ? "" : window.location.host);
+
+/** What an address needs to know of a target, or null on the platform's own host. */
+const scopeOf = (target: HostTarget | null) =>
+  target ? { workspaceId: target.workspaceId, appId: target.appId } : null;
+
+/**
+ * Tell `addresses.ts` what this host is, from the last answer — of any age.
+ *
+ * Called once, before the router reads its first address. With it, a reload
+ * of `crm.acme.com/t/customers` is matched as the long path at once; without
+ * it — a first visit — the router sees a path no route matches and the shell
+ * asks before deciding (router.tsx).
+ *
+ * An old answer is believed here although the front door would ask again
+ * (`TTL_MS`), because the two mistakes are not the same size. A domain is
+ * pointed somewhere else perhaps once in its life, and until the next answer
+ * arrives a short address opens under the old target. Not believing it costs
+ * every reload after five minutes: a blank "Loading…" on a short address,
+ * and long addresses for the rest of the visit when the page reloaded was
+ * one the host does not shorten (`/account`), where nothing asks at all.
+ * `hostAnswerIsOld` is what gets the next answer fetched meanwhile.
+ *
+ * Only "this is somebody's domain" is believed. "It is not" is the same as
+ * not knowing, as far as reading an address goes.
+ */
+export function primeHostScope(): void {
+  const kept = saved(currentHost());
+  if (kept?.target) rememberHost(scopeOf(kept.target));
+}
+
+/**
+ * Whether this host was a custom domain when last asked, too long ago to go
+ * on believing unchecked. The shell asks again in the background when so.
+ * Never true on the platform's own host, which is therefore never asked
+ * outside its front door.
+ */
+export function hostAnswerIsOld(): boolean {
+  const kept = saved(currentHost());
+  return kept?.target != null && Date.now() - kept.at >= TTL_MS;
+}
+
 /**
  * The host's target, asked once and kept for a few minutes.
  *
- * A failure to ask reads as "not a custom domain". On the platform's own
- * host that is the truth; on a customer's it means `/` shows what it showed
- * before this existed, which is a worse page and not a broken one — and the
- * app keeps opening offline (B77), where this request cannot be made at all.
+ * A failure to ask falls back on the last answer, however old: the app keeps
+ * opening offline (B77), where this request cannot be made at all, and a
+ * short address read without the host's target is a page that does not
+ * exist. With no earlier answer it reads as "not a custom domain". On the
+ * platform's own host that is the truth; on a customer's it means `/` shows
+ * what it showed before B109 — a worse page and not a broken one.
  */
 export function useHostTarget(enabled: boolean) {
-  const host = typeof window === "undefined" ? "" : window.location.host;
+  const host = currentHost();
   return useQuery({
     queryKey: ["host-target", host],
     enabled,
@@ -105,15 +169,20 @@ export function useHostTarget(enabled: boolean) {
     retry: false,
     queryFn: async (): Promise<HostTarget | null> => {
       const now = Date.now();
-      const kept = remembered(host, now);
-      if (kept !== undefined) return kept;
-      try {
-        const target = await api.hostTarget();
-        remember(host, target, now);
-        return target;
-      } catch {
-        return null;
+      const kept = saved(host);
+      let target: HostTarget | null;
+      if (kept && now - kept.at < TTL_MS) {
+        target = kept.target;
+      } else {
+        try {
+          target = await api.hostTarget();
+          remember(host, target, now);
+        } catch {
+          target = kept?.target ?? null;
+        }
       }
+      rememberHost(scopeOf(target));
+      return target;
     },
   });
 }
