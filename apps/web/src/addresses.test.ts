@@ -1,10 +1,16 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addressSlug,
   canonicalAddress,
   firstUnresolvedRef,
   forgetAddresses,
+  HOST_ADDRESS_HEADS,
+  hostHomePath,
+  mayBeHostAddress,
   publicRefs,
+  rememberHost,
   rememberApplications,
   rememberDashboards,
   rememberPublicApp,
@@ -219,5 +225,185 @@ describe("public addresses", () => {
     learnEverything();
     expect(toPublicPath(`/open/${WS}/${APP}`)).toBe("/open/acme/crm");
     expect(toPublicPath(`/portal/${WS}/${APP}`)).toBe("/portal/acme/crm");
+  });
+});
+
+describe("on a custom domain", () => {
+  const OTHER_APP = "app_01m7bhpg2zfevr9nq74gs0xe4t";
+  const everyAppAddress = [
+    `/w/${WS}/a/${APP}`,
+    `/w/${WS}/a/${APP}/t/${TABLE}`,
+    `/w/${WS}/a/${APP}/t/${TABLE}/e/${REC}`,
+    `/w/${WS}/a/${APP}/dashboards`,
+    `/w/${WS}/a/${APP}/dashboards/${DASH}`,
+    `/w/${WS}/a/${APP}/workflows`,
+    `/w/${WS}/a/${APP}/pages/pg_01m7bhpg2sfez9nm41j9ckysv8`,
+  ];
+
+  describe("that is the workspace's", () => {
+    beforeEach(() => {
+      learnEverything();
+      rememberHost({ workspaceId: WS, appId: null });
+    });
+
+    it("leaves the workspace out of every address inside it", () => {
+      expect(toPublicPath(`/w/${WS}`)).toBe("/");
+      expect(toPublicPath(`/w/${WS}/settings`)).toBe("/settings");
+      expect(toPublicPath(`/w/${WS}/a/${APP}`)).toBe("/a/crm");
+      expect(toPublicPath(`/w/${WS}/a/${APP}/t/${TABLE}`)).toBe("/a/crm/t/projects");
+      expect(toPublicPath(`/w/${WS}/a/${APP}/t/${TABLE}/e/${REC}`)).toBe(
+        `/a/crm/t/projects/e/${REC}`,
+      );
+      expect(toPublicPath(`/w/${WS}/a/${APP}/dashboards/${DASH}`)).toBe(
+        "/a/crm/dashboards/sales-overview",
+      );
+    });
+
+    it("reads a short address back as the page it came from", () => {
+      for (const internal of [`/w/${WS}`, `/w/${WS}/settings`, ...everyAppAddress]) {
+        expect(toInternalPath(toPublicPath(internal))).toBe(internal);
+      }
+      expect(toInternalPath("/a/crm/t/projects-2")).toBe(`/w/${WS}/a/${APP}/t/${TABLE_2}`);
+    });
+
+    it("reads `/` as the workspace: one address cannot be two pages", () => {
+      expect(toInternalPath("/")).toBe(`/w/${WS}`);
+      expect(hostHomePath()).toBe(`/w/${WS}`);
+    });
+
+    it("does not read an app's short address: this host names no app", () => {
+      expect(toInternalPath("/t/projects")).toBe("/t/projects");
+    });
+  });
+
+  describe("that is one app's", () => {
+    beforeEach(() => {
+      learnEverything();
+      rememberHost({ workspaceId: WS, appId: APP });
+    });
+
+    it("leaves the workspace and the app out of every address inside the app", () => {
+      expect(toPublicPath(`/w/${WS}/a/${APP}`)).toBe("/");
+      expect(toPublicPath(`/w/${WS}/a/${APP}/t/${TABLE}`)).toBe("/t/projects");
+      expect(toPublicPath(`/w/${WS}/a/${APP}/t/${TABLE}/e/${REC}`)).toBe(`/t/projects/e/${REC}`);
+      expect(toPublicPath(`/w/${WS}/a/${APP}/dashboards`)).toBe("/dashboards");
+      expect(toPublicPath(`/w/${WS}/a/${APP}/dashboards/${DASH}`)).toBe(
+        "/dashboards/sales-overview",
+      );
+      expect(toPublicPath(`/w/${WS}/a/${APP}/workflows`)).toBe("/workflows");
+    });
+
+    it("reads a short address back as the page it came from", () => {
+      for (const internal of everyAppAddress) {
+        expect(toInternalPath(toPublicPath(internal))).toBe(internal);
+      }
+      expect(hostHomePath()).toBe(`/w/${WS}/a/${APP}`);
+    });
+
+    it("keeps the long address for the rest of the workspace, which the host does not name", () => {
+      rememberApplications(WS, [
+        { id: APP, slug: "crm" },
+        { id: OTHER_APP, slug: "stock" },
+      ]);
+      expect(toPublicPath(`/w/${WS}`)).toBe("/w/acme");
+      expect(toPublicPath(`/w/${WS}/settings`)).toBe("/w/acme/settings");
+      expect(toPublicPath(`/w/${WS}/a/${OTHER_APP}/workflows`)).toBe("/w/acme/a/stock/workflows");
+      // …and does not take the workspace's short spelling for its own.
+      expect(toInternalPath("/settings")).toBe("/settings");
+      expect(toInternalPath("/a/stock")).toBe("/a/stock");
+    });
+  });
+
+  it("accepts the long address too, and says the short one is the address to show", () => {
+    learnEverything();
+    rememberHost({ workspaceId: WS, appId: APP });
+    for (const long of [`/w/${WS}/a/${APP}/t/${TABLE}`, "/w/acme/a/crm/t/projects"]) {
+      expect(toInternalPath(long)).toBe(`/w/${WS}/a/${APP}/t/${TABLE}`);
+      expect(canonicalAddress(long)).toBe("/t/projects");
+    }
+    expect(canonicalAddress("/t/projects")).toBeNull();
+  });
+
+  it("shortens before any name is known: the host's ids are enough", () => {
+    // Somebody opening a colleague's link in a browser that has fetched nothing.
+    rememberHost({ workspaceId: WS, appId: APP });
+    expect(toInternalPath("/t/projects")).toBe(`/w/${WS}/a/${APP}/t/projects`);
+    expect(firstUnresolvedRef(toInternalPath("/t/projects"))).toEqual({
+      kind: "table",
+      ref: "projects",
+      workspaceId: WS,
+      applicationId: APP,
+    });
+    expect(toPublicPath(`/w/${WS}/a/${APP}/t/${TABLE}`)).toBe(`/t/${TABLE}`);
+  });
+
+  it("does not touch another workspace's addresses, or the public pages", () => {
+    learnEverything();
+    rememberHost({ workspaceId: WS, appId: null });
+    const elsewhere = "ws_01m7bhnnnmer79r6m8pt8crgv8";
+    expect(toPublicPath(`/w/${elsewhere}/settings`)).toBe(`/w/${elsewhere}/settings`);
+    expect(toPublicPath(`/open/${WS}/${APP}`)).toBe("/open/acme/crm");
+    expect(toPublicPath(`/portal/${WS}/${APP}`)).toBe("/portal/acme/crm");
+    expect(toPublicPath("/account")).toBe("/account");
+  });
+
+  it("changes nothing on the platform's own host, asked or not", () => {
+    learnEverything();
+    const long = `/w/${WS}/a/${APP}/t/${TABLE}`;
+    expect(toPublicPath(long)).toBe("/w/acme/a/crm/t/projects");
+    expect(toInternalPath("/t/projects")).toBe("/t/projects");
+    expect(toInternalPath("/")).toBe("/");
+    expect(hostHomePath()).toBeNull();
+    rememberHost(null);
+    expect(toInternalPath("/")).toBe("/");
+    expect(hostHomePath()).toBeNull();
+    expect(toPublicPath(long)).toBe("/w/acme/a/crm/t/projects");
+    expect(toInternalPath("/t/projects")).toBe("/t/projects");
+    expect(toInternalPath("/settings")).toBe("/settings");
+  });
+
+  it("knows a possible short address by its first word, and nothing else as one", () => {
+    for (const path of ["/t/projects", "/a/crm", "/settings", "/dashboards", "/pages/x"]) {
+      expect(mayBeHostAddress(path)).toBe(true);
+    }
+    for (const path of ["/", "/account", "/templates", "/terms", "/w/acme", "/open/acme/crm"]) {
+      expect(mayBeHostAddress(path)).toBe(false);
+    }
+  });
+
+  /**
+   * The list of first words is closed (`HOST_ADDRESS_HEADS`), and the router's
+   * paths are what it has to agree with. Read from the source because
+   * importing the router imports every page of the app.
+   */
+  describe("and the router's own paths", () => {
+    const source = readFileSync(join(import.meta.dirname, "router.tsx"), "utf8");
+    const paths = [...source.matchAll(/^\s*path: "([^"]+)",$/gm)].map((match) => match[1]!);
+    const workspaceHeads: readonly string[] = HOST_ADDRESS_HEADS.workspace;
+    const applicationHeads: readonly string[] = HOST_ADDRESS_HEADS.application;
+
+    it("are found at all", () => {
+      expect(paths.length).toBeGreaterThan(25);
+      expect(paths).toContain("/w/$workspaceId/a/$appId/t/$typeId");
+    });
+
+    it("every route inside a workspace or an app has a short address", () => {
+      const underWorkspace = new Set<string>();
+      const underApplication = new Set<string>();
+      for (const path of paths) {
+        const segments = path.split("/").filter(Boolean);
+        if (segments[0] !== "w") continue;
+        if (segments[2] === "a" && segments.length > 4) underApplication.add(segments[4]!);
+        else if (segments.length > 2) underWorkspace.add(segments[2]!);
+      }
+      expect([...underWorkspace].sort()).toEqual([...workspaceHeads].sort());
+      expect([...underApplication].sort()).toEqual([...applicationHeads].sort());
+    });
+
+    it("no page of the product starts with a word a short address starts with", () => {
+      const taken = new Set([...workspaceHeads, ...applicationHeads]);
+      const roots = paths.map((path) => path.split("/").filter(Boolean)[0]).filter(Boolean);
+      expect(roots.filter((root) => taken.has(root!))).toEqual([]);
+    });
   });
 });

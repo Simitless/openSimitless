@@ -16,6 +16,8 @@ import AuthForm from "./AuthForm";
 import {
   canonicalAddress,
   firstUnresolvedRef,
+  hostHomePath,
+  mayBeHostAddress,
   onAddressesLearned,
   toInternalPath,
   publicRefs,
@@ -23,7 +25,7 @@ import {
 } from "./addresses";
 import { api, setReaderZone } from "./api";
 import { signOut, useSession } from "./auth-client";
-import { homeFor, useHostTarget } from "./hostTarget";
+import { homeFor, hostAnswerIsOld, primeHostScope, useHostTarget } from "./hostTarget";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FeedbackWidget from "./components/FeedbackWidget";
 import FilePreviewHost from "./components/FilePreview";
@@ -125,8 +127,28 @@ function AuthedShell() {
   const wantsSignUp = useRouterState({
     select: (state) => String((state.location.search as Record<string, unknown>).signup) === "1",
   });
-  const atFrontDoor = pathname === "/";
-  const hostTarget = useHostTarget(atFrontDoor);
+  // On a custom domain `/` is read as the page the domain names (B121), so
+  // that page is the front door there. `/` itself still is wherever the
+  // host's target was not known when the address was read.
+  const atHostHome = pathname === hostHomePath();
+  const atFrontDoor = pathname === "/" || atHostHome;
+  // B121 — an address that could be a short one on a custom domain
+  // (`crm.acme.com/t/customers`) and reached the router unlengthened: what
+  // this host is was not known when the address was read. Ask before anything
+  // else decides what the page is — the sign-in wall included, which would
+  // otherwise frame an address the router could not match. On the platform's
+  // own host no route starts with these words, so this asks only where the
+  // answer used to be "not found".
+  const hostAddress = mayBeHostAddress(pathname);
+  // Addresses were read on the strength of an old answer (`primeHostScope`):
+  // check it, without holding anything up.
+  const [recheckHost] = useState(hostAnswerIsOld);
+  const hostTarget = useHostTarget(atFrontDoor || hostAddress || recheckHost);
+  const nowReadable = hostAddress && !hostTarget.isPending && toInternalPath(pathname) !== pathname;
+  useEffect(() => {
+    // Same address, read again: the host's prefix goes back on this time.
+    if (nowReadable) router.history.replace(router.history.location.href);
+  }, [nowReadable]);
   // Whether this person is in the workspace the host belongs to. The same
   // list, under the same key, that the front page fetches anyway.
   const memberships = useQuery({
@@ -134,6 +156,10 @@ function AuthedShell() {
     queryFn: api.workspaces,
     enabled: atFrontDoor && Boolean(session.data) && Boolean(hostTarget.data),
   });
+
+  if (hostAddress && (hostTarget.isPending || nowReadable)) {
+    return <div className="p-8 text-gray-500 dark:text-gray-400">{t("shell.loading")}</div>;
+  }
 
   // Public share, open-app and password-reset pages render without a session
   // or the app chrome (the file-preview overlay still applies — public
@@ -174,9 +200,9 @@ function AuthedShell() {
     return <div className="p-8 text-gray-500 dark:text-gray-400">{t("shell.loading")}</div>;
   }
   // B109 — on a custom domain, `/` is whatever the domain was pointed at
-  // (hostTarget.ts). Asked for at `/` only, and decided here, before the
-  // sign-in wall, because one of the answers is a public page that has to
-  // render for somebody with no session.
+  // (hostTarget.ts). Asked for at the front door only, and decided here,
+  // before the sign-in wall, because one of the answers is a public page that
+  // has to render for somebody with no session.
   if (atFrontDoor) {
     if (hostTarget.isPending || (session.data && hostTarget.data && memberships.isPending)) {
       return <div className="p-8 text-gray-500 dark:text-gray-400">{t("shell.loading")}</div>;
@@ -187,7 +213,10 @@ function AuthedShell() {
     });
     // `replace`: the front door is not somewhere to come back to, and Back
     // from the app would otherwise land on it and be sent forward again.
-    if (home) return <Navigate {...home} replace />;
+    // Not when the answer is the page already being opened — a member, on
+    // the page the domain names — which is rendered, not navigated to.
+    const alreadyThere = atHostHome && home?.to.startsWith("/w/");
+    if (home && !alreadyThere) return <Navigate {...home} replace />;
   }
   if (!session.data) {
     /**
@@ -856,6 +885,10 @@ const routeTree = rootRoute.addChildren([
 // B25: a leading locale segment on public URLs selects the language and is
 // stripped before the router reads the location.
 applyLocalePrefix();
+
+// B121: what this host was when last asked, before the router reads the
+// address the page was opened on.
+primeHostScope();
 
 export const router = createRouter({
   routeTree,

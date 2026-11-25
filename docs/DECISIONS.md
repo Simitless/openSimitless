@@ -2328,6 +2328,132 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B121 — An address on a custom domain leaves out what the domain says ✅ shipped (2026-11-25)
+
+_Left undone by B109, by name: "`apps.acme.com` opens
+`apps.acme.com/w/acme/a/crm`. Dropping the part the host already says
+changes every link the app builds, and is its own piece." Issue 423._
+
+**What it is.** A custom domain is a customer's own name for one workspace,
+or for one app. Under it, the address went on spelling both out:
+
+| Domain points at | Before | Now |
+| --- | --- | --- |
+| the workspace | `apps.acme.com/w/acme` | `apps.acme.com/` |
+| the workspace | `apps.acme.com/w/acme/settings` | `apps.acme.com/settings` |
+| the workspace | `apps.acme.com/w/acme/a/crm/t/customers` | `apps.acme.com/a/crm/t/customers` |
+| one app | `crm.acme.com/w/acme/a/crm` | `crm.acme.com/` |
+| one app | `crm.acme.com/w/acme/a/crm/t/customers` | `crm.acme.com/t/customers` |
+| one app | `crm.acme.com/w/acme/a/crm/dashboards/sales` | `crm.acme.com/dashboards/sales` |
+
+It did not, in the end, change every link the app builds. B79 put one
+translation between the router and the address bar (`addresses.ts`): routes,
+links and API calls speak ids, the bar shows names. Leaving out the host's
+prefix is a second step in the same place — taken off on the way out, put
+back on the way in — and no page, link or route learned about it.
+
+**The markers stay.** `/t/customers`, not `/customers`; `/a/crm`, not `/crm`.
+
+- _Rejected: bare names at the root._ They would share a namespace with the
+  product's own pages. A table called "Account", an app called "Templates",
+  a dashboard called "Admin" are all plausible, and each would have the
+  address of something else. The fix for that is a list of reserved words
+  that has to grow with every route anybody adds, checked against every name
+  anybody types. With the marker, the first word of a short address is one
+  of six fixed ones (`a`, `settings`; `t`, `dashboards`, `workflows`,
+  `pages`), none of which is a page, and a test reads the router's own paths
+  to keep it so.
+- The list is closed on purpose. A route added under `/w/…` and not added
+  to it keeps its long address, which works. The test fails until the list
+  and the routes agree, so that is a choice somebody makes and not an
+  accident.
+
+**`/` is the page, and the page is the front door.** B109 made `/` on a
+custom host a front door that redirected: a member to the workspace or app,
+anybody else to its public page. Once the workspace's own address is also
+`/`, that cannot stand — the router reads every address back from the bar,
+so a door at `/` sending a member on to a page whose address is `/` sends
+them there again without end. So `/` is read directly as the page the
+domain names, and the shell asks the front door's question when it is about
+to show that page: a visitor who is not in the workspace still goes to the
+public page, a signed-out one with nothing public still gets the sign-in
+form. What B109's tests assert is unchanged except the member's address.
+
+**Knowing what the host is, before the first address is read.** The
+translation is synchronous and a short address means nothing without the
+host's target.
+
+- The last answer is kept in `localStorage` (it was the session's store)
+  and given to the translation before the router starts. A link opened in a
+  new tab is then read right the first time; a session store starts empty
+  in every tab.
+- **An old answer is believed for reading addresses**, though the front door
+  asks again after five minutes. A domain is re-pointed perhaps once in its
+  life, and until the next answer a short address opens under the old
+  target. Not believing it would cost every reload after five minutes a
+  blank "Loading…", and leave long addresses for the rest of a visit that
+  was reloaded on a page the host does not shorten. The shell re-asks in the
+  background when the answer it started from is old.
+- **A browser that has never asked** meets `/a/crm/t/customers` as a path no
+  route matches. The shell recognises the first word, asks what the host is
+  before anything else decides what the page is — the sign-in wall included
+  — and has the router read the same address again.
+- **Nothing is added on the platform's own host.** No route there starts
+  with one of the six words, so the question is asked only where the answer
+  used to be "not found"; and a host that was not a custom domain when last
+  asked is never re-asked in the background.
+- A failure to ask falls back on the last answer of any age, so a short
+  address still opens offline (B77).
+
+**Inside what the host names, and nowhere else.** On an app's domain the
+workspace's settings are `crm.acme.com/w/acme/settings`: reachable, and
+plainly somewhere else. The workspace's short spelling is not read there
+(`/settings` on an app's domain is not found), so an address never means
+two things depending on which kind of domain it is typed on.
+
+**The long address keeps working** on the custom host, as ids do everywhere,
+and the bar is rewritten to the short one once the host's target is known.
+
+**Page timings** are reported under the internal path, so one screen is one
+route in the report whichever host it was opened on. The server already
+masks what follows each marker.
+
+**Not done.**
+
+- **The public pages are not shortened.** `/open/acme/crm` and
+  `/portal/acme/crm` are the same on a custom domain. The shipped proxy
+  hands link-preview crawlers on `/open/*` to the server, which reads the
+  workspace and the app out of the path, and the sitemap lists those
+  addresses; a shorter one needs the server to read them from the host. A
+  short public link that previews as nothing would be worse than a long one
+  that previews properly.
+- **A long address opened in a browser that has never asked** stays long
+  until that browser visits `/` or a short address on the host. Asking on
+  every `/w/…` load would be the one request this adds to the platform's
+  own host. Nothing the product produces on a custom host is a long address
+  once the target is known, and mail still links to the platform's host.
+- **A domain pointed somewhere else** is noticed on the next answer, not at
+  once: for up to one page load a short address opens under the old target.
+- Links in mail and notifications are built by the server from `WEB_URL`
+  and are unchanged.
+
+**Proved by.** Unit `addresses.test.ts` "on a custom domain": every route
+under a workspace and an app shortened and read back, on each kind of
+domain; the rest of the workspace kept long on an app's domain; the long
+spelling accepted and its short one named as canonical; another workspace,
+the public pages and the platform's own host untouched; and the six words
+checked against the router's paths in both directions · `hostTarget.test.ts`
+(the last answer primes the translation at any age, an old one is due a
+check, a host that was never a custom domain is never re-asked) · e2e
+`custom-domain.spec.ts` "an address on a custom domain leaves out what the
+domain names", over a second host: a long address rewritten in the bar, the
+links on the page short, a reload, a colleague's browser that has never
+been to the host, a signed-out visitor kept at the address, the platform's
+own host unchanged and the short words not found there, then the same for
+an app's domain with the workspace's settings left long; and "the front
+door…" now also opens `/` a second time for a visitor, once the host is
+known.
+
 ## B120 — A setting in `.env` reaches the server ✅ fixed (2026-11-24)
 
 _Found while adding a setting (B119) that had to be written into the compose
@@ -2400,7 +2526,6 @@ name arrives, one with braces and quotes arrives as written, a stray
 `CORS_ORIGIN`, `NODE_ENV`, database URL or `WEB_URL` in `.env` does not
 override the derived one, and a setting nobody set is absent. Two of the
 five fail on the compose file as it was.
-
 ## B118 — The schedule scans read every workspace at once ✅ fixed (2026-11-24)
 
 _Found by a test that failed once: `schedule-zone.spec.ts` (B112) waits for a

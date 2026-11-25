@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { homeFor } from "./hostTarget";
+import { beforeEach, describe, expect, it } from "vitest";
+import { forgetAddresses, toInternalPath } from "./addresses";
+import { homeFor, hostAnswerIsOld, primeHostScope } from "./hostTarget";
 
 const WS = "ws_01m7bhnnnmer79r6m8pt8crgv7";
 const APP = "app_01m7bhpg2zfevr9nq74gs0xe4s";
@@ -54,5 +55,47 @@ describe("where the front door of a custom domain leads", () => {
     expect(homeFor({ workspaceId: WS, appId: null, publicPage: null }, stranger)?.to).toBe(
       "/w/$workspaceId",
     );
+  });
+});
+
+describe("what the host is, before the first address is read", () => {
+  const key = `simitless.hostTarget:${window.location.host}`;
+  const target = { workspaceId: WS, appId: APP, publicPage: null };
+  const save = (at: number) => window.localStorage.setItem(key, JSON.stringify({ at, target }));
+
+  beforeEach(() => {
+    forgetAddresses();
+    window.localStorage.clear();
+  });
+
+  it("is taken from the last answer, so a reload of a short address is read at once", () => {
+    save(Date.now() - 60_000);
+    primeHostScope();
+    expect(toInternalPath("/t/projects")).toBe(`/w/${WS}/a/${APP}/t/projects`);
+    expect(hostAnswerIsOld()).toBe(false);
+  });
+
+  it("is taken from an old answer too, which is then due a check", () => {
+    save(Date.now() - 10 * 60_000);
+    primeHostScope();
+    expect(toInternalPath("/t/projects")).toBe(`/w/${WS}/a/${APP}/t/projects`);
+    expect(hostAnswerIsOld()).toBe(true);
+  });
+
+  it("is unknown with nothing kept, or with something unreadable", () => {
+    primeHostScope();
+    expect(toInternalPath("/t/projects")).toBe("/t/projects");
+    window.localStorage.setItem(key, "{not json");
+    primeHostScope();
+    expect(toInternalPath("/t/projects")).toBe("/t/projects");
+    expect(hostAnswerIsOld()).toBe(false);
+  });
+
+  it("never asks again on a host that was not a custom domain, however long ago", () => {
+    // The platform's own host: nothing outside its front door asks.
+    window.localStorage.setItem(key, JSON.stringify({ at: 0, target: null }));
+    primeHostScope();
+    expect(toInternalPath("/t/projects")).toBe("/t/projects");
+    expect(hostAnswerIsOld()).toBe(false);
   });
 });

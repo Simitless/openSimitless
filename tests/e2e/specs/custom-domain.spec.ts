@@ -1,6 +1,7 @@
+import type { Page } from "@playwright/test";
 import postgres from "postgres";
 import { expect, test } from "./fixtures";
-import { createApp, freshApp, openSettingsSection, type signUp } from "./helpers";
+import { createApp, createTable, freshApp, openSettingsSection, type signUp } from "./helpers";
 
 /**
  * B109 — a custom domain opens what it was pointed at: a workspace, or one
@@ -170,9 +171,10 @@ test("the front door of a custom domain opens the workspace or the app it points
   const member = await browser.newContext({ storageState: onOtherHost });
   const page = await member.newPage();
   await page.goto(`${OTHER_ORIGIN}/`);
-  await expect(page).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/w/[^/]+$`));
   // Both apps: it is the workspace, not one of them.
   await expect(page.getByRole("link", { name: second.name }).first()).toBeVisible();
+  // …at the host's own address: the domain already says which workspace (B121).
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/`);
   // Not a page to come back to: Back leaves, it does not bounce.
   expect(await page.evaluate(() => window.history.length)).toBeLessThanOrEqual(2);
   await member.close();
@@ -194,8 +196,8 @@ test("the front door of a custom domain opens the workspace or the app it points
   const again = await browser.newContext({ storageState: onOtherHost });
   const inApp = await again.newPage();
   await inApp.goto(`${OTHER_ORIGIN}/`);
-  await expect(inApp).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/w/[^/]+/a/[^/?]+`));
   await expect(inApp.getByTestId("app-front")).toBeVisible();
+  await expect(inApp).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/(\\?.*)?$`));
   await again.close();
 
   // 3. The app is opened to visitors: somebody with no account lands on it.
@@ -207,7 +209,123 @@ test("the front door of a custom domain opens the workspace or the app it points
   const publicPage = await stranger.newPage();
   await publicPage.goto(`${OTHER_ORIGIN}/`);
   await expect(publicPage).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/open/[^/]+/[^/]+`));
+  // And again, now that this browser knows what the host is: `/` is read
+  // straight away as the app (B121), and the app is still not what a visitor
+  // is shown.
+  await publicPage.goto(`${OTHER_ORIGIN}/`);
+  await expect(publicPage).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/open/[^/]+/[^/]+`));
   await stranger.close();
+});
+
+/**
+ * B121 — under a custom domain, an address leaves out the workspace (and the
+ * app) the domain already names.
+ *
+ * The cases that matter are the arrivals, not the clicks: a link somebody
+ * copied out of their address bar is opened by a colleague whose browser has
+ * never asked what this host is, so the router meets `/a/patients/…` as a
+ * path no route matches and has to find out before it says "not found".
+ */
+test("an address on a custom domain leaves out what the domain names", async ({ browser }) => {
+  const { api, workspaceId } = await freshApp();
+  const patients = await createApp(api, workspaceId, "Patients");
+  const visits = await createTable(api, workspaceId, patients.id, "Home Visits");
+  const longTable = `/w/${workspaceId}/a/${patients.id}/t/${visits.id}`;
+  const state = await api.storageState();
+  const onOtherHost = {
+    ...state,
+    cookies: state.cookies.map((cookie) => ({ ...cookie, domain: OTHER_HOST })),
+  };
+  const onTheTable = (page: Page) => page.getByTestId("breadcrumbs").getByText("Home Visits");
+
+  // 1. The domain is the workspace's.
+  const whole = await claim(api, workspaceId, OTHER_HOST);
+  expect(whole.status(), await whole.text()).toBe(201);
+  await verifiedInDb(((await whole.json()) as { id: string }).id);
+
+  const member = await browser.newContext({ storageState: onOtherHost });
+  const page = await member.newPage();
+  await page.goto(`${OTHER_ORIGIN}/`);
+  await expect(page.getByRole("link", { name: "Patients" }).first()).toBeVisible();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/`);
+
+  // The long address still opens the page, and the bar then shows the short one.
+  await page.goto(`${OTHER_ORIGIN}${longTable}`);
+  await expect(onTheTable(page)).toBeVisible();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/a/patients/t/home-visits`);
+  // The links on the page are short too: that is what "copy link" copies.
+  await expect(
+    page
+      .getByRole("navigation", { name: /data types/i })
+      .getByRole("link", { name: /Home Visits/ }),
+  ).toHaveAttribute("href", "/a/patients/t/home-visits");
+
+  await page.reload();
+  await expect(onTheTable(page)).toBeVisible();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/a/patients/t/home-visits`);
+
+  await page.goto(`${OTHER_ORIGIN}/settings`);
+  await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/settings`);
+  await member.close();
+
+  // A colleague opens the copied link in a browser that has never been here.
+  const colleague = await browser.newContext({ storageState: onOtherHost });
+  const arrived = await colleague.newPage();
+  await arrived.goto(`${OTHER_ORIGIN}/a/patients/t/home-visits`);
+  await expect(onTheTable(arrived)).toBeVisible();
+  await expect(arrived).toHaveURL(`${OTHER_ORIGIN}/a/patients/t/home-visits`);
+  await colleague.close();
+
+  // Signed out, the same link asks who they are and keeps its address.
+  const visitor = await browser.newContext();
+  const outside = await visitor.newPage();
+  await outside.goto(`${OTHER_ORIGIN}/a/patients/t/home-visits`);
+  await expect(outside.getByRole("button", { name: /sign in/i }).first()).toBeVisible();
+  await expect(outside).toHaveURL(`${OTHER_ORIGIN}/a/patients/t/home-visits`);
+  await visitor.close();
+
+  // On the platform's own host nothing is shortened, and the short words name nothing.
+  const home = await browser.newContext({ storageState: state });
+  const own = await home.newPage();
+  await own.goto(longTable);
+  await expect(onTheTable(own)).toBeVisible();
+  await expect(own).toHaveURL(/\/w\/[^/]+\/a\/patients\/t\/home-visits$/);
+  await own.goto("/a/patients/t/home-visits");
+  await expect(own.getByTestId("not-found")).toBeVisible();
+  await home.close();
+
+  // 2. The domain is one app's.
+  await forget(OTHER_HOST);
+  const one = await claim(api, workspaceId, OTHER_HOST, patients.id);
+  expect(one.status(), await one.text()).toBe(201);
+  await verifiedInDb(((await one.json()) as { id: string }).id);
+
+  const again = await browser.newContext({ storageState: onOtherHost });
+  const inApp = await again.newPage();
+  await inApp.goto(`${OTHER_ORIGIN}${longTable}`);
+  await expect(onTheTable(inApp)).toBeVisible();
+  // The long address was opened before anything asked what this host is, so
+  // it is still long. The front door is where that is learned…
+  await inApp.goto(`${OTHER_ORIGIN}/`);
+  await expect(inApp.getByTestId("app-front")).toBeVisible();
+  await expect(inApp).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/(\\?.*)?$`));
+  // …and from then on the app's addresses leave out the app as well.
+  await inApp.goto(`${OTHER_ORIGIN}${longTable}`);
+  await expect(onTheTable(inApp)).toBeVisible();
+  await expect(inApp).toHaveURL(`${OTHER_ORIGIN}/t/home-visits`);
+  await inApp.reload();
+  await expect(onTheTable(inApp)).toBeVisible();
+  await expect(inApp).toHaveURL(`${OTHER_ORIGIN}/t/home-visits`);
+
+  // The rest of the workspace is not what this host names: reachable, in full.
+  await inApp.goto(`${OTHER_ORIGIN}/w/${workspaceId}/settings`);
+  await expect(inApp.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
+  await expect(inApp).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/w/[^/]+/settings$`));
+  // …and a workspace's short address is not read as one here.
+  await inApp.goto(`${OTHER_ORIGIN}/a/patients`);
+  await expect(inApp.getByTestId("not-found")).toBeVisible();
+  await again.close();
 });
 
 test("workspace settings lists every domain and what it opens, and adds one for the workspace", async ({
