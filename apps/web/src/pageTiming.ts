@@ -12,6 +12,8 @@
  * worth nothing.
  */
 
+import { toInternalPath } from "./addresses";
+
 /** Not in lib.dom: `navigator.connection` is still an unshipped draft API. */
 interface NetworkInformation {
   effectiveType?: string;
@@ -112,7 +114,10 @@ export function reportPageTiming(): void {
       // The build id is stamped server-side rather than sent: the client would
       // have to fetch /api/health to know it, and a release string a caller can
       // choose is one more thing an unauthenticated endpoint has to distrust.
-      const beacon = beaconFrom(entry, window.location.pathname, connection);
+      // The internal spelling, so a screen is one route in the report whether
+      // it was opened on the platform's host or by its short address on a
+      // customer's (B121). The server masks what identifies anything.
+      const beacon = beaconFrom(entry, toInternalPath(window.location.pathname), connection);
       if (!beacon) return;
       const body = new Blob([JSON.stringify(beacon)], { type: "application/json" });
       if (typeof navigator.sendBeacon === "function") {
