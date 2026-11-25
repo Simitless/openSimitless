@@ -7,6 +7,7 @@ import {
   firstUnresolvedRef,
   forgetAddresses,
   HOST_ADDRESS_HEADS,
+  hasNamesFor,
   hostHomePath,
   mayBeHostAddress,
   publicRefs,
@@ -337,14 +338,98 @@ describe("on a custom domain", () => {
     expect(toPublicPath(`/w/${WS}/a/${APP}/t/${TABLE}`)).toBe(`/t/${TABLE}`);
   });
 
-  it("does not touch another workspace's addresses, or the public pages", () => {
+  it("does not touch another workspace's addresses, or pages that are nobody's", () => {
     learnEverything();
     rememberHost({ workspaceId: WS, appId: null });
     const elsewhere = "ws_01m7bhnnnmer79r6m8pt8crgv8";
     expect(toPublicPath(`/w/${elsewhere}/settings`)).toBe(`/w/${elsewhere}/settings`);
-    expect(toPublicPath(`/open/${WS}/${APP}`)).toBe("/open/acme/crm");
-    expect(toPublicPath(`/portal/${WS}/${APP}`)).toBe("/portal/acme/crm");
+    expect(toPublicPath(`/open/${elsewhere}/${APP}`)).toBe(`/open/${elsewhere}/${APP}`);
     expect(toPublicPath("/account")).toBe("/account");
+  });
+
+  describe("the public pages (B122)", () => {
+    const OTHER = "app_01m7bhpg2zfevr9nq74gs0xe4t";
+
+    it("on an app's domain are the word alone", () => {
+      learnEverything();
+      rememberHost({ workspaceId: WS, appId: APP });
+      expect(toPublicPath(`/open/${WS}/${APP}`)).toBe("/open");
+      expect(toPublicPath(`/portal/${WS}/${APP}`)).toBe("/portal");
+      expect(toPublicPath(`/open/${WS}/${APP}/legal`)).toBe("/open/legal");
+      expect(toInternalPath("/open")).toBe(`/open/${WS}/${APP}`);
+      expect(toInternalPath("/portal")).toBe(`/portal/${WS}/${APP}`);
+      expect(toInternalPath("/open/legal")).toBe(`/open/${WS}/${APP}/legal`);
+      // The portal has no page under it, so there is no short one either.
+      expect(toInternalPath("/portal/legal")).toBe("/portal/legal");
+    });
+
+    it("on an app's domain, another app of the workspace keeps the long address", () => {
+      rememberWorkspaces([{ id: WS, slug: "acme" }]);
+      rememberApplications(WS, [
+        { id: APP, slug: "crm" },
+        { id: OTHER, slug: "stock" },
+      ]);
+      rememberHost({ workspaceId: WS, appId: APP });
+      expect(toPublicPath(`/open/${WS}/${OTHER}`)).toBe("/open/acme/stock");
+      expect(toInternalPath("/open/acme/stock")).toBe(`/open/${WS}/${OTHER}`);
+      // Two segments name nothing here: this host has one app and it is not named.
+      expect(toInternalPath("/open/stock")).toBe("/open/stock");
+    });
+
+    it("on a workspace's domain name the app and not the workspace", () => {
+      learnEverything();
+      rememberHost({ workspaceId: WS, appId: null });
+      expect(toPublicPath(`/open/${WS}/${APP}`)).toBe("/open/crm");
+      expect(toPublicPath(`/portal/${WS}/${APP}`)).toBe("/portal/crm");
+      expect(toInternalPath("/open/crm")).toBe(`/open/${WS}/${APP}`);
+      expect(toInternalPath("/portal/crm")).toBe(`/portal/${WS}/${APP}`);
+    });
+
+    it("on a workspace's domain, read an app nobody has named yet by what was typed", () => {
+      // A visitor's browser: the host's workspace is known, the app is a name
+      // only the public lookup can turn into an id.
+      rememberHost({ workspaceId: WS, appId: null });
+      expect(toInternalPath("/open/crm")).toBe(`/open/${WS}/crm`);
+      expect(firstUnresolvedRef(`/open/${WS}/crm`)).toEqual({
+        kind: "application",
+        ref: "crm",
+        workspaceId: WS,
+      });
+      expect(toPublicPath(`/open/${WS}/${APP}`)).toBe(`/open/${APP}`);
+      expect(hasNamesFor(`/open/${WS}/${APP}`)).toBe(false);
+      rememberPublicApp({ workspaceId: WS, workspaceSlug: "acme", appId: APP, appSlug: "crm" });
+      expect(toPublicPath(`/open/${WS}/${APP}`)).toBe("/open/crm");
+      expect(hasNamesFor(`/open/${WS}/${APP}`)).toBe(true);
+    });
+
+    it("keeps the legal page long on a workspace's domain: three segments is the long address", () => {
+      learnEverything();
+      rememberHost({ workspaceId: WS, appId: null });
+      expect(toPublicPath(`/open/${WS}/${APP}/legal`)).toBe("/open/acme/crm/legal");
+      // …so three segments always read as workspace and app, even ending in "legal".
+      expect(toInternalPath("/open/acme/crm")).toBe(`/open/${WS}/${APP}`);
+      expect(toInternalPath("/open/crm/legal")).toBe("/open/crm/legal");
+    });
+
+    it("accepts the long address on either kind of domain, and names the short one", () => {
+      learnEverything();
+      rememberHost({ workspaceId: WS, appId: APP });
+      expect(toInternalPath("/open/acme/crm")).toBe(`/open/${WS}/${APP}`);
+      expect(canonicalAddress("/open/acme/crm")).toBe("/open");
+      expect(canonicalAddress(`/portal/${WS}/${APP}`)).toBe("/portal");
+      expect(canonicalAddress("/open")).toBeNull();
+      rememberHost({ workspaceId: WS, appId: null });
+      expect(canonicalAddress("/open/acme/crm")).toBe("/open/crm");
+      expect(canonicalAddress("/open/crm")).toBeNull();
+    });
+
+    it("are as they were on the platform's own host", () => {
+      learnEverything();
+      rememberHost(null);
+      expect(toPublicPath(`/open/${WS}/${APP}`)).toBe("/open/acme/crm");
+      expect(toInternalPath("/open")).toBe("/open");
+      expect(toInternalPath("/open/crm")).toBe("/open/crm");
+    });
   });
 
   it("changes nothing on the platform's own host, asked or not", () => {
@@ -367,6 +452,13 @@ describe("on a custom domain", () => {
       expect(mayBeHostAddress(path)).toBe(true);
     }
     for (const path of ["/", "/account", "/templates", "/terms", "/w/acme", "/open/acme/crm"]) {
+      expect(mayBeHostAddress(path)).toBe(false);
+    }
+    // A public address is known as short by being too short to be the long one.
+    for (const path of ["/open", "/portal", "/open/crm", "/portal/crm", "/open/legal"]) {
+      expect(mayBeHostAddress(path)).toBe(true);
+    }
+    for (const path of ["/open/acme/crm", "/portal/acme/crm", "/open/acme/crm/legal"]) {
       expect(mayBeHostAddress(path)).toBe(false);
     }
   });
@@ -398,6 +490,18 @@ describe("on a custom domain", () => {
       }
       expect([...underWorkspace].sort()).toEqual([...workspaceHeads].sort());
       expect([...underApplication].sort()).toEqual([...applicationHeads].sort());
+    });
+
+    it("the public pages are exactly the three the short spelling knows", () => {
+      // Told apart by length alone, so a route added under `/open` or
+      // `/portal` changes what a short address can mean. This fails until
+      // somebody has decided what.
+      const publicPaths = paths.filter((path) => /^\/(open|portal)(\/|$)/.test(path));
+      expect(publicPaths.sort()).toEqual([
+        "/open/$workspaceId/$appId",
+        "/open/$workspaceId/$appId/legal",
+        "/portal/$workspaceId/$appId",
+      ]);
     });
 
     it("no page of the product starts with a word a short address starts with", () => {

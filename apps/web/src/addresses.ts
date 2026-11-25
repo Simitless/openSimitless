@@ -79,9 +79,14 @@
  *
  * Only addresses *inside* what the host names are shortened. On an app's
  * domain the workspace's settings are still `/w/acme/settings` — reachable,
- * and plainly somewhere else. The public pages (`/open/…`, `/portal/…`) are
- * not shortened at all: the proxy hands link-preview crawlers on those paths
- * to the server, which reads the workspace and app out of the path.
+ * and plainly somewhere else.
+ *
+ * The public pages follow the same rule (B122): `crm.acme.com/open` and
+ * `crm.acme.com/portal` on the app's domain, `apps.acme.com/open/crm` on the
+ * workspace's. Here the word in front is not new — `/open/…` is a page of
+ * the product on every host — so a short public address is told from a long
+ * one by its length: the long one always has a workspace *and* an app after
+ * the word, the short one never has both.
  *
  * The long spelling keeps working on the custom host, as ids do everywhere.
  */
@@ -331,8 +336,13 @@ const APPLICATION_HEADS: ReadonlySet<string> = new Set(HOST_ADDRESS_HEADS.applic
  * request only where the answer would otherwise have been "not found".
  */
 export function mayBeHostAddress(pathname: string): boolean {
-  const head = split(pathname)[0];
-  return head !== undefined && (WORKSPACE_HEADS.has(head) || APPLICATION_HEADS.has(head));
+  const segments = split(pathname);
+  const head = segments[0];
+  if (head === undefined) return false;
+  // `/open`, `/open/crm`: too short to be the long public address, which no
+  // host serves with fewer than a workspace and an app.
+  if (PUBLIC_SURFACES.has(head)) return segments.length <= 2;
+  return WORKSPACE_HEADS.has(head) || APPLICATION_HEADS.has(head);
 }
 
 /** Test seam: the registry is module state. */
@@ -441,32 +451,69 @@ function translate(pathname: string, direction: "toIds" | "toSlugs"): string {
   return changed ? join(segments, pathname) : pathname;
 }
 
+/** The id a workspace or application segment stands for, as far as is known. */
+function workspaceIdOf(ref: string): string | undefined {
+  return isIdOf("workspace", ref) ? ref : workspaceNames.idOf(ref);
+}
+function applicationIdOf(workspaceId: string, ref: string): string | undefined {
+  return isIdOf("application", ref) ? ref : scoped.application.get(workspaceId)?.idOf(ref);
+}
+
 /**
- * How many leading segments of a `/w/…` path this host makes redundant: 2 on
- * the workspace's domain, 4 on an app's, 0 for anything the host does not
- * name or that has no short spelling.
+ * The run of segments this host makes redundant in an internal path — where
+ * it starts and how long it is — or null for anything the host does not name
+ * or that has no short spelling.
+ *
+ * Under `/w/` it is the prefix: 2 segments on the workspace's domain, 4 on an
+ * app's. On a public page it is what follows the word: the workspace on the
+ * workspace's domain, the workspace and the app on the app's.
  *
  * Decided on ids, whichever way the path was written, so `/w/acme/…` and
  * `/w/ws_…/…` are shortened alike — and a workspace whose name is not known
  * yet is simply not shortened until it is.
  */
-function hostPrefixLength(segments: readonly string[]): number {
-  if (!hostScope || segments[0] !== "w" || segments.length < 2) return 0;
-  const workspaceRef = segments[1]!;
-  const workspaceId = isIdOf("workspace", workspaceRef)
-    ? workspaceRef
-    : workspaceNames.idOf(workspaceRef);
-  if (workspaceId !== hostScope.workspaceId) return 0;
-  if (!hostScope.appId) {
-    return segments.length === 2 || WORKSPACE_HEADS.has(segments[2]!) ? 2 : 0;
+function hostRedundancy(segments: readonly string[]): { from: number; count: number } | null {
+  if (!hostScope || segments.length < 2) return null;
+  const head = segments[0]!;
+  const isPublic = PUBLIC_SURFACES.has(head);
+  if (head !== "w" && !isPublic) return null;
+  if (workspaceIdOf(segments[1]!) !== hostScope.workspaceId) return null;
+  const { workspaceId, appId } = hostScope;
+
+  if (isPublic) {
+    if (segments.length < 3) return null;
+    if (!appId) {
+      // `/open/crm/legal` would be three segments, the length of the long
+      // address `/open/{workspace}/{app}`; reading it back would be a guess.
+      // The legal page keeps its long address on a workspace's domain.
+      return segments.length === 3 ? { from: 1, count: 1 } : null;
+    }
+    if (applicationIdOf(workspaceId, segments[2]!) !== appId) return null;
+    const tail = segments.slice(3);
+    const hasShort = tail.length === 0 || (tail.length === 1 && isPublicTail(head, tail[0]!));
+    return hasShort ? { from: 1, count: 2 } : null;
   }
-  if (segments[2] !== "a" || segments.length < 4) return 0;
-  const appRef = segments[3]!;
-  const appId = isIdOf("application", appRef)
-    ? appRef
-    : scoped.application.get(workspaceId)?.idOf(appRef);
-  if (appId !== hostScope.appId) return 0;
-  return segments.length === 4 || APPLICATION_HEADS.has(segments[4]!) ? 4 : 0;
+
+  if (!appId) {
+    return segments.length === 2 || WORKSPACE_HEADS.has(segments[2]!)
+      ? { from: 0, count: 2 }
+      : null;
+  }
+  if (segments[2] !== "a" || segments.length < 4) return null;
+  if (applicationIdOf(workspaceId, segments[3]!) !== appId) return null;
+  return segments.length === 4 || APPLICATION_HEADS.has(segments[4]!)
+    ? { from: 0, count: 4 }
+    : null;
+}
+
+/**
+ * The one page under a public address: `/open/{workspace}/{app}/legal`. On an
+ * app's domain it is `/open/legal`, which cannot be mistaken for an app
+ * called "legal" — that host names one app and there is nowhere for a second
+ * name to go.
+ */
+function isPublicTail(surface: string, segment: string): boolean {
+  return surface === "open" && segment === "legal";
 }
 
 /**
@@ -487,13 +534,23 @@ export function hostHomePath(): string | null {
   return appId ? `/w/${workspaceId}/a/${appId}` : `/w/${workspaceId}`;
 }
 
-/** A short address on this host, with the prefix the host stands for put back. */
+/** A short address on this host, with what the host stands for put back. */
 function lengthen(pathname: string): string {
   if (!hostScope) return pathname;
   const segments = split(pathname);
   const head = segments[0];
   if (head === undefined) return hostHomePath() ?? pathname;
   const { workspaceId, appId } = hostScope;
+  if (PUBLIC_SURFACES.has(head)) {
+    const rest = segments.slice(1);
+    if (appId) {
+      // `/open`, `/portal`, `/open/legal` — and nothing else of that length.
+      const short = rest.length === 0 || (rest.length === 1 && isPublicTail(head, rest[0]!));
+      return short ? join([head, workspaceId, appId, ...rest], pathname) : pathname;
+    }
+    // `/open/crm`, `/portal/crm`: exactly the app, by name or by id.
+    return rest.length === 1 ? join([head, workspaceId, rest[0]!], pathname) : pathname;
+  }
   if (!(appId ? APPLICATION_HEADS : WORKSPACE_HEADS).has(head)) return pathname;
   const prefix = appId ? ["w", workspaceId, "a", appId] : ["w", workspaceId];
   return join([...prefix, ...segments], pathname);
@@ -505,11 +562,25 @@ function lengthen(pathname: string): string {
  */
 export function toPublicPath(pathname: string): string {
   const named = translate(pathname, "toSlugs");
-  const redundant = hostPrefixLength(split(pathname));
-  if (redundant === 0) return named;
+  const redundant = hostRedundancy(split(pathname));
+  if (!redundant) return named;
   // Translating changes what a segment says, never how many there are.
-  const rest = split(named).slice(redundant);
+  const segments = split(named);
+  const rest = [
+    ...segments.slice(0, redundant.from),
+    ...segments.slice(redundant.from + redundant.count),
+  ];
   return rest.length === 0 ? "/" : join(rest, named);
+}
+
+/**
+ * Whether an internal path already has a name for something in it. Not the
+ * same question as "is the public spelling different" once a host can drop
+ * segments: on a workspace's domain `/open/ws_…/app_…` is shown as
+ * `/open/app_…` before anybody has learned what the app is called.
+ */
+export function hasNamesFor(pathname: string): boolean {
+  return translate(pathname, "toSlugs") !== pathname;
 }
 
 /** What the router matches for an address. Names not yet known stay names. */
