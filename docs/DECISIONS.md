@@ -2328,6 +2328,78 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B120 — A setting in `.env` reaches the server ✅ fixed (2026-11-24)
+
+_Found while adding a setting (B119) that had to be written into the compose
+file by hand before it did anything._
+
+**What happened.** `docker-compose.prod.yml` gave the server an explicit
+`environment:` list. Compose reads `.env` to fill in the `${…}` of the
+compose file; it does not hand `.env` to a container, and no service had an
+`env_file`. So the server received the settings the file named and no
+others. Counted on the day:
+
+- `.env.example` documents 106 settings;
+- the compose file set 25 on the server, and three more are for Compose
+  and the proxy themselves;
+- **78 did nothing when set in `.env`**, and nothing said so. The server
+  started on its defaults.
+
+Among the 78: `CREDENTIALS_SECRET`, which `.env.example` lists as
+security-load-bearing (unset, stored credentials are encrypted under a key
+derived from the session secret); every rate limit; the scheduled backups
+(`BACKUP_KEEP_DAILY`, so they stayed off); `PLAN_LIMITS`; all of `AI_*`,
+single sign-on and social sign-in; and `GEOCODER_URL` and `MAP_TILE_URL`,
+two of the six settings the self-hosting guide's own "what you should set
+before real use" table names, for privacy reasons.
+
+`config.test.ts` could not see it. It holds `.env.example` to the schema in
+both directions, which proves every setting is documented and says nothing
+about whether one can be set.
+
+**The server is given the whole file.** `env_file: .env` on the server and
+the migration step, the two that have to agree. `environment:` stays for
+what the compose file works out from `DOMAIN` and `POSTGRES_PASSWORD`, and
+Compose gives `environment:` precedence, so those cannot be overridden: a
+`.env` started from `.env.example` with a development database URL left in
+still reaches this stack's own Postgres.
+
+**Rejected: naming all 106 in the compose file.** It is what was there, at a
+quarter of the size, and it had already fallen behind: every setting added
+since needed a second edit that nothing asked for. A test could have
+enforced it, at the cost of a list that is pure repetition.
+
+**The pass-through lines stay** (`SMTP_URL: ${SMTP_URL:-}` and the like).
+They now say what `env_file` would have said anyway. Removing them is a
+tidy-up with no effect, and leaving them keeps this change to the one that
+matters.
+
+**What changes for somebody already running it.** A setting that sat in
+`.env` doing nothing takes effect on the first `up` after upgrading. That is
+the fix, and it is also a change of behaviour on a running deployment: a
+rate limit somebody set and forgot, a backup schedule, a plan table. The
+self-hosting guide says to read `.env` once before upgrading. Nothing has
+been released, so there is no installed base to surprise.
+
+**Not done.**
+
+- The whole of `.env` is in the server's environment now, including
+  `POSTGRES_PASSWORD`. It was already there inside the database URL.
+- The `web` and `caddy` containers are not given the file. Neither reads
+  settings beyond the ones named for it.
+- A value containing `$` is interpolated by Compose in `.env` as it is in
+  the compose file. Unchanged, and not tested here.
+- Needs Docker Compose 2.24 or newer for the optional form of `env_file`.
+  Checked on 5.6.1 only.
+
+**Proved by.** `composeEnv.test.ts`. Read as text, always: the server and
+the migration step are given `.env`, and the derived settings are still set
+by the file. And, where there is a `docker compose` to ask (skipped
+otherwise), what it renders for the server: a setting the file does not
+name arrives, one with braces and quotes arrives as written, a stray
+`CORS_ORIGIN`, `NODE_ENV`, database URL or `WEB_URL` in `.env` does not
+override the derived one, and a setting nobody set is absent. Two of the
+five fail on the compose file as it was.
 ## B119 — The domains screen says what to put in DNS ✅ shipped (2026-11-24)
 
 _Left open twice: B111 noted that the settings screen offers both proofs of

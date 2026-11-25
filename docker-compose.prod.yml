@@ -21,6 +21,28 @@ x-server-build: &server-build
   context: .
   dockerfile: apps/server/Dockerfile
 
+# Every setting an operator puts in `.env` (B120).
+#
+# Compose reads `.env` to fill in the `${…}` in this file. It does not hand
+# the file to a container: until this was here the server received only the
+# two dozen settings named in `x-server-env` below, and the other eighty or
+# so that `.env.example` documents did nothing when set — the rate limits,
+# the backup schedule, `CREDENTIALS_SECRET`, every `AI_*` and single
+# sign-on setting — with nothing to say so.
+#
+# `environment:` wins over `env_file:`, so what this file works out itself
+# (the database URLs, the origins, the data directories, production mode)
+# cannot be overridden by a stray line in `.env`: a `.env` copied from
+# `.env.example` with the development database URL left in still talks to
+# this stack's own Postgres.
+#
+# Not required, so `docker compose config` and the tools that lint this file
+# work in a checkout that has no `.env` yet. A real start without one stops
+# earlier, at the `${POSTGRES_PASSWORD:?…}` below.
+x-server-env-file: &server-env-file
+  - path: .env
+    required: false
+
 x-server-env: &server-env
   NODE_ENV: production
   PORT: "3001"
@@ -104,6 +126,7 @@ services:
   migrate:
     build: *server-build
     restart: "no"
+    env_file: *server-env-file
     environment: *server-env
     command: ["./node_modules/.bin/tsx", "src/db/migrate.ts"]
     depends_on:
@@ -113,6 +136,7 @@ services:
   server:
     build: *server-build
     restart: unless-stopped
+    env_file: *server-env-file
     environment: *server-env
     volumes:
       - uploads:/data/uploads
