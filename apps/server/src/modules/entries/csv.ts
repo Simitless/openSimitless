@@ -59,14 +59,37 @@ export function applyColumnOption(raw: string, option: ColumnOption | null | und
     }
   }
   if (option.dateFormat) {
-    const match = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(.*)$/.exec(text.trim());
+    // Two-digit years too (#392): a spreadsheet's `1/3/26` is the commonest
+    // form there is, and it never matched, so the order the person picked was
+    // ignored for it and the reader guessed month first.
+    const match = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?!\d)(.*)$/.exec(text.trim());
     if (match) {
-      const [, a, b, year, rest] = match as unknown as [string, string, string, string, string];
+      const [, a, b, written, rest] = match as unknown as [string, string, string, string, string];
       const [day, month] = option.dateFormat === "dmy" ? [a, b] : [b, a];
+      // Excel's own pivot for a two-digit year: 00 to 29 are 2000 to 2029,
+      // 30 to 99 are 1930 to 1999. A file made in Excel meant what Excel
+      // would have read.
+      const year =
+        written.length === 4
+          ? written
+          : String((Number(written) < 30 ? 2000 : 1900) + Number(written));
       text = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}${rest ?? ""}`;
     }
   }
   return text;
+}
+
+/** One imported row: the values read, and the cells that could not be. */
+export interface ImportedRow {
+  data: Record<string, unknown>;
+  /**
+   * One message per non-empty cell that its field could not read (#392),
+   * naming the field and the text. The import refuses the row with these
+   * rather than making the record without the value: it used to drop them
+   * and report every row imported, so a file whose dates were all lost
+   * came back "4 imported, 0 failed".
+   */
+  unreadable: string[];
 }
 
 /**
@@ -85,21 +108,27 @@ export function rowsToEntryData(
    */
   zone: string,
   columnOptions?: (ColumnOption | null)[],
-): Record<string, unknown>[] {
+): ImportedRow[] {
   const fieldsById = new Map(fields.map((field) => [field.id, field]));
   return rows.map((row) => {
     const data: Record<string, unknown> = {};
+    const unreadable: string[] = [];
     columns.forEach((fieldId, index) => {
       if (!fieldId) return;
       const field = fieldsById.get(fieldId);
       const raw = row[index];
-      if (!field || raw === undefined || raw === "") return;
+      // A cell of spaces is an empty cell, not an unreadable one.
+      if (!field || raw === undefined || raw.trim() === "") return;
       const cell = applyColumnOption(raw, columnOptions?.[index]);
       const plugin = registry.getFieldType(field.kind);
       const config = (field.config ?? {}) as FieldConfig;
       const value = plugin?.deserialize ? plugin.deserialize(cell, config, { zone }) : cell;
       if (value !== null && value !== undefined && value !== "") data[fieldId] = value;
+      else
+        unreadable.push(
+          `"${field.name}": could not read "${raw.trim()}" as ${plugin?.name ?? field.kind}`,
+        );
     });
-    return data;
+    return { data, unreadable };
   });
 }
