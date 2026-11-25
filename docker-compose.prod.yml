@@ -64,6 +64,9 @@ x-server-env: &server-env
   # with the Docker network Caddy is on, and give Caddy the same ranges in
   # TRUSTED_PROXIES below: docs/OPERATIONS.md, "Custom domains".
   TRUST_PROXY: ${TRUST_PROXY:-1}
+  # What customers point their own domains at, as the app tells them. Empty
+  # is this deployment's own name; a CDN in front needs a DNS-only one.
+  CUSTOM_DOMAIN_TARGET: ${CUSTOM_DOMAIN_TARGET:-}
   SMTP_URL: ${SMTP_URL:-}
   EMAIL_FROM: ${EMAIL_FROM:-Simitless <no-reply@${DOMAIN}>}
   UPLOADS_DIR: /data/uploads

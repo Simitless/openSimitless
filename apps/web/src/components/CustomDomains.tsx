@@ -145,12 +145,35 @@ export default function CustomDomains({
                   {t("domains.dnsRecord")} <code>_simitless-challenge.{entry.domain}</code> ={" "}
                   <code className="break-all">{entry.verificationToken}</code>
                 </div>
+                {/* B119 — the two proofs are not equals. Once the domain
+                    points here the file's path is the platform's and stops
+                    answering; the record goes on proving it every day. */}
+                <div>{t("domains.keepDns")}</div>
                 <div>
-                  {t("domains.orHttp")} <code>/.well-known/simitless-domain-challenge</code>
+                  {t("domains.orHttp")} <code>/.well-known/simitless-domain-challenge</code>.{" "}
+                  {t("domains.httpUntil")}
                 </div>
                 {entry.lastCheckError && (
                   <div className="mt-0.5 text-red-600">
                     {t("domains.lastCheck", { error: entry.lastCheckError })}
+                  </div>
+                )}
+              </div>
+            )}
+            {/* B119 — what to point the domain at, after what proves it: the
+                order the job is done in. On every row, proved or not: it is
+                the half of the job the screen never named, and the half
+                somebody comes back to when a site stops answering. */}
+            {entry.pointAt && (
+              <div className="mt-1 text-xs text-gray-500" data-testid="domain-point-at">
+                <div>
+                  {t("domains.pointHere")} <code>CNAME</code> <code>{entry.domain}</code> →{" "}
+                  <code>{entry.pointAt}</code>
+                </div>
+                <div>{t("domains.pointApex", { target: entry.pointAt })}</div>
+                {entry.verifiedAt && !entry.verificationFailedAt && (
+                  <div>
+                    {t("domains.verifiedKeep")} <code>_simitless-challenge.{entry.domain}</code>
                   </div>
                 )}
               </div>

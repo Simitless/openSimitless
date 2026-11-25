@@ -136,6 +136,13 @@ const envSchema = z.object({
    */
   DOMAIN_RECHECK_GRACE_DAYS: z.coerce.number().default(7),
   /**
+   * B119 — the host name a customer points their own domain at, shown on
+   * the custom domains screen as the record to create. Unset, it is the host
+   * of `WEB_URL`, which is right unless that name goes through a CDN: then
+   * it has to be a second, DNS-only name (see modules/domainTarget.ts).
+   */
+  CUSTOM_DOMAIN_TARGET: z.string().default(""),
+  /**
    * Scheduled workspace backups: keep the newest N daily snapshots
    * (0 = scheduled backups off; manual "back up now" always works) and,
    * beyond those, the newest snapshot of each of the last M weeks.

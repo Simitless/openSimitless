@@ -934,4 +934,13 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // The zone a schedule is read in (#390)
   "schedule.zone": "Rins on {zone} time",
   "schedule.zoneUnset": "Rins on UTC time: this wirkspace haes nae time zone set",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "Lea this record whaur it is. The domain is checked again ilka day, an this is the pruif that keeps wirkin ance it pynts here.",
+  "domains.httpUntil": "The file anely wirks till the domain pynts here.",
+  "domains.pointHere": "Pynt it here:",
+  "domains.pointApex":
+    "For a domain wi nae subdomain (example.com), whaur a CNAME isna allowed, uise an ALIAS or ANAME record tae {target}, or an A record tae its address.",
+  "domains.verifiedKeep": "Keep the TXT record, that is checked ilka day:",
 };

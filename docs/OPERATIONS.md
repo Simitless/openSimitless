@@ -43,6 +43,7 @@ backups and scaling. Development setup lives in the root README.
 | `DORMANT_DELETE_GRACE_DAYS` | `60` | Days between the dormancy warning email and deletion. |
 | `DEMO_REAP_IDLE_DAYS` | `30` | Reclaim guest-only workspaces (one-click template demos) idle this long. `0` = never. Never touches a workspace with a signed-up member or more than one member. |
 | `DOMAIN_RECHECK_GRACE_DAYS` | `7` | Days a custom domain may keep failing its challenge before losing verified status. `0` = record failures, never expire. |
+| `CUSTOM_DOMAIN_TARGET` | unset (the host of `WEB_URL`) | The host name a customer points their own domain at; the custom domains screen shows it as the `CNAME` to create. Set it when the platform's own name goes through a CDN and customers need a second, DNS-only name — see §Custom domains. |
 | `GEOIP_PROVIDER` | *(unset)* | **B59:** `maxmind` reads a local GeoLite2/GeoIP2 City file — no network call, no third party, and the recommended setting. `http` calls `GEOIP_URL` instead, which is easier to run and **makes that service a processor of your users' IP addresses**: an IP is personal data, so record it in your processing register before turning this on. Unset (the default) means no lookup happens and the sign-in risk score falls back to device and network history. |
 | `GEOIP_MAXMIND_DB` | `""` | Path to the `.mmdb` for `GEOIP_PROVIDER=maxmind`. A missing or stale file degrades to *unknown location*; it never fails a sign-in. |
 | `GEOIP_URL` / `GEOIP_TOKEN` | `""` | Endpoint for `GEOIP_PROVIDER=http` (`{ip}` marks where the address goes) and its bearer token. Two-second timeout, and every failure reads as *unknown*. |
@@ -1097,6 +1098,12 @@ a name that already points here, and pass.
 directly, that name. If your own name goes through a CDN, see the next
 section: it must be a different one.
 
+The app tells them (B119). The custom domains screen shows each domain's
+`CNAME` to this name, what to do for a bare domain, and that the `TXT` record
+has to stay. The name is `CUSTOM_DOMAIN_TARGET`, and unset it is the host of
+`WEB_URL`, which is right for the first case. **Set it for the second**, or
+the screen sends your customers to the name behind the CDN.
+
 **Rate limits.** Certificates come from a public authority that limits how
 many it issues per registered domain and per account
 (<https://letsencrypt.org/docs/rate-limits/>), and Caddy itself makes at most
@@ -1167,7 +1174,8 @@ buy its custom-hostnames product; and Caddy cannot get a certificate for a
 name whose traffic it never sees. So give customers a second name that is
 **DNS-only** (grey cloud) and resolves straight to the server, for example
 `domains.example.com`, and keep the CDN for your own name. Nobody visits
-`domains.example.com` itself; it is only something to point at. This is from
+`domains.example.com` itself; it is only something to point at. Put it in
+`CUSTOM_DOMAIN_TARGET`, so the app tells customers that name and not yours. This is from
 how Cloudflare documents its behaviour, not from a test against a live zone.
 
 That gives the deployment two ways in: your own name through the CDN, and

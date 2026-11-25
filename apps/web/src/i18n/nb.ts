@@ -936,4 +936,13 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   // The zone a schedule is read in (#390)
   "schedule.zone": "Kjører etter tiden i {zone}",
   "schedule.zoneUnset": "Kjører etter UTC: dette arbeidsområdet har ingen tidssone angitt",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "La denne oppføringen stå. Domenet kontrolleres på nytt hver dag, og dette er beviset som fortsatt virker når det peker hit.",
+  "domains.httpUntil": "Filen virker bare til domenet peker hit.",
+  "domains.pointHere": "Pek det hit:",
+  "domains.pointApex":
+    "For et domene uten underdomene (example.com), der CNAME ikke er tillatt, bruk en ALIAS- eller ANAME-oppføring til {target}, eller en A-oppføring til adressen.",
+  "domains.verifiedKeep": "Behold TXT-oppføringen, som kontrolleres hver dag:",
 };

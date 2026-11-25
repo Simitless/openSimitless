@@ -962,4 +962,13 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "schedule.zone": "A' ruith air uair {zone}",
   "schedule.zoneUnset":
     "A' ruith air uair UTC: chan eil roinn-tìde air a suidheachadh dhan àite-obrach seo",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "Fàg an clàr seo na àite. Thèid an àrainn a sgrùdadh a-rithist gach latha, agus seo an dearbhadh a chumas ag obair nuair a bhios i a' stiùireadh an seo.",
+  "domains.httpUntil": "Chan obraich am faidhle ach gus am bi an àrainn a' stiùireadh an seo.",
+  "domains.pointHere": "Stiùir an seo i:",
+  "domains.pointApex":
+    "Airson àrainn gun fho-àrainn (example.com), far nach eil CNAME ceadaichte, cleachd clàr ALIAS no ANAME gu {target}, no clàr A gun t-seòladh aige.",
+  "domains.verifiedKeep": "Cùm an clàr TXT, a thèid a sgrùdadh gach latha:",
 };
