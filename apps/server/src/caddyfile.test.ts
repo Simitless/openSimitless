@@ -110,6 +110,23 @@ describe("the shipped Caddyfile", () => {
     expect(code).not.toContain("private_ranges");
   });
 
+  it("sends a crawler on every public path to the server, the short ones included", () => {
+    // B122: on a customer's domain a public page can be `/open` or
+    // `/open/crm`. Caddy's `/open/*` matches the second and not the first.
+    const matcher = /@linkbots \{[^}]*?\bpath ([^\n]+)/.exec(code)?.[1]?.trim().split(/\s+/) ?? [];
+    for (const surface of ["open", "portal"]) {
+      for (const pattern of [
+        `/${surface}`,
+        `/${surface}/*`,
+        `/*/${surface}`,
+        `/*/${surface}/*`,
+        `/*/${surface}/*/*`,
+      ]) {
+        expect(matcher, pattern).toContain(pattern);
+      }
+    }
+  });
+
   it("keeps substitutions out of comments", () => {
     // `{$NAME}` is replaced before parsing, comments included. A value with
     // a newline in it would end the comment and become configuration.

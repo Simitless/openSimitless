@@ -1138,6 +1138,25 @@ Caddyfile does; and get certificates only for names the resolver says yes to.
 An earlier version of this section gave a Caddy recipe that sent every request
 to the API. The API does not serve the web app, so that recipe served no page.
 
+**What a crawler is told on a customer's domain (B122).** The server answers
+`/robots.txt`, `/sitemap.xml` and the link previews for whichever host the
+request names, so it has to receive the visitor's `Host` unchanged:
+
+- `robots.txt` on `crm.acme.com` points at `crm.acme.com/sitemap.xml`.
+- That sitemap lists the open apps the domain is a name for, at the address
+  they have there (`crm.acme.com/open` on an app's domain,
+  `apps.acme.com/open/crm` on a workspace's), and nothing else. The
+  platform's own sitemap is unchanged and is served on the platform's host
+  only.
+- A link-preview crawler on those short addresses is sent to the server by
+  the Caddyfile's `@linkbots` matcher, which names `/open` and `/portal` on
+  their own as well as `/open/*` and `/portal/*`. A proxy of your own needs
+  the same, or a pasted `crm.acme.com/open` previews as a blank card.
+- The canonical link on a custom domain is that domain's address. The same
+  app is still reachable on the platform's host, where the canonical link is
+  the platform's; a search engine is given two addresses for one page and
+  chooses. Nothing yet points the platform's copy at the customer's domain.
+
 ### A CDN in front (Cloudflare and others)
 
 Two things change, and both are easy to get wrong.
