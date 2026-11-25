@@ -77,6 +77,24 @@ Everything else has a working default, and `.env.example` documents every key â€
 there is a test that fails the build when a config key is added without being
 described there.
 
+**Where settings go.** In `.env`, beside `docker-compose.prod.yml`: one
+`KEY=value` a line, the same names as `.env.example`. The server and the
+migration step are given the whole file. Apply a change with
+`docker compose -f docker-compose.prod.yml up -d`, which recreates the
+containers whose settings changed.
+
+A few settings are worked out by the compose file from `DOMAIN` and
+`POSTGRES_PASSWORD` and cannot be overridden from `.env`: the database URLs,
+`CORS_ORIGIN`, `WEB_URL`, `BETTER_AUTH_URL`, the data directories, `PORT` and
+`NODE_ENV`. That is deliberate. A `.env` started from `.env.example` with a
+development database URL left in must still reach this stack's own Postgres.
+
+This needs Docker Compose 2.24 or newer. And it was not always so: until B120
+the server received only the two dozen settings the compose file named, and
+the rest of `.env` did nothing, `GEOCODER_URL` and `MAP_TILE_URL` in the table
+above among them. If you set one of those on an older checkout, it takes
+effect on the first `up` after upgrading; read your `.env` once before you do.
+
 ---
 
 ## 2. Upgrading
