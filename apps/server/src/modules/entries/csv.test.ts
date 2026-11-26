@@ -42,12 +42,30 @@ describe("rowsToEntryData", () => {
       registry,
       "UTC",
     );
-    expect(payload).toEqual({
+    expect(payload?.data).toEqual({
       "f-name": "Hammer",
       "f-price": 19.5,
       "f-tags": ["a", "b"],
       "f-done": true,
     });
+    expect(payload?.unreadable).toEqual([]);
+  });
+
+  it("names a cell it could not read, instead of leaving the field quietly empty (#392)", () => {
+    // It used to drop the value and count the row as imported: "4 imported,
+    // 0 failed" for a file whose dates were all lost.
+    const [payload] = rowsToEntryData(
+      [...fields, { id: "f-when", kind: "datetime", name: "When", config: {} }],
+      ["f-name", "f-when", "f-done"],
+      [["Hammer", "next Tuesday-ish", "   "]],
+      registry,
+      "UTC",
+    );
+    expect(payload?.data).toEqual({ "f-name": "Hammer" });
+    // A cell of spaces is an empty cell, not an unreadable one.
+    expect(payload?.unreadable).toEqual([
+      '"When": could not read "next Tuesday-ish" as Date & time',
+    ]);
   });
 });
 
@@ -68,6 +86,15 @@ describe("applyColumnOption (B19 per-column converters)", () => {
     expect(applyColumnOption("2026-12-31", { dateFormat: "dmy" })).toBe("2026-12-31");
   });
 
+  it("takes a two-digit year, and keeps the time after the date (#392)", () => {
+    // Spreadsheets write `1/3/26`, and the order option never applied to it.
+    expect(applyColumnOption("1/3/26 14:30", { dateFormat: "dmy" })).toBe("2026-03-01 14:30");
+    expect(applyColumnOption("3/1/26", { dateFormat: "mdy" })).toBe("2026-03-01");
+    // Excel's own pivot: 00 to 29 are this century, 30 to 99 the last.
+    expect(applyColumnOption("1/3/29", { dateFormat: "dmy" })).toBe("2029-03-01");
+    expect(applyColumnOption("1/3/30", { dateFormat: "dmy" })).toBe("1930-03-01");
+  });
+
   it("rewrites a custom list separator to commas", () => {
     expect(applyColumnOption("a | b | c", { split: "|" })).toBe("a,b,c");
     expect(applyColumnOption("plain", null)).toBe("plain");
@@ -82,6 +109,6 @@ describe("applyColumnOption (B19 per-column converters)", () => {
       "UTC",
       [{ decimalComma: true }, { split: "|" }],
     );
-    expect(payload).toEqual({ "f-price": 1234.56, "f-tags": ["x", "y"] });
+    expect(payload?.data).toEqual({ "f-price": 1234.56, "f-tags": ["x", "y"] });
   });
 });

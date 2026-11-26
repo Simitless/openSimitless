@@ -195,8 +195,10 @@ key-ordered, `—` bucket for blanks, histogram bins over a known range).
 
 CSV import wizard (client-side parsing via `ImporterPlugin`
 — `@simitless/importer-csv` — fuzzy column auto-mapping, per-row errors,
-nested-table parent resolution — Unit `csv.test.ts` + `client.test.ts`, e2e
-`import-nested.spec.ts` + `import-csv-ui.spec.ts`), pluggable **exporters**
+nested-table parent resolution, an Excel date read from the number it holds
+whatever format the sheet shows, a cell its field cannot read named in the
+row's errors (B126) — Unit `csv.test.ts` + `client.test.ts`, e2e
+`import-nested.spec.ts` + `import-csv-ui.spec.ts` + `import-excel-ui.spec.ts`), pluggable **exporters**
 (`ExporterPlugin`: CSV + JSON,
 table and whole-app scope, `?format=` + `/meta/exporters`; the platform zips
 per-table output when an exporter has no app scope), translation columns in

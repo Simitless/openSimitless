@@ -500,7 +500,7 @@ export default async function ioRoutes(app: FastifyInstance) {
       // to 5000 rows is prohibitive) — formulas using parent()/ref()/refs()
       // evaluate to null here and settle on the next edit or recompute pass.
       const rules = await writeRulesOf(db, workspaceId, body.typeId);
-      for (const [index, payload] of payloads.entries()) {
+      for (const [index, { data: payload, unreadable }] of payloads.entries()) {
         const data = prepareEntryData(fields, payload, registry, {
           isCreate: true,
           // A file's rows are made by the person importing it.
@@ -508,9 +508,12 @@ export default async function ioRoutes(app: FastifyInstance) {
           zone: importZone,
         });
         await applySequences(workspaceId, fields, data);
-        const messages = validateEntryData(fields, data, registry, rules).map(
-          (error) => error.message,
-        );
+        // A cell its field could not read refuses the row, named (#392),
+        // ahead of whatever validation then says about the field it left empty.
+        const messages = [
+          ...unreadable,
+          ...validateEntryData(fields, data, registry, rules).map((error) => error.message),
+        ];
 
         // Within-batch duplicate detection for unique fields.
         for (const field of uniqueFields) {
