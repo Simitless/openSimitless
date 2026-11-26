@@ -944,4 +944,10 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "domains.pointApex":
     "För en domän utan underdomän (example.com), där CNAME inte är tillåtet, använd en ALIAS- eller ANAME-post till {target}, eller en A-post till dess adress.",
   "domains.verifiedKeep": "Behåll TXT-posten, som kontrolleras varje dag:",
+
+  // B124 — whether a custom domain reaches this deployment
+  "domains.live": "igång",
+  "domains.notReaching": "pekar inte hit ännu",
+  "domains.reachHint":
+    "Namnet är ditt, men den här webbplatsen svarar inte på det ännu. Lägg till posten nedan och kontrollera igen. En ny post kan ta en stund innan den syns överallt.",
 };

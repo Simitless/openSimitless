@@ -945,4 +945,10 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "domains.pointApex":
     "For et domene uten underdomene (example.com), der CNAME ikke er tillatt, bruk en ALIAS- eller ANAME-oppføring til {target}, eller en A-oppføring til adressen.",
   "domains.verifiedKeep": "Behold TXT-oppføringen, som kontrolleres hver dag:",
+
+  // B124 — whether a custom domain reaches this deployment
+  "domains.live": "i drift",
+  "domains.notReaching": "peker ikke hit ennå",
+  "domains.reachHint":
+    "Navnet er ditt, men dette nettstedet svarer ikke på det ennå. Legg til oppføringen nedenfor og sjekk på nytt. En ny oppføring kan ta litt tid før den er synlig overalt.",
 };
