@@ -16,6 +16,7 @@ import AuthForm from "./AuthForm";
 import {
   canonicalAddress,
   firstUnresolvedRef,
+  hasNamesFor,
   hostHomePath,
   mayBeHostAddress,
   onAddressesLearned,
@@ -601,7 +602,7 @@ function PublicAddressNames({ pathname }: { pathname: string }) {
   useEffect(() => {
     const refs = publicRefs(pathname);
     if (!refs || firstUnresolvedRef(pathname)) return;
-    if (toPublicPath(pathname) !== pathname) return;
+    if (hasNamesFor(pathname)) return;
     void api.publicAddress(refs.workspaceRef, refs.appRef).catch(() => {});
   }, [pathname]);
   return null;

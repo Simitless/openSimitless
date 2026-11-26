@@ -2387,6 +2387,113 @@ is refused with the field and the text named. It failed on the code before
 the change (3 imported, the bad row without its date); four of the six
 importer tests failed too.
 
+## B122 — The public pages are short on a custom domain, and the server agrees ✅ shipped (2026-11-25)
+
+_Left undone by B121, by name: "The public pages are not shortened … a short
+public link that previews as nothing would be worse than a long one that
+previews properly." Issue 425._
+
+**What it is.**
+
+| Domain points at | Before | Now |
+| --- | --- | --- |
+| one app | `crm.acme.com/open/acme/crm` | `crm.acme.com/open` |
+| one app | `crm.acme.com/portal/acme/crm` | `crm.acme.com/portal` |
+| one app | `crm.acme.com/open/acme/crm/legal` | `crm.acme.com/open/legal` |
+| the workspace | `apps.acme.com/open/acme/crm` | `apps.acme.com/open/crm` |
+| the workspace | `apps.acme.com/portal/acme/crm` | `apps.acme.com/portal/crm` |
+
+These are the addresses a maker prints on a poster. A visitor at
+`crm.acme.com/` who is not in the workspace now lands on `crm.acme.com/open`.
+
+**Two readers that have to agree.** A browser gets the web app, which reads
+the address through B121's translation. A link-preview crawler gets the
+server's own page for the same path, and the canonical link on that page is
+an address the web app must then open. So the three shapes are written once
+on each side (`addresses.ts`; `publicPathOn` in `modules/hostSite.ts`) and an
+end-to-end test asks both for each.
+
+**Told apart by length, not by a word.** B121 could give every short address
+a first word that is no page of the product. `/open` is a page of the
+product on every host. What separates the two spellings here is that the
+long one always has a workspace *and* an app after the word, and a short one
+never has both: one segment or two is short, three or more is long.
+
+- _So the legal page stays long on a workspace's domain._ `/open/crm/legal`
+  would be three segments, the length of `/open/{workspace}/{app}`, and
+  reading it back would mean guessing whether "crm" is a workspace. On an
+  app's domain there is no such doubt (`/open/legal`: the host names one app
+  and there is nowhere for a second name to go), so there it is short.
+- A test reads the router's paths and fails if a route is added under
+  `/open` or `/portal`, because that changes what a length can mean.
+
+**`/` on an app's domain still sends a visitor to `/open`**, and does not
+show the public page at `/`. One address then means one page whoever is
+asking; `/` showing the app to a member and its public face to everybody
+else is what B109 chose, but as a redirect, so the bar says which of the two
+is on screen and a link copied from it opens the same thing for the person
+it is sent to.
+
+**The server reads the host.** `hostSiteOf` looks the request's `Host` up
+among verified domains, and three things follow it.
+
+- **Link previews.** `/open` and `/portal` answer on an app's domain,
+  `/open/{app}` and `/portal/{app}` on a workspace's. Each is not found on
+  the other kind of domain and on the platform's own host, which are the
+  answers the web app gives. A private app is the same not-found as one that
+  does not exist, as before.
+- **The canonical link** on a custom domain that names the app is that
+  domain and the short address, for the long spelling too. For an app the
+  host does not name — every host serves every route — it stays the
+  platform's.
+- **`robots.txt` and `sitemap.xml` are the domain's own.** The sitemap was
+  the platform's on every host: `crm.acme.com/sitemap.xml` listed the
+  platform's marketing pages and every other tenant's open apps, under the
+  platform's origin, and none of Acme's addresses. It now lists the open
+  apps the domain is a name for, where they are on it, and nothing else.
+
+`Host` is the caller's to forge. All a forged one can do is name a domain
+somebody has already proved, and the answer is then that domain's own public
+pages. The origin in the answer uses `request.protocol`, which honours
+`TRUST_PROXY`, and not a forwarded header read by hand. A request on the
+platform's own host is recognised without a query.
+
+**The proxy.** Caddy's `/open/*` does not match `/open`. The `@linkbots`
+matcher names `/open` and `/portal` on their own, with and without a locale
+in front. `caddyfile.test.ts` pins the list; `caddy validate` has to be run
+by hand on the changed file, as for any edit to it (OPERATIONS.md).
+
+**Not done.**
+
+- **The platform's copy does not point at the customer's domain.** An open
+  app with a domain has two canonical addresses, one per host. Making the
+  domain the only one means choosing between a workspace's domain and an
+  app's when both exist, and dropping such apps from the platform's sitemap.
+  The issue said nothing on the platform's host would change, and nothing
+  did.
+- The legal page on a workspace's domain keeps the long address (above).
+- A portal's sign-in email links to the platform's host, as all mail does:
+  somebody who asks for it on `crm.acme.com/portal` is signed in on the
+  platform's. Older than this, and the same gap B109 recorded for social
+  sign-in.
+- An app with its own domain is also listed in its workspace's domain's
+  sitemap, if the workspace has one.
+
+**Proved by.** Unit `addresses.test.ts` "the public pages (B122)" (each
+shape out and back on each kind of domain, another app of the workspace kept
+long on an app's domain, an app nobody has named read by what was typed, the
+legal page, the long spelling accepted, the platform's host untouched, and
+the router's public routes pinned) · `hostSite.test.ts` (which apps a domain
+names; the three shapes; the bare host) · `caddyfile.test.ts` (the matcher)
+· e2e `custom-domain.spec.ts` "a public page has a short address on a custom
+domain, to a visitor and to a crawler": on an app's domain and then a
+workspace's, the preview and canonical link for the short and the long
+address, the other kind's spelling not found, the platform's host unchanged
+and the short ones not found there, `robots.txt`, a sitemap holding only
+that domain's addresses, a private app not found; and in a browser that has
+never been to the host, the short address opening the page, the long one
+rewritten, and the legal page.
+
 ## B121 — An address on a custom domain leaves out what the domain says ✅ shipped (2026-11-25)
 
 _Left undone by B109, by name: "`apps.acme.com` opens
@@ -2585,6 +2692,82 @@ name arrives, one with braces and quotes arrives as written, a stray
 `CORS_ORIGIN`, `NODE_ENV`, database URL or `WEB_URL` in `.env` does not
 override the derived one, and a setting nobody set is absent. Two of the
 five fail on the compose file as it was.
+## B119 — The domains screen says what to put in DNS ✅ shipped (2026-11-24)
+
+_Left open twice: B111 noted that the settings screen offers both proofs of
+ownership "without saying which survives", and nothing had ever said what a
+domain should be pointed at._
+
+**What the screen did.** Its introduction ended "then point it at this
+platform". It did not say at what, because nothing in the app knew: the
+address is the operator's to choose, and it reached nobody but the reader of
+OPERATIONS.md. So the person who had just proved a domain was theirs had to
+ask somebody what to do next.
+
+It also showed a pending domain two ways to prove ownership as equals: a
+`TXT` record, "or serve that value as plain text at" a path on the site.
+They are not equals. Once the domain points here that path is the
+platform's, which does not serve a customer's token (B111: if it did,
+anybody could claim a name already pointed here). The daily re-check then
+passes by the record alone, and a customer who used the file loses the
+domain seven days after pointing it here. And once a domain was verified
+the instructions disappeared, so the record looked finished with.
+
+**Now each domain shows the records, in the order the job is done.**
+
+- _Prove it_ (until proved): the `TXT` record, "leave this record in
+  place", and the file with "only works until the domain points here".
+- _Point it here_ (always): `CNAME <domain> → <target>`, and for a domain
+  with no subdomain, where a `CNAME` is not allowed, an `ALIAS`/`ANAME` to
+  the same name or an `A` record to its address.
+- _Once proved_: "Keep the TXT record, which is checked every day", by name.
+
+On every row and not once for the screen, because each row is a set of
+instructions somebody follows on its own, and the pointing record is what
+they come back for when a site stops answering.
+
+**The target is a setting, with a default that is right when nothing is
+unusual.** `CUSTOM_DOMAIN_TARGET`; unset, the host of `WEB_URL`. A CDN in
+front of the platform's own name is the case that needs it set, to the
+second, DNS-only name B111 describes. It cannot be guessed, and showing the
+wrong one sends every customer to a name their `CNAME` is refused at.
+OPERATIONS.md says so beside the CDN instructions.
+
+- _A name, never an address._ An address is what an operator changes when
+  they move the server, and a name moves with it. The one case that needs
+  an address (an `A` record at a bare domain) is told to look it up from the
+  name. The cost: those customers have to change their record if the
+  address changes, which is true of any `A` record and is why the sentence
+  offers `ALIAS`/`ANAME` first.
+- _A setting that is not a host name is passed over_ for the platform's
+  own, on the grounds that a record somebody copies into their DNS has to
+  be one that can work.
+- _Whether a domain is bare is not guessed._ `acme.co.uk` has three labels
+  and no subdomain; telling which needs the public suffix list. Both
+  sentences are shown for every domain.
+
+**The file method stays offered.** It is how somebody proves a domain whose
+DNS they can serve files from before they can edit records, and it is
+honest now about what it is good for. Removing it was considered and left:
+it does no harm said plainly.
+
+**Not done.**
+
+- The screen does not check that the domain actually points at the target,
+  or say when it does not. A domain can be proved and pointed nowhere.
+- Nothing tells a customer who already proved by file that they need the
+  record: it is said on the screen for a pending domain, and the daily
+  re-check's failure is shown when it comes.
+- The setting is one name for the whole deployment.
+
+**Proved by.** Unit `domainTarget.test.ts` (the platform's host by default,
+the operator's when set, a bare host out of a pasted URL, a setting that is
+not a host passed over) · e2e `custom-domain.spec.ts`: a claim and the lists
+carry the target; the settings screen shows the `CNAME`, the bare-domain
+sentence, "leave this record in place" and what the file is good for on a
+pending domain, and on a proved one the record to keep by name, without the
+instructions for proving.
+
 ## B118 — The schedule scans read every workspace at once ✅ fixed (2026-11-24)
 
 _Found by a test that failed once: `schedule-zone.spec.ts` (B112) waits for a

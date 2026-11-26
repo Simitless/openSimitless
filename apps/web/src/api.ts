@@ -738,6 +738,8 @@ export interface CustomDomain {
   lastCheckError: string | null;
   /** Days until a failing domain loses its verified state (null = not failing). */
   expiresInDays: number | null;
+  /** B119: the host name to point this domain at, as the operator set it. */
+  pointAt: string | null;
 }
 
 /**

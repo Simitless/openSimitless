@@ -940,6 +940,15 @@ export const en = {
   // The zone a schedule is read in (#390)
   "schedule.zone": "Runs on {zone} time",
   "schedule.zoneUnset": "Runs on UTC time: this workspace has no time zone set",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "Leave this record in place. The domain is checked again every day, and this is the proof that keeps working once it points here.",
+  "domains.httpUntil": "The file only works until the domain points here.",
+  "domains.pointHere": "Point it here:",
+  "domains.pointApex":
+    "For a domain with no subdomain (example.com), where a CNAME is not allowed, use an ALIAS or ANAME record to {target}, or an A record to its address.",
+  "domains.verifiedKeep": "Keep the TXT record, which is checked every day:",
 } as const;
 
 export type TranslationKey = keyof typeof en;

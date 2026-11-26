@@ -935,4 +935,13 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // The zone a schedule is read in (#390)
   "schedule.zone": "Ajetaan aikavyöhykkeen {zone} mukaan",
   "schedule.zoneUnset": "Ajetaan UTC-ajassa: tälle työtilalle ei ole asetettu aikavyöhykettä",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "Jätä tämä tietue paikalleen. Verkkotunnus tarkistetaan uudelleen joka päivä, ja tämä on se todiste, joka toimii edelleen, kun tunnus osoittaa tänne.",
+  "domains.httpUntil": "Tiedosto toimii vain siihen asti, kun verkkotunnus osoittaa tänne.",
+  "domains.pointHere": "Ohjaa se tänne:",
+  "domains.pointApex":
+    "Jos verkkotunnuksessa ei ole aliverkkotunnusta (example.com) eikä CNAME ole sallittu, käytä ALIAS- tai ANAME-tietuetta kohteeseen {target} tai A-tietuetta sen osoitteeseen.",
+  "domains.verifiedKeep": "Säilytä TXT-tietue, joka tarkistetaan joka päivä:",
 };

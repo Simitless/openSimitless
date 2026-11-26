@@ -941,4 +941,13 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // The zone a schedule is read in (#390)
   "schedule.zone": "{zone} szerinti idő alapján fut",
   "schedule.zoneUnset": "UTC szerint fut: ehhez a munkaterülethez nincs időzóna beállítva",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "Hagyja meg ezt a rekordot. A domaint minden nap újra ellenőrizzük, és ez az a bizonyíték, amely akkor is működik, amikor a domain már ide mutat.",
+  "domains.httpUntil": "A fájl csak addig működik, amíg a domain nem ide mutat.",
+  "domains.pointHere": "Irányítsa ide:",
+  "domains.pointApex":
+    "Aldomain nélküli domain (example.com) esetén, ahol a CNAME nem megengedett, használjon ALIAS vagy ANAME rekordot a következőre: {target}, vagy A rekordot annak címére.",
+  "domains.verifiedKeep": "Tartsa meg a TXT rekordot, amelyet naponta ellenőrzünk:",
 };

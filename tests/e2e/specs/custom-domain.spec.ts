@@ -1,7 +1,14 @@
 import type { Page } from "@playwright/test";
 import postgres from "postgres";
-import { expect, test } from "./fixtures";
-import { createApp, createTable, freshApp, openSettingsSection, type signUp } from "./helpers";
+import { expect, request as pwRequest, test } from "./fixtures";
+import {
+  API_BASE,
+  createApp,
+  createTable,
+  freshApp,
+  openSettingsSection,
+  type signUp,
+} from "./helpers";
 
 /**
  * B109 — a custom domain opens what it was pointed at: a workspace, or one
@@ -207,13 +214,14 @@ test("the front door of a custom domain opens the workspace or the app it points
   expect(opened.ok(), await opened.text()).toBeTruthy();
   const stranger = await browser.newContext();
   const publicPage = await stranger.newPage();
+  // At the address the public page has on its own domain (B122).
   await publicPage.goto(`${OTHER_ORIGIN}/`);
-  await expect(publicPage).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/open/[^/]+/[^/]+`));
+  await expect(publicPage).toHaveURL(`${OTHER_ORIGIN}/open`);
   // And again, now that this browser knows what the host is: `/` is read
   // straight away as the app (B121), and the app is still not what a visitor
   // is shown.
   await publicPage.goto(`${OTHER_ORIGIN}/`);
-  await expect(publicPage).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/open/[^/]+/[^/]+`));
+  await expect(publicPage).toHaveURL(`${OTHER_ORIGIN}/open`);
   await stranger.close();
 });
 
@@ -328,12 +336,158 @@ test("an address on a custom domain leaves out what the domain names", async ({ 
   await again.close();
 });
 
+/**
+ * B122 — the public pages are shortened too, and the server says the same.
+ *
+ * Two readers, and they have to agree. A visitor's browser is handed the web
+ * app and reads `/open` through the same translation as B121. A link-preview
+ * crawler is handed the server's own page for that path (the proxy sends it
+ * there), and the canonical link on it is an address the web app must then
+ * be able to open. So both are asked here, on each kind of domain.
+ *
+ * The server is asked on `127.0.0.1:3001` directly, as `public-seo.spec.ts`
+ * asks it on `localhost:3001`: in production the proxy sends those paths to
+ * it with the visitor's `Host` unchanged.
+ */
+test("a public page has a short address on a custom domain, to a visitor and to a crawler", async ({
+  browser,
+}) => {
+  const { api, workspaceId } = await freshApp();
+  const hours = await createApp(api, workspaceId, "Opening Hours");
+  const office = await createApp(api, workspaceId, "Back Office");
+  const opened = await api.patch(`/api/workspaces/${workspaceId}/applications/${hours.id}`, {
+    data: { open: true, config: { description: "When we are open" } },
+  });
+  expect(opened.ok(), await opened.text()).toBeTruthy();
+
+  const long = `/open/${workspaceId}/${hours.id}`;
+  const domainOrigin = `http://${OTHER_HOST}:3001`;
+  const onDomain = await pwRequest.newContext({ baseURL: domainOrigin });
+  const onPlatform = await pwRequest.newContext({ baseURL: API_BASE });
+  const text = async (context: typeof onDomain, path: string) => (await context.get(path)).text();
+  const status = async (context: typeof onDomain, path: string) =>
+    (await context.get(path)).status();
+  const locations = (xml: string) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
+  const heading = (page: Page) => page.getByRole("heading", { name: "Opening Hours" });
+
+  // 1. The domain is the app's.
+  const one = await claim(api, workspaceId, OTHER_HOST, hours.id);
+  expect(one.status(), await one.text()).toBe(201);
+  await verifiedInDb(((await one.json()) as { id: string }).id);
+
+  // A crawler: the short address has a preview, and it is the canonical one.
+  const preview = await text(onDomain, "/open");
+  expect(preview).toContain(`<meta property="og:title" content="Opening Hours — Simitless">`);
+  expect(preview).toContain(`content="When we are open"`);
+  expect(preview).toContain(`rel="canonical" href="${domainOrigin}/en/open"`);
+  expect(await text(onDomain, "/fr/open")).toContain(
+    `rel="canonical" href="${domainOrigin}/fr/open"`,
+  );
+  // The long address on that host is the same page, and says where it lives.
+  expect(await text(onDomain, long)).toContain(`rel="canonical" href="${domainOrigin}/en/open"`);
+  expect(await text(onDomain, "/portal")).toContain(
+    `rel="canonical" href="${domainOrigin}/en/portal"`,
+  );
+  // A workspace's short spelling names nothing on an app's domain.
+  expect(await status(onDomain, `/open/${hours.slug}`)).toBe(404);
+
+  // On the platform's own host nothing has moved, and the short ones are nothing.
+  expect(await text(onPlatform, long)).toMatch(
+    new RegExp(`rel="canonical" href="http://localhost:5173/en/open/[^/"]+/${hours.slug}"`),
+  );
+  expect(await status(onPlatform, "/open")).toBe(404);
+  expect(await status(onPlatform, "/portal")).toBe(404);
+  expect(await status(onPlatform, `/open/${hours.slug}`)).toBe(404);
+
+  // robots.txt and the sitemap are this domain's own: its one open app, at
+  // its address here, and neither the platform's pages nor anybody else's.
+  expect(await text(onDomain, "/robots.txt")).toContain(`Sitemap: ${domainOrigin}/sitemap.xml`);
+  const appSitemap = locations(await text(onDomain, "/sitemap.xml"));
+  expect(appSitemap.length).toBeGreaterThan(0);
+  for (const loc of appSitemap) expect(loc).toMatch(new RegExp(`^${domainOrigin}/[a-z]+/open$`));
+  expect(await text(onPlatform, "/robots.txt")).toContain(
+    "Sitemap: http://localhost:5173/sitemap.xml",
+  );
+
+  // A visitor, in a browser that has never been to this host.
+  const visitor = await browser.newContext();
+  const page = await visitor.newPage();
+  await page.goto(`${OTHER_ORIGIN}/open`);
+  await expect(heading(page)).toBeVisible();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/open`);
+  // The long address still opens it, and the bar then shows the short one.
+  await page.goto(`${OTHER_ORIGIN}${long}`);
+  await expect(heading(page)).toBeVisible();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/open`);
+  // The one page under it.
+  await page.goto(`${OTHER_ORIGIN}/open/legal`);
+  await expect(page.getByRole("heading", { name: /terms/i }).first()).toBeVisible();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/open/legal`);
+  await visitor.close();
+
+  // 2. The domain is the workspace's.
+  await forget(OTHER_HOST);
+  const whole = await claim(api, workspaceId, OTHER_HOST);
+  expect(whole.status(), await whole.text()).toBe(201);
+  await verifiedInDb(((await whole.json()) as { id: string }).id);
+
+  const named = await text(onDomain, `/open/${hours.slug}`);
+  expect(named).toContain(`<meta property="og:title" content="Opening Hours — Simitless">`);
+  expect(named).toContain(`rel="canonical" href="${domainOrigin}/en/open/${hours.slug}"`);
+  expect(await text(onDomain, long)).toContain(
+    `rel="canonical" href="${domainOrigin}/en/open/${hours.slug}"`,
+  );
+  // An app's short spelling names nothing here, and a private app is not found.
+  expect(await status(onDomain, "/open")).toBe(404);
+  expect(await status(onDomain, `/open/${office.slug}`)).toBe(404);
+
+  // The sitemap: the workspace's open apps by name, and only those.
+  const workspaceSitemap = locations(await text(onDomain, "/sitemap.xml"));
+  expect(workspaceSitemap.length).toBeGreaterThan(0);
+  for (const loc of workspaceSitemap) {
+    expect(loc).toMatch(new RegExp(`^${domainOrigin}/[a-z]+/open/${hours.slug}$`));
+  }
+
+  const second = await browser.newContext();
+  const arrived = await second.newPage();
+  await arrived.goto(`${OTHER_ORIGIN}/open/${hours.slug}`);
+  await expect(heading(arrived)).toBeVisible();
+  await expect(arrived).toHaveURL(`${OTHER_ORIGIN}/open/${hours.slug}`);
+  await arrived.goto(`${OTHER_ORIGIN}${long}`);
+  await expect(heading(arrived)).toBeVisible();
+  await expect(arrived).toHaveURL(`${OTHER_ORIGIN}/open/${hours.slug}`);
+  await second.close();
+
+  // On the platform's own host the short address is a page that does not exist.
+  const home = await browser.newContext();
+  const own = await home.newPage();
+  await own.goto(`/open/${hours.slug}`);
+  await expect(own.getByTestId("not-found")).toBeVisible();
+  await own.goto(long);
+  await expect(heading(own)).toBeVisible();
+  await expect(own).toHaveURL(new RegExp(`/open/[^/]+/${hours.slug}$`));
+  await home.close();
+
+  await onDomain.dispose();
+  await onPlatform.dispose();
+});
+
 test("workspace settings lists every domain and what it opens, and adds one for the workspace", async ({
   browser,
 }) => {
   const { api, workspaceId, appId } = await freshApp();
   const forApp = named("shop");
-  expect((await claim(api, workspaceId, forApp, appId)).status()).toBe(201);
+  const claimed = await claim(api, workspaceId, forApp, appId);
+  expect(claimed.status()).toBe(201);
+  const appDomain = (await claimed.json()) as { id: string; pointAt: string | null };
+  // B119 — the answer to a claim, and every row after it, says what to point
+  // the domain at: here, the test deployment's own name, since nothing else
+  // is configured.
+  expect(appDomain.pointAt).toBe("localhost");
+  const listed = (await (await api.get(`/api/workspaces/${workspaceId}/domains`)).json()) as {
+    pointAt: string | null;
+  }[];
+  expect(listed.map((row) => row.pointAt)).toEqual(["localhost"]);
 
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
@@ -355,6 +509,28 @@ test("workspace settings lists every domain and what it opens, and adds one for 
   await expect(added).toContainText("The whole workspace");
   // What to put in DNS is shown until it is proved.
   await expect(added).toContainText(`_simitless-challenge.${forWorkspace}`);
+  // B119 — and the other half of the job, which the screen never named: the
+  // record that points the domain here, as something to copy.
+  const pointAt = added.getByTestId("domain-point-at");
+  await expect(pointAt).toContainText("CNAME");
+  await expect(pointAt).toContainText(forWorkspace);
+  await expect(pointAt).toContainText("localhost");
+  await expect(pointAt).toContainText("ALIAS or ANAME record to localhost");
+  // The two proofs are not equals, and the screen says which one lasts.
+  await expect(added).toContainText("Leave this record in place");
+  await expect(added).toContainText("The file only works until the domain points here");
+
+  // Proved, the instructions for proving go, and the record to keep stays named.
+  await verifiedInDb(appDomain.id);
+  await page.reload();
+  await openSettingsSection(page, /Custom domains/);
+  const proved = section.getByTestId("custom-domain").filter({ hasText: forApp });
+  await expect(proved).toContainText("verified");
+  await expect(proved).not.toContainText("Leave this record in place");
+  await expect(proved.getByTestId("domain-point-at")).toContainText(
+    `Keep the TXT record, which is checked every day: _simitless-challenge.${forApp}`,
+  );
+  await expect(proved.getByTestId("domain-point-at")).toContainText("localhost");
 
   await added.getByRole("button", { name: "Remove" }).click();
   await expect(section.getByTestId("custom-domain").filter({ hasText: forWorkspace })).toHaveCount(

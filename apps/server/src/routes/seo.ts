@@ -9,7 +9,14 @@ import { contentLangsOf } from "../modules/entries/i18n";
 import { signConfigFileUrls } from "../modules/fileUrls";
 import { htmlPage, PLATFORM_PAGE_CSP } from "../modules/html";
 import { metaPage, SITE_LOCALES, sitemapXml } from "../modules/seo";
-import { resolvePublicAddress } from "../modules/publicAddress";
+import {
+  type HostSite,
+  hostSiteOf,
+  type PublicSurface,
+  publicPathOn,
+  siteNames,
+} from "../modules/hostSite";
+import { type PublicAddress, resolvePublicAddress } from "../modules/publicAddress";
 import { previewSummary, templatePreview } from "../modules/templatePreview";
 
 const { perspectiveShares } = controlSchema;
@@ -20,7 +27,32 @@ function siteOrigin(): string {
   return env.CORS_ORIGIN.split(",")[0]!.trim().replace(/\/$/, "");
 }
 
+/**
+ * B122 — the custom domain a request arrived on, with the origin its visitor
+ * sees. Null on the platform's own host, which is the common case and costs
+ * no query (`hostSiteOf`).
+ *
+ * `request.protocol`, not the forwarded header read by hand: it honours
+ * `TRUST_PROXY`, so behind the shipped proxy it is https and from anybody
+ * else's header it is not.
+ */
+interface OwnSite {
+  site: HostSite;
+  origin: string;
+}
+
+async function ownSiteOf(request: FastifyRequest): Promise<OwnSite | null> {
+  const host = request.headers.host;
+  const site = await hostSiteOf(host, siteOrigin());
+  return site && host ? { site, origin: `${request.protocol}://${host}` } : null;
+}
+
 interface AppMeta {
+  /**
+   * The origin the page is canonically on, when it is not the platform's: a
+   * public app asked for on a custom domain that names it (B122).
+   */
+  origin?: string;
   title: string;
   description: string | null;
   image: string | null;
@@ -40,20 +72,74 @@ interface AppMeta {
  * server; browsers keep getting the SPA from nginx.
  */
 export default async function seoRoutes(app: FastifyInstance) {
-  app.get("/robots.txt", async (_request, reply) => {
+  app.get("/robots.txt", async (request, reply) => {
+    // On a customer's domain the sitemap is that domain's own (below), so
+    // this must not send a crawler to the platform's.
+    const own = await ownSiteOf(request);
     reply.header("Content-Type", "text/plain; charset=utf-8");
     return [
       "User-agent: *",
       "Allow: /",
       "Disallow: /api/",
       "Disallow: /files/",
-      `Sitemap: ${siteOrigin()}/sitemap.xml`,
+      `Sitemap: ${own?.origin ?? siteOrigin()}/sitemap.xml`,
       "",
     ].join("\n");
   });
 
+  /**
+   * B122 — the sitemap of a custom domain: the open apps it is a name for,
+   * at the addresses they have there, and nothing else.
+   *
+   * It used to be the platform's sitemap on every host. So `crm.acme.com`
+   * told a search engine about the platform's marketing pages and every
+   * other tenant's open apps, all under the platform's origin — addresses a
+   * sitemap on that host has no business listing, and none of Acme's own.
+   */
+  async function ownSitemap({ site, origin }: OwnSite): Promise<string> {
+    const { db } = await dataDbForWorkspace(site.workspaceId);
+    const rows = await db
+      .select({
+        id: applications.id,
+        slug: applications.slug,
+        config: applications.config,
+        updatedAt: applications.updatedAt,
+      })
+      .from(applications)
+      .where(
+        and(
+          eq(applications.workspaceId, site.workspaceId),
+          eq(applications.open, true),
+          ...(site.appId ? [eq(applications.id, site.appId)] : []),
+        ),
+      );
+    return sitemapXml(
+      origin,
+      rows.map((row) => {
+        const contentLangs = contentLangsOf(row.config);
+        return {
+          loc: `${origin}${publicPathOn(site, "open", {
+            workspaceId: site.workspaceId,
+            // Never printed: the host names the workspace, so no address
+            // on it does.
+            workspaceSlug: site.workspaceId,
+            appId: row.id,
+            appSlug: row.slug,
+          })}`,
+          lastmod: row.updatedAt,
+          locales: contentLangs.length > 0 ? contentLangs : SITE_LOCALES,
+        };
+      }),
+    );
+  }
+
   /** Every open app (across all data databases) + the public marketing pages. */
-  app.get("/sitemap.xml", async (_request, reply) => {
+  app.get("/sitemap.xml", async (request, reply) => {
+    const own = await ownSiteOf(request);
+    if (own) {
+      reply.header("Content-Type", "application/xml; charset=utf-8");
+      return ownSitemap(own);
+    }
     const origin = siteOrigin();
     const urls = [
       { loc: `${origin}/welcome`, locales: SITE_LOCALES },
@@ -174,21 +260,21 @@ export default async function seoRoutes(app: FastifyInstance) {
    */
   function metaRoute(
     path: string,
-    load: (params: Record<string, string>) => Promise<AppMeta | null>,
+    load: (params: Record<string, string>, request: FastifyRequest) => Promise<AppMeta | null>,
   ): void {
     const handler = async (request: FastifyRequest, reply: FastifyReply) => {
       const params = request.params as Record<string, string>;
       const locale = params.locale ?? null;
       if (locale && !(SITE_LOCALES as readonly string[]).includes(locale))
         return reply.code(404).send({ error: "not found" });
-      const meta = await load(params);
+      const meta = await load(params, request);
       if (!meta) return reply.code(404).send({ error: "not found" });
       // Reconstruct the locale-less path from the concrete params.
       const concrete = path.replace(/:(\w+)/g, (_, name: string) => params[name] ?? "");
       htmlPage(reply, PLATFORM_PAGE_CSP);
       return reply.send(
         metaPage({
-          origin: siteOrigin(),
+          origin: meta.origin ?? siteOrigin(),
           path: meta.path ?? concrete,
           locale,
           title: meta.title,
@@ -255,14 +341,72 @@ export default async function seoRoutes(app: FastifyInstance) {
     };
   });
 
+  /**
+   * Where a public app's page is, for the request that asked: on a custom
+   * domain that names the app, that domain and the short address it has
+   * there (B122); anywhere else, the platform and the address in names (B92).
+   */
+  function placed(
+    surface: PublicSurface,
+    address: PublicAddress,
+    own: OwnSite | null,
+  ): Pick<AppMeta, "origin" | "path"> {
+    const site = own?.site ?? null;
+    return {
+      path: publicPathOn(site, surface, address),
+      ...(own && siteNames(site, address) ? { origin: own.origin } : {}),
+    };
+  }
+
+  async function openMeta(
+    address: PublicAddress | null,
+    own: OwnSite | null,
+  ): Promise<AppMeta | null> {
+    if (!address) return null;
+    const meta = await openAppMeta(address.workspaceId, address.appId);
+    return meta && { ...meta, ...placed("open", address, own) };
+  }
+
+  /** Portal apps are usually not open; fall back to a generic card. */
+  async function portalMeta(address: PublicAddress | null, own: OwnSite | null): Promise<AppMeta> {
+    const open = address
+      ? await openAppMeta(address.workspaceId, address.appId).catch(() => null)
+      : null;
+    return {
+      ...(open ?? {
+        title: "Member portal — Simitless",
+        description: "Sign in to access this Simitless portal.",
+        image: null,
+        locales: SITE_LOCALES,
+      }),
+      ...(address ? placed("portal", address, own) : {}),
+    };
+  }
+
   // The two segments may be ids or names; either way the canonical address
   // is the one in names. A private app is the same 404 as one that does not
   // exist (modules/publicAddress.ts).
-  metaRoute("/open/:workspaceId/:appId", async (params) => {
-    const address = await resolvePublicAddress(params.workspaceId!, params.appId!);
-    if (!address) return null;
-    const meta = await openAppMeta(address.workspaceId, address.appId);
-    return meta && { ...meta, path: `/open/${address.workspaceSlug}/${address.appSlug}` };
+  metaRoute("/open/:workspaceId/:appId", async (params, request) =>
+    openMeta(
+      await resolvePublicAddress(params.workspaceId!, params.appId!),
+      await ownSiteOf(request),
+    ),
+  );
+
+  // B122 — the short addresses a custom domain gives its public pages. The
+  // workspace, and on an app's domain the app, come from the host. Each
+  // exists on one kind of domain only: `/open` names nothing on a
+  // workspace's, `/open/crm` nothing on an app's, and neither anything on
+  // the platform's own host — the same three answers the web app gives.
+  metaRoute("/open", async (_params, request) => {
+    const own = await ownSiteOf(request);
+    if (!own?.site.appId) return null;
+    return openMeta(await resolvePublicAddress(own.site.workspaceId, own.site.appId), own);
+  });
+  metaRoute("/open/:appRef", async (params, request) => {
+    const own = await ownSiteOf(request);
+    if (!own || own.site.appId) return null;
+    return openMeta(await resolvePublicAddress(own.site.workspaceId, params.appRef!), own);
   });
 
   metaRoute("/p/:token", (params) => shareMeta(params.token!));
@@ -274,22 +418,26 @@ export default async function seoRoutes(app: FastifyInstance) {
     locales: SITE_LOCALES,
   }));
 
-  /** Portal apps are usually not open; fall back to a generic card. */
-  metaRoute("/portal/:workspaceId/:appId", async (params) => {
-    const address = await resolvePublicAddress(params.workspaceId!, params.appId!).catch(
-      () => null,
-    );
-    const open = address
-      ? await openAppMeta(address.workspaceId, address.appId).catch(() => null)
-      : null;
-    return {
-      ...(open ?? {
-        title: "Member portal — Simitless",
-        description: "Sign in to access this Simitless portal.",
-        image: null,
-        locales: SITE_LOCALES,
-      }),
-      ...(address ? { path: `/portal/${address.workspaceSlug}/${address.appSlug}` } : {}),
-    };
+  metaRoute("/portal/:workspaceId/:appId", async (params, request) =>
+    portalMeta(
+      await resolvePublicAddress(params.workspaceId!, params.appId!).catch(() => null),
+      await ownSiteOf(request),
+    ),
+  );
+  // A short portal address that names no public app is not found, where the
+  // long one answers with the generic card whatever it is asked. All that
+  // tells anybody is whether an app of this domain is public, which the
+  // public lookup and the domain's own front door already say.
+  metaRoute("/portal", async (_params, request) => {
+    const own = await ownSiteOf(request);
+    if (!own?.site.appId) return null;
+    const address = await resolvePublicAddress(own.site.workspaceId, own.site.appId);
+    return address && portalMeta(address, own);
+  });
+  metaRoute("/portal/:appRef", async (params, request) => {
+    const own = await ownSiteOf(request);
+    if (!own || own.site.appId) return null;
+    const address = await resolvePublicAddress(own.site.workspaceId, params.appRef!);
+    return address && portalMeta(address, own);
   });
 }

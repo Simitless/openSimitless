@@ -966,4 +966,13 @@ export const fr: Record<TranslationKey, string> = {
   "schedule.zone": "S'exécute à l'heure de {zone}",
   "schedule.zoneUnset":
     "S'exécute à l'heure UTC : aucun fuseau horaire n'est défini pour cet espace de travail",
+
+  // What to put in DNS for a custom domain (B119)
+  "domains.keepDns":
+    "Laissez cet enregistrement en place. Le domaine est revérifié chaque jour, et c'est la preuve qui continue de fonctionner une fois qu'il pointe ici.",
+  "domains.httpUntil": "Le fichier ne fonctionne que jusqu'à ce que le domaine pointe ici.",
+  "domains.pointHere": "Faites-le pointer ici :",
+  "domains.pointApex":
+    "Pour un domaine sans sous-domaine (example.com), où un CNAME n'est pas permis, utilisez un enregistrement ALIAS ou ANAME vers {target}, ou un enregistrement A vers son adresse.",
+  "domains.verifiedKeep": "Conservez l'enregistrement TXT, vérifié chaque jour :",
 };
