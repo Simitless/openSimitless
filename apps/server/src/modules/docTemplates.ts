@@ -12,6 +12,7 @@ import { escapeHtml, safeUrl } from "./html";
 import { type Reader, readAccessOfType } from "./entries/read";
 import { fromStorage } from "./entries/storageEncoding";
 import type { FieldRow } from "./entries/validate";
+import { resolveScopeZone } from "./requestZone";
 
 const { docTemplates, types } = dataSchema;
 
@@ -93,7 +94,13 @@ export function barcodeSvg(value: string): string | null {
 }
 
 /** HTML for one field value; escaped unless the kind produces trusted markup. */
-export function valueHtml(field: FieldRow, value: unknown, registry: PluginRegistry): string {
+export function valueHtml(
+  field: FieldRow,
+  value: unknown,
+  registry: PluginRegistry,
+  /** The workspace's: a document is text the server writes (B110, #393). */
+  zone: string,
+): string {
   if (value === undefined || value === null) return "";
   switch (field.kind) {
     case "barcode":
@@ -143,7 +150,8 @@ export function valueHtml(field: FieldRow, value: unknown, registry: PluginRegis
       return value === true ? "☑" : "☐";
     default: {
       const plugin = registry.getFieldType(field.kind);
-      const text = plugin?.toText?.(value, (field.config ?? {}) as never) ?? String(value);
+      const text =
+        plugin?.toText?.(value, (field.config ?? {}) as never, { zone }) ?? String(value);
       return escapeHtml(text);
     }
   }
@@ -212,10 +220,11 @@ export async function renderDocTemplate(
   if (!entry) return "<!-- record not found -->";
   const data = access.scrub(fromStorage(fields, entry.data));
 
+  const zone = await resolveScopeZone(workspaceId);
   const context: DocumentRenderContext = {
     fieldHtml: (fieldId) => {
       const field = fields.find((candidate) => candidate.id === fieldId);
-      return field ? valueHtml(field, data[field.id], registry) : undefined;
+      return field ? valueHtml(field, data[field.id], registry, zone) : undefined;
     },
     renderEach: async (containerId, templateId) => {
       const [subTemplate] = await db

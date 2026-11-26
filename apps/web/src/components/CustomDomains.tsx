@@ -77,6 +77,15 @@ export default function CustomDomains({
     onSuccess: () => void invalidate(),
   });
 
+  // B124 — a proved domain is in one of three states, and only the first is
+  // finished: this site answers on it, it does not yet, or nobody has asked.
+  // Meaningless on a row that is not verified, or whose proof is failing:
+  // those have a louder thing to say.
+  const proved = (entry: CustomDomain) => Boolean(entry.verifiedAt) && !entry.verificationFailedAt;
+  const live = (entry: CustomDomain) =>
+    proved(entry) && Boolean(entry.reachCheckedAt) && !entry.reachError;
+  const notReaching = (entry: CustomDomain) => proved(entry) && Boolean(entry.reachError);
+
   const opens = (entry: CustomDomain): string => {
     if (!entry.appId) return t("domains.wholeWorkspace");
     return (
@@ -105,6 +114,25 @@ export default function CustomDomains({
                   ✓ {t("domains.verified")}
                 </span>
               )}
+              {/* B124 — "verified" is that the name is theirs. Whether it
+                  opens anything is a second fact, and until it is shown a
+                  maker has to type the name into a browser to find out. */}
+              {live(entry) && (
+                <span
+                  className="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-700"
+                  data-testid="domain-live"
+                >
+                  ● {t("domains.live")}
+                </span>
+              )}
+              {notReaching(entry) && (
+                <span
+                  className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-700"
+                  data-testid="domain-not-reaching"
+                >
+                  {t("domains.notReaching")}
+                </span>
+              )}
               {/* Verified but the daily re-check is failing: still live, on a
                   countdown. This is the state worth shouting about — silence
                   here means the app goes dark without warning. */}
@@ -121,7 +149,11 @@ export default function CustomDomains({
                   {entry.verificationFailedAt ? t("domains.expired") : t("domains.pending")}
                 </span>
               )}
-              {(!entry.verifiedAt || entry.verificationFailedAt) && (
+              {/* Offered until the job is finished: proved *and* answering.
+                  A proved domain that is not known to be live gets the button
+                  too — it is how its owner finds out, after adding the
+                  record, without waiting for the nightly check. */}
+              {!live(entry) && (
                 <button
                   className="rounded border px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50 disabled:opacity-50"
                   type="button"
@@ -158,6 +190,12 @@ export default function CustomDomains({
                     {t("domains.lastCheck", { error: entry.lastCheckError })}
                   </div>
                 )}
+              </div>
+            )}
+            {notReaching(entry) && (
+              <div className="mt-1 text-xs text-amber-700" data-testid="domain-reach">
+                <div>{t("domains.reachHint")}</div>
+                <div>{t("domains.lastCheck", { error: entry.reachError ?? "" })}</div>
               </div>
             )}
             {/* B119 — what to point the domain at, after what proves it: the

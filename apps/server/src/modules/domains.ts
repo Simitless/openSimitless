@@ -3,6 +3,7 @@ import { resolveTxt } from "node:dns/promises";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { Cron } from "croner";
 import { assertPublicHost, safeFetch } from "@simitless/connector-http";
+import { checkDomainReach, reachColumns } from "./domainReach";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
@@ -146,6 +147,23 @@ export function shouldExpire(failedAt: Date | null, now: number, graceDays: numb
   return failingDays(failedAt, now) >= graceDays;
 }
 
+/** One reach check a second: 60 a minute against a default limit of 120. */
+const REACH_INTERVAL_MS = 1000;
+
+/** Resolves no sooner than `intervalMs` after the previous call resolved. */
+export function pacer(
+  intervalMs: number,
+  clock: () => number = Date.now,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
+): () => Promise<void> {
+  let last = Number.NEGATIVE_INFINITY;
+  return async () => {
+    const wait = last + intervalMs - clock();
+    if (wait > 0) await sleep(wait);
+    last = clock();
+  };
+}
+
 export interface RecheckSummary {
   checked: number;
   ok: number;
@@ -172,17 +190,30 @@ export async function runDomainRecheck(now = Date.now()): Promise<RecheckSummary
     .orderBy(asc(customDomains.lastCheckedAt));
 
   const summary: RecheckSummary = { checked: 0, ok: 0, failing: 0, expired: 0 };
+  // Every reach check is a request to this deployment's own public route,
+  // all from one address: its own. Unpaced, a few hundred domains would walk
+  // into the public rate limit and the tail of the list would be told "not
+  // here" by a 429. Half the default limit, so an operator's tighter one has
+  // room; at a thousand domains it adds ten minutes to a nightly job.
+  const reachPace = pacer(REACH_INTERVAL_MS);
   for (const row of rows) {
     summary.checked++;
     const result = await verifyDomainOwnership(row.domain, row.verificationToken);
     if (result.ok) {
       summary.ok++;
+      // B124 — still theirs; and still coming here? Recorded for the
+      // settings screen and nothing else: it is not counted as failing and
+      // cannot expire a domain. Not asked when the ownership check failed —
+      // one thing wrong at a time is what the owner can act on.
+      await reachPace();
+      const reach = await checkDomainReach(row.domain);
       await controlDb
         .update(customDomains)
         .set({
           lastCheckedAt: new Date(now),
           verificationFailedAt: null,
           lastCheckError: null,
+          ...reachColumns(reach, new Date(now)),
         })
         .where(eq(customDomains.id, row.id));
       continue;

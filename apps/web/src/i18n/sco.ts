@@ -943,4 +943,10 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "domains.pointApex":
     "For a domain wi nae subdomain (example.com), whaur a CNAME isna allowed, uise an ALIAS or ANAME record tae {target}, or an A record tae its address.",
   "domains.verifiedKeep": "Keep the TXT record, that is checked ilka day:",
+
+  // B124 — whether a custom domain reaches this deployment
+  "domains.live": "live",
+  "domains.notReaching": "no pyntin here yet",
+  "domains.reachHint":
+    "This name is yours, but this site disnae answer on it yet. Add the record ablow, syne check again. A new record can tak a while tae be seen aawhere.",
 };

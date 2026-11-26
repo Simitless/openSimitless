@@ -142,7 +142,12 @@ export interface FieldTypePlugin {
    */
   shouldCompute?(config: FieldConfig, phase: ComputePhase): boolean;
   /** Plain-text form of a value, used for exports and full-text search. */
-  toText?(value: FieldValue, config: FieldConfig): string;
+  /**
+   * `context.zone` is the zone to write a moment in when the field has none
+   * of its own: the workspace's, for text the server writes with nobody
+   * watching (an export, an email, a document), by B110's first rule.
+   */
+  toText?(value: FieldValue, config: FieldConfig, context: ZoneContext): string;
   /** Filter operators this field type supports. */
   operators: readonly FilterOperator[];
 }

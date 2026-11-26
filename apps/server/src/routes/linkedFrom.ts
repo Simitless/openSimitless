@@ -12,6 +12,7 @@ import { fromStorage } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
 import { backlinksOf, referencesInData } from "../modules/entryLinks";
 import { registry } from "../plugins";
+import { resolveScopeZone } from "../modules/requestZone";
 
 const { types } = dataSchema;
 
@@ -145,6 +146,7 @@ export default async function linkedFromRoutes(app: FastifyInstance) {
               scrubEntryData(fields, fromStorage(fields, source.data), role),
               registry,
               source.id,
+              await resolveScopeZone(workspaceId),
               (type.config ?? undefined) as Record<string, unknown> | undefined,
             ),
             isPage: type.kind === PAGE_KIND,

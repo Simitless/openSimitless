@@ -9,21 +9,23 @@ describe("displayValueOf (M10 entry labels)", () => {
   it("prefers text-ish fields over declaration order", () => {
     const fields = [field("f-price", "number"), field("f-name", "text")];
     expect(
-      displayValueOf(fields, { "f-price": 9, "f-name": "Widget" }, registry, "abcd1234-x"),
+      displayValueOf(fields, { "f-price": 9, "f-name": "Widget" }, registry, "abcd1234-x", "UTC"),
     ).toBe("Widget");
   });
 
   it("falls back to any non-empty toText, then to a short id", () => {
     const fields = [field("f-name", "text"), field("f-price", "number")];
-    expect(displayValueOf(fields, { "f-price": 9 }, registry, "abcd1234-x")).toBe("9");
-    expect(displayValueOf(fields, {}, registry, "abcd1234-xyz")).toBe("#abcd1234");
+    expect(displayValueOf(fields, { "f-price": 9 }, registry, "abcd1234-x", "UTC")).toBe("9");
+    expect(displayValueOf(fields, {}, registry, "abcd1234-xyz", "UTC")).toBe("#abcd1234");
   });
 
   it("honours configured label fields in order (legacy displ)", () => {
     const fields = [field("f-first", "text"), field("f-last", "text"), field("f-note", "text")];
     const data = { "f-first": "Ada", "f-last": "Lovelace", "f-note": "note" };
     expect(
-      displayValueOf(fields, data, registry, "e-1", { displayFields: ["f-last", "f-first"] }),
+      displayValueOf(fields, data, registry, "e-1", "UTC", {
+        displayFields: ["f-last", "f-first"],
+      }),
     ).toBe("Lovelace Ada");
   });
 
@@ -31,13 +33,13 @@ describe("displayValueOf (M10 entry labels)", () => {
     const fields = [field("f-name", "text"), field("f-code", "text")];
     // A field id that no longer exists is ignored, not an error.
     expect(
-      displayValueOf(fields, { "f-name": "Widget" }, registry, "e-1", {
+      displayValueOf(fields, { "f-name": "Widget" }, registry, "e-1", "UTC", {
         displayFields: ["f-gone", "f-name"],
       }),
     ).toBe("Widget");
     // Every configured field empty on this row: heuristic label, not "".
     expect(
-      displayValueOf(fields, { "f-name": "Widget" }, registry, "e-1", {
+      displayValueOf(fields, { "f-name": "Widget" }, registry, "e-1", "UTC", {
         displayFields: ["f-code"],
       }),
     ).toBe("Widget");

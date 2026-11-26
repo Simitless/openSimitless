@@ -656,3 +656,95 @@ test("deleting an app takes its domains with it, and nobody else's", async () =>
   const other = await freshApp();
   expect((await claim(other.api, other.workspaceId, ofDoomed)).status()).toBe(201);
 });
+
+/**
+ * B124 — "verified" is that the name is theirs; whether it opens anything is
+ * a second fact, and the screen now says it.
+ *
+ * The check itself asks the name over HTTPS, which a test run has no name
+ * for, so `reachInDb` writes what a check records — as `verifiedInDb` does
+ * for the proof — and the check's own reasoning has unit tests
+ * (`domainReach.test.ts`). What is asked for real here is the other end: the
+ * route a domain answers the check with.
+ */
+const reachInDb = (domainId: string, error: string | null) =>
+  control(
+    (sql) =>
+      sql`UPDATE custom_domains SET reach_checked_at = now(), reach_error = ${error} WHERE id = ${domainId}`,
+  );
+
+test("a proved domain says whether this site answers on it yet", async ({ browser }) => {
+  const { api, workspaceId } = await freshApp();
+  const domain = named("shop");
+  const claimed = await claim(api, workspaceId, domain);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  const row = (await claimed.json()) as { id: string };
+  await verifiedInDb(row.id);
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  const entry = page
+    .getByTestId("workspace-domains")
+    .getByTestId("custom-domain")
+    .filter({ hasText: domain });
+  const open = async () => {
+    await page.goto(`/w/${workspaceId}/settings`);
+    await openSettingsSection(page, /Custom domains/);
+    await expect(entry).toContainText("verified");
+  };
+
+  // Proved, and nobody has asked the name yet: neither answer is claimed,
+  // and the way to find out is offered.
+  await open();
+  await expect(entry.getByTestId("domain-live")).toHaveCount(0);
+  await expect(entry.getByTestId("domain-not-reaching")).toHaveCount(0);
+  await expect(entry.getByRole("button", { name: "Re-check" })).toBeVisible();
+
+  // Asked, and this site did not answer: said plainly, with the reason, the
+  // record to add still on the row, and the proof untouched.
+  await reachInDb(row.id, "no answer from the name: getaddrinfo ENOTFOUND");
+  await open();
+  await expect(entry.getByTestId("domain-not-reaching")).toHaveText("not pointing here yet");
+  await expect(entry.getByTestId("domain-reach")).toContainText(
+    "This name is yours, but this site does not answer on it yet",
+  );
+  await expect(entry.getByTestId("domain-reach")).toContainText(
+    "Last check: no answer from the name: getaddrinfo ENOTFOUND",
+  );
+  await expect(entry.getByTestId("domain-point-at")).toContainText("CNAME");
+  await expect(entry.getByRole("button", { name: "Re-check" })).toBeVisible();
+  const listed = (await (await api.get(`/api/workspaces/${workspaceId}/domains`)).json()) as {
+    verifiedAt: string | null;
+    reachError: string | null;
+  }[];
+  expect(listed[0]?.verifiedAt).not.toBeNull();
+  expect(listed[0]?.reachError).toContain("no answer");
+
+  // Asked, and it did: the job is finished, and nothing more is offered.
+  await reachInDb(row.id, null);
+  await open();
+  await expect(entry.getByTestId("domain-live")).toContainText("live");
+  await expect(entry.getByTestId("domain-not-reaching")).toHaveCount(0);
+  await expect(entry.getByTestId("domain-reach")).toHaveCount(0);
+  await expect(entry.getByRole("button", { name: "Re-check" })).toHaveCount(0);
+  await context.close();
+
+  // The other end: what a domain answers the check with. Only on a name that
+  // is a verified domain here, and never on the platform's own.
+  const onDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+  const onPlatform = await pwRequest.newContext({ baseURL: API_BASE });
+  const reach = "/api/public/domain/reach";
+  expect((await onDomain.get(reach)).status()).toBe(404);
+  const here = await claim(api, workspaceId, OTHER_HOST);
+  expect(here.status(), await here.text()).toBe(201);
+  // Claimed is not proved.
+  expect((await onDomain.get(reach)).status()).toBe(404);
+  await verifiedInDb(((await here.json()) as { id: string }).id);
+  const answered = await onDomain.get(reach);
+  expect(answered.status()).toBe(200);
+  expect(answered.headers()["content-type"]).toContain("text/plain");
+  expect(await answered.text()).toMatch(/^[0-9a-f]{64}$/);
+  expect((await onPlatform.get(reach)).status()).toBe(404);
+  await onDomain.dispose();
+  await onPlatform.dispose();
+});

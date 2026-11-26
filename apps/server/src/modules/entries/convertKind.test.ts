@@ -83,19 +83,19 @@ describe("convertValue (M59 field-kind conversion)", () => {
 
   it("collectOptionItems gathers distinct trimmed items, split for multi kinds", () => {
     const seed = new Set<string>();
-    collectOptionItems(seed, registry, "text", {}, "High", false);
-    collectOptionItems(seed, registry, "text", {}, "High", false); // duplicate
-    collectOptionItems(seed, registry, "text", {}, "  Low  ", false);
-    collectOptionItems(seed, registry, "text", {}, null, false);
+    collectOptionItems(seed, registry, "text", {}, "High", false, "UTC");
+    collectOptionItems(seed, registry, "text", {}, "High", false, "UTC"); // duplicate
+    collectOptionItems(seed, registry, "text", {}, "  Low  ", false, "UTC");
+    collectOptionItems(seed, registry, "text", {}, null, false, "UTC");
     expect([...seed].sort()).toEqual(["High", "Low"]);
 
     const multi = new Set<string>();
-    collectOptionItems(multi, registry, "tags", {}, ["red", "blue"], true);
+    collectOptionItems(multi, registry, "tags", {}, ["red", "blue"], true, "UTC");
     expect([...multi].sort()).toEqual(["blue", "red"]);
 
     const capped = new Set<string>();
     for (let i = 0; i < MAX_SEEDED_OPTIONS + 50; i++) {
-      collectOptionItems(capped, registry, "text", {}, `v${i}`, false);
+      collectOptionItems(capped, registry, "text", {}, `v${i}`, false, "UTC");
     }
     expect(capped.size).toBe(MAX_SEEDED_OPTIONS);
   });

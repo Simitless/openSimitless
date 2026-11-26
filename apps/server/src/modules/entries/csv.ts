@@ -10,6 +10,8 @@ export function entriesToCsv(
   fields: FieldRow[],
   rows: { data: Record<string, unknown> }[],
   registry: PluginRegistry,
+  /** The workspace's: an export is text the server writes (B110, #393). */
+  zone: string,
 ): string {
   const header = fields.map((field) => escapeCsvCell(field.name)).join(",");
   const lines = rows.map((row) =>
@@ -19,7 +21,7 @@ export function entriesToCsv(
         if (value === undefined || value === null) return "";
         const plugin = registry.getFieldType(field.kind);
         const text = plugin?.toText
-          ? plugin.toText(value, (field.config ?? {}) as FieldConfig)
+          ? plugin.toText(value, (field.config ?? {}) as FieldConfig, { zone })
           : String(value);
         return escapeCsvCell(text);
       })
