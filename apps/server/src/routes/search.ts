@@ -20,6 +20,7 @@ import { tableTypeIdsOfApps } from "../modules/entries/typeScope";
 import { prefixTsquery } from "../modules/entries/tsquery";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
+import { resolveScopeZone } from "../modules/requestZone";
 
 const { workspaces, workspaceMembers } = controlSchema;
 const { applications, types } = dataSchema;
@@ -230,6 +231,7 @@ export default async function searchRoutes(app: FastifyInstance) {
             scrubbed,
             registry,
             row.id,
+            await resolveScopeZone(membership.workspaceId),
             (typeCfg ?? undefined) as Record<string, unknown> | undefined,
           ),
         });

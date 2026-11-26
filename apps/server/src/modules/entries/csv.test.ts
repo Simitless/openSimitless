@@ -25,6 +25,7 @@ describe("entriesToCsv", () => {
         },
       ],
       registry,
+      "UTC",
     );
     const [header, row] = csv.split("\r\n");
     expect(header).toBe('Name,"Price, incl. VAT",Tags,Done');

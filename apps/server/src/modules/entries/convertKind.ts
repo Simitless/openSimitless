@@ -143,10 +143,13 @@ export function collectOptionItems(
   sourceConfig: FieldConfig,
   value: unknown,
   multi: boolean,
+  /** The workspace's: an option's text is written by the server (#393). */
+  zone: string,
   args?: ConvertArgs,
 ): void {
   if (value === undefined || value === null) return;
-  const raw = registry.getFieldType(sourceKind)?.toText?.(value as FieldValue, sourceConfig) ?? "";
+  const raw =
+    registry.getFieldType(sourceKind)?.toText?.(value as FieldValue, sourceConfig, { zone }) ?? "";
   const text = applyConvertArgs(raw, args);
   const items = multi ? text.split(/[,;]/) : [text];
   for (const item of items) {
@@ -206,7 +209,10 @@ export function convertValue(
   }
 
   // 2. Text round-trip: source's human text (arg-transformed), target's parser.
-  const text = applyConvertArgs(source.toText?.(value as FieldValue, sourceConfig) ?? "", args);
+  const text = applyConvertArgs(
+    source.toText?.(value as FieldValue, sourceConfig, { zone }) ?? "",
+    args,
+  );
   if (text.trim() === "") return { value: null, lossy: true };
   if (target.deserialize) {
     const parsed = target.deserialize(text, targetConfig, { zone });

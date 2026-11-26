@@ -42,14 +42,20 @@ describe("datetime — storage is a UTC instant (B35)", () => {
     // The whole reason the schema stays tolerant: `toText` returns "" for a
     // value that fails it, so a stricter schema would blank old rows rather
     // than merely refuse the next write.
-    expect(datetime.toText?.("2026-08-04T12:00", {})).toBe("2026-08-04 12:00 Z");
+    expect(datetime.toText?.("2026-08-04T12:00", {}, { zone: "UTC" })).toBe("2026-08-04 12:00 Z");
   });
 
   it("renders with the offset in force, so the text is unambiguous", () => {
-    expect(datetime.toText?.("2026-08-04T12:00:00.000Z", {})).toBe("2026-08-04 12:00 Z");
-    expect(datetime.toText?.("2026-08-04T12:00:00.000Z", PARIS)).toBe("2026-08-04 14:00 +02:00");
+    expect(datetime.toText?.("2026-08-04T12:00:00.000Z", {}, { zone: "UTC" })).toBe(
+      "2026-08-04 12:00 Z",
+    );
+    expect(datetime.toText?.("2026-08-04T12:00:00.000Z", PARIS, { zone: "UTC" })).toBe(
+      "2026-08-04 14:00 +02:00",
+    );
     // Winter: the same field, the same zone, a different offset.
-    expect(datetime.toText?.("2026-01-04T12:00:00.000Z", PARIS)).toBe("2026-01-04 13:00 +01:00");
+    expect(datetime.toText?.("2026-01-04T12:00:00.000Z", PARIS, { zone: "UTC" })).toBe(
+      "2026-01-04 13:00 +01:00",
+    );
   });
 
   it("deserializes the forms an import can arrive in", () => {
@@ -71,7 +77,7 @@ describe("datetime — storage is a UTC instant (B35)", () => {
 
   it("round-trips its own rendering back to the same instant", () => {
     const stored = "2026-08-04T12:00:00.000Z";
-    const exported = datetime.toText?.(stored, PARIS);
+    const exported = datetime.toText?.(stored, PARIS, { zone: "UTC" });
     expect(datetime.deserialize?.(exported, PARIS, { zone: "UTC" })).toBe(stored);
   });
 });
@@ -89,7 +95,7 @@ describe("date — zone-less, and no longer a day early west of UTC", () => {
   });
 
   it("has no zone config to get wrong", () => {
-    expect(date.toText?.("2020-01-05", {})).toBe("2020-01-05");
+    expect(date.toText?.("2020-01-05", {}, { zone: "UTC" })).toBe("2020-01-05");
   });
 });
 
@@ -196,6 +202,86 @@ describe("a typed wall clock is read in the writer's zone (#391)", () => {
     // 23:30 on the 4th in Vancouver is the 5th in UTC and in Kolkata.
     expect(date.deserialize?.("2026-08-04T23:30:00-07:00", {}, VANCOUVER)).toBe("2026-08-04");
     expect(date.deserialize?.("2026-08-04T23:30:00-07:00", {}, KOLKATA)).toBe("2026-08-05");
+  });
+});
+
+/**
+ * #393 — an export imports back to the same values, and B110's first rule:
+ * text the server writes is on the field's pin, else the workspace's clock.
+ *
+ * `toText` used to write to the minute in the pin or UTC, so a moment stamped
+ * by a clock (an API write, a workflow's `{{now}}`) came back without its
+ * seconds, and a period's text (`a → b (every 1 weekly)`) did not come back at
+ * all. And a workspace in Vancouver got every export in Greenwich's time.
+ */
+describe("what toText writes, deserialize reads back (#393)", () => {
+  const VANCOUVER = { zone: "America/Vancouver" };
+  const UTC = { zone: "UTC" };
+  const LA = "America/Los_Angeles";
+
+  it("writes on the workspace's clock, with the offset that makes it exact", () => {
+    expect(datetime.toText?.("2026-08-04T12:00:00.000Z", {}, VANCOUVER)).toBe(
+      "2026-08-04 05:00 -07:00",
+    );
+    // A pinned column is its own zone for everybody, export included.
+    expect(datetime.toText?.("2026-08-04T12:00:00.000Z", PARIS, VANCOUVER)).toBe(
+      "2026-08-04 14:00 +02:00",
+    );
+  });
+
+  it("keeps the seconds and milliseconds a value has, and only those", () => {
+    expect(datetime.toText?.("2026-08-05T02:34:56.789Z", {}, UTC)).toBe(
+      "2026-08-05 02:34:56.789 Z",
+    );
+    expect(datetime.toText?.("2026-08-05T02:34:56.000Z", {}, UTC)).toBe("2026-08-05 02:34:56 Z");
+    expect(datetime.toText?.("2026-08-05T02:34:00.000Z", {}, UTC)).toBe("2026-08-05 02:34 Z");
+  });
+
+  it("reads back every instant it writes, in any zone, pinned or not", () => {
+    const instants = [
+      "2026-08-05T02:34:56.789Z",
+      "2026-01-04T00:00:00.000Z",
+      "2026-03-08T10:30:00.000Z", // just after the spring-forward gap in Los Angeles
+      "2026-11-01T08:30:00.000Z", // 01:30 the first time, in Los Angeles
+      "2026-11-01T09:30:00.000Z", // 01:30 the second time
+      "2026-12-31T23:59:59.999Z",
+    ];
+    const zones = ["UTC", LA, "Asia/Kolkata", "Pacific/Chatham", "America/Vancouver"];
+    for (const instant of instants)
+      for (const writer of zones)
+        for (const config of [{}, { zone: LA }]) {
+          const text = datetime.toText?.(instant, config, { zone: writer });
+          // Read back by somebody else, somewhere else: the offset decides.
+          expect(datetime.deserialize?.(text, config, { zone: "Asia/Tokyo" }), text).toBe(instant);
+        }
+  });
+
+  it("writes the two 01:30s of a fall-back night as two different texts", () => {
+    const first = datetime.toText?.("2026-11-01T08:30:00.000Z", {}, { zone: LA });
+    const second = datetime.toText?.("2026-11-01T09:30:00.000Z", {}, { zone: LA });
+    expect([first, second]).toEqual(["2026-11-01 01:30 -07:00", "2026-11-01 01:30 -08:00"]);
+  });
+
+  it("reads back a period, with its rule", () => {
+    const plain = { start: "2026-08-05T02:00:00.000Z", end: "2026-08-05T03:00:00.000Z" };
+    const weekly = { ...plain, recurrence: { freq: "weekly" } };
+    const monthly = {
+      ...plain,
+      recurrence: { freq: "monthly", interval: 2, until: "2026-12-31" },
+    };
+    for (const value of [plain, weekly, monthly]) {
+      const text = startend.toText?.(value, {}, VANCOUVER);
+      expect(startend.deserialize?.(text, {}, { zone: "Asia/Tokyo" }), text).toEqual(value);
+    }
+    expect(startend.toText?.(weekly, {}, VANCOUVER)).toBe(
+      "2026-08-04 19:00 -07:00 → 2026-08-04 20:00 -07:00 (every 1 weekly)",
+    );
+  });
+
+  it("leaves a date and a time as they are", () => {
+    expect(date.deserialize?.(date.toText?.("2026-08-04", {}, VANCOUVER), {}, UTC)).toBe(
+      "2026-08-04",
+    );
   });
 });
 

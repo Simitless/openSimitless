@@ -93,7 +93,7 @@ export interface TypedFieldTypeSpec<K extends string, VS extends z.ZodType, CS e
     context?: ComputeContext,
   ): FieldValue;
   shouldCompute?(config: z.infer<CS>, phase: ComputePhase): boolean;
-  toText?(value: z.infer<VS>, config: z.infer<CS>): string;
+  toText?(value: z.infer<VS>, config: z.infer<CS>, context: ZoneContext): string;
 }
 
 /**
@@ -245,7 +245,7 @@ export function defineFieldType<K extends string, VS extends z.ZodType, CS exten
 
   if (spec.toText) {
     const toText = spec.toText;
-    plugin.toText = (value: FieldValue, config: FieldConfig): string => {
+    plugin.toText = (value: FieldValue, config: FieldConfig, context: ZoneContext): string => {
       const parsedConfig = parseConfig(config);
       if (!parsedConfig.success) return "";
       const parsedValue = valueSchemaFor(parsedConfig.data as Config).safeParse(value);
@@ -253,7 +253,7 @@ export function defineFieldType<K extends string, VS extends z.ZodType, CS exten
       // degrades to empty text, the export still renders, the search index
       // still builds.
       if (!parsedValue.success) return "";
-      return toText(parsedValue.data as Value, parsedConfig.data as Config);
+      return toText(parsedValue.data as Value, parsedConfig.data as Config, context);
     };
   }
 

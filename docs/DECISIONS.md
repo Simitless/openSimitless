@@ -2328,6 +2328,55 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B124 — An export is on the workspace's clock, and imports back ✅ fixed (2026-11-26)
+
+_B110's first rule, implemented, and #393. B124 because B123 was held by an
+open pull request (#427)._
+
+**What it was.** Text the server writes with nobody watching (an export,
+the PDF sheet, a record email, a document, a record's label, a kind
+conversion) was in the field's pin or UTC. A workspace in Vancouver got
+every export in Greenwich's time, correctly labelled and read by nobody
+there. And an export did not import back:
+
+- a date & time was written to the minute, so `02:34:56.789` came back as
+  `02:34:00.000`. Anything stamped by a clock has seconds: an API write, a
+  workflow's `{{now}}`;
+- a period was written `start → end (every 1 weekly)`, and `deserialize`
+  split only on `/` or `,`, so it came back empty, and the import counted the
+  row as imported.
+
+**Now.** `toText` is handed a `ZoneContext`, required at every call site as
+`normalize` and `deserialize` were in B116, and every caller passes the
+workspace's zone (`resolveScopeZone`). That is never the request's: an export
+is a file that is passed on, and two people downloading the same table get
+the same file. Every moment still carries its offset, so a reader elsewhere
+loses nothing. Exporter plugins keep their `toText(field, value)`, a
+resolver the host binds to the zone.
+
+A date & time is written to the minute, to the second when it has seconds,
+and to the millisecond when it has those: `2026-08-04 19:34:56.789 -07:00`.
+Every zone in use is a whole number of minutes from UTC, so the seconds are
+read off the instant. A period's text reads back, its rule included: `(every
+2 monthly until 2026-12-31)` becomes `{freq, interval: 2, until}`, and an
+interval of 1 is left out, as a rule written without one has none.
+
+**Not changed.** A value stored before B35 (a bare wall clock) is still read
+as the migration reads it, in the pin or UTC; only the zone it is *written*
+in changed. Workflow placeholders do not go through `toText` yet: #403.
+
+**Proved by.** Unit `field-datetime/index.test.ts` ("what toText writes,
+deserialize reads back"): written on the workspace's clock or the pin;
+seconds and milliseconds only when the value has them; every one of six
+instants (the spring-forward gap, both 01:30s of a fall-back night, the
+year's last millisecond) written in five zones, pinned and not, and read back
+by somebody in Tokyo; a period with no rule, a weekly one and a monthly one
+with an end. e2e `export-round-trip.spec.ts`: a Vancouver workspace's CSV
+export carries its own clock, the pinned column Paris's, seconds and the
+period's rule, and imported into an empty copy (by a request claiming Tokyo,
+so the offsets decide) holds the same values. Run against the code before
+the change, it failed on the first cell: `2026-08-05 02:34 Z`.
+
 ## B122 — The public pages are short on a custom domain, and the server agrees ✅ shipped (2026-11-25)
 
 _Left undone by B121, by name: "The public pages are not shortened … a short

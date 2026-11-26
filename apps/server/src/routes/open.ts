@@ -40,7 +40,7 @@ import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { toCells } from "../modules/entries/wire";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { entryQuotaError } from "../modules/quota";
-import { resolveRequestZone } from "../modules/requestZone";
+import { resolveScopeZone, resolveRequestZone } from "../modules/requestZone";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { hashPassphrase, normalizePassphrase } from "./applications";
@@ -434,6 +434,7 @@ export default async function openRoutes(app: FastifyInstance) {
           scrubEntryData(referenceFields, fromStorage(referenceFields, reference.data), "viewer"),
           registry,
           reference.id,
+          await resolveScopeZone(workspaceId),
           configByType.get(reference.typeId),
         );
       }

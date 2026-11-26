@@ -10,6 +10,8 @@ export function fillTemplate(
   fields: FieldRow[],
   data: Record<string, unknown>,
   registry: PluginRegistry,
+  /** The workspace's: an email is text the server writes (B110, #393). */
+  zone: string,
 ): string {
   return template.replaceAll(/\{\{([^}]+)\}\}/g, (_, rawId: string) => {
     const field = fields.find((candidate) => candidate.id === rawId.trim());
@@ -17,6 +19,6 @@ export function fillTemplate(
     const value = data[field.id];
     if (value === undefined || value === null) return "";
     const plugin = registry.getFieldType(field.kind);
-    return plugin?.toText?.(value, (field.config ?? {}) as never) ?? String(value);
+    return plugin?.toText?.(value, (field.config ?? {}) as never, { zone }) ?? String(value);
   });
 }

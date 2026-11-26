@@ -16,6 +16,7 @@ import {
   numericExpr,
 } from "./valueExpr";
 import { storageKeyOf } from "./storageEncoding";
+import { resolveScopeZone } from "../requestZone";
 
 /**
  * Server-side aggregation — grouped sums the size of the GROUPS, not the rows.
@@ -201,7 +202,14 @@ export async function resolveGroupRefs(
       const next = new Set<string>();
       for (const row of rows) {
         const data = scrubEntryData(targetFields, fromStorage(targetFields, row.data), role);
-        labels[row.id] = displayValueOf(targetFields, data, registry, row.id, targetConfig);
+        labels[row.id] = displayValueOf(
+          targetFields,
+          data,
+          registry,
+          row.id,
+          await resolveScopeZone(workspaceId),
+          targetConfig,
+        );
         if (parentField) {
           const parent = data[parentField.id];
           const parentId = typeof parent === "string" && parent.length > 0 ? parent : null;
