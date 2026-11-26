@@ -4,6 +4,7 @@ import { controlDb } from "../db/control";
 import { dropWorkspaceSchema } from "../db/provision";
 import type { DataConnection } from "../db/routing";
 import { forgetSchemaEvents } from "./ai/schemaTelemetry";
+import { invalidateOriginCache } from "./domainOrigins";
 import { entryTableFor, forgetEntryTable } from "./entries/entryTable";
 import { markOrphanPrefix, markOrphans } from "./orphanObjects";
 import { fileUrlsIn } from "./storageKeys";
@@ -138,6 +139,26 @@ export async function purgeApp(
       ),
     );
   }
+  // B123 — the custom domains that were this app's. They are control-plane
+  // rows, but they do not "cascade from the workspace row" as the note above
+  // says of the rest: the workspace is staying, and nothing ties a domain to
+  // its app but an id in a column (the app is in another database, so there
+  // is no foreign key to do it). Left behind, the name stayed verified — a
+  // certificate renewed, a session allowed from it — for an app that was
+  // gone, counted against the workspace's limit, and could be claimed by
+  // nobody. The workspace's own domains have no app and are not touched.
+  const goneDomains = await controlDb
+    .delete(controlSchema.customDomains)
+    .where(
+      and(
+        eq(controlSchema.customDomains.workspaceId, workspaceId),
+        eq(controlSchema.customDomains.appId, appId),
+      ),
+    )
+    .returning({ id: controlSchema.customDomains.id });
+  // Not on the 60-second expiry: a name whose app has just been deleted is
+  // no longer an origin that may carry a session.
+  if (goneDomains.length > 0) invalidateOriginCache();
   await db
     .delete(dashboards)
     .where(and(eq(dashboards.workspaceId, workspaceId), eq(dashboards.appId, appId)));
