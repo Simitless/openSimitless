@@ -164,6 +164,19 @@ describe("a typed wall clock is read in the writer's zone (#391)", () => {
     );
   });
 
+  it("reads a 12-hour clock after an ISO date (#392)", () => {
+    // What a day-first or month-first column becomes once its order is
+    // applied to `1/3/26 2:00 PM`: the date part rewritten, the rest kept.
+    expect(datetime.deserialize?.("2026-08-04 2:00 PM", {}, VANCOUVER)).toBe(TWO_PM_VANCOUVER);
+    expect(datetime.deserialize?.("2026-08-04 12:15 am", {}, VANCOUVER)).toBe(
+      "2026-08-04T07:15:00.000Z",
+    );
+    expect(datetime.deserialize?.("2026-08-04 12:00 PM", {}, { zone: "UTC" })).toBe(
+      "2026-08-04T12:00:00.000Z",
+    );
+    expect(datetime.deserialize?.("2026-08-04 13:00 PM", {}, VANCOUVER)).toBeNull();
+  });
+
   it("takes a bare date into a date & time as that day's midnight there", () => {
     expect(datetime.deserialize?.("2026-08-04", {}, VANCOUVER)).toBe("2026-08-04T07:00:00.000Z");
     expect(datetime.deserialize?.("2026-08-04", PARIS, VANCOUVER)).toBe("2026-08-03T22:00:00.000Z");
