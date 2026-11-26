@@ -2328,10 +2328,11 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
-## B123 — A spreadsheet's dates arrive as the dates they hold ✅ fixed (2026-11-25)
+## B126 — A spreadsheet's dates arrive as the dates they hold ✅ fixed (2026-11-25)
 
-_From the time-zone audit (#389): #392. B123 because B119 and B122 were held
-by open pull requests (#420, #426)._
+_From the time-zone audit (#389): #392. First written as B123; renumbered
+B126 when #429 merged with B123 first, and B124 and B125 were held by open
+pull requests (#431, #433)._
 
 **What it was.** The Excel importer turned every cell into the text the
 sheet displays, and for a date that is whatever the cell's format says:
@@ -2386,6 +2387,58 @@ those moments, its dates as those days, and the row with an unreadable time
 is refused with the field and the text named. It failed on the code before
 the change (3 imported, the bad row without its date); four of the six
 importer tests failed too.
+
+## B123 — An app's custom domains go when the app does ✅ fixed (2026-11-26)
+
+_Noticed by B109, which gave the leftover row a name in workspace settings
+("an app that no longer exists") and left it there. Issue 428._
+
+**What was wrong.** Deleting an app removes its tables, views, workflows and
+shares. Its custom domains stayed. They are rows in the control database
+carrying the app's id, the app is in the workspace's data database, and so
+no foreign key joins the two: nothing was ever going to remove them but the
+code that deletes the app, and it did not.
+
+A domain whose app was gone was still, in every way that matters, live:
+
+- **verified**, so the proxy went on ordering and renewing its certificate;
+- **an allowed origin**, from which a request may carry a session;
+- **counted** against the workspace's ten (B117);
+- **taken**: nobody else could claim the name, and the workspace could not
+  point it at another app without first finding the dead row;
+- on the host itself, `/` read as the deleted app and showed "we can't find
+  that page" (B121), over an empty sitemap (B122).
+
+**The fix.** `purgeApp` deletes the `custom_domains` rows of that workspace
+and app, and drops the cached list of allowed origins when it removed any,
+so the name stops being an origin at once and not when the minute is up.
+A domain of the workspace itself has no app and is not touched; nor is
+another app's.
+
+**Removed, not handed to the workspace.** The alternative was to keep the
+name and point it at the workspace. A name that opened a public app would
+then start opening the workspace's sign-in page, on the strength of a
+deletion that said nothing about domains — and would go on being trusted as
+an origin for a purpose nobody chose. Deleting an app deletes what was the
+app's.
+
+**Not done.**
+
+- **Rows already orphaned are not swept.** There are none outside test
+  databases; workspace settings lists such a row and removes it.
+- **The confirmation for deleting an app does not mention its domains.** It
+  says the app and all of its data will be deleted, and does not list what
+  else goes.
+- Other control-plane rows that carry an app's id were not audited here.
+  Perspective shares were already removed by the purge.
+
+**Proved by.** e2e `custom-domain.spec.ts` "deleting an app takes its
+domains with it, and nobody else's": three verified domains (the doomed
+app's, another app's, the workspace's); after the app is deleted its domain
+is gone from the workspace's list, the resolver and the proxy's question
+both say no, a request from it no longer gets the allowed-origin header
+while the other app's still does, and another workspace can claim the name.
+It fails without the fix (the domain is still listed).
 
 ## B122 — The public pages are short on a custom domain, and the server agrees ✅ shipped (2026-11-25)
 
