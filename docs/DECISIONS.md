@@ -2328,6 +2328,66 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B126 — A spreadsheet's dates arrive as the dates they hold ✅ fixed (2026-11-25)
+
+_From the time-zone audit (#389): #392. First written as B123; renumbered
+B126 when #429 merged with B123 first, and B124 and B125 were held by open
+pull requests (#431, #433)._
+
+**What it was.** The Excel importer turned every cell into the text the
+sheet displays, and for a date that is whatever the cell's format says:
+`01/03/2026 14:30` on a day-first sheet, `3/1/26` in Excel's default. The
+date & time reader could not read the default at all, so the value was
+dropped; and B116 made it readable, but month first, as JavaScript reads US
+dates, so a day-first sheet's 1 March became 3 January. Either way the
+import said every row was imported: a cell its field could not read was
+left out and nobody was told.
+
+**Now.**
+
+- _Excel: the number, not the text._ A cell whose number format is a date's
+  (`SSF.is_date`) is read from the serial number Excel stores, through
+  `SSF.parse_date_code`, into an ISO wall clock: `2026-03-01` for a date
+  format, `2026-03-01T14:30` when the format shows hours, `14:30` for a time
+  alone, seconds when the format shows them. The 1904 date system is
+  honoured. That has no order to guess and no zone in it; the server reads
+  it in the importer's zone like any other wall clock (B116). Every other
+  cell is still the text the sheet shows.
+- _A cell that cannot be read refuses its row, named._ `rowsToEntryData`
+  returns the cells each row's fields could not read, and the import adds
+  them to that row's errors (`"When": could not read "…" as Date & time`),
+  which the import panel already lists. A cell of spaces is an empty cell,
+  as before. Refusing the row rather than making the record without the
+  value is the point: the person can fix the cell and import that row again,
+  and a record silently missing its date is the thing this was about.
+- _A column's date order takes a two-digit year._ `1/3/26` never matched
+  the D/M/Y or M/D/Y option, so the order somebody picked was ignored for
+  the commonest form there is. Two-digit years follow Excel's own pivot (00
+  to 29 are this century, 30 to 99 the last).
+- _A 12-hour clock after an ISO date_ (`2026-08-04 2:00 PM`, which is what a
+  column's order makes of `4/8/26 2:00 PM`) is read; `13:00 PM` is not.
+
+**Behaviour change.** A file with a cell its field cannot read used to
+import that row without the value; it now refuses the row and says why.
+That applies to every kind with a `deserialize`, not only dates: a number
+column holding `n/a` is refused, where it was imported empty.
+
+**Not changed.** A CSV has no serial numbers, so `01/03/2026` in a CSV with
+no column order set is still read month first; the column's date order is
+how a person says otherwise, as it was.
+
+**Proved by.** Unit `importer-excel/client.test.ts`: a day-first date &
+time, Excel's default date, a time shown at midnight, a time-only cell, the
+1904 system, and a number that is not a date. `csv.test.ts`: two-digit years
+under each order and the pivot; an unreadable cell named and a cell of
+spaces not. `field-datetime/index.test.ts`: the 12-hour clock, noon and
+midnight, and an hour that is not one. e2e `import-excel-ui.spec.ts`: in a
+Vancouver browser, a day-first sheet imports 1 March at 14:30 and 09:00 as
+those moments, its dates as those days, and the row with an unreadable time
+is refused with the field and the text named. It failed on the code before
+the change (3 imported, the bad row without its date); four of the six
+importer tests failed too.
+
 ## B124 — The domains screen says whether a domain is live ✅ shipped (2026-11-26)
 
 _Issue 430. B119 put on the screen what to point a domain at; nothing then
