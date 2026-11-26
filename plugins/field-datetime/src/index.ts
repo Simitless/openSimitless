@@ -92,6 +92,12 @@ function writerZone(
 /** An ISO date & time with no zone, in the `T` form or with a space. */
 const NAIVE_ANY = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
 
+/**
+ * An ISO date and a 12-hour clock: what a day-first or month-first column
+ * becomes once its order is applied to `1/3/26 2:00 PM` (#392).
+ */
+const TWELVE_HOUR = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])\.?m\.?$/i;
+
 /** An ISO calendar date and nothing else. */
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -118,6 +124,17 @@ const NAMES_ZONE = /\d(?:\s*Z|\s*[+-]\d{2}:?\d{2})\s*$|\b(?:GMT|UTC)\b/i;
 function readWallOrInstant(text: string, zone: string): Date | null {
   const iso = NAIVE_ANY.exec(text);
   if (iso) return wallToInstant(`${iso[1]}T${iso[2]}${iso[3] ? `:${iso[3]}` : ""}`, zone);
+  const twelve = TWELVE_HOUR.exec(text);
+  if (twelve) {
+    const [, day, hour, minute, second, half] = twelve as unknown as string[];
+    const h = Number(hour);
+    if (h < 1 || h > 12) return null;
+    // 12 AM is midnight and 12 PM is noon: the hour is taken modulo twelve,
+    // and the afternoon adds twelve to that.
+    const h24 = (h % 12) + (half!.toLowerCase() === "p" ? 12 : 0);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return wallToInstant(`${day}T${pad(h24)}:${minute}${second ? `:${second}` : ""}`, zone);
+  }
   if (DAY_ONLY.test(text)) return wallToInstant(`${text}T00:00`, zone);
   const normalised = text
     .replace(/^(\d{4}-\d{2}-\d{2}) /, "$1T")
