@@ -1040,7 +1040,10 @@ opens; **App settings → Custom domains** lists and adds the ones for that app.
    - DNS: a `TXT` record at `_simitless-challenge.<domain>` holding the token, or
    - HTTP: serve the token as plain text at
      `http://<domain>/.well-known/simitless-domain-challenge`.
-3. **Verify** — the server checks both methods and marks the domain live.
+3. **Verify** — the server checks both methods and marks the domain
+   verified. It then asks the name itself whether this deployment answers on
+   it, and the screen says **live** or **not pointing here yet** (B124,
+   below).
 
 Once verified, `GET /api/public/domain` resolves the request `Host` (or a
 `?host=` query) to `{ workspaceId, appId, publicPage }`. `appId` is `null` for
@@ -1049,7 +1052,7 @@ a domain that is the workspace's; `publicPage` is `"open"`, `"portal"` or
 **verified** domains resolve.
 
 **What a visitor gets at `/` on that host** (B109; the web app asks the
-resolver, at `/` only):
+resolver at `/`, and at an address only a custom domain could have):
 
 | Who | Domain is an app's | Domain is the workspace's |
 | --- | --- | --- |
@@ -1058,11 +1061,21 @@ resolver, at `/` only):
 | Signed out, nothing public | the sign-in form | the sign-in form |
 | Signed in, not in it, nothing public | the app's address, which shows "we can't find that page, or you may not have access to it" | the same, for the workspace |
 
-Every other address means on a custom host what it means on the platform's:
-a link to a record, a published view or a create link works unchanged. Until
-B109 nothing asked the resolver, and `/` was the list of your workspaces on
-every host; an earlier version of this section said the open page and the
-portal used it, which they did not.
+Every address of the platform's own host also works on a custom host: a link
+to a record, a published view or a create link is unchanged. What a custom
+host adds is a shorter spelling of the addresses inside what it names (B121,
+B122), which the web app shows in the address bar and reads back:
+
+| Domain is | Address on the platform's host | On the domain |
+| --- | --- | --- |
+| the workspace's | `/w/acme/a/crm/t/customers` | `/a/crm/t/customers` |
+| the workspace's | `/open/acme/crm` | `/open/crm` |
+| an app's | `/w/acme/a/crm/t/customers` | `/t/customers` |
+| an app's | `/open/acme/crm`, `/portal/acme/crm` | `/open`, `/portal` |
+
+Until B109 nothing asked the resolver, and `/` was the list of your
+workspaces on every host; an earlier version of this section said the open
+page and the portal used it, which they did not.
 
 ### Serving a custom domain (B111)
 
@@ -1144,6 +1157,33 @@ original `Host`; send `/api/*`, `/ws`, `/files/*`, `/robots.txt` and
 Caddyfile does; and get certificates only for names the resolver says yes to.
 An earlier version of this section gave a Caddy recipe that sent every request
 to the API. The API does not serve the web app, so that recipe served no page.
+
+**"Live", and what it is checked against (B124).** Verified means the name
+is the customer's. Whether it opens anything is a second fact: after the
+ownership check passes, on **Re-check** and in the nightly sweep, the server
+requests `https://<domain>/api/public/domain/reach` and expects a value only
+this deployment can produce (an HMAC of the name under `BETTER_AUTH_SECRET`).
+The answer is shown on the domains screen and stored in
+`custom_domains.reach_checked_at` / `reach_error`. It never changes
+`verified_at`: a name that is proved and not yet pointed is a job half done,
+not a claim to withdraw.
+
+Three things to know when a domain that works is shown as not pointing here:
+
+- **The first check of a new name can fail and the second pass.** The first
+  HTTPS request to a name is what makes Caddy order its certificate, and the
+  check waits twelve seconds.
+- **The server must be able to reach its own public address.** The check
+  leaves the server and comes back in through the proxy. Where the network
+  does not allow that (no hairpin NAT), or the name resolves to a private
+  address from where the server sits, every domain reads as "not pointing
+  here" while working for everybody else. The label is the only thing
+  affected.
+- **A proxy of your own must send `/api/*` to the server with the visitor's
+  `Host`**, which it already must for everything else.
+
+The nightly sweep makes one such request a second, so that a deployment with
+many domains does not run into its own `RATE_LIMIT_PUBLIC_PER_MINUTE`.
 
 **What a crawler is told on a customer's domain (B122).** The server answers
 `/robots.txt`, `/sitemap.xml` and the link previews for whichever host the
