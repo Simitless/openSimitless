@@ -34,7 +34,7 @@ import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/stor
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
-import { resolveRequestZone } from "../modules/requestZone";
+import { resolveScopeZone, resolveRequestZone } from "../modules/requestZone";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -42,11 +42,20 @@ const { types } = dataSchema;
 
 const MAX_IMPORT_ROWS = 5000;
 
-/** Field-type toText resolver handed to exporter plugins (M44). */
-const toText = (field: ExportField, value: unknown): string => {
-  const plugin = registry.getFieldType(field.kind);
-  return plugin?.toText ? plugin.toText(value, field.config) : String(value);
-};
+/**
+ * Field-type toText resolver handed to exporter plugins (M44), bound to the
+ * zone an export is written in: the workspace's (B110's first rule, #393).
+ * Never the request's. An export is a file that outlives the request and is
+ * passed on, so two people downloading the same table get the same file;
+ * every moment carries its offset, so a reader elsewhere loses nothing. The
+ * exporter's own signature is unchanged.
+ */
+const toTextIn =
+  (zone: string) =>
+  (field: ExportField, value: unknown): string => {
+    const plugin = registry.getFieldType(field.kind);
+    return plugin?.toText ? plugin.toText(value, field.config, { zone }) : String(value);
+  };
 
 const asExportFields = (rows: FieldRow[]): ExportField[] =>
   rows.map((row) => ({
@@ -172,7 +181,7 @@ export default async function ioRoutes(app: FastifyInstance) {
         tableName: table.name,
         fields: asExportFields(merged.fields),
         rows: merged.rows,
-        toText,
+        toText: toTextIn(await resolveScopeZone(workspaceId)),
       });
       return sendExport(reply, result, `export-${table.name}`);
     },
@@ -244,7 +253,7 @@ export default async function ioRoutes(app: FastifyInstance) {
         tableName: table.name,
         fields: asExportFields(merged.fields),
         rows: merged.rows,
-        toText,
+        toText: toTextIn(await resolveScopeZone(workspaceId)),
       });
     }
     const base = `export-${application?.slug ?? appId}`;
@@ -341,6 +350,8 @@ export default async function ioRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: "you don't have access to this record" });
       const data = access.scrub(fromStorage(fields, entry.data));
 
+      // The sheet is a document: on the workspace's clock, like an export.
+      const sheetZone = await resolveScopeZone(workspaceId);
       const document = new PDFDocument({ margin: 50 });
       const chunks: Buffer[] = [];
       document.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -361,7 +372,8 @@ export default async function ioRoutes(app: FastifyInstance) {
         const text =
           value === undefined || value === null
             ? "—"
-            : (plugin?.toText?.(value, (field.config ?? {}) as never) ?? String(value));
+            : (plugin?.toText?.(value, (field.config ?? {}) as never, { zone: sheetZone }) ??
+              String(value));
         document.fontSize(9).fillColor("#666666").text(field.name.toUpperCase());
         document.fontSize(12).fillColor("#000000").text(text).moveDown(0.5);
       }
@@ -453,6 +465,7 @@ export default async function ioRoutes(app: FastifyInstance) {
             // that table's keys — not the table being imported into.
             fromStorage(parentFields, parent.data),
             registry,
+            await resolveScopeZone(workspaceId),
             parent.id,
             (parentConfig?.config ?? {}) as Record<string, unknown>,
           );

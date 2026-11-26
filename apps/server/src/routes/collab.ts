@@ -877,6 +877,7 @@ export default async function collabRoutes(app: FastifyInstance) {
         .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
 
       const fields = await fieldsOfType(db, workspaceId, body.typeId);
+      const mailZone = await resolveScopeZone(workspaceId);
       const mails: AppMail[] = [];
       let skipped = 0;
       for (const row of rows) {
@@ -886,10 +887,10 @@ export default async function collabRoutes(app: FastifyInstance) {
           skipped++;
           continue;
         }
-        const filledBody = fillTemplate(body.body, fields, data, registry);
+        const filledBody = fillTemplate(body.body, fields, data, registry, mailZone);
         mails.push({
           to,
-          subject: fillTemplate(body.subject, fields, data, registry),
+          subject: fillTemplate(body.subject, fields, data, registry, mailZone),
           text: body.html ? filledBody.replaceAll(/<[^>]+>/g, "") : filledBody,
           ...(body.html ? { html: sanitizeTemplateBody(filledBody) } : {}),
         });

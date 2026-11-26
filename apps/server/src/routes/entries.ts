@@ -266,6 +266,7 @@ async function labelEntries(
         visible,
         registry,
         row.id,
+        await resolveScopeZone(workspaceId),
         config as Record<string, unknown>,
       );
     }
@@ -916,6 +917,8 @@ export default async function entryRoutes(app: FastifyInstance) {
         .limit(20);
       const fields = await fieldsOfType(db, workspaceId, query.typeId);
       const role = currentRole(request);
+      // A label is text the server writes: on the workspace's clock (B110).
+      const labelZone = await resolveScopeZone(workspaceId);
       return rows.map((row) => ({
         id: row.id,
         label: displayValueOf(
@@ -923,6 +926,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           scrubEntryData(fields, fromStorage(fields, row.data), role),
           registry,
           row.id,
+          labelZone,
           lookupConfig,
         ),
       }));
@@ -1298,6 +1302,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         if (matches.length === 0) continue;
         const sourceFields = await fieldsOfType(db, workspaceId, field.parentId);
         const sourceConfig = await typeConfigOf(db, workspaceId, field.parentId);
+        const labelZone = await resolveScopeZone(workspaceId);
         const [sourceType] = await db
           .select({ name: types.name })
           .from(types)
@@ -1315,6 +1320,7 @@ export default async function entryRoutes(app: FastifyInstance) {
               fromStorage(sourceFields, match.data),
               registry,
               match.id,
+              labelZone,
               sourceConfig,
             ),
           })),

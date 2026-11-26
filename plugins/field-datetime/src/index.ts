@@ -166,13 +166,24 @@ function offsetLabel(instant: Date, zone: string): string {
 }
 
 /**
- * How a datetime reads with nobody watching — an export, an email, the search
- * index. The wall clock in the effective zone *plus* its offset, because a
+ * How a datetime reads with nobody watching — an export, an email, a
+ * document. The wall clock in the effective zone *plus* its offset, because a
  * bare wall clock in a CSV is the very ambiguity this milestone removes, and
- * because `Date.parse` takes this back unchanged on re-import.
+ * because `deserialize` takes this back unchanged on re-import.
+ *
+ * To the minute, and to the second or the millisecond when the value has one
+ * (#393). Written to the minute always, a moment stamped by a clock (an API
+ * write, a workflow's `{{now}}`) came back from its own export without its
+ * seconds. Every zone in use is a whole number of minutes from UTC, so the
+ * seconds are the same everywhere and are read off the instant.
  */
 function renderInstant(instant: Date, zone: string): string {
-  return `${instantToWall(instant, zone).replace("T", " ")} ${offsetLabel(instant, zone)}`;
+  const seconds = instant.getUTCSeconds();
+  const millis = instant.getUTCMilliseconds();
+  const pad = (part: number, width = 2) => String(part).padStart(width, "0");
+  const precise =
+    millis > 0 ? `:${pad(seconds)}.${pad(millis, 3)}` : seconds > 0 ? `:${pad(seconds)}` : "";
+  return `${instantToWall(instant, zone).replace("T", " ")}${precise} ${offsetLabel(instant, zone)}`;
 }
 
 /** "25:99" matches the pattern and is not a time; the same for "2026-13-45". */
@@ -296,13 +307,20 @@ const datetime = defineFieldType({
     const instant = readWallOrInstant(text, writerZone(config, context));
     return instant ? toInstant(instant) : null;
   },
-  toText(value, config) {
+  toText(value, config, context) {
+    // A value stored before B35 (a bare wall clock) is read as the migration
+    // reads it, in the pin or UTC; what is written is on the pin, else the
+    // workspace's clock (B110's first rule, #393), never the server's.
     const instant = datetimeInstant(value, serverZone(config));
-    return instant ? renderInstant(instant, serverZone(config)) : "";
+    return instant ? renderInstant(instant, writerZone(config, context)) : "";
   },
 });
 
 export const RECURRENCE_FREQS = ["daily", "weekly", "monthly", "yearly"] as const;
+
+/** The rule a period's `toText` writes after its two ends. */
+const RULE_SUFFIX =
+  /\s*\(every (\d+) (daily|weekly|monthly|yearly)(?: until (\d{4}-\d{2}-\d{2}))?\)$/;
 export type RecurrenceFreq = (typeof RECURRENCE_FREQS)[number];
 
 /** Recurrence rule (legacy recurrenceConfig): every `interval` freq until `until`. */
@@ -508,23 +526,46 @@ const startend = defineFieldType({
     }
     return valid;
   },
+  /**
+   * "start/end" or "start,end" from a CSV a person made, and
+   * "start → end (every 2 monthly until 2026-12-31)", which is what `toText`
+   * writes: it used to be unreadable here, so a period was dropped from an
+   * export imported back, rule and all (#393).
+   */
   deserialize(raw, config, context) {
-    // Accept "start/end" or "start,end" from CSV imports.
-    const match = String(raw ?? "").split(/\s*[/,]\s*/);
+    let text = String(raw ?? "").trim();
+    let recurrence: Recurrence | undefined;
+    const rule = RULE_SUFFIX.exec(text);
+    if (rule) {
+      const [, interval, freq, until] = rule as unknown as [
+        string,
+        string,
+        RecurrenceFreq,
+        string?,
+      ];
+      recurrence = {
+        freq,
+        ...(Number(interval) !== 1 ? { interval: Number(interval) } : {}),
+        ...(until ? { until } : {}),
+      };
+      text = text.slice(0, rule.index).trim();
+    }
+    const match = text.includes("→") ? text.split("→") : text.split(/\s*[/,]\s*/);
     if (match.length !== 2) return null;
     const [start, end] = match as [string, string];
     const zone = writerZone(config, context);
     const from = readWallOrInstant(start.trim(), zone);
     const to = readWallOrInstant(end.trim(), zone);
     if (!from || !to) return null;
-    return { start: toInstant(from), end: toInstant(to) };
+    return { start: toInstant(from), end: toInstant(to), ...(recurrence ? { recurrence } : {}) };
   },
-  toText(value, config) {
+  toText(value, config, context) {
     const span = asStartEnd(value);
     if (!span) return "";
-    const zone = serverZone(config);
+    const stored = serverZone(config);
+    const zone = writerZone(config, context);
     const part = (raw: string): string => {
-      const instant = datetimeInstant(raw, zone);
+      const instant = datetimeInstant(raw, stored);
       return instant ? renderInstant(instant, zone) : raw;
     };
     const suffix = span.recurrence

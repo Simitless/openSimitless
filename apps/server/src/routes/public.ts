@@ -201,6 +201,7 @@ export default async function publicRoutes(app: FastifyInstance) {
           scrubEntryData(refFields, fromStorage(refFields, row.data), undefined),
           registry,
           row.id,
+          await resolveScopeZone(share.workspaceId),
           configByType.get(row.typeId),
         );
       }

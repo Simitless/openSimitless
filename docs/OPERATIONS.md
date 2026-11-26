@@ -874,12 +874,19 @@ Tuesday" includes a workshop that merely runs through it.
 
 ### Which zone the server renders in
 
-For anything with no reader to ask — a CSV export, a record email, a rendered
-document — the server uses the field's **pinned zone** if it has one, and
-otherwise **UTC**, never the host's `TZ`. A server's own zone is a deployment
-accident, and letting it decide would make the same export mean different
-things on two machines running the same build. Renderings carry their offset
-(`2026-08-04 14:00 +02:00`) so they are unambiguous and re-importable.
+For anything with no reader to ask — a CSV or JSON export, the PDF sheet, a
+record email, a rendered document, a record's label — the server uses the
+field's **pinned zone** if it has one, otherwise **the workspace's zone**, and
+UTC only for a workspace that has none (B110, B124). Never the host's `TZ`: a
+server's own zone is a deployment accident, and letting it decide would make
+the same export mean different things on two machines running the same build.
+And never the requester's: an export is a file that is passed on, so two
+people downloading the same table get the same file.
+
+Renderings carry their offset (`2026-08-04 05:00 -07:00`), and their seconds
+and milliseconds when the value has them, so they are unambiguous and an
+export imports back to the same values; a period is written
+`start → end (every 1 weekly)` and reads back with its rule.
 
 ## Display & accessibility preferences (B34)
 

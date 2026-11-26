@@ -172,11 +172,13 @@ describe("validators", () => {
 
   it("boolean labels flow through toText (B30, legacy valTrue/valFalse)", () => {
     const checkbox = registry.getFieldType("checkbox")!;
-    expect(checkbox.toText?.(true, { trueLabel: "Paid", falseLabel: "Outstanding" })).toBe("Paid");
-    expect(checkbox.toText?.(false, { trueLabel: "Paid", falseLabel: "Outstanding" })).toBe(
-      "Outstanding",
-    );
-    expect(checkbox.toText?.(true, {})).toBe("yes");
+    expect(
+      checkbox.toText?.(true, { trueLabel: "Paid", falseLabel: "Outstanding" }, { zone: "UTC" }),
+    ).toBe("Paid");
+    expect(
+      checkbox.toText?.(false, { trueLabel: "Paid", falseLabel: "Outstanding" }, { zone: "UTC" }),
+    ).toBe("Outstanding");
+    expect(checkbox.toText?.(true, {}, { zone: "UTC" })).toBe("yes");
   });
 
   it("tags maxTagLength bounds each tag (B30, legacy maxchar)", () => {

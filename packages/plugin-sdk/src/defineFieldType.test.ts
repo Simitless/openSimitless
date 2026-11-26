@@ -116,8 +116,8 @@ describe("hooks that must not throw on a bad value", () => {
   it("degrades toText to empty rather than throwing", () => {
     // §10 Q4: a read of a bad value must return something renderable. One
     // unparseable row must not take down an export or the search index.
-    expect(number.toText?.("nope", {})).toBe("");
-    expect(number.toText?.(3, {})).toBe("3.00");
+    expect(number.toText?.("nope", {}, { zone: "UTC" })).toBe("");
+    expect(number.toText?.(3, {}, { zone: "UTC" })).toBe("3.00");
   });
 });
 
