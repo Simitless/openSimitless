@@ -2,7 +2,7 @@ import {
   defineClientPlugin,
   type FieldLike,
   parseStoredInstant,
-  useDisplayZone,
+  useFieldZone,
   useFormatDate,
   type ViewConfigEditorProps,
   type ViewProps,
@@ -59,10 +59,13 @@ function parseDay(value: unknown, zone: string): number | null {
 const DAY = 86_400_000;
 
 function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
-  const zone = useDisplayZone();
   const format = useFormatDate();
   const startField = fields.find((field) => field.id === config.startFieldId);
   const endField = fields.find((field) => field.id === config.endFieldId);
+  // Each end on its own field's clock: the pin, else the view's (#400). The
+  // two can differ, a departure pinned to one city and an arrival to another.
+  const startZone = useFieldZone(startField?.config ?? {});
+  const endZone = useFieldZone(endField?.config ?? {});
   if (!startField || !endField) {
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -75,8 +78,8 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const spans = entries
     .map((entry) => ({
       entry,
-      start: parseDay(entry.data[startField.id], zone),
-      end: parseDay(entry.data[endField.id], zone),
+      start: parseDay(entry.data[startField.id], startZone),
+      end: parseDay(entry.data[endField.id], endZone),
     }))
     .filter(
       (item): item is { entry: typeof item.entry; start: number; end: number } =>
@@ -90,13 +93,13 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const windowStart = Math.min(...spans.map((span) => span.start)) - DAY;
   const windowEnd = Math.max(...spans.map((span) => span.end)) + DAY;
   const windowSize = Math.max(DAY, windowEnd - windowStart);
-  const label = (time: number) => format(new Date(time), { timeZone: zone });
+  const label = (time: number, zone: string) => format(new Date(time), { timeZone: zone });
 
   return (
     <div className="rounded-lg border p-3">
       <div className="mb-2 flex justify-between text-xs text-gray-500 dark:text-gray-400">
-        <span>{label(windowStart)}</span>
-        <span>{label(windowEnd)}</span>
+        <span>{label(windowStart, startZone)}</span>
+        <span>{label(windowEnd, endZone)}</span>
       </div>
       <div className="space-y-1.5">
         {spans.map(({ entry, start, end }) => {
@@ -112,7 +115,7 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
               <div className="relative h-6 flex-1 rounded bg-gray-50">
                 <button
                   type="button"
-                  title={`${label(start)} → ${label(end)}`}
+                  title={`${label(start, startZone)} → ${label(end, endZone)}`}
                   className="absolute h-6 rounded bg-blue-500/80 hover:bg-blue-600"
                   style={{ left: `${left}%`, width: `${width}%` }}
                   onClick={() => onEdit(entry.id)}
