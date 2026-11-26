@@ -594,3 +594,65 @@ test("a workspace is refused one domain more than its limit, and told the number
   const other = await freshApp();
   expect((await claim(other.api, other.workspaceId, named("theirs"))).status()).toBe(201);
 });
+
+/**
+ * B123 — an app's domains go when the app does.
+ *
+ * Nothing in the database ties a domain to its app (the app is in the
+ * workspace's data database, the domain in the control one), so deleting the
+ * app left the name behind: still verified, still an origin allowed to carry
+ * a session, still counted against the workspace's ten, and claimable by
+ * nobody.
+ */
+test("deleting an app takes its domains with it, and nobody else's", async () => {
+  const { api, workspaceId, appId } = await freshApp();
+  const doomed = await createApp(api, workspaceId);
+  const ofDoomed = named("doomed");
+  const ofKept = named("kept");
+  const ofWorkspace = named("team");
+  for (const [domain, app] of [
+    [ofDoomed, doomed.id],
+    [ofKept, appId],
+    [ofWorkspace, null],
+  ] as const) {
+    const claimed = await claim(api, workspaceId, domain, app);
+    expect(claimed.status(), await claimed.text()).toBe(201);
+    await verifiedInDb(((await claimed.json()) as { id: string }).id);
+  }
+
+  // The server keeps the list of allowed origins for a minute, and
+  // `verifiedInDb` wrote behind its back. Removing a domain through the API
+  // drops that list, which is all this throwaway is for.
+  const throwaway = await claim(api, workspaceId, named("throwaway"));
+  const throwawayId = ((await throwaway.json()) as { id: string }).id;
+  expect((await api.delete(`/api/workspaces/${workspaceId}/domains/${throwawayId}`)).status()).toBe(
+    204,
+  );
+  const mayCarryASession = async (domain: string) => {
+    const response = await api.get("/api/health", { headers: { Origin: `https://${domain}` } });
+    return response.headers()["access-control-allow-origin"] === `https://${domain}`;
+  };
+  expect(await mayCarryASession(ofDoomed)).toBe(true);
+
+  expect(
+    (await api.delete(`/api/workspaces/${workspaceId}/applications/${doomed.id}`)).status(),
+  ).toBe(204);
+
+  // Gone from the workspace's list, with the other app's and the workspace's own left.
+  const listed = (await (await api.get(`/api/workspaces/${workspaceId}/domains`)).json()) as {
+    domain: string;
+  }[];
+  expect(listed.map((row) => row.domain).sort()).toEqual([ofKept, ofWorkspace].sort());
+  // Not a custom domain any more: no front door, and no certificate offered.
+  expect((await resolve(api, `host=${ofDoomed}`)).status).toBe(404);
+  expect((await resolve(api, `domain=${ofDoomed}`)).status).toBe(404);
+  expect((await resolve(api, `host=${ofKept}`)).body.matched).toBe(true);
+  expect((await resolve(api, `host=${ofWorkspace}`)).body.matched).toBe(true);
+  // And at once, not when the minute is up: no session may come from it.
+  expect(await mayCarryASession(ofDoomed)).toBe(false);
+  expect(await mayCarryASession(ofKept)).toBe(true);
+
+  // The name is free again, for anybody.
+  const other = await freshApp();
+  expect((await claim(other.api, other.workspaceId, ofDoomed)).status()).toBe(201);
+});
