@@ -975,4 +975,10 @@ export const fr: Record<TranslationKey, string> = {
   "domains.pointApex":
     "Pour un domaine sans sous-domaine (example.com), où un CNAME n'est pas permis, utilisez un enregistrement ALIAS ou ANAME vers {target}, ou un enregistrement A vers son adresse.",
   "domains.verifiedKeep": "Conservez l'enregistrement TXT, vérifié chaque jour :",
+
+  // B124 — whether a custom domain reaches this deployment
+  "domains.live": "en ligne",
+  "domains.notReaching": "ne pointe pas encore ici",
+  "domains.reachHint":
+    "Ce nom est bien le vôtre, mais ce site n’y répond pas encore. Ajoutez l’enregistrement ci-dessous, puis vérifiez à nouveau. Un nouvel enregistrement peut mettre un moment à être visible partout.",
 };

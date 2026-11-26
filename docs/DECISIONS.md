@@ -2437,6 +2437,90 @@ is refused with the field and the text named. It failed on the code before
 the change (3 imported, the bad row without its date); four of the six
 importer tests failed too.
 
+## B124 — The domains screen says whether a domain is live ✅ shipped (2026-11-26)
+
+_Issue 430. B119 put on the screen what to point a domain at; nothing then
+looked to see whether it had been done._
+
+**What was missing.** A custom domain takes two DNS records: a `TXT` that
+proves the name is yours, and a `CNAME` (or its equivalent) that points it
+here. The screen checked the first and said "verified". A domain could sit
+at "verified" for ever while opening nothing, or somebody else's site, and
+the only way to find out was to type it into a browser. That is the moment
+a maker is most likely to give up, or to write in.
+
+**Now.** A proved domain is in one of three states: **live** (this
+deployment answers on it), **not pointing here yet** (with the reason and
+the record to add), or not yet asked. "Re-check" is offered until it is
+live, and the nightly sweep keeps the answer current.
+
+**Asked of the name, not read from its records.** Comparing the domain's
+DNS with the deployment's is the obvious check and is wrong in the two cases
+that are hardest to set up. An apex domain cannot carry a `CNAME` and is
+pointed by an `ALIAS`, a flattened record or a bare address. A domain behind
+a CDN has records that name the CDN. In both, the records do not mention
+this deployment and the site works. So the check does what a visitor's
+browser does: it requests a page on the name and sees who answers.
+
+**What only this deployment can answer.** `GET /api/public/domain/reach`,
+on a verified custom domain, returns an HMAC of the name under the server's
+own secret. A parked page, a registrar's holding site and another Simitless
+deployment all answer something; none can answer that.
+
+- _Rejected: the domain's verification token as the value._ It is published
+  in DNS, which is the point of it.
+- _Rejected: the existing `/.well-known/simitless-domain-challenge`._ It is
+  the owner's file on the owner's server, and stops being theirs once the
+  name points here (B119).
+- Nothing rests on the value being unforgeable. It sets a label on the
+  owner's own screen, and the only party who could forge it is whoever the
+  name points at.
+
+**Over HTTPS, following no redirect.** The shipped proxy redirects plain
+HTTP, and the first HTTPS request to a new name is what makes it order the
+certificate (B111). So the check is also the visit a maker would otherwise
+make by hand, and it can fail that first time and pass the next.
+
+**It cannot take a domain away.** The answer goes in two columns of its own
+(`reach_checked_at`, `reach_error`), apart from the ownership check's, and
+is not counted as failing by the sweep. A name that is proved and not yet
+pointed is a job half done. Only losing the proof withdraws trust, as
+before. The reach check runs only after the ownership check has passed: one
+thing wrong at a time is what an owner can act on.
+
+**Behind the same guard as the ownership check.** The host is a tenant's
+choice, so it is resolved and refused if it is an internal address, and the
+fetch checks again at connect time.
+
+**Paced.** Every check is a request to the deployment's own public route
+from one address, its own. The nightly sweep makes one a second, half the
+default public rate limit, so a few hundred domains do not end with the
+tail of the list told "not here" by a 429.
+
+**Not done.**
+
+- **A deployment that cannot reach its own public address** (no hairpin
+  NAT, or a name that resolves privately from the server) reads every
+  domain as not pointing here. Only the label is wrong. OPERATIONS.md says
+  so; there is no setting to turn the check off.
+- **The two places that run the check are not exercised end to end.**
+  "Re-check" and the sweep both need a name whose proof passes, which a test
+  run does not have. The check's reasoning is unit-tested with a stand-in
+  fetch, the route it asks is tested for real, and the screen is tested from
+  what a check records.
+- The reason shown is the server's English sentence inside a translated
+  line, as the ownership check's reason already is.
+- No notice is sent when a live domain stops answering; the screen says so
+  the next time it is opened.
+
+**Proved by.** Unit `domainReach.test.ts` (the proof differs by name and by
+deployment; the proof, another site's page, another deployment's proof and a
+refusal each read correctly; asked over https at the path with no redirect;
+every failure a reason and none thrown; an internal address never asked; a
+check writes two columns only; the pacing) · e2e `custom-domain.spec.ts` "a
+proved domain says whether this site answers on it yet": the three states on
+the workspace's domains screen, the proof untouched by a failed reach, and
+the route answering on a verified custom host and on nothing else.
 ## B123 — An app's custom domains go when the app does ✅ fixed (2026-11-26)
 
 _Noticed by B109, which gave the leftover row a name in workspace settings

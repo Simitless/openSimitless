@@ -8,6 +8,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { invalidateOriginCache } from "../modules/domainOrigins";
+import { checkDomainReach, REACH_PATH, reachColumns, reachProof } from "../modules/domainReach";
 import { domainTarget } from "../modules/domainTarget";
 import { publicPageOfApp } from "../modules/publicAddress";
 import { customDomainQuotaFor } from "../modules/quota";
@@ -160,7 +161,21 @@ async function verifyClaim(reply: FastifyReply, row: DomainRow | undefined) {
     })
     .where(eq(customDomains.id, row.id));
   invalidateOriginCache();
-  return { verified: true, method: result.method };
+  // B124 — proved to be theirs; now, does it come here? Asked after the row
+  // says verified, because the answer on the name is only given for a
+  // verified domain (and the proxy only orders its certificate for one).
+  // Whatever it finds is recorded and shown; it never undoes the line above.
+  const reach = await checkDomainReach(row.domain);
+  await controlDb
+    .update(customDomains)
+    .set(reachColumns(reach, new Date()))
+    .where(eq(customDomains.id, row.id));
+  return {
+    verified: true,
+    method: result.method,
+    reached: reach.reached,
+    ...(reach.reached ? {} : { reachDetail: reach.detail }),
+  };
 }
 
 /** How the owner should prove control — returned with a claimed domain. */
@@ -212,6 +227,28 @@ export default async function domainRoutes(app: FastifyInstance) {
         ? await publicPageOfApp(row.workspaceId, row.appId)
         : null;
     return { matched: true, workspaceId: row.workspaceId, appId: row.appId, publicPage };
+  });
+
+  /**
+   * B124 — "this deployment answers on this name", said in a way nobody else
+   * can say it (modules/domainReach.ts). Asked by the reach check, of the
+   * domain itself, so the `Host` it arrives with is the whole question; a
+   * name that is not a verified domain here is not found, which is what the
+   * check reads as "points here, but not as a domain this server knows".
+   *
+   * Public and unauthenticated like the resolver above: the caller is the
+   * server itself coming back in through the front door.
+   */
+  app.get(REACH_PATH.replace(/^\/api/, ""), async (request, reply) => {
+    const domain = normaliseDomain(request.headers.host ?? "");
+    if (!domain) return reply.code(404).send({ error: "not found" });
+    const [row] = await controlDb
+      .select({ verifiedAt: customDomains.verifiedAt })
+      .from(customDomains)
+      .where(eq(customDomains.domain, domain))
+      .limit(1);
+    if (!row?.verifiedAt) return reply.code(404).send({ error: "not found" });
+    return reply.type("text/plain; charset=utf-8").send(reachProof(domain));
   });
 
   /**
