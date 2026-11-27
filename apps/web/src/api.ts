@@ -740,9 +740,9 @@ export interface CustomDomain {
   expiresInDays: number | null;
   /** B119: the host name to point this domain at, as the operator set it. */
   pointAt: string | null;
-  /** B124: when the name itself was last asked whether it comes here; null is never. */
+  /** B128: when the name itself was last asked whether it comes here; null is never. */
   reachCheckedAt: string | null;
-  /** B124: why it did not, the last time it was asked; null when it did. */
+  /** B128: why it did not, the last time it was asked; null when it did. */
   reachError: string | null;
 }
 

@@ -972,7 +972,7 @@ export const gd: Partial<Record<TranslationKey, string>> = {
     "Airson àrainn gun fho-àrainn (example.com), far nach eil CNAME ceadaichte, cleachd clàr ALIAS no ANAME gu {target}, no clàr A gun t-seòladh aige.",
   "domains.verifiedKeep": "Cùm an clàr TXT, a thèid a sgrùdadh gach latha:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "beò",
   "domains.notReaching": "chan eil e a’ comharrachadh an seo fhathast",
   "domains.reachHint":
