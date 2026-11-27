@@ -1,9 +1,12 @@
-import { arr, date, num, str, type FormulaMap, type Value } from "../values";
+import { arr, date, instant, num, str, type FormulaMap, type Value } from "../values";
 
 /**
  * Date construction, boundaries, business-day maths and localised names.
  *
- * **Everything here is UTC.** `date()` parses a bare `"2026-07-07"` as UTC
+ * **Everything here is read with UTC getters**, on a wall clock in the
+ * formula's zone: `date()` (../values.ts) turns a stored moment into that
+ * zone's wall clock first, so in Vancouver a record at 02:30Z on the 5th is
+ * the 4th here (#397). `date()` parses a bare `"2026-07-07"` as UTC
  * midnight, so reading it back with a local-time getter returns the *previous*
  * day on any server west of Greenwich — `day("2026-07-07")` would be 6 in
  * New York. Stored computed values would then differ between a UTC host and a
@@ -224,8 +227,11 @@ export const DATE_FUNCTIONS: FormulaMap = {
     return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
   },
   isdate: (value) => parses(value),
+  // Moments against moments: `Date.now()` is one, so the value must be too.
   isfuture: (value, reference) =>
-    date(value).getTime() > (reference === undefined ? Date.now() : date(reference).getTime()),
+    instant(value).getTime() >
+    (reference === undefined ? Date.now() : instant(reference).getTime()),
   ispast: (value, reference) =>
-    date(value).getTime() < (reference === undefined ? Date.now() : date(reference).getTime()),
+    instant(value).getTime() <
+    (reference === undefined ? Date.now() : instant(reference).getTime()),
 };

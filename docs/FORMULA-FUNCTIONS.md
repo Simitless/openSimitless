@@ -103,7 +103,7 @@ stop reproducing.
   belongs in a *generate-on-create* default (the `generateDefault` hook), not in
   a recomputed formula.
 
-### Dates are UTC
+### Dates do not depend on the server
 
 `date()` parses a bare `"2026-07-07"` as UTC midnight, so a local-time getter
 returns **6 July** on any host west of Greenwich. The whole date group therefore
@@ -121,6 +121,32 @@ reads both as UTC, and keeps a value that names its own zone (`Z`, `+02:00`,
 `GMT`) as written. The package's `test` script runs the whole suite three
 times, the third time under `TZ=Asia/Kolkata`, so a getter or a parse that
 reads the host's zone fails in the gate rather than on somebody's server.
+
+### Dates are the workspace's (#397)
+
+The server's zone never matters (above); the **workspace's** does. A formula
+is evaluated in the workspace's zone, else UTC, and never in the zone of
+whoever saved the record: the answer is stored, so it must not change with
+who saved last. In that zone:
+
+- **A stored date & time is read as the workspace's wall clock.** In a
+  Vancouver workspace, a meeting stored as `2026-08-05T02:30:00.000Z` is
+  `day()` 4 and `hour()` 19, which is what its cell shows. `startofday`,
+  `dayname`, `isweekend`, `formatdate` and the rest follow.
+- **`today()` is the workspace's date and `now()` its wall clock**, written
+  `YYYY-MM-DDTHH:MM` with no offset, like every date & time the library
+  returns. Such a value, fed back into a formula, is read as a wall clock in
+  the same zone, so a chain such as `day(dateadd({When}, 1, "day"))` stays
+  on the workspace's calendar.
+- **Elapsed time is between moments.** `timestamp`, `datediff`, `isfuture`
+  and `ispast` read a wall clock as the moment it is in the workspace's zone,
+  so `timestamp(startofday({When}))` is that zone's midnight, and two hours
+  across a change of clocks are counted as they passed.
+- **A date is a date.** `day("2026-08-04")` is 4 in every zone.
+
+A workspace with no zone, or one set to UTC, computes exactly what it did
+before. A field's own pin is not consulted yet: a formula reads a pinned
+date & time in the workspace's zone too.
 
 `dateadd` and `datediff` take their unit in any case, singular or plural:
 `"hours"` used to fall back to a day.

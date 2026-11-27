@@ -680,7 +680,11 @@ export default async function collabRoutes(app: FastifyInstance) {
             // The workspace's zone: a collaborative edit arrives from the
             // browser's form, which has already turned any wall clock into an
             // instant, and the socket carries no zone of the writer's.
-            { isCreate: false, zone: await resolveScopeZone(workspaceId) },
+            {
+              isCreate: false,
+              zone: await resolveScopeZone(workspaceId),
+              workspaceZone: await resolveScopeZone(workspaceId),
+            },
           );
           const validation = validateEntryData(fields, merged, registry, rules);
           if (validation.length > 0) {

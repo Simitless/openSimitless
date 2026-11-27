@@ -972,6 +972,7 @@ export default async function portalRoutes(app: FastifyInstance) {
         const data = prepareEntryData(fields, body.data, registry, {
           isCreate: true,
           zone: await resolveRequestZone(request, workspaceId),
+          workspaceZone: await resolveScopeZone(workspaceId),
         });
         await applySequences(workspaceId, fields, data);
         const errors = validateEntryData(
@@ -1075,7 +1076,11 @@ export default async function portalRoutes(app: FastifyInstance) {
           fields,
           { ...fromStorage(fields, existing.data), ...body.data },
           registry,
-          { isCreate: false, zone: await resolveRequestZone(request, workspaceId) },
+          {
+            isCreate: false,
+            zone: await resolveRequestZone(request, workspaceId),
+            workspaceZone: await resolveScopeZone(workspaceId),
+          },
         );
         const errors = validateEntryData(
           fields,
