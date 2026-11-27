@@ -38,11 +38,16 @@ test("the deployment advertises its IdP, unauthenticated", async ({ request }) =
   // a GET). `saml-signin.spec.ts` asserts the SAML half. B56 added `passkeys`,
   // which is a capability rather than a provider: whether this deployment
   // mounted the WebAuthn routes at all, which the browser cannot infer from
-  // its own support. Updating this list is the announcement.
+  // its own support. B130 added `platformUrl`, which draws no button: it is
+  // the platform's own address, for the page a session made on a customer's
+  // domain shows in place of the account (the same bundle is served there,
+  // and has no other way to know where the account is managed). Updating
+  // this list is the announcement.
   expect(await response.json()).toEqual({
     sso: { name: "Acme SSO" },
     samlSso: { name: "Acme SAML" },
     passkeys: true,
+    platformUrl: "http://localhost:5173",
   });
 });
 
