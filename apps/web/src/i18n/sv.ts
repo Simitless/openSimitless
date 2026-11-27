@@ -945,7 +945,7 @@ export const sv: Partial<Record<TranslationKey, string>> = {
     "För en domän utan underdomän (example.com), där CNAME inte är tillåtet, använd en ALIAS- eller ANAME-post till {target}, eller en A-post till dess adress.",
   "domains.verifiedKeep": "Behåll TXT-posten, som kontrolleras varje dag:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "igång",
   "domains.notReaching": "pekar inte hit ännu",
   "domains.reachHint":

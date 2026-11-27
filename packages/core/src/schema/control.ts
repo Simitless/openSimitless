@@ -978,7 +978,7 @@ export const customDomains = pgTable("custom_domains", {
   /** Why the last check failed, for the owner to act on. */
   lastCheckError: text("last_check_error"),
   /**
-   * B124 — the last time this deployment was asked for on the name itself.
+   * B128 — the last time this deployment was asked for on the name itself.
    * A second question from "is it theirs": a domain can be proved and still
    * point nowhere, or at somebody else's server. NULL: never asked.
    */

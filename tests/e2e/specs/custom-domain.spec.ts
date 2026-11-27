@@ -659,7 +659,7 @@ test("deleting an app takes its domains with it, and nobody else's", async () =>
 });
 
 /**
- * B124 — "verified" is that the name is theirs; whether it opens anything is
+ * B128 — "verified" is that the name is theirs; whether it opens anything is
  * a second fact, and the screen now says it.
  *
  * The check itself asks the name over HTTPS, which a test run has no name

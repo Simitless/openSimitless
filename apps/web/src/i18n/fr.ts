@@ -976,7 +976,7 @@ export const fr: Record<TranslationKey, string> = {
     "Pour un domaine sans sous-domaine (example.com), où un CNAME n'est pas permis, utilisez un enregistrement ALIAS ou ANAME vers {target}, ou un enregistrement A vers son adresse.",
   "domains.verifiedKeep": "Conservez l'enregistrement TXT, vérifié chaque jour :",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "en ligne",
   "domains.notReaching": "ne pointe pas encore ici",
   "domains.reachHint":

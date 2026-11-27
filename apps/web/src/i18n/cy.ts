@@ -951,7 +951,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
     "Ar gyfer parth heb is-barth (example.com), lle na chaniateir CNAME, defnyddiwch gofnod ALIAS neu ANAME at {target}, neu gofnod A at ei gyfeiriad.",
   "domains.verifiedKeep": "Cadwch y cofnod TXT, a gaiff ei wirio bob dydd:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "yn fyw",
   "domains.notReaching": "ddim yn pwyntio yma eto",
   "domains.reachHint":

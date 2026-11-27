@@ -946,7 +946,7 @@ export const nb: Partial<Record<TranslationKey, string>> = {
     "For et domene uten underdomene (example.com), der CNAME ikke er tillatt, bruk en ALIAS- eller ANAME-oppføring til {target}, eller en A-oppføring til adressen.",
   "domains.verifiedKeep": "Behold TXT-oppføringen, som kontrolleres hver dag:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "i drift",
   "domains.notReaching": "peker ikke hit ennå",
   "domains.reachHint":

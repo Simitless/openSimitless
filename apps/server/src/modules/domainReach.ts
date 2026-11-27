@@ -3,7 +3,7 @@ import { assertPublicHost, type SafeResponse, safeFetch } from "@simitless/conne
 import { env } from "../config";
 
 /**
- * B124 — does a custom domain reach this deployment?
+ * B128 — does a custom domain reach this deployment?
  *
  * Proving a name is yours (a TXT record) and pointing it somewhere (a CNAME)
  * are two records and two jobs. The settings screen checked the first and
