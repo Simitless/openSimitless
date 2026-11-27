@@ -1312,11 +1312,35 @@ cache immediately.
 
 Two properties this deliberately keeps:
 
-- **Cookies stay host-only.** No `Domain=` attribute is ever set, so a session
-  minted on `shop.acme.com` cannot be replayed on the platform's own host, nor
-  on any other customer's domain. Two portals on two customer hostnames are
-  two separate sessions — which is what you want when the hostname belongs to
-  someone else.
+- **Cookies stay host-only.** No `Domain=` attribute is ever set, so a
+  browser never carries a session from `shop.acme.com` to the platform's own
+  host or to another customer's domain. Two portals on two customer hostnames
+  are two separate sessions.
+- **A session made on a custom domain is good for that domain's workspace
+  only (B130).** The line above is about the browser. It says nothing about
+  the hostname's owner, who can point the name at another server and collect
+  whatever cookie a visitor's browser sends. Until B130 that cookie, carried
+  to the platform's host, was the visitor's whole account; an earlier version
+  of this section said it "cannot be replayed" there, which was true of the
+  browser and of nobody else. Now the session itself records the workspace
+  (`sessions.scope_workspace_id`, with `scope_domain`), set by the server from
+  the verified domain the sign-in arrived on, and is refused:
+  - on any other workspace, and on any other tenant's portal;
+  - on everything that manages the account: password, email, second factor,
+    passkeys, API tokens, other sessions, notifications, invitations, the
+    admin screens, creating a workspace;
+  - on the socket, for events of any other workspace.
+
+  It can read "my workspaces" (it gets the one), search (within it), its
+  display preferences and the terms gate, and it can sign out. On a custom
+  domain the web app's account pages say that the account is managed on the
+  platform's host, and link there. A session made on the platform's own host
+  is unchanged.
+
+  What decides it is the `Host` the sign-in request arrives with, so a proxy
+  of your own must forward it unchanged, as it already must for everything
+  else about custom domains. Actions that ask for the password again (B57)
+  are refused to such a session and are done on the platform's host.
 - **Origins match exactly.** The list holds full origins, never wildcards or
   suffixes, so trusting `shop.acme.com` never implies trusting `acme.com` or
   `evil-shop.acme.com`. In particular the CORS origin is never reflected:
