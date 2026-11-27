@@ -17,6 +17,10 @@
  * the result, so a function that consults the clock or a random source
  * silently rewrites stored data. (`now`/`today`/`age` predate this rule and
  * are the documented exceptions.)
+ *
+ * Dates are read in the formula's zone, the workspace's (#397): see
+ * `withEvaluationZone` in ./values.ts. A function needing it reads it through
+ * `date`, `instant` and `nowWall` and takes nothing extra.
  */
 
 import type { FormulaFunctionPlugin } from "@simitless/plugin-sdk";
@@ -29,7 +33,18 @@ import {
   type FormulaAst,
   type FormulaNode,
 } from "./ast";
-import { arr, bool, date, num, str, type FormulaFn, type Value } from "./values";
+import {
+  arr,
+  bool,
+  date,
+  instant,
+  nowWall,
+  num,
+  str,
+  withEvaluationZone,
+  type FormulaFn,
+  type Value,
+} from "./values";
 import { guardFunction } from "./guard";
 import { arityOf, parseSignature, signatureFor, type FormulaSignature } from "./signatures";
 import { DATE_FUNCTIONS, isoDate, isoDateTime, isoWeek } from "./functions/dates";
@@ -320,12 +335,16 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   coalesce: (...args) =>
     args.find((value) => value !== undefined && value !== null && str(value) !== "") ?? null,
   // dates
-  // Dates are read in UTC throughout — see the note in ./functions/dates.ts:
-  // `date()` parses a bare "2026-07-07" as UTC midnight, so a local-time getter
-  // would return the previous day on any host west of Greenwich, and a stored
-  // computed value would differ between deployments.
-  now: () => new Date().toISOString().slice(0, 16),
-  today: () => new Date().toISOString().slice(0, 10),
+  // Read with UTC getters throughout — see the note in ./functions/dates.ts —
+  // on a wall clock in the formula's zone (`date()`, ./values.ts). A host's
+  // local getter would move the answer with the server's `TZ`.
+  //
+  // `now()` is the wall clock in the formula's zone, with no offset, like
+  // every date & time the library returns: a value with a `Z` would be read
+  // back as a moment and come out right, but shown in a text cell it would
+  // say Greenwich's time to a workspace in Vancouver.
+  now: () => isoDateTime(nowWall()),
+  today: () => isoDate(nowWall()),
   year: (value) => date(value).getUTCFullYear(),
   month: (value) => date(value).getUTCMonth() + 1,
   day: (value) => date(value).getUTCDate(),
@@ -337,7 +356,9 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   },
   datediff: (a, b, unit) => {
     const ms = unitMs(unit);
-    return Math.round((date(b).getTime() - date(a).getTime()) / ms);
+    // Elapsed time between two moments, not between two wall clocks: across
+    // a change of clocks, 02:00 to 04:00 is one hour.
+    return Math.round((instant(b).getTime() - instant(a).getTime()) / ms);
   },
   // arrays
   count: (value) => arr(value).length,
@@ -547,8 +568,8 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
     isoDate(new Date(Date.UTC(date(value).getUTCFullYear(), date(value).getUTCMonth(), 1))),
   endofmonth: (value) =>
     isoDate(new Date(Date.UTC(date(value).getUTCFullYear(), date(value).getUTCMonth() + 1, 0))),
-  timestamp: (value) => Math.floor(date(value).getTime() / 1000),
-  fromtimestamp: (value) => isoDateTime(new Date(num(value) * 1000)),
+  timestamp: (value) => Math.floor(instant(value).getTime() / 1000),
+  fromtimestamp: (value) => isoDateTime(date(num(value) * 1000)),
   formatdate: (value, style) => {
     const d = date(value);
     if (Number.isNaN(d.getTime())) return "";
@@ -564,7 +585,7 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   },
   age: (value) => {
     const born = date(value);
-    const now = new Date();
+    const now = nowWall();
     let years = now.getUTCFullYear() - born.getUTCFullYear();
     if (
       now.getUTCMonth() < born.getUTCMonth() ||
@@ -790,6 +811,8 @@ export interface EvalContext {
   refs?: Record<string, Record<string, Value> | Record<string, Value>[]>;
   /** Records elsewhere referencing this entry, keyed by their relation field id. */
   backlinks?: Record<string, Record<string, Value>[]>;
+  /** The formula's zone, the workspace's (#397). Absent is UTC. */
+  zone?: string;
 }
 
 interface EvalEnv {
@@ -947,7 +970,7 @@ export function evaluateFormula(
   ctx?: EvalContext,
 ): Value {
   try {
-    return evaluateNode(nodeOf(formula), { data, ctx });
+    return withEvaluationZone(ctx?.zone, () => evaluateNode(nodeOf(formula), { data, ctx }));
   } catch (error) {
     return `#ERR: ${error instanceof Error ? error.message : String(error)}`;
   }

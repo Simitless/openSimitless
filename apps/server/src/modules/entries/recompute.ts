@@ -228,6 +228,7 @@ async function recompute(
         isCreate: false,
         // Stored values, recomputed with nobody watching.
         zone: await resolveScopeZone(workspaceId),
+        workspaceZone: await resolveScopeZone(workspaceId),
         computeContext,
       });
       if (JSON.stringify(recomputed) === JSON.stringify(currentData)) return "unchanged";

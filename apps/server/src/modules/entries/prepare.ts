@@ -49,6 +49,14 @@ export type PrepareOptions = {
    * `14:00` in it means somebody's 14:00 as much as a create does.
    */
   zone: string;
+  /**
+   * The zone a computed field reads dates in: `resolveScopeZone`, on every
+   * path (#397). Not `zone`: that is the writer's, and a formula's answer is
+   * stored, so `day({When})` would otherwise depend on who saved the record
+   * last. Separate and required, rather than derived here, so each caller
+   * says it and none can quietly hand over the writer's.
+   */
+  workspaceZone: string;
   isCreate: boolean;
 };
 
@@ -56,7 +64,7 @@ export function prepareEntryData(
   fields: FieldRow[],
   data: Record<string, unknown>,
   registry: PluginRegistry,
-  { isCreate, computeContext, phase, actorId, now, zone }: PrepareOptions,
+  { isCreate, computeContext, phase, actorId, now, zone, workspaceZone }: PrepareOptions,
 ): Record<string, unknown> {
   const computePhase: ComputePhase = phase ?? (isCreate ? "create" : "write");
   const prepared: Record<string, unknown> = { ...data };
@@ -104,7 +112,7 @@ export function prepareEntryData(
     // left in place — for an init-once field on an update, that is the stored
     // (possibly hand-corrected) value, which is the whole point of the mode.
     if (plugin.shouldCompute && !plugin.shouldCompute(config, computePhase)) continue;
-    const computed = plugin.compute(prepared, config, computeContext);
+    const computed = plugin.compute(prepared, config, { ...computeContext, zone: workspaceZone });
     if (computed === undefined || computed === null) delete prepared[field.id];
     else prepared[field.id] = computed;
   }

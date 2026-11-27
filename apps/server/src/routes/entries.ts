@@ -1143,6 +1143,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         isCreate: false,
         // Stored values, not typed ones: nobody's wall clock is in them.
         zone: await resolveScopeZone(workspaceId),
+        workspaceZone: await resolveScopeZone(workspaceId),
       });
       // Re-validate: constraints (required/pattern/unique) may have been added
       // since the snapshot, so a historic value could now be invalid.
@@ -1385,6 +1386,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           const recomputed = prepareEntryData(fields, currentData, registry, {
             isCreate: false,
             zone: await resolveScopeZone(workspaceId),
+            workspaceZone: await resolveScopeZone(workspaceId),
             computeContext,
             // The one explicit-recalculation path: manual-mode fields compute
             // here and only here. Init-mode fields still don't — an explicit
@@ -1610,6 +1612,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         computeContext,
         actorId: currentUserId(request),
         zone: await resolveRequestZone(request, workspaceId),
+        workspaceZone: await resolveScopeZone(workspaceId),
       });
       await applySequences(workspaceId, fields, data, { parentId: body.parentId ?? null });
       const errors = validateEntryData(
@@ -1814,6 +1817,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         isCreate: false,
         // A wall clock in the PATCH is the writer's (B110, #391).
         zone: await resolveRequestZone(request, workspaceId),
+        workspaceZone: await resolveScopeZone(workspaceId),
         computeContext,
       });
       const errors = validateEntryData(

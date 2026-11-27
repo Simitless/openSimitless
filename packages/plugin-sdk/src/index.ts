@@ -47,6 +47,12 @@ export interface ComputeContext {
   refs?: Record<string, Record<string, FieldValue> | Record<string, FieldValue>[]>;
   /** Reverse references: records pointing at this entry, keyed by their relation field id. */
   backlinks?: Record<string, Record<string, FieldValue>[]>;
+  /**
+   * The zone a computed value reads dates in: the workspace's, never the
+   * writer's, because the value is stored and a stored value must not depend
+   * on who saved last (#397). Absent is UTC.
+   */
+  zone?: string;
 }
 
 /** Why a compute pass is running — see `FieldTypePlugin.shouldCompute`. */

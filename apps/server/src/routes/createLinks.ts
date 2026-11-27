@@ -23,7 +23,7 @@ import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { CREATE_LINK_SECRET_BYTES } from "../modules/typeSecrets";
-import { resolveRequestZone } from "../modules/requestZone";
+import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -202,6 +202,7 @@ export default async function createLinkRoutes(app: FastifyInstance) {
       const data = prepareEntryData(fields, body.data, registry, {
         isCreate: true,
         zone: await resolveRequestZone(request, workspaceId),
+        workspaceZone: await resolveScopeZone(workspaceId),
       });
       await applySequences(workspaceId, fields, data);
       const errors = validateEntryData(
