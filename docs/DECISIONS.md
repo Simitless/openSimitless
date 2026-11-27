@@ -2328,6 +2328,38 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B127 — A table grouped by a date & time is grouped by day ✅ fixed (2026-11-27)
+
+_From the time-zone audit (#389): #399. B127 because B124 and B125 were held
+by open pull requests (#431, #433)._
+
+**What it was.** "Group by this field" groups the loaded page client-side,
+and it grouped on the stored value. For a date & time that is an instant,
+distinct per millisecond and in UTC. Every row was its own group, headed by a
+string such as `2026-08-05T02:30:00.000Z`, on a different day from the cell
+under it for anybody west of Greenwich. A period grouped as `[object Object]`.
+The server's grouping for dashboards (B35 P3) had solved this with calendar
+buckets in the reader's zone; the table never got it.
+
+**Now.** A date & time groups by the day it falls on, read in the field's pin
+or else the zone the table is read in, the same zone its cells use. A period
+groups by the day it starts, and a date by itself. The groups sort on the ISO
+day, so they come out in date order, and each is headed by that day as the
+table formats dates (the reader's date-format preference). The day is
+worked out by a pure helper, `dayGroupOf`, so it has unit tests of its own.
+
+**Not changed.** Grouping is still by day only. A month or a year, which the
+dashboards offer, would be a choice somebody could ask for; nobody has. It is
+still over the loaded page, as before.
+
+**Proved by.** Unit `apps/web/src/groupDay.test.ts`: a date & time's day in
+Vancouver and in Tokyo, a period's start day, a date, and what is left to the
+ordinary grouping. e2e `group-by-day.spec.ts`: in a Vancouver browser, three
+meetings at 19:30 and 19:45 on the 4th and 11:00 on the 6th group under
+"Aug 4, 2026" and "Aug 6, 2026", and under the 5th and the 7th once the
+table is switched to Tokyo. Before the change it showed three headings, one
+per instant, as raw UTC strings.
+
 ## B124 — An export is on the workspace's clock, and imports back ✅ fixed (2026-11-26)
 
 _B110's first rule, implemented, and #393. B124 because B123 was held by an

@@ -5,6 +5,7 @@ import {
   isCodeField,
   isHelperField,
   useDisplayZone,
+  useFieldZone,
   useFormatDate,
 } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +31,7 @@ import {
   type TypeNode,
 } from "../api";
 import { useCaptureApi } from "../capture/context";
+import { dayGroupOf } from "../groupDay";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { singleValueError } from "../fieldValidation";
 import { type TranslationKey, useT } from "../i18n";
@@ -969,6 +971,10 @@ export default function EntriesTable({
   const shownMeta = META_COLUMNS.filter((meta) => metaCols.includes(meta.key));
   const formatMetaDate = useFormatDate();
   const metaZone = useDisplayZone();
+  // The zone a grouped date & time is read in: the field's pin, else the
+  // table's display zone, as its cells read it (#399).
+  const groupField = fields.find((field) => field.id === groupBy);
+  const groupZone = useFieldZone(groupField?.config ?? {});
   const toggleMeta = (key: string) =>
     setMetaCols((previous) =>
       previous.includes(key) ? previous.filter((k) => k !== key) : [...previous, key],
@@ -1268,16 +1274,27 @@ export default function EntriesTable({
     );
   }
 
-  // Group-by (client-side over the loaded page): a readable key per row, then
-  // a stable sort so rows of the same group are contiguous.
-  const groupKeyOf = (entry: Entry): string => {
+  // Group-by (client-side over the loaded page): a key per row to sort and
+  // group on, and the heading a person reads above each group; then a stable
+  // sort so rows of the same group are contiguous.
+  const groupOf = (entry: Entry): { key: string; heading: string } => {
     const raw = entry.data[groupBy];
-    if (raw == null || raw === "") return "—";
+    if (raw == null || raw === "") return { key: "—", heading: "—" };
+    // A date, a date & time or a period groups by its day (#399). The key is
+    // the ISO day, so the groups come out in date order; the heading is that
+    // day as the cells format dates. Noon UTC, formatted in UTC, is the day
+    // itself in every locale and on every side of the date line.
+    const day = groupField ? dayGroupOf(groupField.kind, raw, groupZone) : null;
+    if (day)
+      return {
+        key: day,
+        heading: formatMetaDate(new Date(`${day}T12:00:00Z`), { timeZone: "UTC" }),
+      };
     // Resolve relation/user references to their labels when available.
     const labelOf = (v: unknown): string =>
       resolved.data?.refs?.[String(v)] ?? resolved.data?.users?.[String(v)] ?? String(v);
-    if (Array.isArray(raw)) return raw.map(labelOf).join(", ") || "—";
-    return labelOf(raw);
+    const label = Array.isArray(raw) ? raw.map(labelOf).join(", ") || "—" : labelOf(raw);
+    return { key: label, heading: label };
   };
   // Rows arrive pre-sorted from the server (see the `sort` query param). Group
   // is applied client-side over the page — a stable sort keeps the server order.
@@ -1309,16 +1326,16 @@ export default function EntriesTable({
     />
   );
   const orderedEntries = [...(entries.data ?? [])];
-  if (groupBy) orderedEntries.sort((a, b) => groupKeyOf(a).localeCompare(groupKeyOf(b)));
+  if (groupBy) orderedEntries.sort((a, b) => groupOf(a).key.localeCompare(groupOf(b).key));
   const colSpan = visibleFields.length + shownMeta.length + (noBulk ? 1 : 2);
   // Entry ids that start a new group → the header label to show above them.
   const groupHeaders: Record<string, string> = {};
   if (groupBy) {
     let last: string | null = null;
     for (const entry of orderedEntries) {
-      const key = groupKeyOf(entry);
+      const { key, heading } = groupOf(entry);
       if (key !== last) {
-        groupHeaders[entry.id] = key;
+        groupHeaders[entry.id] = heading;
         last = key;
       }
     }
