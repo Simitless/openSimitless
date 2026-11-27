@@ -2374,6 +2374,94 @@ on the workspace's day, and an unclaimed object as JSON. e2e
 2026-08-04 20:00 -07:00", and its copied date & time is the stored instant.
 Run against the engine before the change it read "starts
 2026-08-05T02:30:00.000Z, booked [object Object]".
+## B128 — The domains screen says whether a domain is live ✅ shipped (2026-11-26)
+
+_Numbered B124 when it shipped (#432), a number the export record below
+already held from an open pull request; renumbered on 2026-11-27 (issue 435).
+Commit messages and pull requests from before then say B124._
+
+_Issue 430. B119 put on the screen what to point a domain at; nothing then
+looked to see whether it had been done._
+
+**What was missing.** A custom domain takes two DNS records: a `TXT` that
+proves the name is yours, and a `CNAME` (or its equivalent) that points it
+here. The screen checked the first and said "verified". A domain could sit
+at "verified" for ever while opening nothing, or somebody else's site, and
+the only way to find out was to type it into a browser. That is the moment
+a maker is most likely to give up, or to write in.
+
+**Now.** A proved domain is in one of three states: **live** (this
+deployment answers on it), **not pointing here yet** (with the reason and
+the record to add), or not yet asked. "Re-check" is offered until it is
+live, and the nightly sweep keeps the answer current.
+
+**Asked of the name, not read from its records.** Comparing the domain's
+DNS with the deployment's is the obvious check and is wrong in the two cases
+that are hardest to set up. An apex domain cannot carry a `CNAME` and is
+pointed by an `ALIAS`, a flattened record or a bare address. A domain behind
+a CDN has records that name the CDN. In both, the records do not mention
+this deployment and the site works. So the check does what a visitor's
+browser does: it requests a page on the name and sees who answers.
+
+**What only this deployment can answer.** `GET /api/public/domain/reach`,
+on a verified custom domain, returns an HMAC of the name under the server's
+own secret. A parked page, a registrar's holding site and another Simitless
+deployment all answer something; none can answer that.
+
+- _Rejected: the domain's verification token as the value._ It is published
+  in DNS, which is the point of it.
+- _Rejected: the existing `/.well-known/simitless-domain-challenge`._ It is
+  the owner's file on the owner's server, and stops being theirs once the
+  name points here (B119).
+- Nothing rests on the value being unforgeable. It sets a label on the
+  owner's own screen, and the only party who could forge it is whoever the
+  name points at.
+
+**Over HTTPS, following no redirect.** The shipped proxy redirects plain
+HTTP, and the first HTTPS request to a new name is what makes it order the
+certificate (B111). So the check is also the visit a maker would otherwise
+make by hand, and it can fail that first time and pass the next.
+
+**It cannot take a domain away.** The answer goes in two columns of its own
+(`reach_checked_at`, `reach_error`), apart from the ownership check's, and
+is not counted as failing by the sweep. A name that is proved and not yet
+pointed is a job half done. Only losing the proof withdraws trust, as
+before. The reach check runs only after the ownership check has passed: one
+thing wrong at a time is what an owner can act on.
+
+**Behind the same guard as the ownership check.** The host is a tenant's
+choice, so it is resolved and refused if it is an internal address, and the
+fetch checks again at connect time.
+
+**Paced.** Every check is a request to the deployment's own public route
+from one address, its own. The nightly sweep makes one a second, half the
+default public rate limit, so a few hundred domains do not end with the
+tail of the list told "not here" by a 429.
+
+**Not done.**
+
+- **A deployment that cannot reach its own public address** (no hairpin
+  NAT, or a name that resolves privately from the server) reads every
+  domain as not pointing here. Only the label is wrong. OPERATIONS.md says
+  so; there is no setting to turn the check off.
+- **The two places that run the check are not exercised end to end.**
+  "Re-check" and the sweep both need a name whose proof passes, which a test
+  run does not have. The check's reasoning is unit-tested with a stand-in
+  fetch, the route it asks is tested for real, and the screen is tested from
+  what a check records.
+- The reason shown is the server's English sentence inside a translated
+  line, as the ownership check's reason already is.
+- No notice is sent when a live domain stops answering; the screen says so
+  the next time it is opened.
+
+**Proved by.** Unit `domainReach.test.ts` (the proof differs by name and by
+deployment; the proof, another site's page, another deployment's proof and a
+refusal each read correctly; asked over https at the path with no redirect;
+every failure a reason and none thrown; an internal address never asked; a
+check writes two columns only; the pacing) · e2e `custom-domain.spec.ts` "a
+proved domain says whether this site answers on it yet": the three states on
+the workspace's domains screen, the proof untouched by a failed reach, and
+the route answering on a verified custom host and on nothing else.
 
 ## B127 — A table grouped by a date & time is grouped by day ✅ fixed (2026-11-27)
 
@@ -2406,55 +2494,6 @@ meetings at 19:30 and 19:45 on the 4th and 11:00 on the 6th group under
 "Aug 4, 2026" and "Aug 6, 2026", and under the 5th and the 7th once the
 table is switched to Tokyo. Before the change it showed three headings, one
 per instant, as raw UTC strings.
-
-## B124 — An export is on the workspace's clock, and imports back ✅ fixed (2026-11-26)
-
-_B110's first rule, implemented, and #393. B124 because B123 was held by an
-open pull request (#427)._
-
-**What it was.** Text the server writes with nobody watching (an export,
-the PDF sheet, a record email, a document, a record's label, a kind
-conversion) was in the field's pin or UTC. A workspace in Vancouver got
-every export in Greenwich's time, correctly labelled and read by nobody
-there. And an export did not import back:
-
-- a date & time was written to the minute, so `02:34:56.789` came back as
-  `02:34:00.000`. Anything stamped by a clock has seconds: an API write, a
-  workflow's `{{now}}`;
-- a period was written `start → end (every 1 weekly)`, and `deserialize`
-  split only on `/` or `,`, so it came back empty, and the import counted the
-  row as imported.
-
-**Now.** `toText` is handed a `ZoneContext`, required at every call site as
-`normalize` and `deserialize` were in B116, and every caller passes the
-workspace's zone (`resolveScopeZone`). That is never the request's: an export
-is a file that is passed on, and two people downloading the same table get
-the same file. Every moment still carries its offset, so a reader elsewhere
-loses nothing. Exporter plugins keep their `toText(field, value)`, a
-resolver the host binds to the zone.
-
-A date & time is written to the minute, to the second when it has seconds,
-and to the millisecond when it has those: `2026-08-04 19:34:56.789 -07:00`.
-Every zone in use is a whole number of minutes from UTC, so the seconds are
-read off the instant. A period's text reads back, its rule included: `(every
-2 monthly until 2026-12-31)` becomes `{freq, interval: 2, until}`, and an
-interval of 1 is left out, as a rule written without one has none.
-
-**Not changed.** A value stored before B35 (a bare wall clock) is still read
-as the migration reads it, in the pin or UTC; only the zone it is *written*
-in changed. Workflow placeholders do not go through `toText` yet: #403.
-
-**Proved by.** Unit `field-datetime/index.test.ts` ("what toText writes,
-deserialize reads back"): written on the workspace's clock or the pin;
-seconds and milliseconds only when the value has them; every one of six
-instants (the spring-forward gap, both 01:30s of a fall-back night, the
-year's last millisecond) written in five zones, pinned and not, and read back
-by somebody in Tokyo; a period with no rule, a weekly one and a monthly one
-with an end. e2e `export-round-trip.spec.ts`: a Vancouver workspace's CSV
-export carries its own clock, the pinned column Paris's, seconds and the
-period's rule, and imported into an empty copy (by a request claiming Tokyo,
-so the offsets decide) holds the same values. Run against the code before
-the change, it failed on the first cell: `2026-08-05 02:34 Z`.
 
 ## B126 — A spreadsheet's dates arrive as the dates they hold ✅ fixed (2026-11-25)
 
@@ -2546,90 +2585,55 @@ Tokyo-pinned posting at 02:30Z on 5 August is in the calendar's cell for the
 gantt bar labelled the 5th at both ends. Run before the change, the calendar
 had it on the 4th.
 
-## B124 — The domains screen says whether a domain is live ✅ shipped (2026-11-26)
+## B124 — An export is on the workspace's clock, and imports back ✅ fixed (2026-11-26)
 
-_Issue 430. B119 put on the screen what to point a domain at; nothing then
-looked to see whether it had been done._
+_B110's first rule, implemented, and #393. B124 because B123 was held by an
+open pull request (#427)._
 
-**What was missing.** A custom domain takes two DNS records: a `TXT` that
-proves the name is yours, and a `CNAME` (or its equivalent) that points it
-here. The screen checked the first and said "verified". A domain could sit
-at "verified" for ever while opening nothing, or somebody else's site, and
-the only way to find out was to type it into a browser. That is the moment
-a maker is most likely to give up, or to write in.
+**What it was.** Text the server writes with nobody watching (an export,
+the PDF sheet, a record email, a document, a record's label, a kind
+conversion) was in the field's pin or UTC. A workspace in Vancouver got
+every export in Greenwich's time, correctly labelled and read by nobody
+there. And an export did not import back:
 
-**Now.** A proved domain is in one of three states: **live** (this
-deployment answers on it), **not pointing here yet** (with the reason and
-the record to add), or not yet asked. "Re-check" is offered until it is
-live, and the nightly sweep keeps the answer current.
+- a date & time was written to the minute, so `02:34:56.789` came back as
+  `02:34:00.000`. Anything stamped by a clock has seconds: an API write, a
+  workflow's `{{now}}`;
+- a period was written `start → end (every 1 weekly)`, and `deserialize`
+  split only on `/` or `,`, so it came back empty, and the import counted the
+  row as imported.
 
-**Asked of the name, not read from its records.** Comparing the domain's
-DNS with the deployment's is the obvious check and is wrong in the two cases
-that are hardest to set up. An apex domain cannot carry a `CNAME` and is
-pointed by an `ALIAS`, a flattened record or a bare address. A domain behind
-a CDN has records that name the CDN. In both, the records do not mention
-this deployment and the site works. So the check does what a visitor's
-browser does: it requests a page on the name and sees who answers.
+**Now.** `toText` is handed a `ZoneContext`, required at every call site as
+`normalize` and `deserialize` were in B116, and every caller passes the
+workspace's zone (`resolveScopeZone`). That is never the request's: an export
+is a file that is passed on, and two people downloading the same table get
+the same file. Every moment still carries its offset, so a reader elsewhere
+loses nothing. Exporter plugins keep their `toText(field, value)`, a
+resolver the host binds to the zone.
 
-**What only this deployment can answer.** `GET /api/public/domain/reach`,
-on a verified custom domain, returns an HMAC of the name under the server's
-own secret. A parked page, a registrar's holding site and another Simitless
-deployment all answer something; none can answer that.
+A date & time is written to the minute, to the second when it has seconds,
+and to the millisecond when it has those: `2026-08-04 19:34:56.789 -07:00`.
+Every zone in use is a whole number of minutes from UTC, so the seconds are
+read off the instant. A period's text reads back, its rule included: `(every
+2 monthly until 2026-12-31)` becomes `{freq, interval: 2, until}`, and an
+interval of 1 is left out, as a rule written without one has none.
 
-- _Rejected: the domain's verification token as the value._ It is published
-  in DNS, which is the point of it.
-- _Rejected: the existing `/.well-known/simitless-domain-challenge`._ It is
-  the owner's file on the owner's server, and stops being theirs once the
-  name points here (B119).
-- Nothing rests on the value being unforgeable. It sets a label on the
-  owner's own screen, and the only party who could forge it is whoever the
-  name points at.
+**Not changed.** A value stored before B35 (a bare wall clock) is still read
+as the migration reads it, in the pin or UTC; only the zone it is *written*
+in changed. Workflow placeholders do not go through `toText` yet: #403.
 
-**Over HTTPS, following no redirect.** The shipped proxy redirects plain
-HTTP, and the first HTTPS request to a new name is what makes it order the
-certificate (B111). So the check is also the visit a maker would otherwise
-make by hand, and it can fail that first time and pass the next.
+**Proved by.** Unit `field-datetime/index.test.ts` ("what toText writes,
+deserialize reads back"): written on the workspace's clock or the pin;
+seconds and milliseconds only when the value has them; every one of six
+instants (the spring-forward gap, both 01:30s of a fall-back night, the
+year's last millisecond) written in five zones, pinned and not, and read back
+by somebody in Tokyo; a period with no rule, a weekly one and a monthly one
+with an end. e2e `export-round-trip.spec.ts`: a Vancouver workspace's CSV
+export carries its own clock, the pinned column Paris's, seconds and the
+period's rule, and imported into an empty copy (by a request claiming Tokyo,
+so the offsets decide) holds the same values. Run against the code before
+the change, it failed on the first cell: `2026-08-05 02:34 Z`.
 
-**It cannot take a domain away.** The answer goes in two columns of its own
-(`reach_checked_at`, `reach_error`), apart from the ownership check's, and
-is not counted as failing by the sweep. A name that is proved and not yet
-pointed is a job half done. Only losing the proof withdraws trust, as
-before. The reach check runs only after the ownership check has passed: one
-thing wrong at a time is what an owner can act on.
-
-**Behind the same guard as the ownership check.** The host is a tenant's
-choice, so it is resolved and refused if it is an internal address, and the
-fetch checks again at connect time.
-
-**Paced.** Every check is a request to the deployment's own public route
-from one address, its own. The nightly sweep makes one a second, half the
-default public rate limit, so a few hundred domains do not end with the
-tail of the list told "not here" by a 429.
-
-**Not done.**
-
-- **A deployment that cannot reach its own public address** (no hairpin
-  NAT, or a name that resolves privately from the server) reads every
-  domain as not pointing here. Only the label is wrong. OPERATIONS.md says
-  so; there is no setting to turn the check off.
-- **The two places that run the check are not exercised end to end.**
-  "Re-check" and the sweep both need a name whose proof passes, which a test
-  run does not have. The check's reasoning is unit-tested with a stand-in
-  fetch, the route it asks is tested for real, and the screen is tested from
-  what a check records.
-- The reason shown is the server's English sentence inside a translated
-  line, as the ownership check's reason already is.
-- No notice is sent when a live domain stops answering; the screen says so
-  the next time it is opened.
-
-**Proved by.** Unit `domainReach.test.ts` (the proof differs by name and by
-deployment; the proof, another site's page, another deployment's proof and a
-refusal each read correctly; asked over https at the path with no redirect;
-every failure a reason and none thrown; an internal address never asked; a
-check writes two columns only; the pacing) · e2e `custom-domain.spec.ts` "a
-proved domain says whether this site answers on it yet": the three states on
-the workspace's domains screen, the proof untouched by a failed reach, and
-the route answering on a verified custom host and on nothing else.
 ## B123 — An app's custom domains go when the app does ✅ fixed (2026-11-26)
 
 _Noticed by B109, which gave the leftover row a name in workspace settings
