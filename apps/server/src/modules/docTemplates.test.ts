@@ -32,26 +32,26 @@ describe("field values in a document", () => {
     // The field plugins refuse these on write; the v1 importer once skipped
     // the plugins. A document is HTML the server writes, so it checks again.
     for (const url of ["javascript:alert(1)", " JaVa\tScRiPt:alert(1)", "data:text/html,x"]) {
-      const html = valueHtml(field("url"), url, registry);
+      const html = valueHtml(field("url"), url, registry, "UTC");
       expect(html).not.toContain("<a");
-      const file = valueHtml(field("file"), { url, name: "report.pdf" }, registry);
+      const file = valueHtml(field("file"), { url, name: "report.pdf" }, registry, "UTC");
       expect(file).toBe("report.pdf");
-      expect(valueHtml(field("image"), { url, name: "x" }, registry)).toBe("");
+      expect(valueHtml(field("image"), { url, name: "x" }, registry, "UTC")).toBe("");
     }
   });
 
   it("still links what our storage and the web produce", () => {
-    expect(valueHtml(field("url"), "https://example.com/a?b=1&c=2", registry)).toBe(
+    expect(valueHtml(field("url"), "https://example.com/a?b=1&c=2", registry, "UTC")).toBe(
       '<a href="https://example.com/a?b=1&amp;c=2">https://example.com/a?b=1&amp;c=2</a>',
     );
-    expect(valueHtml(field("file"), { url: "/files/ws/a.pdf", name: "a.pdf" }, registry)).toBe(
-      '<a href="/files/ws/a.pdf">a.pdf</a>',
-    );
+    expect(
+      valueHtml(field("file"), { url: "/files/ws/a.pdf", name: "a.pdf" }, registry, "UTC"),
+    ).toBe('<a href="/files/ws/a.pdf">a.pdf</a>');
   });
 
   it("sanitises rich text again at render", () => {
-    expect(valueHtml(field("richtext"), "<p>a</p><img src=x onerror=alert(1)>", registry)).toBe(
-      "<p>a</p>",
-    );
+    expect(
+      valueHtml(field("richtext"), "<p>a</p><img src=x onerror=alert(1)>", registry, "UTC"),
+    ).toBe("<p>a</p>");
   });
 });

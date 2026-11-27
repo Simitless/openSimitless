@@ -971,4 +971,10 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "domains.pointApex":
     "Airson àrainn gun fho-àrainn (example.com), far nach eil CNAME ceadaichte, cleachd clàr ALIAS no ANAME gu {target}, no clàr A gun t-seòladh aige.",
   "domains.verifiedKeep": "Cùm an clàr TXT, a thèid a sgrùdadh gach latha:",
+
+  // B124 — whether a custom domain reaches this deployment
+  "domains.live": "beò",
+  "domains.notReaching": "chan eil e a’ comharrachadh an seo fhathast",
+  "domains.reachHint":
+    "’S ann leatsa a tha an t-ainm seo, ach chan eil an làrach seo a’ freagairt air fhathast. Cuir ris a’ chlàr gu h-ìosal agus thoir sùil a-rithist. Faodaidh clàr ùr greis a thoirt mus fhaicear anns gach àite e.",
 };

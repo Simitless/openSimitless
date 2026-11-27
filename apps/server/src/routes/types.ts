@@ -696,6 +696,7 @@ export default async function typeRoutes(app: FastifyInstance) {
               sourceConfig,
               fromStorage(parentFields, row.data)[typeId],
               seeded.multi,
+              conversionZone,
               body.args,
             );
           }

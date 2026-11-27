@@ -18,6 +18,8 @@ export function displayValueOf(
   data: Record<string, unknown>,
   registry: PluginRegistry,
   entryId: string,
+  /** The workspace's: a label is text the server writes (B110's first rule). */
+  zone: string,
   typeConfig?: Record<string, unknown>,
 ): string {
   const picked = Array.isArray(typeConfig?.displayFields)
@@ -31,7 +33,7 @@ export function displayValueOf(
       const value = data[field.id];
       if (value === undefined || value === null) continue;
       const plugin = registry.getFieldType(field.kind);
-      const text = plugin?.toText?.(value, (field.config ?? {}) as FieldConfig) ?? "";
+      const text = plugin?.toText?.(value, (field.config ?? {}) as FieldConfig, { zone }) ?? "";
       if (text.trim() !== "") parts.push(text.trim());
     }
     if (parts.length > 0) return parts.join(" ").slice(0, 120);
@@ -45,7 +47,7 @@ export function displayValueOf(
     const value = data[field.id];
     if (value === undefined || value === null) continue;
     const plugin = registry.getFieldType(field.kind);
-    const text = plugin?.toText?.(value, (field.config ?? {}) as FieldConfig) ?? "";
+    const text = plugin?.toText?.(value, (field.config ?? {}) as FieldConfig, { zone }) ?? "";
     if (text.trim() !== "") return text.slice(0, 120);
   }
   return `#${entryId.slice(0, 8)}`;

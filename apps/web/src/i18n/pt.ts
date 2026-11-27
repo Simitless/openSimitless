@@ -947,4 +947,10 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "domains.pointApex":
     "Para um domínio sem subdomínio (example.com), onde não é permitido um CNAME, use um registo ALIAS ou ANAME para {target}, ou um registo A para o respetivo endereço.",
   "domains.verifiedKeep": "Mantenha o registo TXT, que é verificado todos os dias:",
+
+  // B124 — whether a custom domain reaches this deployment
+  "domains.live": "no ar",
+  "domains.notReaching": "ainda não aponta para cá",
+  "domains.reachHint":
+    "Este nome é seu, mas este site ainda não responde nele. Adicione o registo abaixo e verifique de novo. Um registo novo pode demorar a ser visto em todo o lado.",
 };

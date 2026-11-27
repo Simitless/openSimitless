@@ -127,21 +127,28 @@ describe("the stored value is machine-shaped", () => {
   });
 
   it("renders text for exports, surfacing stored errors", () => {
+    const UTC = { zone: "UTC" };
     expect(
       field.toText!(
         { value: "48.85,2.35", input: "paris", hash: "h", source: "s", fetchedAt: "t" },
         {},
+        UTC,
       ),
     ).toBe("48.85,2.35");
     expect(
-      field.toText!({ value: { lat: 1 }, input: "p", hash: "h", source: "s", fetchedAt: "t" }, {}),
+      field.toText!(
+        { value: { lat: 1 }, input: "p", hash: "h", source: "s", fetchedAt: "t" },
+        {},
+        UTC,
+      ),
     ).toBe('{"lat":1}');
     expect(
       field.toText!(
         { value: null, input: "p", hash: "h", source: "s", fetchedAt: "t", error: "HTTP 500" },
         {},
+        UTC,
       ),
     ).toBe("error: HTTP 500");
-    expect(field.toText!(null, {})).toBe("");
+    expect(field.toText!(null, {}, UTC)).toBe("");
   });
 });
