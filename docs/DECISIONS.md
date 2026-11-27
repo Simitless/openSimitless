@@ -2328,6 +2328,52 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B129 — A workflow writes a date or a period as it reads ✅ fixed (2026-11-27)
+
+_From the time-zone audit (#389): #403. B129 because B128 was held by an open
+pull request (#436)._
+
+**What it was.** A `{{field}}` placeholder inside text (an AI step's prompt,
+a note a step writes, a series' start) was `String(value)`. A date & time
+went in as its raw UTC instant, `2026-08-05T02:30:00.000Z`, and a period as
+`[object Object]`. A series started from `{{when}}` began on the instant's
+first ten characters, so a record dated 19:30 on 4 August in Vancouver
+started its schedule on the 5th.
+
+**Now.** A date & time and a period inside text are written by their kind's
+`toText`: on the field's pin, else the workspace's clock, with the offset
+(B110's first rule, since a workflow runs with nobody watching; B124 gave
+`toText` its zone). Any other value that is an object, which `String` could
+only write as `[object Object]`, goes through `toText` too, or as JSON when no
+field claims it. A series from a date & time then starts on the workspace's
+day, because the text begins with it.
+
+A placeholder that is a whole value (`"{{when}}"` into another record's date
+& time) still copies the stored value, unchanged.
+
+**Everything else keeps its text, on purpose.** `generateSeries` reads its
+count and its total through text placeholders, and `toText` writes money as
+`1234.50 EUR`, a duration as `1h 30m` and a checkbox as `yes`. A number
+written into text still reads as one. `{{now}}`, which is not a field, is
+still the moment as an ISO instant.
+
+**What it costs.** The record's fields and the workspace's zone, two
+lookups, are loaded once per run and only for a step whose config has a
+placeholder in it, through the same lazy scope step conditions already use.
+
+**Not changed.** Wizards' notification emails use the same placeholder
+function on records drawn from several tables; they keep `String(value)`
+for now and are a follow-up.
+
+**Proved by.** Unit `workflows/engine.test.ts`: a date & time and a pinned
+one, a period, numbers, money and lists left as they were, `{{now}}`, a
+whole-value placeholder copied and one inside text rendered, a series' start
+on the workspace's day, and an unclaimed object as JSON. e2e
+`workflow-actions.spec.ts`: in a Vancouver workspace, a workflow's note reads
+"Ada starts 2026-08-04 19:30 -07:00, booked 2026-08-04 19:00 -07:00 →
+2026-08-04 20:00 -07:00", and its copied date & time is the stored instant.
+Run against the engine before the change it read "starts
+2026-08-05T02:30:00.000Z, booked [object Object]".
 ## B128 — The domains screen says whether a domain is live ✅ shipped (2026-11-26)
 
 _Numbered B124 when it shipped (#432), a number the export record below

@@ -306,3 +306,69 @@ test("generateSeries refuses a foreign sub-table and an oversized count, leaving
     "an oversized count is refused whole, never clamped",
   ).toHaveLength(0);
 });
+
+test("a date & time or a period in a note is written as it reads, a copied one as it is (#403)", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  // Nobody is watching a workflow run, so its text is on the workspace's clock.
+  const zoned = await api.patch(`/api/workspaces/${workspaceId}`, {
+    data: { defaultZone: "America/Vancouver" },
+  });
+  expect(zoned.status(), await zoned.text()).toBe(200);
+  const name = await createField(api, workspaceId, appId, tableId, "text", "Name");
+  const when = await createField(api, workspaceId, appId, tableId, "datetime", "When");
+  const span = await createField(api, workspaceId, appId, tableId, "startend", "Span");
+
+  const log = await createTable(api, workspaceId, appId, "Run log");
+  const note = await createField(api, workspaceId, appId, log.id, "text", "Note");
+  const copied = await createField(api, workspaceId, appId, log.id, "datetime", "Copied");
+
+  const workflow = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/workflows`,
+    {
+      data: {
+        name: "Log the booking",
+        enabled: true,
+        trigger: { kind: "entryCreated", typeId: tableId },
+        actions: [
+          {
+            kind: "createEntry",
+            config: {
+              typeId: log.id,
+              data: {
+                [note.id]: `{{${name.id}}} starts {{${when.id}}}, booked {{${span.id}}}`,
+                // A whole-value placeholder is the stored value, not its text.
+                [copied.id]: `{{${when.id}}}`,
+              },
+            },
+          },
+        ],
+      },
+    },
+  );
+  expect(workflow.status(), await workflow.text()).toBe(201);
+
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: {
+      typeId: tableId,
+      data: {
+        [name.id]: "Ada",
+        [when.id]: "2026-08-05T02:30:00.000Z",
+        [span.id]: { start: "2026-08-05T02:00:00.000Z", end: "2026-08-05T03:00:00.000Z" },
+      },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+
+  const row = await waitFor(async () => {
+    const rows = (await (
+      await api.get(`${entryPath(workspaceId, appId)}?typeId=${log.id}`)
+    ).json()) as { data: Record<string, unknown> }[];
+    return rows[0];
+  }, "the workflow never wrote its log row");
+  const data = dataOf(row);
+  // It used to say "starts 2026-08-05T02:30:00.000Z, booked [object Object]".
+  expect(data[note.id]).toBe(
+    "Ada starts 2026-08-04 19:30 -07:00, booked 2026-08-04 19:00 -07:00 → 2026-08-04 20:00 -07:00",
+  );
+  expect(data[copied.id]).toBe("2026-08-05T02:30:00.000Z");
+});
