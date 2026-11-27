@@ -1,4 +1,4 @@
-import type { APIResponse, Page } from "@playwright/test";
+import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
 import postgres from "postgres";
 import { expect, request as pwRequest, test } from "./fixtures";
 import {
@@ -916,4 +916,161 @@ test("a session made on a custom domain reaches that domain's workspace and noth
   await onDomain.dispose();
   await carried.dispose();
   await again.dispose();
+});
+
+/**
+ * B133 — a portal's sign-in link goes to the portal's own domain, and is
+ * worth a session for that domain's workspace wherever it is presented.
+ *
+ * The email itself is not read here: with no mail server in a test run the
+ * message goes to the server's log, and what it says is unit-tested
+ * (`domainLink.test.ts`). What is read is the token, from where the auth
+ * library keeps it, and the link is then followed as the email writes it.
+ */
+const tokenFor = async (email: string) => {
+  const rows = await control(
+    (sql) =>
+      sql`SELECT identifier FROM verifications WHERE value LIKE ${`%${email}%`} ORDER BY created_at DESC LIMIT 1`,
+  );
+  // Kept as `magic-link:{token}`; the token is what the email carries.
+  const identifier = (rows[0] as { identifier: string } | undefined)?.identifier ?? "";
+  return identifier.replace(/^magic-link:/, "");
+};
+
+test("a portal's sign-in link lands on its own domain, and is worth no more anywhere else", async ({
+  browser,
+}) => {
+  const { api, workspaceId } = await freshApp();
+  const elsewhere = await createWorkspace(api);
+  const portal = await createApp(api, workspaceId, "Client Area");
+  const other = await createApp(api, workspaceId, "Back Office");
+  for (const app of [portal, other]) {
+    const enabled = await api.patch(`/api/workspaces/${workspaceId}/applications/${app.id}`, {
+      data: { config: { portalSignup: true } },
+    });
+    expect(enabled.ok(), await enabled.text()).toBeTruthy();
+  }
+  const claimed = await claim(api, workspaceId, OTHER_HOST, portal.id);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const ask = (context: APIRequestContext, appId: string, email: string) =>
+    context.post(`/api/portal/${workspaceId}/${appId}/magic-link`, {
+      data: { email, name: "Cass" },
+    });
+  const follow = (context: APIRequestContext, token: string) =>
+    context.get(
+      `/api/auth/magic-link/verify?token=${encodeURIComponent(token)}&callbackURL=%2Fportal`,
+      { maxRedirects: 0 },
+    );
+  const sessionOf = async (context: APIRequestContext) =>
+    (await (await context.get("/api/auth/get-session")).json()) as {
+      user: { email: string };
+      session: { scopeWorkspaceId: string | null; scopeDomain: string | null };
+    };
+
+  // 1. Asked for on the portal's own domain, followed there.
+  const onDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+  const customer = `cass-${stamp}@example.test`;
+  expect((await ask(onDomain, portal.id, customer)).status()).toBe(202);
+  const token = await tokenFor(customer);
+  // The token says what it is for, in its own text.
+  expect(token.startsWith(`sd1.${workspaceId}.`), token).toBe(true);
+  const landed = await follow(onDomain, token);
+  expect(landed.status(), await landed.text()).toBe(302);
+  // On the portal's address on that host: relative, so it stays there.
+  expect(landed.headers().location).toBe("/portal");
+  const here = await sessionOf(onDomain);
+  expect(here.user.email).toBe(customer);
+  expect(here.session.scopeWorkspaceId).toBe(workspaceId);
+  expect(here.session.scopeDomain).toBe(OTHER_HOST);
+  // And it is a portal session that works: the customer claims their access.
+  const access = await onDomain.post(`/api/portal/${workspaceId}/${portal.id}/claim`, {
+    headers: { origin: `http://${OTHER_HOST}` },
+  });
+  expect(access.status(), await access.text()).toBeLessThan(300);
+  expect((await onDomain.get(`/api/portal/${workspaceId}/${portal.id}/me`)).status()).toBe(200);
+  // The email said which app, and was the one for a domain.
+  const sent = await control(
+    (sql) => sql`SELECT subject FROM email_log WHERE recipient = ${customer}`,
+  );
+  expect(sent.map((row) => (row as { subject: string }).subject)).toEqual([
+    "Your sign-in link for Client Area",
+  ]);
+  // Used once.
+  const again = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+  await follow(again, token);
+  expect(await (await again.get("/api/auth/get-session")).json()).toBeNull();
+
+  // In a browser, as the customer follows it from their mail: they end up
+  // on the portal, on the domain they started from, signed in.
+  const reader = `hal-${stamp}@example.test`;
+  expect((await ask(onDomain, portal.id, reader)).status()).toBe(202);
+  const inMail = `${OTHER_ORIGIN}/api/auth/magic-link/verify?token=${encodeURIComponent(
+    await tokenFor(reader),
+  )}&callbackURL=%2Fportal`;
+  const mailbox = await browser.newContext();
+  const page = await mailbox.newPage();
+  await page.goto(inMail);
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/portal`);
+  // The portal itself, not its sign-in card: the card has a heading with the
+  // app's name too, and is on screen for an instant while a first arrival's
+  // access is claimed — an assertion on the name alone passes or fails by
+  // which of the two it happens to catch. Only the portal offers the way out.
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Client Area");
+  // Signed in there, as themselves, and for that workspace only.
+  const inBrowser = (await (
+    await mailbox.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)
+  ).json()) as { user: { email: string }; session: { scopeWorkspaceId: string | null } };
+  expect(inBrowser.user.email).toBe(reader);
+  expect(inBrowser.session.scopeWorkspaceId).toBe(workspaceId);
+  await mailbox.close();
+
+  // 2. A second link, collected on the way and presented to the platform's
+  // own host instead. This is the whole of the attack: it must be worth the
+  // same confined session there, and not the account.
+  const victim = `dana-${stamp}@example.test`;
+  expect((await ask(onDomain, portal.id, victim)).status()).toBe(202);
+  const collected = await tokenFor(victim);
+  const carried = await pwRequest.newContext({ baseURL: API_BASE });
+  expect((await follow(carried, collected)).status()).toBe(302);
+  const there = await sessionOf(carried);
+  expect(there.user.email).toBe(victim);
+  expect(there.session.scopeWorkspaceId).toBe(workspaceId);
+  expect(there.session.scopeDomain).toBe(OTHER_HOST);
+  for (const path of [
+    `/api/workspaces/${elsewhere.id}`,
+    "/api/me/tokens",
+    "/api/auth/list-sessions",
+  ]) {
+    expect((await carried.get(path)).status(), path).toBe(403);
+  }
+
+  // 3. Asked for on the platform's own host: the link, and the session, that
+  // it always was.
+  const onPlatform = await pwRequest.newContext({ baseURL: API_BASE });
+  const member = `eli-${stamp}@example.test`;
+  expect((await ask(onPlatform, portal.id, member)).status()).toBe(202);
+  const ordinary = await tokenFor(member);
+  expect(ordinary).not.toContain(".");
+  expect((await follow(onPlatform, ordinary)).status()).toBe(302);
+  expect((await sessionOf(onPlatform)).session.scopeWorkspaceId ?? null).toBeNull();
+  // …but followed on the domain, it is confined by where it was followed (B130).
+  const stray = `fay-${stamp}@example.test`;
+  expect((await ask(onPlatform, portal.id, stray)).status()).toBe(202);
+  const followedOnDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+  expect((await follow(followedOnDomain, await tokenFor(stray))).status()).toBe(302);
+  expect((await sessionOf(followedOnDomain)).session.scopeWorkspaceId).toBe(workspaceId);
+
+  // 4. Asked for on the domain, for an app the domain is not a name for:
+  // the platform's link. The domain names one app, and it is not this one.
+  const typed = `gus-${stamp}@example.test`;
+  expect((await ask(onDomain, other.id, typed)).status()).toBe(202);
+  expect(await tokenFor(typed)).not.toContain(".");
+
+  for (const context of [onDomain, again, carried, onPlatform, followedOnDomain]) {
+    await context.dispose();
+  }
 });

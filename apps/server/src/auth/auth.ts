@@ -2,12 +2,14 @@ import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { generateRandomString } from "better-auth/crypto";
 import { anonymous, genericOAuth, magicLink, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { controlSchema, newId } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { decodeScope, SCOPE_HEADER } from "./confinement";
+import { bindToken, domainLinkMail, domainLinkRequest, domainLinkUrl } from "./domainLink";
 import { configuredOidcProvider } from "./oidcProvider";
 import { samlPlugin } from "./samlPlugin";
 import { configuredSamlProvider } from "./samlProvider";
@@ -113,8 +115,30 @@ export const auth = betterAuth({
     // their own rate limit and a neutral response); verifying a link marks the
     // email verified, which is exactly the portal's data-access gate.
     magicLink({
-      sendMagicLink: async ({ email, url }) => {
+      /**
+       * B133 — a link asked for on a customer's own domain gets a token that
+       * says, in its own text, which workspace and domain it is for
+       * (`auth/domainLink.ts`). Every other link gets exactly the token this
+       * plugin would have made by itself.
+       */
+      generateToken: () => {
+        const secret = generateRandomString(32, "a-z", "A-Z");
+        const forDomain = domainLinkRequest.getStore();
+        return forDomain ? bindToken(forDomain.scope, secret) : secret;
+      },
+      sendMagicLink: async ({ email, url, token }) => {
         const { sendMail } = await import("../modules/email");
+        // B133 — and the link in the email is on that domain, landing on the
+        // portal's address there. `url` is the platform's, which is right
+        // for every other link.
+        const forDomain = domainLinkRequest.getStore();
+        if (forDomain) {
+          await sendMail({
+            to: email,
+            ...domainLinkMail(forDomain, domainLinkUrl(forDomain, token)),
+          });
+          return;
+        }
         await sendMail({
           to: email,
           subject: "Your sign-in link",
