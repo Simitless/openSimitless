@@ -3,7 +3,7 @@ import { checkDomainReach, judgeReach, REACH_PATH, reachColumns, reachProof } fr
 import { pacer } from "./domains";
 
 /**
- * B124. "Verified" says a name is theirs. This is the other question — does
+ * B128. "Verified" says a name is theirs. This is the other question — does
  * it come here — and the cases are the ways it can fail to, because each one
  * sends the owner to a different place to fix it.
  */

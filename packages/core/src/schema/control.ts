@@ -242,6 +242,19 @@ export const sessions = pgTable("sessions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
+  /**
+   * B130 — the one workspace this session is good for, when it was created
+   * on a custom domain; NULL for a session created on the platform's own
+   * host, which is good for the whole account. Set by the server from the
+   * verified domain the sign-in arrived on and never from the client. The
+   * cascade is the rule in miniature: a session that exists only for a
+   * workspace does not outlive it.
+   */
+  scopeWorkspaceId: text("scope_workspace_id").references(() => workspaces.id, {
+    onDelete: "cascade",
+  }),
+  /** The custom domain it was created on, for the audit trail and the screen. */
+  scopeDomain: text("scope_domain"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -965,7 +978,7 @@ export const customDomains = pgTable("custom_domains", {
   /** Why the last check failed, for the owner to act on. */
   lastCheckError: text("last_check_error"),
   /**
-   * B124 — the last time this deployment was asked for on the name itself.
+   * B128 — the last time this deployment was asked for on the name itself.
    * A second question from "is it theirs": a domain can be proved and still
    * point nowhere, or at somebody else's server. NULL: never asked.
    */

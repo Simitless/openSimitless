@@ -951,9 +951,15 @@ export const hu: Partial<Record<TranslationKey, string>> = {
     "Aldomain nélküli domain (example.com) esetén, ahol a CNAME nem megengedett, használjon ALIAS vagy ANAME rekordot a következőre: {target}, vagy A rekordot annak címére.",
   "domains.verifiedKeep": "Tartsa meg a TXT rekordot, amelyet naponta ellenőrzünk:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "él",
   "domains.notReaching": "még nem ide mutat",
   "domains.reachHint":
     "Ez a név az Öné, de ez az oldal még nem válaszol rajta. Adja hozzá az alábbi rekordot, majd ellenőrizze újra. Egy új rekord nem mindenhol látszik azonnal.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "A fiókját a(z) {platform} címen kezelheti",
+  "confined.body":
+    "A(z) {domain} egyetlen munkaterület címe. Az itteni bejelentkezés azt a munkaterületet nyitja meg, és semmi mást. A jelszava, a kétlépcsős ellenőrzés, az értesítések és a többi munkaterület a(z) {platform} címen található.",
+  "confined.open": "Fiókom megnyitása itt: {platform}",
 };

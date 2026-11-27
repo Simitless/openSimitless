@@ -108,3 +108,62 @@ describe("evaluating a filter against a record in hand", () => {
     expect(passed).toBe(true);
   });
 });
+
+/**
+ * #404 — a typed time in a filter is the asker's time.
+ *
+ * A bare day was already read in the asker's zone (B35 P2). Anything else fell
+ * through to comparing the operand with the stored `…Z` text, so
+ * `gt 2026-08-05T00:00` from a reader in Vancouver, meaning after midnight on
+ * their 5th (07:00Z), matched a record at 02:30Z, because "02:30" sorts after
+ * "00:00" as text in UTC. An operand with an offset fared no better: text
+ * comparison cannot read `-07:00`.
+ */
+describe("a typed time in a filter (#404)", () => {
+  const at = (op: string, value: unknown, zone = "America/Vancouver") =>
+    matches(all({ fieldId: CLOSED_AT.id, op, value }), RECORD, zone);
+  /** 19:30 on 4 August in Vancouver. */
+  const RECORD = { [CLOSED_AT.id]: "2026-08-05T02:30:00.000Z" };
+
+  it("reads a wall clock without a zone in the asker's zone", () => {
+    expect(at("gt", "2026-08-05T00:00")).toBe(false);
+    expect(at("lt", "2026-08-05T00:00")).toBe(true);
+    expect(at("gt", "2026-08-04T19:00")).toBe(true);
+    expect(at("gt", "2026-08-04 19:45")).toBe(false);
+    // The same text from somebody in UTC means 00:00 UTC on the 5th.
+    expect(at("gt", "2026-08-05T00:00", "UTC")).toBe(true);
+    expect(at("eq", "2026-08-04T19:30")).toBe(true);
+  });
+
+  it("reads an operand that names its zone as the moment it names", () => {
+    expect(at("gt", "2026-08-05T00:00:00-07:00", "UTC")).toBe(false);
+    expect(at("eq", "2026-08-04T19:30:00-07:00", "UTC")).toBe(true);
+    expect(at("lte", "2026-08-05T02:30Z", "UTC")).toBe(true);
+  });
+
+  it("takes either end of a between as a time", () => {
+    expect(at("between", ["2026-08-04T19:00", "2026-08-04T20:00"])).toBe(true);
+    expect(at("between", ["2026-08-04T20:00", "2026-08-04T21:00"])).toBe(false);
+  });
+
+  it("reads a typed time against a period by overlap, in the asker's zone", () => {
+    const meeting = {
+      [SPAN.id]: { start: "2026-08-05T02:00:00.000Z", end: "2026-08-05T03:00:00.000Z" },
+    };
+    // 19:15 in Vancouver is inside the meeting; 20:15 is after it.
+    expect(
+      matches(
+        all({ fieldId: SPAN.id, op: "eq", value: "2026-08-04T19:15" }),
+        meeting,
+        "America/Vancouver",
+      ),
+    ).toBe(true);
+    expect(
+      matches(
+        all({ fieldId: SPAN.id, op: "eq", value: "2026-08-04T20:15" }),
+        meeting,
+        "America/Vancouver",
+      ),
+    ).toBe(false);
+  });
+});

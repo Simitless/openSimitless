@@ -84,6 +84,10 @@ export default async function metaRoutes(app: FastifyInstance) {
       sso: configuredSso(),
       samlSso: configuredSamlSso(),
       passkeys: passkeysAvailable(),
+      // B130 — the platform's own address. On a customer's domain the web
+      // app has no other way to know where the account is managed: it is
+      // served the same bundle there, from that domain.
+      platformUrl: env.WEB_URL,
     };
   });
 

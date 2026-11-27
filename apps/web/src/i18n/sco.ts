@@ -944,9 +944,15 @@ export const sco: Partial<Record<TranslationKey, string>> = {
     "For a domain wi nae subdomain (example.com), whaur a CNAME isna allowed, uise an ALIAS or ANAME record tae {target}, or an A record tae its address.",
   "domains.verifiedKeep": "Keep the TXT record, that is checked ilka day:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "live",
   "domains.notReaching": "no pyntin here yet",
   "domains.reachHint":
     "This name is yours, but this site disnae answer on it yet. Add the record ablow, syne check again. A new record can tak a while tae be seen aawhere.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Yer accoont is managed on {platform}",
+  "confined.body":
+    "{domain} is the address o ae warkspace. Signin in here opens that warkspace an naething else. Yer password, twa-step verification, notifications an ither warkspaces are on {platform}.",
+  "confined.open": "Open ma accoont on {platform}",
 };

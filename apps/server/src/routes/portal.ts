@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { auth, portalSocialProviders } from "../auth/auth";
+import { encodeScope, SCOPE_HEADER } from "../auth/confinement";
 import {
   currentUserId,
   requireCapability,
@@ -13,6 +14,7 @@ import {
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
+import { scopeForHost } from "../modules/sessionScope";
 import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { readOnlyFieldErrors } from "../modules/entries/acl";
@@ -250,6 +252,13 @@ export default async function portalRoutes(app: FastifyInstance) {
       // Create the account via Better Auth; asResponse gives us the session cookie.
       const response = await auth.api.signUpEmail({
         body: { email: body.email, password: body.password, name: body.name },
+        // B130: a call made here does not pass through the `/api/auth/*`
+        // mount, so this is where the session it may create is told which
+        // host asked for it. A portal on a customer's domain gets a session
+        // for that customer's workspace.
+        headers: new Headers({
+          [SCOPE_HEADER]: encodeScope(await scopeForHost(request.headers.host)),
+        }),
         asResponse: true,
       });
 

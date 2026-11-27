@@ -161,7 +161,7 @@ async function verifyClaim(reply: FastifyReply, row: DomainRow | undefined) {
     })
     .where(eq(customDomains.id, row.id));
   invalidateOriginCache();
-  // B124 — proved to be theirs; now, does it come here? Asked after the row
+  // B128 — proved to be theirs; now, does it come here? Asked after the row
   // says verified, because the answer on the name is only given for a
   // verified domain (and the proxy only orders its certificate for one).
   // Whatever it finds is recorded and shown; it never undoes the line above.
@@ -230,7 +230,7 @@ export default async function domainRoutes(app: FastifyInstance) {
   });
 
   /**
-   * B124 — "this deployment answers on this name", said in a way nobody else
+   * B128 — "this deployment answers on this name", said in a way nobody else
    * can say it (modules/domainReach.ts). Asked by the reach check, of the
    * domain itself, so the `Host` it arrives with is the whole question; a
    * name that is not a verified domain here is not found, which is what the

@@ -950,11 +950,17 @@ export const en = {
     "For a domain with no subdomain (example.com), where a CNAME is not allowed, use an ALIAS or ANAME record to {target}, or an A record to its address.",
   "domains.verifiedKeep": "Keep the TXT record, which is checked every day:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "live",
   "domains.notReaching": "not pointing here yet",
   "domains.reachHint":
     "This name is yours, but this site does not answer on it yet. Add the record below, then check again. A new record can take a while to be seen everywhere.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Your account is managed on {platform}",
+  "confined.body":
+    "{domain} is the address of one workspace. Signing in here opens that workspace and nothing else. Your password, two-step verification, notifications and other workspaces are on {platform}.",
+  "confined.open": "Open my account on {platform}",
 } as const;
 
 export type TranslationKey = keyof typeof en;

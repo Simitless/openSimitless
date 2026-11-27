@@ -945,9 +945,15 @@ export const fi: Partial<Record<TranslationKey, string>> = {
     "Jos verkkotunnuksessa ei ole aliverkkotunnusta (example.com) eikä CNAME ole sallittu, käytä ALIAS- tai ANAME-tietuetta kohteeseen {target} tai A-tietuetta sen osoitteeseen.",
   "domains.verifiedKeep": "Säilytä TXT-tietue, joka tarkistetaan joka päivä:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "toiminnassa",
   "domains.notReaching": "ei osoita vielä tänne",
   "domains.reachHint":
     "Nimi on sinun, mutta tämä sivusto ei vielä vastaa siinä. Lisää alla oleva tietue ja tarkista uudelleen. Uuden tietueen näkyminen kaikkialla voi kestää hetken.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Tiliäsi hallitaan osoitteessa {platform}",
+  "confined.body":
+    "{domain} on yhden työtilan osoite. Kirjautuminen täällä avaa sen työtilan eikä mitään muuta. Salasanasi, kaksivaiheinen vahvistus, ilmoitukset ja muut työtilat ovat osoitteessa {platform}.",
+  "confined.open": "Avaa tilini osoitteessa {platform}",
 };

@@ -1,10 +1,11 @@
-import type { Page } from "@playwright/test";
+import type { APIResponse, Page } from "@playwright/test";
 import postgres from "postgres";
 import { expect, request as pwRequest, test } from "./fixtures";
 import {
   API_BASE,
   createApp,
   createTable,
+  createWorkspace,
   freshApp,
   openSettingsSection,
   type signUp,
@@ -658,7 +659,7 @@ test("deleting an app takes its domains with it, and nobody else's", async () =>
 });
 
 /**
- * B124 — "verified" is that the name is theirs; whether it opens anything is
+ * B128 — "verified" is that the name is theirs; whether it opens anything is
  * a second fact, and the screen now says it.
  *
  * The check itself asks the name over HTTPS, which a test run has no name
@@ -747,4 +748,172 @@ test("a proved domain says whether this site answers on it yet", async ({ browse
   expect((await onPlatform.get(reach)).status()).toBe(404);
   await onDomain.dispose();
   await onPlatform.dispose();
+});
+
+/**
+ * B130 — a session made on a custom domain is good for that domain's
+ * workspace, and for nothing else.
+ *
+ * The hostname is the tenant's. Whoever answers on it can collect the cookie
+ * a visitor's browser sends, so what that cookie is worth has to stop at the
+ * tenant's own workspace — including when it is carried to the platform's
+ * own host, which is the whole of the attack.
+ */
+test("a session made on a custom domain reaches that domain's workspace and nothing else", async ({
+  browser,
+}) => {
+  const { api, email, password, workspaceId } = await freshApp();
+  // The same person, in a second workspace the domain has nothing to do with.
+  const elsewhere = await createWorkspace(api);
+  const claimed = await claim(api, workspaceId, OTHER_HOST);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+
+  const onDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+  const signedIn = await onDomain.post("/api/auth/sign-in/email", { data: { email, password } });
+  expect(signedIn.ok(), await signedIn.text()).toBeTruthy();
+
+  // The same session, carried to the platform's own host by somebody who
+  // collected the cookie. It must be worth exactly as much there.
+  const cookie = (await onDomain.storageState()).cookies
+    .map((entry) => `${entry.name}=${entry.value}`)
+    .join("; ");
+  const carried = await pwRequest.newContext({
+    baseURL: API_BASE,
+    extraHTTPHeaders: { cookie },
+  });
+
+  for (const [where, context] of [
+    ["on the domain", onDomain],
+    ["carried to the platform's host", carried],
+  ] as const) {
+    const status = async (path: string) => (await context.get(path)).status();
+    // What it says about itself.
+    const session = (await (await context.get("/api/auth/get-session")).json()) as {
+      session: { scopeWorkspaceId: string | null; scopeDomain: string | null };
+    };
+    expect(session.session.scopeWorkspaceId, where).toBe(workspaceId);
+    expect(session.session.scopeDomain, where).toBe(OTHER_HOST);
+
+    // Inside its workspace: as before.
+    expect(await status(`/api/workspaces/${workspaceId}/applications`), where).toBe(200);
+    // "My workspaces" is that one.
+    const mine = (await (await context.get("/api/workspaces")).json()) as { id: string }[];
+    expect(
+      mine.map((row) => row.id),
+      where,
+    ).toEqual([workspaceId]);
+    // What draws a page is still there.
+    expect(await status("/api/me/prefs"), where).toBe(200);
+
+    // Another workspace of the very same person: refused.
+    expect(await status(`/api/workspaces/${elsewhere.id}/applications`), where).toBe(403);
+    expect(await status(`/api/workspaces/${elsewhere.id}`), where).toBe(403);
+    // The account, and everything else that is not a workspace: refused.
+    for (const path of [
+      "/api/me/tokens",
+      "/api/me/devices",
+      "/api/me/emails",
+      "/api/me/step-up",
+      "/api/notifications",
+      "/api/invitations",
+      "/api/admin/stats",
+    ]) {
+      expect(await status(path), `${where}: ${path}`).toBe(403);
+    }
+    expect(
+      (await context.post("/api/workspaces", { data: { name: "Another" } })).status(),
+      where,
+    ).toBe(403);
+    expect(
+      (await context.post("/api/me/tokens", { data: { name: "a way back in" } })).status(),
+      where,
+    ).toBe(403);
+    // The auth library's own routes, which never pass the ordinary check:
+    // the ones that would turn this session into a whole one. Each is
+    // refused *as confined*, not for some reason of the library's own.
+    const refusedAsConfined = async (response: APIResponse) => {
+      expect(response.status(), `${where}: ${response.url()}`).toBe(403);
+      expect(((await response.json()) as { confined?: boolean }).confined, response.url()).toBe(
+        true,
+      );
+    };
+    await refusedAsConfined(
+      await context.post("/api/auth/change-password", {
+        data: { currentPassword: password, newPassword: "Another-passw0rd-entirely" },
+      }),
+    );
+    await refusedAsConfined(
+      await context.post("/api/auth/change-email", { data: { newEmail: "taken@example.test" } }),
+    );
+    await refusedAsConfined(await context.get("/api/auth/list-sessions"));
+    await refusedAsConfined(await context.post("/api/auth/revoke-other-sessions", { data: {} }));
+    await refusedAsConfined(await context.post("/api/auth/delete-user", { data: { password } }));
+    await refusedAsConfined(
+      await context.post("/api/auth/two-factor/enable", { data: { password } }),
+    );
+    await refusedAsConfined(await context.get("/api/me/tokens"));
+  }
+
+  // In a browser on the domain: the workspace opens, and what is about the
+  // account is not drawn to be refused — it says where the account is.
+  const browsing = await browser.newContext({ storageState: await onDomain.storageState() });
+  const page = await browsing.newPage();
+  await page.goto(`${OTHER_ORIGIN}/`);
+  await expect(page.getByRole("button", { name: "Sign out" }).first()).toBeVisible();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/`);
+  await expect(page.getByTestId("not-found")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Notifications" })).toHaveCount(0);
+  for (const path of ["/account", "/notifications", "/admin"]) {
+    await page.goto(`${OTHER_ORIGIN}${path}`);
+    const panel = page.getByTestId("account-elsewhere");
+    await expect(panel, path).toContainText("Your account is managed on localhost:5173");
+    await expect(panel, path).toContainText(`${OTHER_HOST} is the address of one workspace`);
+    await expect(panel.getByRole("link"), path).toHaveAttribute(
+      "href",
+      "http://localhost:5173/account",
+    );
+  }
+  await browsing.close();
+  // On the platform's own host the same pages are the pages.
+  const ordinary = await browser.newContext({ storageState: await api.storageState() });
+  const own = await ordinary.newPage();
+  await own.goto("/account");
+  await expect(own.getByRole("button", { name: "Notifications" })).toBeVisible();
+  await expect(own.getByTestId("account-elsewhere")).toHaveCount(0);
+  await ordinary.close();
+
+  // A session made on the platform's own host is what it always was.
+  expect((await api.get(`/api/workspaces/${elsewhere.id}/applications`)).status()).toBe(200);
+  expect((await api.get("/api/me/tokens")).status()).toBe(200);
+  const whole = (await (await api.get("/api/auth/get-session")).json()) as {
+    session: { scopeWorkspaceId?: string | null };
+  };
+  expect(whole.session.scopeWorkspaceId ?? null).toBeNull();
+  // …and the password nobody was allowed to change still signs in.
+  const again = await pwRequest.newContext({ baseURL: API_BASE });
+  expect((await again.post("/api/auth/sign-in/email", { data: { email, password } })).ok()).toBe(
+    true,
+  );
+
+  // A confined session can end itself.
+  // (As a browser on that host would ask: the auth library wants an origin
+  // on a request that carries a cookie, and trusts a verified domain's. The
+  // throwaway makes the server re-read its list of them, as in B123's test.)
+  const throwaway = await claim(api, workspaceId, named("throwaway"));
+  await api.delete(
+    `/api/workspaces/${workspaceId}/domains/${((await throwaway.json()) as { id: string }).id}`,
+  );
+  const ended = await onDomain.post("/api/auth/sign-out", {
+    data: {},
+    headers: { origin: `http://${OTHER_HOST}` },
+  });
+  expect(ended.ok(), `${ended.status()} ${await ended.text()}`).toBeTruthy();
+  expect((await onDomain.get(`/api/workspaces/${workspaceId}/applications`)).status()).toBe(401);
+  // …and that ends it everywhere it was carried to.
+  expect((await carried.get(`/api/workspaces/${workspaceId}/applications`)).status()).toBe(401);
+
+  await onDomain.dispose();
+  await carried.dispose();
+  await again.dispose();
 });

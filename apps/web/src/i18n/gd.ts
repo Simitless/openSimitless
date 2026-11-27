@@ -972,9 +972,15 @@ export const gd: Partial<Record<TranslationKey, string>> = {
     "Airson àrainn gun fho-àrainn (example.com), far nach eil CNAME ceadaichte, cleachd clàr ALIAS no ANAME gu {target}, no clàr A gun t-seòladh aige.",
   "domains.verifiedKeep": "Cùm an clàr TXT, a thèid a sgrùdadh gach latha:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "beò",
   "domains.notReaching": "chan eil e a’ comharrachadh an seo fhathast",
   "domains.reachHint":
     "’S ann leatsa a tha an t-ainm seo, ach chan eil an làrach seo a’ freagairt air fhathast. Cuir ris a’ chlàr gu h-ìosal agus thoir sùil a-rithist. Faodaidh clàr ùr greis a thoirt mus fhaicear anns gach àite e.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Tha an cunntas agad ga stiùireadh air {platform}",
+  "confined.body":
+    "’S e seòladh aon àite-obrach a th’ ann an {domain}. Ma chlàraicheas tu a-steach an seo, fosglaidh sin an t-àite-obrach sin agus chan eil càil eile. Tha am facal-faire agad, an dearbhadh dà-cheum, na brathan agus na h-àiteachan-obrach eile air {platform}.",
+  "confined.open": "Fosgail an cunntas agam air {platform}",
 };

@@ -9,13 +9,16 @@ import {
 } from "@simitless/core";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { fromNodeHeaders } from "better-auth/node";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { resolvePublicAddress } from "../modules/publicAddress";
 import { loadPublicPage } from "../modules/publicPage";
-import { auth } from "../auth/auth";
-import { requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+  sessionForWorkspace,
+} from "../auth/session";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { type DataDb, dataDbForWorkspace } from "../db/routing";
@@ -569,8 +572,9 @@ export default async function openRoutes(app: FastifyInstance) {
 
       // The capture may come from a signed-in (or anonymous-account) visitor —
       // optional: a fully anonymous browser gets a prospect row with no user.
-      const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
-      const userId = session?.user.id ?? null;
+      // B130: and a session confined to another workspace is nobody here.
+      const session = await sessionForWorkspace(request.headers, workspaceId);
+      const userId = session?.userId ?? null;
 
       await controlDb.insert(controlSchema.prospects).values({
         workspaceId,
@@ -587,7 +591,8 @@ export default async function openRoutes(app: FastifyInstance) {
         // Only blank fields — the legacy overwrite made sense when every
         // visitor was a throwaway guest account; stomping a real account's
         // name from an interstitial does not.
-        if (body.name?.trim() && !session!.user.name) {
+        // The `WHERE name = ''` below is what keeps it to blank ones.
+        if (body.name?.trim()) {
           await controlDb
             .update(controlSchema.users)
             .set({ name: body.name.trim() })

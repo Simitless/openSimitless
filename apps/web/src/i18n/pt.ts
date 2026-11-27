@@ -948,9 +948,15 @@ export const pt: Partial<Record<TranslationKey, string>> = {
     "Para um domínio sem subdomínio (example.com), onde não é permitido um CNAME, use um registo ALIAS ou ANAME para {target}, ou um registo A para o respetivo endereço.",
   "domains.verifiedKeep": "Mantenha o registo TXT, que é verificado todos os dias:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "no ar",
   "domains.notReaching": "ainda não aponta para cá",
   "domains.reachHint":
     "Este nome é seu, mas este site ainda não responde nele. Adicione o registo abaixo e verifique de novo. Um registo novo pode demorar a ser visto em todo o lado.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "A sua conta é gerida em {platform}",
+  "confined.body":
+    "{domain} é o endereço de um único espaço de trabalho. Iniciar sessão aqui abre esse espaço e nada mais. A sua palavra-passe, a verificação em dois passos, as notificações e os outros espaços estão em {platform}.",
+  "confined.open": "Abrir a minha conta em {platform}",
 };

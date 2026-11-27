@@ -963,9 +963,15 @@ export const de: Partial<Record<TranslationKey, string>> = {
     "Für eine Domain ohne Subdomain (example.com), bei der kein CNAME erlaubt ist, verwenden Sie einen ALIAS- oder ANAME-Eintrag auf {target} oder einen A-Eintrag auf dessen Adresse.",
   "domains.verifiedKeep": "Behalten Sie den TXT-Eintrag, der täglich geprüft wird:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "erreichbar",
   "domains.notReaching": "zeigt noch nicht hierher",
   "domains.reachHint":
     "Dieser Name gehört Ihnen, aber diese Seite antwortet darunter noch nicht. Fügen Sie den Eintrag unten hinzu und prüfen Sie dann erneut. Ein neuer Eintrag ist nicht sofort überall sichtbar.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Ihr Konto wird auf {platform} verwaltet",
+  "confined.body":
+    "{domain} ist die Adresse eines einzelnen Arbeitsbereichs. Eine Anmeldung hier öffnet diesen Arbeitsbereich und sonst nichts. Passwort, Bestätigung in zwei Schritten, Benachrichtigungen und andere Arbeitsbereiche finden Sie auf {platform}.",
+  "confined.open": "Mein Konto auf {platform} öffnen",
 };

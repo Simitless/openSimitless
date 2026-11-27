@@ -1049,7 +1049,7 @@ opens; **App settings → Custom domains** lists and adds the ones for that app.
      `http://<domain>/.well-known/simitless-domain-challenge`.
 3. **Verify** — the server checks both methods and marks the domain
    verified. It then asks the name itself whether this deployment answers on
-   it, and the screen says **live** or **not pointing here yet** (B124,
+   it, and the screen says **live** or **not pointing here yet** (B128,
    below).
 
 Once verified, `GET /api/public/domain` resolves the request `Host` (or a
@@ -1165,7 +1165,7 @@ Caddyfile does; and get certificates only for names the resolver says yes to.
 An earlier version of this section gave a Caddy recipe that sent every request
 to the API. The API does not serve the web app, so that recipe served no page.
 
-**"Live", and what it is checked against (B124).** Verified means the name
+**"Live", and what it is checked against (B128).** Verified means the name
 is the customer's. Whether it opens anything is a second fact: after the
 ownership check passes, on **Re-check** and in the nightly sweep, the server
 requests `https://<domain>/api/public/domain/reach` and expects a value only
@@ -1312,11 +1312,35 @@ cache immediately.
 
 Two properties this deliberately keeps:
 
-- **Cookies stay host-only.** No `Domain=` attribute is ever set, so a session
-  minted on `shop.acme.com` cannot be replayed on the platform's own host, nor
-  on any other customer's domain. Two portals on two customer hostnames are
-  two separate sessions — which is what you want when the hostname belongs to
-  someone else.
+- **Cookies stay host-only.** No `Domain=` attribute is ever set, so a
+  browser never carries a session from `shop.acme.com` to the platform's own
+  host or to another customer's domain. Two portals on two customer hostnames
+  are two separate sessions.
+- **A session made on a custom domain is good for that domain's workspace
+  only (B130).** The line above is about the browser. It says nothing about
+  the hostname's owner, who can point the name at another server and collect
+  whatever cookie a visitor's browser sends. Until B130 that cookie, carried
+  to the platform's host, was the visitor's whole account; an earlier version
+  of this section said it "cannot be replayed" there, which was true of the
+  browser and of nobody else. Now the session itself records the workspace
+  (`sessions.scope_workspace_id`, with `scope_domain`), set by the server from
+  the verified domain the sign-in arrived on, and is refused:
+  - on any other workspace, and on any other tenant's portal;
+  - on everything that manages the account: password, email, second factor,
+    passkeys, API tokens, other sessions, notifications, invitations, the
+    admin screens, creating a workspace;
+  - on the socket, for events of any other workspace.
+
+  It can read "my workspaces" (it gets the one), search (within it), its
+  display preferences and the terms gate, and it can sign out. On a custom
+  domain the web app's account pages say that the account is managed on the
+  platform's host, and link there. A session made on the platform's own host
+  is unchanged.
+
+  What decides it is the `Host` the sign-in request arrives with, so a proxy
+  of your own must forward it unchanged, as it already must for everything
+  else about custom domains. Actions that ask for the password again (B57)
+  are refused to such a session and are done on the platform's host.
 - **Origins match exactly.** The list holds full origins, never wildcards or
   suffixes, so trusting `shop.acme.com` never implies trusting `acme.com` or
   `evil-shop.acme.com`. In particular the CORS origin is never reflected:

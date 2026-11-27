@@ -26,6 +26,8 @@ import {
 } from "./addresses";
 import { api, setReaderZone } from "./api";
 import { signOut, useSession } from "./auth-client";
+import AccountElsewhere from "./components/AccountElsewhere";
+import { type Confinement, confinementOf, isAccountPath } from "./confinement";
 import { homeFor, hostAnswerIsOld, primeHostScope, useHostTarget } from "./hostTarget";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FeedbackWidget from "./components/FeedbackWidget";
@@ -250,6 +252,7 @@ function AuthedShell() {
   }
   return (
     <Shell
+      confinement={confinementOf(session.data)}
       userName={session.data.user.name || session.data.user.email}
       onSignOut={() => {
         trackingCentrale.stop(); // a signed-out session must not keep writing positions
@@ -394,9 +397,23 @@ function OfflineBanner() {
   );
 }
 
-function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
+function Shell({
+  userName,
+  onSignOut,
+  confinement,
+}: {
+  userName: string;
+  onSignOut: () => void;
+  /** B130 — set when this session is one made on a custom domain. */
+  confinement: Confinement | null;
+}) {
   useRealtimeInvalidation();
   const { t } = useI18n();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // B130 — a session made on a custom domain opens that domain's workspace
+  // and nothing else, so what asks about the account is left out (each would
+  // only be refused) and the account's own pages say where they are instead.
+  const account = !confinement;
   return (
     <div className="min-h-screen font-sans">
       <OfflineBanner />
@@ -414,7 +431,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
               <SearchPalette />
               <ThemeAndLanguage />
               <FeedbackWidget />
-              <InvitationsLink />
+              {account && <InvitationsLink />}
               <Link to="/account" className="truncate text-gray-500 hover:underline">
                 {userName}
               </Link>
@@ -439,12 +456,12 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
               <SearchPalette />
               <ThemeAndLanguage />
               <FeedbackWidget />
-              <InvitationsLink />
+              {account && <InvitationsLink />}
             </span>
             {/* Always in the header, phone included: its job is to carry a
               badge, and a badge nobody sees until they open a drawer is not
               a badge. */}
-            <NotificationBell />
+            {account && <NotificationBell />}
             <Link
               to="/account"
               className="hidden max-w-40 truncate text-gray-500 hover:underline sm:inline"
@@ -464,7 +481,11 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
       <AddressGate>
         <Breadcrumbs />
         <main className="px-4 pb-16 sm:px-6">
-          <Outlet />
+          {confinement && isAccountPath(pathname) ? (
+            <AccountElsewhere domain={confinement.domain} />
+          ) : (
+            <Outlet />
+          )}
         </main>
       </AddressGate>
     </div>
