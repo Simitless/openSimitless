@@ -2437,6 +2437,36 @@ is refused with the field and the text named. It failed on the code before
 the change (3 imported, the bad row without its date); four of the six
 importer tests failed too.
 
+## B125 — The calendar, agenda and gantt honour a pinned zone ✅ fixed (2026-11-26)
+
+_From the time-zone audit (#389): #400. B125 because B123 and B124 were held
+by open pull requests (#427, #431)._
+
+**What it was.** A date & time pinned to a zone ("this column is always
+Asia/Tokyo") means that zone for everybody (B35). Its cell, a filter on it
+(`zoneForField`), a dashboard's buckets and, since B115, a period lock all
+read it there. The calendar, the agenda and the gantt read the view's display
+zone instead (`useDisplayZone`). So a posting at 11:30 on 5 August in Tokyo
+sat in the 4th's cell for a reader in Vancouver, under a cell that said the
+5th, and a filter for "on the 5th" found what the calendar put on the 4th.
+
+**Now.** Each view reads its date field through `useFieldZone`: the pin if it
+has one, else the display zone. The calendar and the agenda are on their date
+field's clock throughout (the day an event falls on, its time, the month's
+bounds), because every date they show comes from that field. The gantt reads
+each end in its own field's zone, since a departure and an arrival can be
+pinned to different cities, and labels each end in it. A `date` has no pin,
+so it stays on the view's clock.
+
+**Not changed.** A recurring event's own zone, as against the reader's, is
+#394. The 🌐 switcher still moves an unpinned field, as it does in the table.
+
+**Proved by.** e2e `view-pinned-zone.spec.ts`: in a Vancouver browser, a
+Tokyo-pinned posting at 02:30Z on 5 August is in the calendar's cell for the
+5th, under the agenda's heading for Wednesday 5 August at 11:30, and on a
+gantt bar labelled the 5th at both ends. Run before the change, the calendar
+had it on the 4th.
+
 ## B124 — The domains screen says whether a domain is live ✅ shipped (2026-11-26)
 
 _Issue 430. B119 put on the screen what to point a domain at; nothing then

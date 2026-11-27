@@ -5,7 +5,7 @@ import {
   HelpTip,
   instantToWall,
   parseStoredInstant,
-  useDisplayZone,
+  useFieldZone,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -90,10 +90,17 @@ function monthLabel(year: number, month: number): string {
 }
 
 function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
-  const zone = useDisplayZone();
+  const dateField = fields.find((field) => field.id === config.dateFieldId);
+  /**
+   * The calendar is on its date field's clock: the field's pinned zone if it
+   * has one, else the view's display zone (#400). It used to be the display
+   * zone always, so a column pinned to Tokyo put a posting at 11:30 on the
+   * 5th there into the 4th's cell for a reader in Vancouver, while the cell
+   * itself said the 5th. A `date` has no pin and stays on the view's clock.
+   */
+  const zone = useFieldZone(dateField?.config ?? {});
   const now = new Date();
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
-  const dateField = fields.find((field) => field.id === config.dateFieldId);
   // B30 (legacy opts.recent): once the entries are in, land on the month of
   // the latest event — unless the user has already navigated somewhere.
   const [autoJumped, setAutoJumped] = useState(false);
