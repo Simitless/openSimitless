@@ -949,4 +949,10 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "domains.notReaching": "no pyntin here yet",
   "domains.reachHint":
     "This name is yours, but this site disnae answer on it yet. Add the record ablow, syne check again. A new record can tak a while tae be seen aawhere.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Yer accoont is managed on {platform}",
+  "confined.body":
+    "{domain} is the address o ae warkspace. Signin in here opens that warkspace an naething else. Yer password, twa-step verification, notifications an ither warkspaces are on {platform}.",
+  "confined.open": "Open ma accoont on {platform}",
 };

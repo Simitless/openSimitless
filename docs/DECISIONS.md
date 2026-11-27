@@ -2328,6 +2328,143 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B130 — A session made on a custom domain is for that domain's workspace ✅ fixed (2026-11-27)
+
+_Step 1 of the sign-in design (issue 437), which the owner agreed to on
+2026-11-27. Issue 440._
+
+**What was wrong.** A custom domain is a hostname its tenant controls. They
+proved they hold its DNS when they verified it, and they hold it still: the
+name can be pointed at another server tomorrow, with a valid certificate.
+Whatever a visitor's browser sends to that name, the server answering on it
+receives.
+
+A session was tied to nothing. `sessions` held a user, a token and an
+expiry, and the one question asked of it was "is this valid". Password
+sign-in already worked on a custom domain, so anybody who signed in on
+`crm.acme.com` left there a cookie that was their whole account when
+presented on the platform's own host: every workspace they belong to, their
+password and tokens, another tenant's portal. Checked before the change by
+signing in on one host and presenting the cookie on another: `200`, with the
+person's workspaces listed.
+
+OPERATIONS.md said such a session "cannot be replayed on the platform's own
+host". The cookie is host-only, which stops the browser carrying it and does
+nothing about the host's owner.
+
+Using it takes control of a verified domain: a hostile tenant, a tenant
+whose DNS is compromised, or somebody who picks up a dangling record before
+the daily re-check withdraws the domain. The product is unreleased, so
+nobody was exposed.
+
+**The fix.** A session made on a custom domain is **confined**. It records
+the workspace that domain is a name for (`scope_workspace_id`) and the
+domain (`scope_domain`), and is refused everywhere else. A session made on
+the platform's own host has neither and is what a session always was.
+
+**Refused unless allowed.** The rule has to hold for routes nobody has
+written yet, so it is not a list of what to refuse.
+
+- A route under a workspace (`:workspaceId` in its registered path) is
+  allowed for that workspace and refused for any other. That covers the
+  portal, whose routes are under a workspace and never check membership.
+- A route not under a workspace is refused unless it is one of seven:
+  "my workspaces" and search (both narrow to the one workspace, as they
+  already did for a workspace-scoped API token, M38), reading and setting
+  display preferences, the terms gate, and the feedback button.
+- Better Auth's own routes under `/api/auth/` never pass `requireUser`, and
+  they are the ones that change a password, an address, a second factor. A
+  confined session may call the ones that make a session, read it or end
+  it, and no others. Without this a collected session could change the
+  account's email and become a whole one.
+
+  The check is made on the path the library will serve, resolved the way
+  the mount resolves it, and not on the path that was sent. The first
+  version read the raw URL, and `/api/auth/sign-in/../change-password`
+  begins with a way in and is served as the password route. Found reading
+  the diff, before it was pushed; a test holds the five spellings tried.
+
+- _Rejected: a list of account routes to refuse._ It is right on the day it
+  is written and wrong the day somebody adds `/api/me/anything`.
+- _Rejected: tying the session to the `Host` it is presented on._ `Host` is
+  forged by anything that is not a browser, and the attack is exactly
+  somebody who is not one. The scope is on the session and is the same
+  wherever the cookie is carried.
+
+**Decided when the session is made, by the server.** Whatever hands a
+request to Better Auth says, in a header it sets itself and never forwards,
+where the sign-in was asked for; the session hook writes the two columns
+from it. **No header, no session:** the safe-looking default (nothing was
+said, so it is an ordinary session) is the dangerous one, since a sign-in
+path that forgot to say would mint a whole-account session from a tenant's
+domain and nothing would look wrong. The portal's sign-up, which calls the
+library directly, was such a path and is the second place that sets it.
+
+Read from `Host`, which a browser cannot forge and anything else can. That
+is the right way round: forging the platform's name takes credentials that
+already open the whole account, and forging a tenant's only asks for less.
+
+**One place reads a session.** Six call sites asked Better Auth for a
+session directly (the gate every route passes, two file routes, two
+sockets, the open-app capture). Each would have had to remember the scope. They now
+go through `sessionOf`, which returns the session with what it is good for,
+and a test fails if a second caller of `getSession` appears.
+
+**Sockets.** A confined socket hears events of its workspace only, including
+after memberships are re-read, and does not hear events addressed to the
+person (a notification).
+
+**The web app.** It reads the two fields from the session. On a confined
+session the bell and the invitations link are not drawn, and the account,
+notifications, invitations and admin pages show one panel saying where the
+account is managed, with a link to the platform's host.
+
+**What a tenant who collects such a session gets.** The ability to act as
+that person inside the tenant's own workspace, which the tenant owns and can
+already read in full.
+
+**Not done.**
+
+- **A password is still typed on a custom domain.** What changes here is
+  what the resulting session is worth. Not asking for the password there is
+  step 4, after the emailed link (step 2) and the hand-over from the
+  platform (step 3) give people another way in.
+- **Audit entries do not record the domain a session was made on.** The
+  design said they would. An action taken with a collected session inside
+  the tenant's own workspace is attributed to the person, as any action of
+  theirs is.
+- **The password-again prompt (B57) does not explain itself on a custom
+  domain.** The check is refused to a confined session, so the guarded
+  action is refused by the server; the screen does not yet say "do this on
+  the platform's host".
+- **Existing sessions are not touched.** There are none of the other kind
+  outside test databases.
+- The list of allowed origins still includes every verified custom domain
+  on the platform's own host, where no tenant page needs to call it.
+
+**Proved by.** Unit `auth/confinement.test.ts`: the verdict for a route
+under its own workspace, another workspace, the portal, the seven open
+routes and a route that does not exist yet; that it goes by the route's
+registered shape and not by an id in the request; the auth library's routes
+split into ways in and ways to change the account, with an unknown path
+refused; a dot-segment or an encoded one cannot dress an account route as
+a way in; the header's three answers; the socket's set; and three locks on
+the server's own source — every open route exists, only `sessionOf` asks
+for a session, and the header is named in four files only (where it is
+defined, the two places that set it, and the hook that reads it) · `confinement.test.ts`
+(web) · e2e `custom-domain.spec.ts` "a session made on a custom domain
+reaches that domain's workspace and nothing else": signed in on a second
+host, then the same cookie carried to the platform's host, and on both the
+workspace opens, "my workspaces" is that one, another workspace of the same
+person is refused, as are tokens, devices, emails, step-up, notifications,
+invitations, the admin statistics, creating a workspace, and six of the
+auth library's account routes each refused as confined; a session made on
+the platform's host unchanged; the password still the old one; in a browser
+the workspace opens with no bell and the account pages show the panel; and
+signing out ends it wherever it was carried. Every way of signing in still
+works (the 71 tests of the sign-in, portal, passkey, SSO, two-factor, guest,
+step-up, socket and file specs).
+
 ## B131 — A time typed into a filter is the asker's time ✅ fixed (2026-11-27)
 
 _From the time-zone audit (#389): #404. B131 because B128 to B130 were held

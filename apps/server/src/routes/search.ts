@@ -9,7 +9,7 @@ import { and, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { roleAtLeast } from "../auth/roles";
-import { currentUserId, requireUser } from "../auth/session";
+import { currentUserId, heldToWorkspace, requireUser } from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly, scrubEntryData, typeAccessDenied } from "../modules/entries/acl";
@@ -61,7 +61,7 @@ export default async function searchRoutes(app: FastifyInstance) {
       .from(workspaces)
       .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
       .where(eq(workspaceMembers.userId, userId));
-    const scope = request.tokenScope?.workspaceId;
+    const scope = heldToWorkspace(request);
     if (scope) memberships = memberships.filter((row) => row.workspaceId === scope);
 
     const hits: SearchHit[] = [];

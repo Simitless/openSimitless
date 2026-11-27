@@ -968,4 +968,10 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "domains.notReaching": "zeigt noch nicht hierher",
   "domains.reachHint":
     "Dieser Name gehört Ihnen, aber diese Seite antwortet darunter noch nicht. Fügen Sie den Eintrag unten hinzu und prüfen Sie dann erneut. Ein neuer Eintrag ist nicht sofort überall sichtbar.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Ihr Konto wird auf {platform} verwaltet",
+  "confined.body":
+    "{domain} ist die Adresse eines einzelnen Arbeitsbereichs. Eine Anmeldung hier öffnet diesen Arbeitsbereich und sonst nichts. Passwort, Bestätigung in zwei Schritten, Benachrichtigungen und andere Arbeitsbereiche finden Sie auf {platform}.",
+  "confined.open": "Mein Konto auf {platform} öffnen",
 };

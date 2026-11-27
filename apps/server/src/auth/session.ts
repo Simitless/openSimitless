@@ -14,6 +14,7 @@ import {
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { auth } from "./auth";
+import { confinedVerdict, type SessionScope, scopeOfSession } from "./confinement";
 import { roleAtLeast, type Role } from "./roles";
 
 declare module "fastify" {
@@ -41,6 +42,12 @@ declare module "fastify" {
     viaApiToken?: boolean;
     /** M38 token scope: set only when viaApiToken. */
     tokenScope?: { workspaceId: string | null; readOnly: boolean };
+    /**
+     * B130: the one workspace this session is good for, when it was made on a
+     * custom domain. Absent for a session made on the platform's own host and
+     * for an API token.
+     */
+    sessionScope?: SessionScope;
   }
   interface FastifyContextConfig {
     /**
@@ -144,6 +151,59 @@ async function resolveApiToken(header: string | undefined): Promise<ResolvedToke
   return { userId: row.userId, workspaceId: row.workspaceId, readOnly: row.readOnly };
 }
 
+/** Who a request's session cookie says it is, and what that session is good for. */
+export interface ResolvedSession {
+  userId: string;
+  token: string;
+  /** B130: null for a session made on the platform's own host. */
+  scope: SessionScope | null;
+}
+
+/**
+ * The session a request carries, or null.
+ *
+ * **The only place the server asks Better Auth for a session** (B130, and
+ * `confinement.test.ts` holds it to that). A session made on a custom domain
+ * is good for one workspace, and that is only true if nothing reads a
+ * session without also reading what it is good for. Six call sites used to
+ * ask Better Auth directly; each would have had to remember.
+ */
+export async function sessionOf(
+  headers: FastifyRequest["headers"],
+): Promise<ResolvedSession | null> {
+  const found = await auth.api.getSession({ headers: fromNodeHeaders(headers) });
+  if (!found) return null;
+  return {
+    userId: found.user.id,
+    token: found.session.token,
+    scope: scopeOfSession(found.session),
+  };
+}
+
+/**
+ * The same, for a route that is about one workspace and reads the session
+ * itself (a file, a socket, an optional sign-in on a public page): a session
+ * confined to another workspace is nobody here.
+ */
+export async function sessionForWorkspace(
+  headers: FastifyRequest["headers"],
+  workspaceId: string,
+): Promise<ResolvedSession | null> {
+  const session = await sessionOf(headers);
+  if (session?.scope && session.scope.workspaceId !== workspaceId) return null;
+  return session;
+}
+
+/**
+ * The one workspace this request is held to, if it is held to one: by a
+ * workspace-scoped API token (M38) or by a session made on a custom domain
+ * (B130). The routes that answer across workspaces — the list of them,
+ * search — narrow to it.
+ */
+export function heldToWorkspace(request: FastifyRequest): string | null {
+  return request.tokenScope?.workspaceId ?? request.sessionScope?.workspaceId ?? null;
+}
+
 /**
  * preHandler: authenticate the request — a personal API token
  * (`Authorization: Bearer sim_…`, M33) or the Better Auth session cookie.
@@ -161,14 +221,27 @@ export async function requireUser(request: FastifyRequest, reply: FastifyReply) 
     request.tokenScope = { workspaceId: resolved.workspaceId, readOnly: resolved.readOnly };
     return;
   }
-  const session = await auth.api.getSession({
-    headers: fromNodeHeaders(request.headers),
-  });
+  const session = await sessionOf(request.headers);
   if (!session) {
     return reply.code(401).send({ error: "authentication required" });
   }
-  request.userId = session.user.id;
-  request.sessionToken = session.session.token;
+  // B130 — a session made on a custom domain, anywhere but in its own
+  // workspace. Decided here, on the route Fastify matched, so that it holds
+  // for every route that authenticates and not only for the ones that go on
+  // to check membership: the portal's routes are under a workspace and never
+  // call `requireWorkspaceMember`.
+  if (session.scope) {
+    const { workspaceId } = (request.params ?? {}) as { workspaceId?: string };
+    const verdict = confinedVerdict(session.scope, {
+      method: request.method,
+      pattern: request.routeOptions.url ?? "",
+      workspaceId,
+    });
+    if (!verdict.allowed) return reply.code(403).send({ error: verdict.error, confined: true });
+    request.sessionScope = session.scope;
+  }
+  request.userId = session.userId;
+  request.sessionToken = session.token;
 }
 
 /**

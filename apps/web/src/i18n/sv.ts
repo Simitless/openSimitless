@@ -950,4 +950,10 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "domains.notReaching": "pekar inte hit ännu",
   "domains.reachHint":
     "Namnet är ditt, men den här webbplatsen svarar inte på det ännu. Lägg till posten nedan och kontrollera igen. En ny post kan ta en stund innan den syns överallt.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Ditt konto hanteras på {platform}",
+  "confined.body":
+    "{domain} är adressen till en enda arbetsyta. Att logga in här öppnar den arbetsytan och inget annat. Lösenord, tvåstegsverifiering, aviseringar och andra arbetsytor finns på {platform}.",
+  "confined.open": "Öppna mitt konto på {platform}",
 };

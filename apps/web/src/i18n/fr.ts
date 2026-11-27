@@ -981,4 +981,10 @@ export const fr: Record<TranslationKey, string> = {
   "domains.notReaching": "ne pointe pas encore ici",
   "domains.reachHint":
     "Ce nom est bien le vôtre, mais ce site n’y répond pas encore. Ajoutez l’enregistrement ci-dessous, puis vérifiez à nouveau. Un nouvel enregistrement peut mettre un moment à être visible partout.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Votre compte se gère sur {platform}",
+  "confined.body":
+    "{domain} est l’adresse d’un seul espace de travail. Se connecter ici ouvre cet espace et rien d’autre. Votre mot de passe, la vérification en deux étapes, les notifications et vos autres espaces se trouvent sur {platform}.",
+  "confined.open": "Ouvrir mon compte sur {platform}",
 };

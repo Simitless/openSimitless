@@ -10,6 +10,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   currentUserId,
+  heldToWorkspace,
   requireCapability,
   requireUser,
   requireWorkspaceMember,
@@ -103,8 +104,9 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
         .where(eq(workspaceMembers.userId, currentUserId(request)))
         .orderBy(desc(workspaces.createdAt));
-      // M38: a workspace-scoped token only ever sees its own workspace.
-      const scope = request.tokenScope?.workspaceId;
+      // M38: a workspace-scoped token only ever sees its own workspace —
+      // and (B130) so does a session made on a custom domain.
+      const scope = heldToWorkspace(request);
       return rows
         .filter((row) => !scope || row.workspace.id === scope)
         .map((row) => ({ ...row.workspace, role: row.role }));

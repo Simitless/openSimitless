@@ -956,4 +956,10 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "domains.notReaching": "ddim yn pwyntio yma eto",
   "domains.reachHint":
     "Chi biau’r enw hwn, ond nid yw’r wefan hon yn ateb arno eto. Ychwanegwch y cofnod isod, yna gwiriwch eto. Gall cofnod newydd gymryd amser i gael ei weld ym mhobman.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Mae eich cyfrif yn cael ei reoli ar {platform}",
+  "confined.body":
+    "Cyfeiriad un gweithle yw {domain}. Mae mewngofnodi yma yn agor y gweithle hwnnw a dim byd arall. Mae eich cyfrinair, dilysu dau gam, hysbysiadau a gweithleoedd eraill ar {platform}.",
+  "confined.open": "Agor fy nghyfrif ar {platform}",
 };

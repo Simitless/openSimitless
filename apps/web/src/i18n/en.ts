@@ -955,6 +955,12 @@ export const en = {
   "domains.notReaching": "not pointing here yet",
   "domains.reachHint":
     "This name is yours, but this site does not answer on it yet. Add the record below, then check again. A new record can take a while to be seen everywhere.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Your account is managed on {platform}",
+  "confined.body":
+    "{domain} is the address of one workspace. Signing in here opens that workspace and nothing else. Your password, two-step verification, notifications and other workspaces are on {platform}.",
+  "confined.open": "Open my account on {platform}",
 } as const;
 
 export type TranslationKey = keyof typeof en;
