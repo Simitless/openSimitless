@@ -9,6 +9,15 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { ZodError } from "zod";
 import { ATTEMPT_WINDOW_MS, authAttemptBuckets } from "./auth/attemptLimits";
 import { auth, CLIENT_IP_HEADER } from "./auth/auth";
+import {
+  authPathOf,
+  confinedMayCallAuth,
+  confinedWorkspaces,
+  encodeScope,
+  refusal,
+  SCOPE_HEADER,
+} from "./auth/confinement";
+import { sessionForWorkspace, sessionOf } from "./auth/session";
 import { env } from "./config";
 import { authorizeCollabJoin } from "./modules/collabAuth";
 import { allowedOrigins, isAllowedOrigin, webSocketOriginAllowed } from "./modules/domainOrigins";
@@ -19,6 +28,7 @@ import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
 import { HOUR_MS, MINUTE_MS, tooManyAttempts, tooManyRequests } from "./modules/rateLimit";
 import { SITE_LOCALES } from "./modules/seo";
 import { isProxyCertificateQuestion } from "./modules/proxyAsk";
+import { scopeForHost } from "./modules/sessionScope";
 import { trustProxyOption } from "./modules/trustProxy";
 import { bus, loadWorkspaceIds } from "./realtime";
 import adminRoutes from "./routes/admin";
@@ -187,9 +197,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     )
       return;
 
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+    const session = await sessionForWorkspace(request.headers, workspaceId);
     if (session) {
-      const memberOf = await loadWorkspaceIds(session.user.id);
+      const memberOf = await loadWorkspaceIds(session.userId);
       if (memberOf.has(workspaceId)) return;
     }
     return reply.code(403).send({ error: "forbidden" });
@@ -377,6 +387,17 @@ export async function buildApp(): Promise<FastifyInstance> {
           { perIp: env.RATE_LIMIT_SIGNIN_PER_IP, perAccount: env.RATE_LIMIT_SIGNIN_PER_ACCOUNT },
         );
         if (await tooManyAttempts(reply, attempts, ATTEMPT_WINDOW_MS)) return reply;
+        // B130 — these routes never pass `requireUser`, and they are the ones
+        // that change a password, an address, a second factor. A session made
+        // on a custom domain that could reach them could make itself a whole
+        // one. Looked up only for a path that is not a way in or out, so the
+        // `get-session` every page makes costs nothing extra.
+        if (!confinedMayCallAuth(authPathOf(request.url, env.BETTER_AUTH_URL))) {
+          const session = await sessionOf(request.headers);
+          if (session?.scope) {
+            return reply.code(403).send({ error: refusal(session.scope), confined: true });
+          }
+        }
         const mints =
           path.includes("/sign-up") ||
           path.includes("/sign-in/anonymous") ||
@@ -405,6 +426,10 @@ export async function buildApp(): Promise<FastifyInstance> {
         // never forwarded, so a caller cannot choose what Better Auth records
         // on the session or keys its own limiter by. See CLIENT_IP_HEADER.
         headers.set(CLIENT_IP_HEADER, request.ip);
+        // B130 — where this sign-in was asked for, decided here from the host
+        // and set the same way: overwritten, never forwarded. The session
+        // hook refuses to create a session that arrives without it.
+        headers.set(SCOPE_HEADER, encodeScope(await scopeForHost(request.headers.host)));
         const webRequest = new Request(url.toString(), {
           method: request.method,
           headers,
@@ -438,16 +463,17 @@ export async function buildApp(): Promise<FastifyInstance> {
     "/ws",
     { websocket: true, preValidation: refuseForeignOrigin },
     async (socket, request) => {
-      const session = await auth.api.getSession({
-        headers: fromNodeHeaders(request.headers),
-      });
+      const session = await sessionOf(request.headers);
       if (!session) {
         socket.close(1008, "authentication required");
         return;
       }
+      // B130: a socket opened by a confined session hears about its own
+      // workspace only — now, and when membership is re-read (realtime.ts).
       bus.add(socket, {
-        userId: session.user.id,
-        workspaceIds: await loadWorkspaceIds(session.user.id),
+        userId: session.userId,
+        scope: session.scope,
+        workspaceIds: confinedWorkspaces(await loadWorkspaceIds(session.userId), session.scope),
       });
     },
   );
@@ -525,13 +551,17 @@ export async function buildApp(): Promise<FastifyInstance> {
       preValidation: async (request, reply) => {
         if (!webSocketOriginAllowed(request.headers.origin, await allowedOrigins()))
           return reply.code(403).send({ error: "this origin may not open a socket here" });
-        const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
-        if (!session) return reply.code(401).send({ error: "authentication required" });
         const { workspaceId, appId, typeId, entryId, fieldId } = request.query;
+        // B130: read for the workspace the room is in, so a session confined
+        // to another one is refused here as it is everywhere else.
+        const session = workspaceId
+          ? await sessionForWorkspace(request.headers, workspaceId)
+          : await sessionOf(request.headers);
+        if (!session) return reply.code(401).send({ error: "authentication required" });
         if (!workspaceId || !appId || !typeId || !entryId || !fieldId)
           return reply.code(400).send({ error: "missing collab target" });
         const docName = await authorizeCollabJoin({
-          userId: session.user.id,
+          userId: session.userId,
           workspaceId,
           appId,
           typeId,

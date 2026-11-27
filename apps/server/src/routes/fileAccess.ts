@@ -1,6 +1,5 @@
-import { fromNodeHeaders } from "better-auth/node";
 import type { FastifyInstance } from "fastify";
-import { auth } from "../auth/auth";
+import { sessionForWorkspace } from "../auth/session";
 import { loadWorkspaceIds } from "../realtime";
 import { recordEgress } from "../modules/egress";
 import { verifyFileSig } from "../modules/fileUrls";
@@ -71,9 +70,9 @@ export default async function fileAccessRoutes(app: FastifyInstance) {
       return reply.redirect(await storage.presignGet(key), 302);
     }
 
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+    const session = await sessionForWorkspace(request.headers, workspaceId);
     if (session) {
-      const memberOf = await loadWorkspaceIds(session.user.id);
+      const memberOf = await loadWorkspaceIds(session.userId);
       if (memberOf.has(workspaceId)) {
         countRedirect(workspaceId, key);
         return reply.redirect(await storage.presignGet(key), 302);

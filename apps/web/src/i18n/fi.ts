@@ -950,4 +950,10 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "domains.notReaching": "ei osoita vielä tänne",
   "domains.reachHint":
     "Nimi on sinun, mutta tämä sivusto ei vielä vastaa siinä. Lisää alla oleva tietue ja tarkista uudelleen. Uuden tietueen näkyminen kaikkialla voi kestää hetken.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Tiliäsi hallitaan osoitteessa {platform}",
+  "confined.body":
+    "{domain} on yhden työtilan osoite. Kirjautuminen täällä avaa sen työtilan eikä mitään muuta. Salasanasi, kaksivaiheinen vahvistus, ilmoitukset ja muut työtilat ovat osoitteessa {platform}.",
+  "confined.open": "Avaa tilini osoitteessa {platform}",
 };

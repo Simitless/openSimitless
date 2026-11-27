@@ -1,12 +1,13 @@
 import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { anonymous, genericOAuth, magicLink, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { controlSchema, newId } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { decodeScope, SCOPE_HEADER } from "./confinement";
 import { configuredOidcProvider } from "./oidcProvider";
 import { samlPlugin } from "./samlPlugin";
 import { configuredSamlProvider } from "./samlProvider";
@@ -384,12 +385,54 @@ export const auth = betterAuth({
     },
     session: {
       create: {
+        /**
+         * B130 — every session says what it is good for at birth.
+         *
+         * Whoever hands a request to Better Auth says, in `SCOPE_HEADER`,
+         * where the sign-in was asked for: the platform's own host, or a
+         * custom domain and its workspace. Here that becomes two columns on
+         * the session, and the rest of the server reads them
+         * (`auth/confinement.ts`).
+         *
+         * **No header, no session.** The safe-looking default — "nothing was
+         * said, so it is an ordinary session" — is the dangerous one: a
+         * sign-in path that forgot to say would mint a whole-account session
+         * from a tenant's domain, and nothing would look wrong. Refusing
+         * makes the forgotten case fail the first time anybody runs it.
+         */
+        before: async (session, context) => {
+          const scope = decodeScope(
+            (context?.headers ?? context?.request?.headers)?.get(SCOPE_HEADER),
+          );
+          if (scope === undefined) {
+            throw new APIError("INTERNAL_SERVER_ERROR", {
+              message: "a session cannot be created without saying where it was asked for",
+            });
+          }
+          return {
+            data: {
+              ...session,
+              scopeWorkspaceId: scope?.workspaceId ?? null,
+              scopeDomain: scope?.domain ?? null,
+            },
+          };
+        },
         after: async (session, context) => {
           await recordSignIn(session, context).catch((error) =>
             console.error("[auth] sign-in device record failed:", error),
           );
         },
       },
+    },
+  },
+  /**
+   * B130 — the two columns above, declared so `getSession` carries them.
+   * `input: false`: nothing a client sends can set them.
+   */
+  session: {
+    additionalFields: {
+      scopeWorkspaceId: { type: "string", required: false, input: false },
+      scopeDomain: { type: "string", required: false, input: false },
     },
   },
   advanced: {

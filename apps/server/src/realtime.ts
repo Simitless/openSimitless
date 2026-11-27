@@ -8,6 +8,7 @@
  * connect and refreshed whenever a workspaces-scope event occurs (covers
  * workspace creation; invitation flows will refine this later).
  */
+import { confinedWorkspaces, type SessionScope } from "./auth/confinement";
 import { eq } from "drizzle-orm";
 import { controlSchema } from "@simitless/core";
 import { controlDb } from "./db/control";
@@ -50,6 +51,13 @@ interface SocketLike {
 interface SocketMeta {
   userId: string;
   workspaceIds: Set<string>;
+  /**
+   * B130: set for a socket opened by a session made on a custom domain. It
+   * hears about that one workspace, and that has to survive the re-read of
+   * memberships below — which is why the scope is kept and not only the set
+   * it produced at connect.
+   */
+  scope?: SessionScope | null;
   /** When this socket connected — the age column on the admin sessions screen. */
   connectedAt?: Date;
 }
@@ -161,15 +169,20 @@ class EventBus {
     if (event.scope === "workspaces") {
       await Promise.all(
         [...this.sockets.values()].map(async (meta) => {
-          meta.workspaceIds = await loadWorkspaceIds(meta.userId);
+          meta.workspaceIds = confinedWorkspaces(
+            await loadWorkspaceIds(meta.userId),
+            meta.scope ?? null,
+          );
         }),
       );
     }
     const message = JSON.stringify(event);
     for (const [socket, meta] of this.sockets) {
       if (socket.readyState !== OPEN) continue;
+      // An event addressed to a person (a notification) is about their
+      // account, not about a workspace: a confined socket does not hear it.
       const targeted = event.userId
-        ? meta.userId === event.userId
+        ? meta.userId === event.userId && !meta.scope
         : event.workspaceId !== undefined && meta.workspaceIds.has(event.workspaceId);
       if (targeted) socket.send(message);
     }

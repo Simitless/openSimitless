@@ -977,4 +977,10 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "domains.notReaching": "chan eil e a’ comharrachadh an seo fhathast",
   "domains.reachHint":
     "’S ann leatsa a tha an t-ainm seo, ach chan eil an làrach seo a’ freagairt air fhathast. Cuir ris a’ chlàr gu h-ìosal agus thoir sùil a-rithist. Faodaidh clàr ùr greis a thoirt mus fhaicear anns gach àite e.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Tha an cunntas agad ga stiùireadh air {platform}",
+  "confined.body":
+    "’S e seòladh aon àite-obrach a th’ ann an {domain}. Ma chlàraicheas tu a-steach an seo, fosglaidh sin an t-àite-obrach sin agus chan eil càil eile. Tha am facal-faire agad, an dearbhadh dà-cheum, na brathan agus na h-àiteachan-obrach eile air {platform}.",
+  "confined.open": "Fosgail an cunntas agam air {platform}",
 };

@@ -956,4 +956,10 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "domains.notReaching": "még nem ide mutat",
   "domains.reachHint":
     "Ez a név az Öné, de ez az oldal még nem válaszol rajta. Adja hozzá az alábbi rekordot, majd ellenőrizze újra. Egy új rekord nem mindenhol látszik azonnal.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "A fiókját a(z) {platform} címen kezelheti",
+  "confined.body":
+    "A(z) {domain} egyetlen munkaterület címe. Az itteni bejelentkezés azt a munkaterületet nyitja meg, és semmi mást. A jelszava, a kétlépcsős ellenőrzés, az értesítések és a többi munkaterület a(z) {platform} címen található.",
+  "confined.open": "Fiókom megnyitása itt: {platform}",
 };

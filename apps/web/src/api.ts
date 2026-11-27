@@ -1187,6 +1187,8 @@ export const api = {
       samlSso: { name: string } | null;
       /** B56 — whether this deployment mounted the passkey routes at all. */
       passkeys: boolean;
+      /** B130 — the platform's own address, where an account is managed. */
+      platformUrl: string;
     }>("/api/meta/auth"),
 
   termsMeta: () =>

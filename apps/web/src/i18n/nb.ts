@@ -951,4 +951,10 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "domains.notReaching": "peker ikke hit ennå",
   "domains.reachHint":
     "Navnet er ditt, men dette nettstedet svarer ikke på det ennå. Legg til oppføringen nedenfor og sjekk på nytt. En ny oppføring kan ta litt tid før den er synlig overalt.",
+
+  // B130 — a session on a custom domain is for that workspace only
+  "confined.title": "Kontoen din administreres på {platform}",
+  "confined.body":
+    "{domain} er adressen til ett arbeidsområde. Å logge inn her åpner det arbeidsområdet og ingenting annet. Passord, totrinnsbekreftelse, varsler og andre arbeidsområder finner du på {platform}.",
+  "confined.open": "Åpne kontoen min på {platform}",
 };
