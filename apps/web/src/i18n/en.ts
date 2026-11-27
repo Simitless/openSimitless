@@ -950,7 +950,7 @@ export const en = {
     "For a domain with no subdomain (example.com), where a CNAME is not allowed, use an ALIAS or ANAME record to {target}, or an A record to its address.",
   "domains.verifiedKeep": "Keep the TXT record, which is checked every day:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "live",
   "domains.notReaching": "not pointing here yet",
   "domains.reachHint":

@@ -2328,116 +2328,11 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
-## B124 — An export is on the workspace's clock, and imports back ✅ fixed (2026-11-26)
+## B128 — The domains screen says whether a domain is live ✅ shipped (2026-11-26)
 
-_B110's first rule, implemented, and #393. B124 because B123 was held by an
-open pull request (#427)._
-
-**What it was.** Text the server writes with nobody watching (an export,
-the PDF sheet, a record email, a document, a record's label, a kind
-conversion) was in the field's pin or UTC. A workspace in Vancouver got
-every export in Greenwich's time, correctly labelled and read by nobody
-there. And an export did not import back:
-
-- a date & time was written to the minute, so `02:34:56.789` came back as
-  `02:34:00.000`. Anything stamped by a clock has seconds: an API write, a
-  workflow's `{{now}}`;
-- a period was written `start → end (every 1 weekly)`, and `deserialize`
-  split only on `/` or `,`, so it came back empty, and the import counted the
-  row as imported.
-
-**Now.** `toText` is handed a `ZoneContext`, required at every call site as
-`normalize` and `deserialize` were in B116, and every caller passes the
-workspace's zone (`resolveScopeZone`). That is never the request's: an export
-is a file that is passed on, and two people downloading the same table get
-the same file. Every moment still carries its offset, so a reader elsewhere
-loses nothing. Exporter plugins keep their `toText(field, value)`, a
-resolver the host binds to the zone.
-
-A date & time is written to the minute, to the second when it has seconds,
-and to the millisecond when it has those: `2026-08-04 19:34:56.789 -07:00`.
-Every zone in use is a whole number of minutes from UTC, so the seconds are
-read off the instant. A period's text reads back, its rule included: `(every
-2 monthly until 2026-12-31)` becomes `{freq, interval: 2, until}`, and an
-interval of 1 is left out, as a rule written without one has none.
-
-**Not changed.** A value stored before B35 (a bare wall clock) is still read
-as the migration reads it, in the pin or UTC; only the zone it is *written*
-in changed. Workflow placeholders do not go through `toText` yet: #403.
-
-**Proved by.** Unit `field-datetime/index.test.ts` ("what toText writes,
-deserialize reads back"): written on the workspace's clock or the pin;
-seconds and milliseconds only when the value has them; every one of six
-instants (the spring-forward gap, both 01:30s of a fall-back night, the
-year's last millisecond) written in five zones, pinned and not, and read back
-by somebody in Tokyo; a period with no rule, a weekly one and a monthly one
-with an end. e2e `export-round-trip.spec.ts`: a Vancouver workspace's CSV
-export carries its own clock, the pinned column Paris's, seconds and the
-period's rule, and imported into an empty copy (by a request claiming Tokyo,
-so the offsets decide) holds the same values. Run against the code before
-the change, it failed on the first cell: `2026-08-05 02:34 Z`.
-
-## B126 — A spreadsheet's dates arrive as the dates they hold ✅ fixed (2026-11-25)
-
-_From the time-zone audit (#389): #392. First written as B123; renumbered
-B126 when #429 merged with B123 first, and B124 and B125 were held by open
-pull requests (#431, #433)._
-
-**What it was.** The Excel importer turned every cell into the text the
-sheet displays, and for a date that is whatever the cell's format says:
-`01/03/2026 14:30` on a day-first sheet, `3/1/26` in Excel's default. The
-date & time reader could not read the default at all, so the value was
-dropped; and B116 made it readable, but month first, as JavaScript reads US
-dates, so a day-first sheet's 1 March became 3 January. Either way the
-import said every row was imported: a cell its field could not read was
-left out and nobody was told.
-
-**Now.**
-
-- _Excel: the number, not the text._ A cell whose number format is a date's
-  (`SSF.is_date`) is read from the serial number Excel stores, through
-  `SSF.parse_date_code`, into an ISO wall clock: `2026-03-01` for a date
-  format, `2026-03-01T14:30` when the format shows hours, `14:30` for a time
-  alone, seconds when the format shows them. The 1904 date system is
-  honoured. That has no order to guess and no zone in it; the server reads
-  it in the importer's zone like any other wall clock (B116). Every other
-  cell is still the text the sheet shows.
-- _A cell that cannot be read refuses its row, named._ `rowsToEntryData`
-  returns the cells each row's fields could not read, and the import adds
-  them to that row's errors (`"When": could not read "…" as Date & time`),
-  which the import panel already lists. A cell of spaces is an empty cell,
-  as before. Refusing the row rather than making the record without the
-  value is the point: the person can fix the cell and import that row again,
-  and a record silently missing its date is the thing this was about.
-- _A column's date order takes a two-digit year._ `1/3/26` never matched
-  the D/M/Y or M/D/Y option, so the order somebody picked was ignored for
-  the commonest form there is. Two-digit years follow Excel's own pivot (00
-  to 29 are this century, 30 to 99 the last).
-- _A 12-hour clock after an ISO date_ (`2026-08-04 2:00 PM`, which is what a
-  column's order makes of `4/8/26 2:00 PM`) is read; `13:00 PM` is not.
-
-**Behaviour change.** A file with a cell its field cannot read used to
-import that row without the value; it now refuses the row and says why.
-That applies to every kind with a `deserialize`, not only dates: a number
-column holding `n/a` is refused, where it was imported empty.
-
-**Not changed.** A CSV has no serial numbers, so `01/03/2026` in a CSV with
-no column order set is still read month first; the column's date order is
-how a person says otherwise, as it was.
-
-**Proved by.** Unit `importer-excel/client.test.ts`: a day-first date &
-time, Excel's default date, a time shown at midnight, a time-only cell, the
-1904 system, and a number that is not a date. `csv.test.ts`: two-digit years
-under each order and the pivot; an unreadable cell named and a cell of
-spaces not. `field-datetime/index.test.ts`: the 12-hour clock, noon and
-midnight, and an hour that is not one. e2e `import-excel-ui.spec.ts`: in a
-Vancouver browser, a day-first sheet imports 1 March at 14:30 and 09:00 as
-those moments, its dates as those days, and the row with an unreadable time
-is refused with the field and the text named. It failed on the code before
-the change (3 imported, the bad row without its date); four of the six
-importer tests failed too.
-
-## B124 — The domains screen says whether a domain is live ✅ shipped (2026-11-26)
+_Numbered B124 when it shipped (#432), a number the export record below
+already held from an open pull request; renumbered on 2026-11-27 (issue 435).
+Commit messages and pull requests from before then say B124._
 
 _Issue 430. B119 put on the screen what to point a domain at; nothing then
 looked to see whether it had been done._
@@ -2521,6 +2416,115 @@ check writes two columns only; the pacing) · e2e `custom-domain.spec.ts` "a
 proved domain says whether this site answers on it yet": the three states on
 the workspace's domains screen, the proof untouched by a failed reach, and
 the route answering on a verified custom host and on nothing else.
+## B126 — A spreadsheet's dates arrive as the dates they hold ✅ fixed (2026-11-25)
+
+_From the time-zone audit (#389): #392. First written as B123; renumbered
+B126 when #429 merged with B123 first, and B124 and B125 were held by open
+pull requests (#431, #433)._
+
+**What it was.** The Excel importer turned every cell into the text the
+sheet displays, and for a date that is whatever the cell's format says:
+`01/03/2026 14:30` on a day-first sheet, `3/1/26` in Excel's default. The
+date & time reader could not read the default at all, so the value was
+dropped; and B116 made it readable, but month first, as JavaScript reads US
+dates, so a day-first sheet's 1 March became 3 January. Either way the
+import said every row was imported: a cell its field could not read was
+left out and nobody was told.
+
+**Now.**
+
+- _Excel: the number, not the text._ A cell whose number format is a date's
+  (`SSF.is_date`) is read from the serial number Excel stores, through
+  `SSF.parse_date_code`, into an ISO wall clock: `2026-03-01` for a date
+  format, `2026-03-01T14:30` when the format shows hours, `14:30` for a time
+  alone, seconds when the format shows them. The 1904 date system is
+  honoured. That has no order to guess and no zone in it; the server reads
+  it in the importer's zone like any other wall clock (B116). Every other
+  cell is still the text the sheet shows.
+- _A cell that cannot be read refuses its row, named._ `rowsToEntryData`
+  returns the cells each row's fields could not read, and the import adds
+  them to that row's errors (`"When": could not read "…" as Date & time`),
+  which the import panel already lists. A cell of spaces is an empty cell,
+  as before. Refusing the row rather than making the record without the
+  value is the point: the person can fix the cell and import that row again,
+  and a record silently missing its date is the thing this was about.
+- _A column's date order takes a two-digit year._ `1/3/26` never matched
+  the D/M/Y or M/D/Y option, so the order somebody picked was ignored for
+  the commonest form there is. Two-digit years follow Excel's own pivot (00
+  to 29 are this century, 30 to 99 the last).
+- _A 12-hour clock after an ISO date_ (`2026-08-04 2:00 PM`, which is what a
+  column's order makes of `4/8/26 2:00 PM`) is read; `13:00 PM` is not.
+
+**Behaviour change.** A file with a cell its field cannot read used to
+import that row without the value; it now refuses the row and says why.
+That applies to every kind with a `deserialize`, not only dates: a number
+column holding `n/a` is refused, where it was imported empty.
+
+**Not changed.** A CSV has no serial numbers, so `01/03/2026` in a CSV with
+no column order set is still read month first; the column's date order is
+how a person says otherwise, as it was.
+
+**Proved by.** Unit `importer-excel/client.test.ts`: a day-first date &
+time, Excel's default date, a time shown at midnight, a time-only cell, the
+1904 system, and a number that is not a date. `csv.test.ts`: two-digit years
+under each order and the pivot; an unreadable cell named and a cell of
+spaces not. `field-datetime/index.test.ts`: the 12-hour clock, noon and
+midnight, and an hour that is not one. e2e `import-excel-ui.spec.ts`: in a
+Vancouver browser, a day-first sheet imports 1 March at 14:30 and 09:00 as
+those moments, its dates as those days, and the row with an unreadable time
+is refused with the field and the text named. It failed on the code before
+the change (3 imported, the bad row without its date); four of the six
+importer tests failed too.
+
+## B124 — An export is on the workspace's clock, and imports back ✅ fixed (2026-11-26)
+
+_B110's first rule, implemented, and #393. B124 because B123 was held by an
+open pull request (#427)._
+
+**What it was.** Text the server writes with nobody watching (an export,
+the PDF sheet, a record email, a document, a record's label, a kind
+conversion) was in the field's pin or UTC. A workspace in Vancouver got
+every export in Greenwich's time, correctly labelled and read by nobody
+there. And an export did not import back:
+
+- a date & time was written to the minute, so `02:34:56.789` came back as
+  `02:34:00.000`. Anything stamped by a clock has seconds: an API write, a
+  workflow's `{{now}}`;
+- a period was written `start → end (every 1 weekly)`, and `deserialize`
+  split only on `/` or `,`, so it came back empty, and the import counted the
+  row as imported.
+
+**Now.** `toText` is handed a `ZoneContext`, required at every call site as
+`normalize` and `deserialize` were in B116, and every caller passes the
+workspace's zone (`resolveScopeZone`). That is never the request's: an export
+is a file that is passed on, and two people downloading the same table get
+the same file. Every moment still carries its offset, so a reader elsewhere
+loses nothing. Exporter plugins keep their `toText(field, value)`, a
+resolver the host binds to the zone.
+
+A date & time is written to the minute, to the second when it has seconds,
+and to the millisecond when it has those: `2026-08-04 19:34:56.789 -07:00`.
+Every zone in use is a whole number of minutes from UTC, so the seconds are
+read off the instant. A period's text reads back, its rule included: `(every
+2 monthly until 2026-12-31)` becomes `{freq, interval: 2, until}`, and an
+interval of 1 is left out, as a rule written without one has none.
+
+**Not changed.** A value stored before B35 (a bare wall clock) is still read
+as the migration reads it, in the pin or UTC; only the zone it is *written*
+in changed. Workflow placeholders do not go through `toText` yet: #403.
+
+**Proved by.** Unit `field-datetime/index.test.ts` ("what toText writes,
+deserialize reads back"): written on the workspace's clock or the pin;
+seconds and milliseconds only when the value has them; every one of six
+instants (the spring-forward gap, both 01:30s of a fall-back night, the
+year's last millisecond) written in five zones, pinned and not, and read back
+by somebody in Tokyo; a period with no rule, a weekly one and a monthly one
+with an end. e2e `export-round-trip.spec.ts`: a Vancouver workspace's CSV
+export carries its own clock, the pinned column Paris's, seconds and the
+period's rule, and imported into an empty copy (by a request claiming Tokyo,
+so the offsets decide) holds the same values. Run against the code before
+the change, it failed on the first cell: `2026-08-05 02:34 Z`.
+
 ## B123 — An app's custom domains go when the app does ✅ fixed (2026-11-26)
 
 _Noticed by B109, which gave the leftover row a name in workspace settings

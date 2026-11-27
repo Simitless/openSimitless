@@ -77,7 +77,7 @@ export default function CustomDomains({
     onSuccess: () => void invalidate(),
   });
 
-  // B124 — a proved domain is in one of three states, and only the first is
+  // B128 — a proved domain is in one of three states, and only the first is
   // finished: this site answers on it, it does not yet, or nobody has asked.
   // Meaningless on a row that is not verified, or whose proof is failing:
   // those have a louder thing to say.
@@ -114,7 +114,7 @@ export default function CustomDomains({
                   ✓ {t("domains.verified")}
                 </span>
               )}
-              {/* B124 — "verified" is that the name is theirs. Whether it
+              {/* B128 — "verified" is that the name is theirs. Whether it
                   opens anything is a second fact, and until it is shown a
                   maker has to type the name into a browser to find out. */}
               {live(entry) && (

@@ -201,7 +201,7 @@ export async function runDomainRecheck(now = Date.now()): Promise<RecheckSummary
     const result = await verifyDomainOwnership(row.domain, row.verificationToken);
     if (result.ok) {
       summary.ok++;
-      // B124 — still theirs; and still coming here? Recorded for the
+      // B128 — still theirs; and still coming here? Recorded for the
       // settings screen and nothing else: it is not counted as failing and
       // cannot expire a domain. Not asked when the ownership check failed —
       // one thing wrong at a time is what the owner can act on.

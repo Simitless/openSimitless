@@ -945,7 +945,7 @@ export const fi: Partial<Record<TranslationKey, string>> = {
     "Jos verkkotunnuksessa ei ole aliverkkotunnusta (example.com) eikä CNAME ole sallittu, käytä ALIAS- tai ANAME-tietuetta kohteeseen {target} tai A-tietuetta sen osoitteeseen.",
   "domains.verifiedKeep": "Säilytä TXT-tietue, joka tarkistetaan joka päivä:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "toiminnassa",
   "domains.notReaching": "ei osoita vielä tänne",
   "domains.reachHint":
