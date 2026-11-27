@@ -1339,13 +1339,38 @@ Two properties this deliberately keeps:
 
   What decides it is the `Host` the sign-in request arrives with, so a proxy
   of your own must forward it unchanged, as it already must for everything
-  else about custom domains. Actions that ask for the password again (B57)
+  else about custom domains. One exception, the other way: a sign-in link
+  issued for a custom domain carries its workspace in the token itself
+  (B133, below), and is confined by that wherever it is followed. Actions that ask for the password again (B57)
   are refused to such a session and are done on the platform's host.
 - **Origins match exactly.** The list holds full origins, never wildcards or
   suffixes, so trusting `shop.acme.com` never implies trusting `acme.com` or
   `evil-shop.acme.com`. In particular the CORS origin is never reflected:
   with `credentials: true`, reflecting an arbitrary origin would let any site
   on the internet make authenticated calls as a signed-in visitor.
+
+### Sign-in links on a custom domain (B133)
+
+A portal's customer who asks for a sign-in link on `crm.acme.com` is sent a
+link to `crm.acme.com`, and following it signs them in there. Until B133 the
+link went to the platform's host.
+
+- **Only for a domain that is a name for the portal's app**: the app's own
+  domain, or its workspace's. Asked for anywhere else, the link is the
+  platform's.
+- **The link's token is bound to that domain's workspace**, in the token's
+  own text (`sd1.{workspace}.{domain}.{secret}`). Presented on any host, the
+  platform's included, it creates a session confined to that workspace and
+  no other kind. That is the reason a link may be sent to a hostname the
+  tenant controls at all.
+- **The link is built from the address the request arrived on**
+  (`request.protocol` and `Host`), so `TRUST_PROXY` has to be right for it
+  to say `https`, as for everything else the server writes about a custom
+  domain.
+- The email's subject and first line name the app and the domain. Its text
+  is English, as every message the server writes is.
+- Password reset and the sign-up verification email are unchanged and stay
+  on the platform's host.
 
 ## Security headers at the edge
 
