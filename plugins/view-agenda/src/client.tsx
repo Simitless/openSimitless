@@ -3,7 +3,7 @@ import {
   expandSpanOccurrences,
   instantToWall,
   parseStoredInstant,
-  useDisplayZone,
+  useFieldZone,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -34,8 +34,9 @@ function DateFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
 }
 
 function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
-  const zone = useDisplayZone();
   const dateField = fields.find((field) => field.id === config.dateFieldId);
+  // On the date field's clock: its pin, else the view's display zone (#400).
+  const zone = useFieldZone(dateField?.config ?? {});
   if (!dateField) {
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -46,10 +47,11 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
   const titleField = fields.find((field) => field.id !== dateField.id);
 
   /**
-   * Every row is keyed by its wall clock in the reader's zone, because that is
-   * what the agenda groups on: an event at 23:30 UTC belongs under *tomorrow*
-   * for a reader in Paris, and slicing the stored instant would file it under
-   * today with a time nobody in the room recognises.
+   * Every row is keyed by its wall clock in the field's zone (its pin, else
+   * the reader's), because that is what the agenda groups on: an event at
+   * 23:30 UTC belongs under *tomorrow* for a reader in Paris, and slicing the
+   * stored instant would file it under today with a time nobody in the room
+   * recognises.
    */
   const wallOf = (raw: unknown): string | null => {
     if (typeof raw !== "string" || raw === "") return null;

@@ -2416,6 +2416,39 @@ check writes two columns only; the pacing) · e2e `custom-domain.spec.ts` "a
 proved domain says whether this site answers on it yet": the three states on
 the workspace's domains screen, the proof untouched by a failed reach, and
 the route answering on a verified custom host and on nothing else.
+
+## B127 — A table grouped by a date & time is grouped by day ✅ fixed (2026-11-27)
+
+_From the time-zone audit (#389): #399. B127 because B124 and B125 were held
+by open pull requests (#431, #433)._
+
+**What it was.** "Group by this field" groups the loaded page client-side,
+and it grouped on the stored value. For a date & time that is an instant,
+distinct per millisecond and in UTC. Every row was its own group, headed by a
+string such as `2026-08-05T02:30:00.000Z`, on a different day from the cell
+under it for anybody west of Greenwich. A period grouped as `[object Object]`.
+The server's grouping for dashboards (B35 P3) had solved this with calendar
+buckets in the reader's zone; the table never got it.
+
+**Now.** A date & time groups by the day it falls on, read in the field's pin
+or else the zone the table is read in, the same zone its cells use. A period
+groups by the day it starts, and a date by itself. The groups sort on the ISO
+day, so they come out in date order, and each is headed by that day as the
+table formats dates (the reader's date-format preference). The day is
+worked out by a pure helper, `dayGroupOf`, so it has unit tests of its own.
+
+**Not changed.** Grouping is still by day only. A month or a year, which the
+dashboards offer, would be a choice somebody could ask for; nobody has. It is
+still over the loaded page, as before.
+
+**Proved by.** Unit `apps/web/src/groupDay.test.ts`: a date & time's day in
+Vancouver and in Tokyo, a period's start day, a date, and what is left to the
+ordinary grouping. e2e `group-by-day.spec.ts`: in a Vancouver browser, three
+meetings at 19:30 and 19:45 on the 4th and 11:00 on the 6th group under
+"Aug 4, 2026" and "Aug 6, 2026", and under the 5th and the 7th once the
+table is switched to Tokyo. Before the change it showed three headings, one
+per instant, as raw UTC strings.
+
 ## B126 — A spreadsheet's dates arrive as the dates they hold ✅ fixed (2026-11-25)
 
 _From the time-zone audit (#389): #392. First written as B123; renumbered
@@ -2475,6 +2508,36 @@ those moments, its dates as those days, and the row with an unreadable time
 is refused with the field and the text named. It failed on the code before
 the change (3 imported, the bad row without its date); four of the six
 importer tests failed too.
+
+## B125 — The calendar, agenda and gantt honour a pinned zone ✅ fixed (2026-11-26)
+
+_From the time-zone audit (#389): #400. B125 because B123 and B124 were held
+by open pull requests (#427, #431)._
+
+**What it was.** A date & time pinned to a zone ("this column is always
+Asia/Tokyo") means that zone for everybody (B35). Its cell, a filter on it
+(`zoneForField`), a dashboard's buckets and, since B115, a period lock all
+read it there. The calendar, the agenda and the gantt read the view's display
+zone instead (`useDisplayZone`). So a posting at 11:30 on 5 August in Tokyo
+sat in the 4th's cell for a reader in Vancouver, under a cell that said the
+5th, and a filter for "on the 5th" found what the calendar put on the 4th.
+
+**Now.** Each view reads its date field through `useFieldZone`: the pin if it
+has one, else the display zone. The calendar and the agenda are on their date
+field's clock throughout (the day an event falls on, its time, the month's
+bounds), because every date they show comes from that field. The gantt reads
+each end in its own field's zone, since a departure and an arrival can be
+pinned to different cities, and labels each end in it. A `date` has no pin,
+so it stays on the view's clock.
+
+**Not changed.** A recurring event's own zone, as against the reader's, is
+#394. The 🌐 switcher still moves an unpinned field, as it does in the table.
+
+**Proved by.** e2e `view-pinned-zone.spec.ts`: in a Vancouver browser, a
+Tokyo-pinned posting at 02:30Z on 5 August is in the calendar's cell for the
+5th, under the agenda's heading for Wednesday 5 August at 11:30, and on a
+gantt bar labelled the 5th at both ends. Run before the change, the calendar
+had it on the 4th.
 
 ## B124 — An export is on the workspace's clock, and imports back ✅ fixed (2026-11-26)
 
