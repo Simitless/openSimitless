@@ -2465,6 +2465,48 @@ signing out ends it wherever it was carried. Every way of signing in still
 works (the 71 tests of the sign-in, portal, passkey, SSO, two-factor, guest,
 step-up, socket and file specs).
 
+## B131 — A time typed into a filter is the asker's time ✅ fixed (2026-11-27)
+
+_From the time-zone audit (#389): #404. B131 because B128 to B130 were held
+by open pull requests (#436, #439, #441)._
+
+**What it was.** A filter on a date & time read a bare day in the asker's
+zone (B35 P2) and passed anything else through as typed, to be compared as
+text with the stored `…Z` value. So `gt 2026-08-05T00:00`, asked from
+Vancouver and meaning after their midnight (07:00Z), returned a meeting at
+19:30 on the evening of the 4th: the record is `2026-08-05T02:30:00.000Z`,
+and "02:30" sorts after "00:00". An operand with an offset was compared
+character by character with a column that has none, and a period (`startend`)
+read a typed time with `new Date`, which is the *server's* local time.
+
+**Now.** The planner turns a typed time into the instant it means before
+either reader sees it. A time with no zone is the asker's, in the order
+B110's second rule reads one typed into a field: the field's pin, else the
+request's `X-Time-Zone`, else the workspace's, else UTC. A time that names
+its zone (`Z`, `+02:00`) is that moment. Both come back fixed-width, so the
+comparison is still a text range over the column and the expression index
+still serves it. It applies to `eq`, `neq`, the four orderings and either end
+of `between`; the operand lives on the plan, so the SQL and the in-memory
+reader (constraints, record rules) cannot read it differently.
+
+**Rejected.** Falling back to `new Date(text)` for anything else, such as
+"Aug 5, 2026 10:00". It reads the text in the host's zone, so the same filter
+would answer differently on two servers. That is the fault #396 took out of
+formulas. Such an operand is still compared as typed, as before.
+
+**Not changed.** The table's filter bar is still a free-text box, and its
+list request already says the reader's zone, so a time typed there now means
+the reader's time without a change to the web app. A bare day still widens
+to the whole day.
+
+**Proved by.** Unit `evaluateFilter.test.ts`: in Vancouver a record at
+19:30 on the 4th is not after midnight on the 5th, though it is in UTC; an
+offset operand is the moment it names; a `between` of two typed times; a typed
+time inside a period. `filterDifferential.test.ts` runs the same shapes in
+three zones, with a pin and against a period, and finds SQL and memory in
+agreement. e2e `filter-typed-time.spec.ts` asks the list endpoint with and
+without `x-time-zone: America/Vancouver`. Before the change the Vancouver
+question returned both records; the unit tests failed four of four.
 ## B129 — A workflow writes a date or a period as it reads ✅ fixed (2026-11-27)
 
 _From the time-zone audit (#389): #403. B129 because B128 was held by an open

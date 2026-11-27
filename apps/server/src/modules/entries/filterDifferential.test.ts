@@ -190,6 +190,20 @@ const CASES: Case[] = [
   // branch, and the one an API client uses.
   { field: WHEN, op: "gte", value: "2026-08-04T12:00:00.000Z" },
   { field: WHEN, op: "eq", value: "2026-08-04T12:00:00.000Z" },
+  // #404: a typed time, read in the asker's zone, and one naming its own.
+  ...["eq", "gt", "lt"].flatMap((op) =>
+    ["UTC", "Australia/Sydney", "America/Los_Angeles"].map((zone) => ({
+      field: WHEN,
+      op,
+      value: "2026-08-04T05:00",
+      zone,
+    })),
+  ),
+  { field: WHEN, op: "gte", value: "2026-08-04 05:00", zone: "America/Los_Angeles" },
+  { field: WHEN, op: "lt", value: "2026-08-04T22:00:00+10:00" },
+  { field: WHEN, op: "between", value: ["2026-08-04T00:00", "2026-08-04T12:00"], zone: "UTC" },
+  { field: PINNED, op: "gt", value: "2026-08-04T23:59", zone: "America/Los_Angeles" },
+  { field: SPAN, op: "eq", value: "2026-08-04T19:30", zone: "Australia/Sydney" },
   { field: WHEN, op: "empty" },
   { field: WHEN, op: "notEmpty" },
   // A pinned column answers in ITS zone whoever asks, so the reader's zone
