@@ -2,6 +2,9 @@ import { BlockedDestinationError, safeFetch } from "@simitless/connector-http";
 import { dataSchema, type FilterTree } from "@simitless/core";
 import type {
   ActionWriteResult,
+  FieldConfig,
+  FieldValue,
+  PluginRegistry,
   WorkflowActionContext,
   WorkflowEvent,
   WorkflowStepResult,
@@ -74,18 +77,76 @@ interface WorkflowRow {
   actions: { kind: string; when?: FilterTree; config: Record<string, unknown> }[];
 }
 
+/** How a placeholder's value is written into text. */
+export type PlaceholderText = (fieldId: string, value: unknown) => string;
+
+/** What a placeholder used to be, and still is with no fields to go by. */
+const plainText: PlaceholderText = (_fieldId, value) => String(value);
+
+/** Kinds whose stored value is not what a person reads: an instant, a span. */
+const READ_AS_TEXT = new Set(["datetime", "startend"]);
+
+/**
+ * How a placeholder is written into text, for a run on records with these
+ * fields (#403).
+ *
+ * It was `String(value)`, so a date & time went into an AI prompt or a note as
+ * its raw UTC instant and a period as `[object Object]`, and a series started
+ * from `{{when}}` began on the instant's UTC day. Now a date & time and a period
+ * are written by their kind's `toText`: on the field's pin, else the
+ * workspace's clock, with the offset (B110's first rule; a workflow runs with
+ * nobody watching). So is any other value that is an object, which `String`
+ * could only ever write as `[object Object]`, falling back to JSON when no
+ * field claims it.
+ *
+ * Everything else keeps the text it had. That is deliberate: `generateSeries`
+ * reads its count and its total through text placeholders, and `toText` would
+ * write money as `1234.50 EUR`, a duration as `1h 30m` and a checkbox as `yes`.
+ * A number written into text should still read as one.
+ */
+export function fieldTextRenderer(
+  fields: FieldRow[],
+  registry: PluginRegistry,
+  zone: string,
+): PlaceholderText {
+  const byId = new Map(fields.map((field) => [field.id, field]));
+  return (fieldId, value) => {
+    const field = byId.get(fieldId);
+    const isObject = typeof value === "object" && value !== null && !Array.isArray(value);
+    if (!field || !(READ_AS_TEXT.has(field.kind) || isObject))
+      return isObject ? JSON.stringify(value) : String(value);
+    const plugin = registry.getFieldType(field.kind);
+    const text = plugin?.toText?.(value as FieldValue, (field.config ?? {}) as FieldConfig, {
+      zone,
+    });
+    return text ?? (isObject ? JSON.stringify(value) : String(value));
+  };
+}
+
 /** {{fieldId}} substitution for a single string template. */
-export function resolveTemplateString(template: string, source: Record<string, unknown>): string {
-  return template.replaceAll(/\{\{([^}]+)\}\}/g, (_, fieldId: string) => {
-    const replacement = source[fieldId.trim()];
-    return replacement === undefined || replacement === null ? "" : String(replacement);
+export function resolveTemplateString(
+  template: string,
+  source: Record<string, unknown>,
+  text: PlaceholderText = plainText,
+): string {
+  return template.replaceAll(/\{\{([^}]+)\}\}/g, (_, rawId: string) => {
+    const fieldId = rawId.trim();
+    const replacement = source[fieldId];
+    return replacement === undefined || replacement === null ? "" : text(fieldId, replacement);
   });
 }
 
-/** Replace {{fieldId}} placeholders with values from the triggering entry. */
+/**
+ * Replace {{fieldId}} placeholders with values from the triggering entry.
+ *
+ * A value that is nothing but a placeholder copies the stored value as it is,
+ * so `"{{when}}"` into another record's date & time is the same instant; one
+ * inside text is written with `text`.
+ */
 export function resolveTemplate(
   template: Record<string, unknown>,
   source: Record<string, unknown>,
+  text: PlaceholderText = plainText,
 ): Record<string, unknown> {
   const resolved: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(template)) {
@@ -96,10 +157,7 @@ export function resolveTemplate(
         if (replacement !== undefined) resolved[key] = replacement;
         continue;
       }
-      resolved[key] = value.replaceAll(/\{\{([^}]+)\}\}/g, (_, fieldId: string) => {
-        const replacement = source[fieldId.trim()];
-        return replacement === undefined || replacement === null ? "" : String(replacement);
-      });
+      resolved[key] = resolveTemplateString(value, source, text);
     } else {
       resolved[key] = value;
     }
@@ -119,6 +177,8 @@ function actionContext(
   context: WorkflowContext,
   connection: DataConnection,
   workflowNameForLog: string,
+  /** How a placeholder inside text is written (#403). */
+  text: PlaceholderText,
 ): WorkflowActionContext {
   const { db } = connection;
   // The wording the engine has always logged, minus the colon it never had:
@@ -323,8 +383,8 @@ function actionContext(
     get data() {
       return context.data;
     },
-    resolve: (template) => resolveTemplate(template, context.data),
-    resolveText: (template) => resolveTemplateString(template, context.data),
+    resolve: (template) => resolveTemplate(template, context.data, text),
+    resolveText: (template) => resolveTemplateString(template, context.data, text),
 
     createEntry: (typeId, data, options) =>
       writeThroughPipeline(typeId, data, true, options?.attachToTrigger === true),
@@ -410,19 +470,25 @@ async function runAction(
   context: WorkflowContext,
   connection: DataConnection,
   workflowNameForLog: string,
+  scope: () => Promise<{ fields: FieldRow[]; zone: string }>,
 ): Promise<WorkflowStepResult> {
   const plugin = registry.getWorkflowAction(action.kind);
   if (!plugin) {
     console.warn(`[workflows] unknown action kind ${action.kind}`);
     return;
   }
-  return plugin.run(action.config, actionContext(context, connection, workflowNameForLog));
+  // Writing a placeholder as the field reads needs the record's fields and the
+  // workspace's zone: loaded only for a step that has a placeholder in it.
+  const text = JSON.stringify(action.config ?? {}).includes("{{")
+    ? await scope().then(({ fields, zone }) => fieldTextRenderer(fields, registry, zone))
+    : plainText;
+  return plugin.run(action.config, actionContext(context, connection, workflowNameForLog, text));
 }
 
 /**
  * What the conditions in one run are asked *of* — the record's fields and the
  * zone the rules are read in, both loaded at most once and only when a step
- * actually carries a condition.
+ * actually carries a condition, or a placeholder to write as text (#403).
  *
  * Lazily, because the overwhelmingly common workflow has no conditions at all
  * and this runs on every matching record write; the two queries would be two
@@ -466,7 +532,7 @@ export async function runWorkflow(
           );
         if (!verdict.run) continue;
       }
-      const outcome = await runAction(action, context, connection, workflow.name);
+      const outcome = await runAction(action, context, connection, workflow.name, scope);
       // A step asking to end the run is a decision, not a failure: nothing is
       // logged as an error and nothing after it runs.
       if (outcome?.stop) return;
