@@ -2328,6 +2328,63 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B132 — A formula reads dates in the workspace's zone ✅ fixed (2026-11-27)
+
+_From the time-zone audit (#389): #397. B132 because B128 to B131 were held
+by open pull requests (#436, #439, #441, #442)._
+
+**What it was.** Every date function read UTC. In a workspace in Vancouver a
+meeting at 19:30 on 4 August is stored as `2026-08-05T02:30:00.000Z`; its
+cell said Aug 4, 7:30 PM, and `day({When})` beside it said 5 and `hour()` 2.
+At that moment `today()` was the 5th, so `age()` and `isweekend()` were a
+day ahead every evening, and `now()` wrote Greenwich's time into a text cell
+with nothing to say so.
+
+**Now.** A formula is evaluated in the workspace's zone, else UTC. The
+library keeps the model it already had, a wall clock read with UTC getters,
+and the zone decides whose wall clock that is. A stored moment is turned
+into the workspace's wall clock as it is read; a date & time with no zone,
+which is what every date function returns, is a wall clock in that zone, so
+a chain stays on one calendar. `now()` and `today()` read the workspace's
+clock, and `now()` is still written without an offset. Elapsed time
+(`timestamp`, `datediff`, `isfuture`, `ispast`) is measured between real
+moments, through a second reader, `instant()`, so two hours across a change
+of clocks are two hours. A date has no zone and is untouched.
+
+**Whose zone, and why not the writer's.** A computed value is stored. A
+formula evaluated in the zone of whoever saved the record would change each
+time somebody elsewhere saved it, and the certification digest with it. So
+`prepareEntryData` takes a `workspaceZone` beside the writer's `zone`,
+required, so every one of its fourteen callers says it, and none can pass
+the writer's by default. The trace behind "explain this value" uses it too,
+since it explains the stored value.
+
+**How the zone reaches the functions.** Through a module variable set for
+one evaluation (`withEvaluationZone` in `values.ts`), not an argument. The
+registry's functions, and any an addon registers, take their arguments and
+nothing else; evaluation is synchronous, so nothing can run while it is set,
+and it is put back even when the evaluation throws.
+
+**Rejected.** `now()` with an offset (`2026-08-04T19:30-07:00`). It reads
+back right, but it is the only date & time in the library with one, and it
+would be shown as typed in a text cell. A pin on the referenced field: the
+evaluator sees values, not their fields, so a pinned date & time is read in
+the workspace's zone like any other. That is left for when someone needs it.
+
+**Not changed.** A workspace with no zone, or in UTC, computes what it did:
+every conversion is the identity there, and the tests pin it. The enrichment
+field's lookup formula is still evaluated without a zone.
+
+**Proved by.** Unit `plugins/field-calculation/src/workspaceZone.test.ts`,
+under three host zones by the package's test script. In Vancouver it checks
+the readers of a stored moment, `today`, `now` and `age` at a fixed clock,
+chains, elapsed time across the autumn change, dates, and that no zone means
+the old answers, with nothing leaking into the next evaluation.
+`prepare.test.ts`: the computed value follows the workspace's zone, not the
+writer's. e2e `formula-workspace-zone.spec.ts`: written from Tokyo into a
+Vancouver workspace, `day()` and `hour()` store 4 and 19, the trace says 19,
+and after the workspace moves to UTC a recalculation stores 5 and 2.
+
 ## B127 — A table grouped by a date & time is grouped by day ✅ fixed (2026-11-27)
 
 _From the time-zone audit (#389): #399. B127 because B124 and B125 were held

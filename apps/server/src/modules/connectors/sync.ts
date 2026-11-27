@@ -66,6 +66,7 @@ function planSyncRows(
       isCreate: !existingId,
       // The rules already carry the workspace's zone; a sync has no reader.
       zone: rules.zone,
+      workspaceZone: rules.zone,
     });
     const validation = validateEntryData(fields, data, registry, rules);
     if (validation.length > 0) {

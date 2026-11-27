@@ -489,6 +489,7 @@ export default async function openRoutes(app: FastifyInstance) {
       const data = prepareEntryData(fields, body.data, registry, {
         isCreate: true,
         zone: await resolveRequestZone(request, workspaceId),
+        workspaceZone: await resolveScopeZone(workspaceId),
       });
       await applySequences(workspaceId, fields, data);
       const errors = validateEntryData(

@@ -23,7 +23,7 @@ const run = (
   fields: FieldRow[],
   data: Record<string, unknown>,
   options: { isCreate: boolean; phase?: "create" | "write" | "recalculate" },
-) => prepareEntryData(fields, data, registry, { ...options, zone: "UTC" });
+) => prepareEntryData(fields, data, registry, { ...options, zone: "UTC", workspaceZone: "UTC" });
 
 describe("calculation modes", () => {
   it("auto (default) computes on create, write and recalculate", () => {
@@ -115,6 +115,7 @@ describe("dynamic defaults", () => {
       now,
       actorId: USER,
       zone: "UTC",
+      workspaceZone: "UTC",
     });
     expect(made).toEqual({
       "f-received": "2026-11-16",
@@ -129,6 +130,7 @@ describe("dynamic defaults", () => {
       now,
       actorId: USER,
       zone: "UTC",
+      workspaceZone: "UTC",
     });
     expect(made["f-received"]).toBe("2020-02-02");
   });
@@ -139,12 +141,18 @@ describe("dynamic defaults", () => {
       now,
       actorId: USER,
       zone: "UTC",
+      workspaceZone: "UTC",
     });
     expect(edited).toEqual({});
   });
 
   it("leaves a user field empty when nobody is behind the create", () => {
-    const made = prepareEntryData([owner], {}, registry, { isCreate: true, now, zone: "UTC" });
+    const made = prepareEntryData([owner], {}, registry, {
+      isCreate: true,
+      now,
+      zone: "UTC",
+      workspaceZone: "UTC",
+    });
     expect(made).toEqual({});
   });
 
@@ -155,7 +163,14 @@ describe("dynamic defaults", () => {
       name: "Note",
       config: { defaultValue: "today" },
     };
-    expect(prepareEntryData([note], {}, registry, { isCreate: true, now, zone: "UTC" })).toEqual({
+    expect(
+      prepareEntryData([note], {}, registry, {
+        isCreate: true,
+        now,
+        zone: "UTC",
+        workspaceZone: "UTC",
+      }),
+    ).toEqual({
       "f-note": "today",
     });
   });
@@ -164,7 +179,12 @@ describe("dynamic defaults", () => {
   // the evening of the 15th in Montréal and the afternoon of the 16th in Tokyo.
   it("reads a date's today in the zone the create names", () => {
     const made = (zone: string) =>
-      prepareEntryData([received], {}, registry, { isCreate: true, now, zone })["f-received"];
+      prepareEntryData([received], {}, registry, {
+        isCreate: true,
+        now,
+        zone,
+        workspaceZone: "UTC",
+      })["f-received"];
     expect(made("America/Toronto")).toBe("2026-11-15");
     expect(made("Asia/Tokyo")).toBe("2026-11-16");
     expect(made("UTC")).toBe("2026-11-16");
@@ -173,8 +193,44 @@ describe("dynamic defaults", () => {
   it("gives a moment the same instant whatever the zone", () => {
     // "Now" is an instant; a zone changes how it is shown and nothing else.
     const made = (zone: string) =>
-      prepareEntryData([loggedAt], {}, registry, { isCreate: true, now, zone })["f-logged"];
+      prepareEntryData([loggedAt], {}, registry, {
+        isCreate: true,
+        now,
+        zone,
+        workspaceZone: "UTC",
+      })["f-logged"];
     expect(made("America/Toronto")).toBe(made("Asia/Tokyo"));
     expect(made("UTC")).toBe("2026-11-16T03:20:00.000Z");
+  });
+});
+
+/**
+ * #397 — a computed value reads dates in the workspace's zone, never the
+ * writer's. The value is stored, so a formula that answered in the writer's
+ * zone would change each time somebody elsewhere saved the record.
+ */
+describe("the zone a formula is computed in", () => {
+  const when: FieldRow = { id: "f-when", kind: "datetime", name: "When", config: {} };
+  const dayOf: FieldRow = {
+    id: "f-day",
+    kind: "calculation",
+    name: "Day",
+    config: { formula: "day({{f-when}})" },
+  };
+  /** 19:30 on 4 August in Vancouver; already the 5th in Greenwich and Tokyo. */
+  const data = { "f-when": "2026-08-05T02:30:00.000Z" };
+  const computed = (zone: string, workspaceZone: string) =>
+    prepareEntryData([when, dayOf], data, registry, { isCreate: true, zone, workspaceZone })[
+      "f-day"
+    ];
+
+  it("is the workspace's", () => {
+    expect(computed("UTC", "America/Vancouver")).toBe(4);
+    expect(computed("UTC", "UTC")).toBe(5);
+  });
+
+  it("is not whoever writes", () => {
+    expect(computed("Asia/Tokyo", "America/Vancouver")).toBe(4);
+    expect(computed("America/Vancouver", "UTC")).toBe(5);
   });
 });

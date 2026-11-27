@@ -997,7 +997,12 @@ export default async function typeRoutes(app: FastifyInstance) {
           )
         : undefined;
 
-      const { value, steps } = evaluateFormulaTraced(formula, data as never, context);
+      // The workspace's zone, as the stored value is computed in: the trace
+      // explains that value, so it must not answer in the asker's.
+      const { value, steps } = evaluateFormulaTraced(formula, data as never, {
+        ...context,
+        zone: await resolveScopeZone(workspaceId),
+      });
       return {
         value,
         steps,

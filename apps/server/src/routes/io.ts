@@ -506,6 +506,7 @@ export default async function ioRoutes(app: FastifyInstance) {
           // A file's rows are made by the person importing it.
           actorId: currentUserId(request),
           zone: importZone,
+          workspaceZone: await resolveScopeZone(workspaceId),
         });
         await applySequences(workspaceId, fields, data);
         // A cell its field could not read refuses the row, named (#392),

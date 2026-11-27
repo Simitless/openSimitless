@@ -7,6 +7,8 @@
  * function module imports them so behaviour cannot drift between groups.
  */
 
+import { isValidZone, wallToInstant, zoneOffsetMinutes } from "@simitless/plugin-sdk";
+
 export type Value = unknown;
 
 /** Anything → a finite number. Non-numeric and infinite values become 0. */
@@ -40,51 +42,118 @@ const ISO_DATE_ONLY = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/;
 const NAMES_ZONE = /\d(?:Z|\s*[+-]\d{2}:?\d{2})\s*$|\b(?:GMT|UTC|Z)\b/i;
 
 /**
- * Anything → a Date. Unparseable values become the epoch (never Invalid Date).
+ * The zone a formula is evaluated in (#397): the workspace's, else UTC.
  *
- * **A date or time written without a zone is read as UTC**, whatever form it
- * is in (#396). The library works in UTC throughout (functions/dates.ts), and
- * `new Date()` does not: it reads `2026-08-04T10:00` and `Aug 4, 2026` in the
- * server process's own zone. The library's own date & times are written in
- * that first form, so every function chained on another's answer used to
- * move with `TZ`: `hour(datetime(2026, 8, 4, 10, 0))` was 17 on a server in
- * Vancouver. A computed value is stored and hashed, so the same build gave
- * different stored data on two machines.
+ * The library keeps working in what it has always worked in, a wall clock
+ * read with UTC getters (functions/dates.ts), and this decides whose wall
+ * clock that is. A date & time with no zone (`2026-08-04T19:30`, which every
+ * date function returns) is a wall clock in this zone; a moment that names
+ * its zone (a stored `…Z` value, `+02:00`) is turned into this zone's wall
+ * clock when it is read. So `day()` of a record stored at 02:30Z on the 5th
+ * is 4 in Vancouver, the day its cell shows, and `today()` is Vancouver's.
+ *
+ * A module variable, set for the length of one evaluation, rather than an
+ * argument to every function: the registry's functions, and any an addon
+ * registers, take their arguments and nothing else, and evaluation is
+ * synchronous, so nothing else can run while it is set. In UTC every
+ * conversion here is the identity, which is what keeps a workspace with no
+ * zone recomputing to exactly what it already stores.
+ */
+let evaluationZone = "UTC";
+
+/** Run `evaluate` with `zone` as the formula's zone; an unknown zone is UTC. */
+export function withEvaluationZone<T>(zone: string | undefined, evaluate: () => T): T {
+  const previous = evaluationZone;
+  evaluationZone = zone && isValidZone(zone) ? zone : "UTC";
+  try {
+    return evaluate();
+  } finally {
+    evaluationZone = previous;
+  }
+}
+
+/** A moment as the evaluation zone's wall clock, in the library's UTC-field form. */
+const toWall = (moment: Date): Date =>
+  evaluationZone === "UTC"
+    ? moment
+    : new Date(moment.getTime() + zoneOffsetMinutes(moment, evaluationZone) * 60_000);
+
+/** A wall clock in the library's form back to the moment it is in the evaluation zone. */
+const fromWall = (wall: Date): Date => {
+  if (evaluationZone === "UTC") return wall;
+  const moment = wallToInstant(wall.toISOString().slice(0, 19), evaluationZone);
+  return moment ? new Date(moment.getTime() + wall.getUTCMilliseconds()) : wall;
+};
+
+/** The evaluation zone's wall clock now: what `now()` and `today()` read. */
+export const nowWall = (): Date => toWall(new Date());
+
+/**
+ * A value as the library reads it: the Date, and whether it was a moment
+ * (it named its zone, or was a number of milliseconds) or a wall clock.
+ *
+ * **A date or time written without a zone is a wall clock**, whatever form
+ * it is in (#396), and is read with UTC getters, never the host's: `new
+ * Date()` reads `2026-08-04T10:00` and `Aug 4, 2026` in the server process's
+ * own zone, so every function chained on another's answer used to move with
+ * `TZ`, and a computed value is stored and hashed.
  *
  * - ISO shape with no zone: read with a `Z` added.
- * - A date-only ISO form, or text naming its zone (`Z`, `+02:00`, `GMT`):
- *   `Date` already reads it right, and it is kept.
+ * - A date-only ISO form: `Date` already reads it at UTC midnight.
+ * - Text naming its zone (`Z`, `+02:00`, `GMT`): a moment.
  * - Anything else (`Aug 4, 2026`, `4 August 2026 10:00`): `Date` reads its
  *   wall clock in the host's zone, so that wall clock is taken back out and
- *   read as UTC instead. The reading of the words is the engine's; only the
- *   zone it was put in is corrected.
+ *   read with UTC getters instead. The reading of the words is the engine's;
+ *   only the zone it was put in is corrected.
  */
-export const date = (value: Value): Date => {
+function readValue(value: Value): { at: Date; moment: boolean } {
+  const epoch = { at: new Date(0), moment: false };
   if (typeof value === "number") {
     const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
+    return Number.isNaN(parsed.getTime()) ? epoch : { at: parsed, moment: true };
   }
-  if (typeof value !== "string") return new Date(0);
+  if (typeof value !== "string") return epoch;
   const text = value.trim();
   const iso = NAIVE_ISO.exec(text);
   if (iso) {
     const parsed = new Date(`${iso[1]}T${iso[2]}Z`);
-    return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
+    return Number.isNaN(parsed.getTime()) ? epoch : { at: parsed, moment: false };
   }
   const parsed = new Date(text);
-  if (Number.isNaN(parsed.getTime())) return new Date(0);
-  if (ISO_DATE_ONLY.test(text) || NAMES_ZONE.test(text)) return parsed;
-  return new Date(
-    Date.UTC(
-      parsed.getFullYear(),
-      parsed.getMonth(),
-      parsed.getDate(),
-      parsed.getHours(),
-      parsed.getMinutes(),
-      parsed.getSeconds(),
-      parsed.getMilliseconds(),
-    ),
+  if (Number.isNaN(parsed.getTime())) return epoch;
+  if (ISO_DATE_ONLY.test(text)) return { at: parsed, moment: false };
+  if (NAMES_ZONE.test(text)) return { at: parsed, moment: true };
+  const wall = Date.UTC(
+    parsed.getFullYear(),
+    parsed.getMonth(),
+    parsed.getDate(),
+    parsed.getHours(),
+    parsed.getMinutes(),
+    parsed.getSeconds(),
+    parsed.getMilliseconds(),
   );
+  return { at: new Date(wall), moment: false };
+}
+
+/**
+ * Anything → a Date holding a wall clock in the evaluation zone, to be read
+ * with UTC getters. Unparseable values become the epoch (never Invalid Date).
+ * What the calendar functions read: the day, the hour, the start of the week.
+ */
+export const date = (value: Value): Date => {
+  const { at, moment } = readValue(value);
+  return moment ? toWall(at) : at;
+};
+
+/**
+ * Anything → the real moment it names, a wall clock being read in the
+ * evaluation zone. What elapsed time is measured on (`timestamp`, `datediff`,
+ * `isfuture`): six hours between two moments are six hours, whatever the
+ * clocks did in between.
+ */
+export const instant = (value: Value): Date => {
+  const { at, moment } = readValue(value);
+  return moment ? at : fromWall(at);
 };
 
 /**

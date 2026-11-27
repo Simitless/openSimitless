@@ -28,7 +28,7 @@ import {
   mapPayload,
 } from "../modules/inboundHooks";
 import { entryQuotaError } from "../modules/quota";
-import { resolveRequestZone } from "../modules/requestZone";
+import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -306,6 +306,7 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
         // A sender that says where it is gets its own today; one that does
         // not, which is nearly all of them, gets the workspace's.
         zone: await resolveRequestZone(request, workspaceId),
+        workspaceZone: await resolveScopeZone(workspaceId),
       });
       const errors = validateEntryData(
         fields,
