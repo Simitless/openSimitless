@@ -131,6 +131,48 @@ export function dayBounds(day: string, zone: string): InstantRange | null {
   return { start: start.toISOString(), end: end.toISOString() };
 }
 
+/** A wall clock with no zone: `2026-08-04T14:00`, `2026-08-04 14:00:30.250`. */
+const NAIVE_TIME_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.(\d{1,3})\d*)?$/;
+/** A time that names its own zone: a trailing `Z`, `+02:00` or `-0700`. */
+const ZONED_TIME_RE =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+/**
+ * #404 — a typed time as an operand, as the stored instant it means.
+ *
+ * Everything except a bare day used to reach the comparison as it was typed,
+ * and the comparison is over the stored `…Z` text. So `gt 2026-08-05T00:00`
+ * from Vancouver, meaning after midnight on their 5th (07:00Z), matched a
+ * record at 02:30Z, because the text "02:30" sorts after "00:00"; and an
+ * operand with an offset was compared character by character with a column
+ * that has none. A time without a zone is the asker's, read the way B110's
+ * second rule reads one typed into a field; a time with a zone is the moment
+ * it names. Either comes back fixed-width, so the comparison stays a text
+ * range and the expression index still serves it, as for {@link dayBounds}.
+ *
+ * Anything else is `null` and is left as typed. `new Date(text)` is not the
+ * fallback, deliberately: it reads a written-out date in the *server's* zone,
+ * and an answer that moves with the host's `TZ` is the fault #396 removed from
+ * formulas.
+ */
+export function typedInstant(raw: unknown, zone: string): string | null {
+  if (typeof raw !== "string") return null;
+  const text = raw.trim();
+  if (ZONED_TIME_RE.test(text)) {
+    const instant = new Date(text.replace(" ", "T"));
+    return Number.isNaN(instant.getTime()) ? null : instant.toISOString();
+  }
+  const naive = NAIVE_TIME_RE.exec(text);
+  if (!naive) return null;
+  const instant = wallToInstant(`${naive[1]}T${naive[2]}`, zone);
+  if (!instant) return null;
+  const ms = naive[3] ? Number(naive[3].padEnd(3, "0")) : 0;
+  return new Date(instant.getTime() + ms).toISOString();
+}
+
+/** The comparisons a typed time takes part in; the rest compare as before. */
+const TIME_OPS = new Set(["eq", "neq", "gt", "gte", "lt", "lte", "between"]);
+
 /**
  * The instant range a span filter is asking about, whatever shape the operand
  * arrived in — a bare day, a stored instant, or two of either.
@@ -152,9 +194,8 @@ export function spanQueryRange(
   const asRange = (raw: unknown): InstantRange | null => {
     if (typeof raw !== "string" || raw === "") return null;
     if (DAY_RE.test(raw)) return dayBounds(raw, zone);
-    const instant = new Date(raw);
-    if (Number.isNaN(instant.getTime())) return null;
-    return { start: instant.toISOString(), end: instant.toISOString() };
+    const instant = typedInstant(raw, zone);
+    return instant ? { start: instant, end: instant } : null;
   };
   if (op === "between") {
     if (!Array.isArray(value) || value.length !== 2) return "unsupported";
@@ -513,7 +554,7 @@ type LeafPlan =
   | { error: string }
   | { mode: "instantDay"; op: string; key: string; range: InstantRange }
   | { mode: "span"; op: string; key: string; range: InstantRange }
-  | { mode: "generic"; op: string; key: string; spec: OperatorSpec };
+  | { mode: "generic"; op: string; key: string; spec: OperatorSpec; value: unknown };
 
 export function planLeaf(
   filter: EntryFilter,
@@ -533,7 +574,7 @@ export function planLeaf(
   // filters, sorts and expression indexes cannot drift apart — two of them
   // disagreeing does not error, it silently returns the wrong rows.
   const key = storageKeyOf(field);
-  const value = filter.value;
+  let value = filter.value;
 
   // B35 P2 — a day named against an instant column is a range, in the zone the
   // asker is in. Before this, `eq "2026-08-04"` compared a ten-character day
@@ -552,6 +593,13 @@ export function planLeaf(
       if (from && to)
         return { mode: "instantDay", op: "eq", key, range: { start: from.start, end: to.end } };
     }
+    // #404 — any other typed time becomes the instant it means, here, so the
+    // SQL and the in-memory reader below both compare the same operand.
+    if (TIME_OPS.has(filter.op)) {
+      if (Array.isArray(value))
+        value = value.map((part: unknown) => typedInstant(part, zone) ?? part);
+      else value = typedInstant(value, zone) ?? value;
+    }
   }
 
   if (field.kind === "startend") {
@@ -568,7 +616,7 @@ export function planLeaf(
   if (!spec) return { error: `unknown operator "${filter.op}"` };
   const complaint = spec.check?.(value);
   if (complaint) return { error: `"${filter.op}" on "${field.name}" ${complaint}` };
-  return { mode: "generic", op: filter.op, key, spec };
+  return { mode: "generic", op: filter.op, key, spec, value };
 }
 
 /**
@@ -600,8 +648,8 @@ export function leafToSql(
       return {
         condition: plan.spec.sql({
           value,
-          operand: filter.value,
-          isNumber: typeof filter.value === "number",
+          operand: plan.value,
+          isNumber: typeof plan.value === "number",
         }),
       };
   }
@@ -641,8 +689,8 @@ export function leafTest(
       return {
         truth: plan.spec.test({
           value: jsValue(raw),
-          operand: filter.value,
-          isNumber: typeof filter.value === "number",
+          operand: plan.value,
+          isNumber: typeof plan.value === "number",
         }),
       };
   }
