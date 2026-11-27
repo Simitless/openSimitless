@@ -1049,7 +1049,7 @@ opens; **App settings → Custom domains** lists and adds the ones for that app.
      `http://<domain>/.well-known/simitless-domain-challenge`.
 3. **Verify** — the server checks both methods and marks the domain
    verified. It then asks the name itself whether this deployment answers on
-   it, and the screen says **live** or **not pointing here yet** (B124,
+   it, and the screen says **live** or **not pointing here yet** (B128,
    below).
 
 Once verified, `GET /api/public/domain` resolves the request `Host` (or a
@@ -1165,7 +1165,7 @@ Caddyfile does; and get certificates only for names the resolver says yes to.
 An earlier version of this section gave a Caddy recipe that sent every request
 to the API. The API does not serve the web app, so that recipe served no page.
 
-**"Live", and what it is checked against (B124).** Verified means the name
+**"Live", and what it is checked against (B128).** Verified means the name
 is the customer's. Whether it opens anything is a second fact: after the
 ownership check passes, on **Re-check** and in the nightly sweep, the server
 requests `https://<domain>/api/public/domain/reach` and expects a value only

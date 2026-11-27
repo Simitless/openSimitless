@@ -1,4 +1,4 @@
--- B124 — whether a custom domain actually reaches this deployment.
+-- B128 — whether a custom domain actually reaches this deployment.
 --
 -- `verified_at` answers "is this name theirs": a TXT record proves it. It
 -- says nothing about where the name points. A domain could sit at "verified"

@@ -254,6 +254,16 @@ Three places where this repo does the process its own way, each on purpose:
 - **Decision records are sections of `docs/DECISIONS.md`**, not one file per
   decision under `docs/decisions/`. Ninety-odd of them are already there and
   cited by number from code comments.
+
+  **A record's number is the next one nobody holds, and the open pull
+  requests hold numbers too.** Take it when you claim, not when you write the
+  record: look at the highest `## B…` heading on `main` *and* in the diff of
+  every open pull request, drafts included, take the one after, and say it in
+  the Claim block's Task line so the next claim can see it. "The one after
+  what is on `main`" is how two records came to be called B124 on 2026-11-26:
+  one was in an open draft when the other was claimed, both merged, and
+  thirty comments cited a number that meant two things. A number is not
+  reused and not handed back; a gap is harmless.
 - **Git hooks are husky's** (`.husky/`), not `pre-commit`'s. The two cannot
   both own the hooks directory, and husky was here first.
 - **The process checks are a copy**, not a call to the shared workflow, for

@@ -951,7 +951,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
     "Aldomain nélküli domain (example.com) esetén, ahol a CNAME nem megengedett, használjon ALIAS vagy ANAME rekordot a következőre: {target}, vagy A rekordot annak címére.",
   "domains.verifiedKeep": "Tartsa meg a TXT rekordot, amelyet naponta ellenőrzünk:",
 
-  // B124 — whether a custom domain reaches this deployment
+  // B128 — whether a custom domain reaches this deployment
   "domains.live": "él",
   "domains.notReaching": "még nem ide mutat",
   "domains.reachHint":
