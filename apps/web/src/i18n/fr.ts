@@ -1005,4 +1005,12 @@ export const fr: Record<TranslationKey, string> = {
   "handover.incomplete":
     "Ce lien est incomplet. Retournez sur le site d’où vous venez et choisissez à nouveau de vous connecter.",
   "handover.error": "Nous n’avons pas pu vous connecter à {domain}. Retournez-y et réessayez.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint":
+    "Vous vous connectez, ou créez un compte, sur {platform} et revenez directement ici.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "Le nouveau mot de passe se définit sur {platform}, pas ici.",
+  "auth.resetElsewhereLink": "Continuer sur {platform}",
 };

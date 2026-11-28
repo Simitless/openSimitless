@@ -972,4 +972,11 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "handover.incomplete":
     "This link isnae hale. Gang back tae the site ye cam frae an chuise tae sign in again.",
   "handover.error": "We couldnae sign ye in tae {domain}. Gang back tae it an gie it anither shot.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint": "Ye sign in, or mak an accoont, on {platform} an come straucht back here.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "A new password is set on {platform}, no here.",
+  "auth.resetElsewhereLink": "Cairry on on {platform}",
 };

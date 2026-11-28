@@ -981,4 +981,12 @@ export const cy: Partial<Record<TranslationKey, string>> = {
     "Mae'r ddolen hon yn anghyflawn. Ewch yn ôl i'r safle y daethoch ohono a dewiswch fewngofnodi eto.",
   "handover.error":
     "Nid oedd modd eich mewngofnodi i {domain}. Ewch yn ôl ato a rhowch gynnig arall arni.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint":
+    "Rydych yn mewngofnodi, neu'n creu cyfrif, ar {platform} ac yn dod yn syth yn ôl yma.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "Mae cyfrinair newydd yn cael ei osod ar {platform}, nid yma.",
+  "auth.resetElsewhereLink": "Parhau ar {platform}",
 };

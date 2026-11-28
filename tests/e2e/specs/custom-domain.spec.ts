@@ -191,7 +191,8 @@ test("the front door of a custom domain opens the workspace or the app it points
   const visitor = await browser.newContext();
   const outside = await visitor.newPage();
   await outside.goto(`${OTHER_ORIGIN}/`);
-  await expect(outside.getByRole("button", { name: /sign in/i }).first()).toBeVisible();
+  // …which on a custom domain is the door through the platform (B135).
+  await expect(outside.getByTestId("signin-elsewhere")).toBeVisible();
   await expect(outside).toHaveURL(`${OTHER_ORIGIN}/`);
   await visitor.close();
 
@@ -290,7 +291,8 @@ test("an address on a custom domain leaves out what the domain names", async ({ 
   const visitor = await browser.newContext();
   const outside = await visitor.newPage();
   await outside.goto(`${OTHER_ORIGIN}/a/patients/t/home-visits`);
-  await expect(outside.getByRole("button", { name: /sign in/i }).first()).toBeVisible();
+  // …which on a custom domain is the door through the platform (B135).
+  await expect(outside.getByTestId("signin-elsewhere")).toBeVisible();
   await expect(outside).toHaveURL(`${OTHER_ORIGIN}/a/patients/t/home-visits`);
   await visitor.close();
 
@@ -759,6 +761,28 @@ test("a proved domain says whether this site answers on it yet", async ({ browse
  * tenant's own workspace — including when it is carried to the platform's
  * own host, which is the whole of the attack.
  */
+/**
+ * A session on the custom domain for whoever `platform` is signed in as, made
+ * the way the product makes one: the domain begins, the platform hands over,
+ * the domain accepts (B134). The steps themselves are tried one by one in
+ * the hand-over's own test below; this is for tests that only need the
+ * session.
+ */
+async function signInOnDomain(platform: APIRequestContext): Promise<APIRequestContext> {
+  const onDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+  const begun = await onDomain.get("/api/auth/domain/begin?to=%2F", { maxRedirects: 0 });
+  const ask = new URL(begun.headers().location ?? "").searchParams;
+  const handed = await platform.post("/api/handover", {
+    data: { domain: ask.get("domain"), state: ask.get("state"), to: ask.get("to"), agreed: true },
+    headers: { origin: "http://localhost:5173" },
+  });
+  expect(handed.status(), await handed.text()).toBe(200);
+  const { pathname, search } = new URL(((await handed.json()) as { go: string }).go);
+  const accepted = await onDomain.get(`${pathname}${search}`, { maxRedirects: 0 });
+  expect(accepted.headers().location, "the hand-over was refused").toBe("/");
+  return onDomain;
+}
+
 test("a session made on a custom domain reaches that domain's workspace and nothing else", async ({
   browser,
 }) => {
@@ -769,9 +793,9 @@ test("a session made on a custom domain reaches that domain's workspace and noth
   expect(claimed.status(), await claimed.text()).toBe(201);
   await verifiedInDb(((await claimed.json()) as { id: string }).id);
 
-  const onDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
-  const signedIn = await onDomain.post("/api/auth/sign-in/email", { data: { email, password } });
-  expect(signedIn.ok(), await signedIn.text()).toBeTruthy();
+  // Signed in on the domain the way a member is: through the platform
+  // (B134). A password is not taken there (B135).
+  const onDomain = await signInOnDomain(api);
 
   // The same session, carried to the platform's own host by somebody who
   // collected the cookie. It must be worth exactly as much there.
@@ -1400,4 +1424,172 @@ test("a custom domain is signed in to through the platform, and a stranger is as
   for (const context of [onDomain, starter, other, bare, withHash, collector, carried, asCarried]) {
     await context.dispose();
   }
+});
+
+/**
+ * B135 — no password on a custom domain.
+ *
+ * Two halves, and each is checked without the other's help: the server is
+ * asked directly, as a script or a form put back by mistake would ask it;
+ * and the pages are read in a browser for what they offer.
+ */
+test("nothing on a custom domain asks for a password, and the server takes none there", async ({
+  browser,
+}) => {
+  const PLATFORM_ORIGIN = "http://localhost:5173";
+  const { api, email, password, workspaceId } = await freshApp();
+  const portal = await createApp(api, workspaceId, "Client Area");
+  const enabled = await api.patch(`/api/workspaces/${workspaceId}/applications/${portal.id}`, {
+    data: { config: { portalSignup: true } },
+  });
+  expect(enabled.ok(), await enabled.text()).toBeTruthy();
+  const claimed = await claim(api, workspaceId, OTHER_HOST);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const newcomer = `ida-${stamp}@example.test`;
+  const onDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+  const onPlatform = await pwRequest.newContext({ baseURL: API_BASE });
+  const portalApi = `/api/portal/${workspaceId}/${portal.id}`;
+
+  // 1. Every request that carries a password, sent to the domain.
+  const carrying: [string, Record<string, unknown>][] = [
+    ["/api/auth/sign-in/email", { email, password }],
+    // The wrong one is told the same thing: the answer is about the host,
+    // and says nothing about the password.
+    ["/api/auth/sign-in/email", { email, password: "not-the-password-1" }],
+    ["/api/auth/sign-up/email", { email: newcomer, password, name: "Ida" }],
+    ["/api/auth/reset-password", { token: "whatever", newPassword: "Another-passw0rd-1" }],
+    [`${portalApi}/signup`, { email: newcomer, password, name: "Ida" }],
+  ];
+  const answers: unknown[] = [];
+  for (const [path, data] of carrying) {
+    const response = await onDomain.post(path, { data });
+    expect(response.status(), `${path}: ${await response.text()}`).toBe(403);
+    const body = (await response.json()) as {
+      error: string;
+      passwordElsewhere?: boolean;
+      platformUrl?: string;
+    };
+    expect(body.passwordElsewhere, path).toBe(true);
+    expect(body.platformUrl, path).toBe(PLATFORM_ORIGIN);
+    // Where it was refused, and where to go instead.
+    expect(body.error, path).toContain(OTHER_HOST);
+    expect(body.error, path).toContain("localhost:5173");
+    answers.push(body);
+  }
+  expect(answers[1]).toEqual(answers[0]);
+  // Nothing came of any of them: nobody is signed in, and nobody was made.
+  expect(await (await onDomain.get("/api/auth/get-session")).json()).toBeNull();
+  const made = await control((sql) => sql`SELECT id FROM users WHERE email = ${newcomer}`);
+  expect(made).toHaveLength(0);
+
+  // 2. What carries no password is served there as before.
+  expect(
+    (
+      await onDomain.post("/api/auth/request-password-reset", {
+        data: { email, redirectTo: `${PLATFORM_ORIGIN}/reset-password` },
+      })
+    ).status(),
+  ).not.toBe(403);
+  expect(
+    (await onDomain.post(`${portalApi}/magic-link`, { data: { email: newcomer } })).status(),
+  ).toBe(202);
+  // …and that link is how a new customer gets in, on the domain (B133).
+  const linkToken = await tokenFor(newcomer);
+  expect(linkToken.startsWith(`sd1.${workspaceId}.`), linkToken).toBe(true);
+
+  // 3. The same requests on the platform's own host are what they were.
+  expect(
+    (await onPlatform.post("/api/auth/sign-in/email", { data: { email, password } })).ok(),
+  ).toBe(true);
+  // A reset with a token nobody issued is refused there too, for its own
+  // reason: the token, not the host.
+  const badToken = await (await pwRequest.newContext({ baseURL: API_BASE })).post(
+    "/api/auth/reset-password",
+    { data: { token: "whatever", newPassword: "Another-passw0rd-1" } },
+  );
+  expect(await badToken.text()).not.toContain("passwordElsewhere");
+  const other = `jo-${stamp}@example.test`;
+  const signedUp = await (await pwRequest.newContext({ baseURL: API_BASE })).post(
+    `${portalApi}/signup`,
+    { data: { email: other, password, name: "Jo" } },
+  );
+  expect(signedUp.status(), await signedUp.text()).toBeLessThan(300);
+
+  // 4. The sign-in page on the domain: the door, and nothing to type into.
+  const visitorContext = await browser.newContext();
+  const page = await visitorContext.newPage();
+  for (const address of ["/", "/?signup=1", "/settings"]) {
+    await page.goto(`${OTHER_ORIGIN}${address}`);
+    const card = page.getByTestId("signin-elsewhere");
+    await expect(card, address).toBeVisible();
+    // Named for the domain, not for the platform.
+    await expect(card.getByRole("heading", { level: 1 })).toHaveText(OTHER_HOST);
+    await expect(card.getByTestId("handover-door")).toHaveText("Sign in through localhost:5173");
+    await expect(card).toContainText("create an account");
+    await expect(page.locator("input"), address).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /sign in|sign up|forgot|guest/i })).toHaveCount(
+      0,
+    );
+  }
+
+  // A reset link belongs to the platform. Moved here by hand, the page
+  // asks for nothing and says where to take it.
+  await page.goto(`${OTHER_ORIGIN}/reset-password?token=moved-by-hand`);
+  const moved = page.getByTestId("reset-elsewhere");
+  await expect(moved).toContainText("localhost:5173");
+  await expect(moved.getByRole("link")).toHaveAttribute(
+    "href",
+    `${PLATFORM_ORIGIN}/reset-password?token=moved-by-hand`,
+  );
+  await expect(page.locator("input")).toHaveCount(0);
+
+  // 5. A portal's card on the domain. This deployment cannot send mail, so
+  // the door is the way in and there is no form at all.
+  const portalAddress = `${OTHER_ORIGIN}/portal/${workspaceId}/${portal.id}`;
+  await page.goto(portalAddress);
+  await expect(page.getByTestId("portal-app-name")).toHaveText("Client Area");
+  await expect(page.getByTestId("handover-door")).toBeVisible();
+  await expect(page.locator("input")).toHaveCount(0);
+  await expect(page.getByTestId("portal-tabs")).toHaveCount(0);
+
+  // On one that can, it is the emailed link: an address, and no password.
+  // (The one fact changed here is "this deployment can send mail"; the form
+  // then talks to the real server.)
+  await page.route("**/api/portal/*/*/meta", async (route) => {
+    const real = await route.fetch();
+    await route.fulfill({ response: real, json: { ...(await real.json()), magicLink: true } });
+  });
+  await page.goto(portalAddress);
+  await expect(page.getByTestId("portal-app-name")).toHaveText("Client Area");
+  await expect(page.locator('input[type="email"]')).toBeVisible();
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await expect(page.getByTestId("portal-tabs")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /password/i })).toHaveCount(0);
+  // Beside the form, not instead of it.
+  await expect(page.getByTestId("handover-door")).toBeVisible();
+  const reader = `kit-${stamp}@example.test`;
+  await page.locator('input[type="email"]').fill(reader);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByText("Check your inbox")).toBeVisible();
+  expect((await tokenFor(reader)).startsWith(`sd1.${workspaceId}.`)).toBe(true);
+  await visitorContext.close();
+
+  // 6. On the platform's own host both pages still ask for one.
+  const homeContext = await browser.newContext();
+  const home = await homeContext.newPage();
+  await home.goto(`${PLATFORM_ORIGIN}/`);
+  await expect(home.locator('input[type="password"]')).toBeVisible();
+  await expect(home.getByTestId("signin-elsewhere")).toHaveCount(0);
+  await expect(home.getByTestId("handover-door")).toHaveCount(0);
+  await home.goto(`${PLATFORM_ORIGIN}/portal/${workspaceId}/${portal.id}`);
+  await expect(home.getByTestId("portal-tabs")).toBeVisible();
+  await expect(home.locator('input[type="password"]')).toBeVisible();
+  await expect(home.getByTestId("handover-door")).toHaveCount(0);
+  await homeContext.close();
+
+  await onDomain.dispose();
+  await onPlatform.dispose();
 });

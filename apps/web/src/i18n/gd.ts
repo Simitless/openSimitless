@@ -1003,4 +1003,12 @@ export const gd: Partial<Record<TranslationKey, string>> = {
     "Tha an ceangal seo neo-choileanta. Till dhan làrach bhon tàinig thu agus tagh clàradh a-steach a-rithist.",
   "handover.error":
     "Cha b' urrainn dhuinn do chlàradh a-steach gu {domain}. Till thuige agus feuch ris a-rithist.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint":
+    "Clàraidh tu a-steach, no cruthaichidh tu cunntas, air {platform} agus thig thu dìreach air ais an seo.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "Thèid facal-faire ùr a shuidheachadh air {platform}, chan ann an seo.",
+  "auth.resetElsewhereLink": "Lean air adhart air {platform}",
 };

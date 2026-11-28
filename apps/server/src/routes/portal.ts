@@ -6,6 +6,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import { auth, portalSocialProviders } from "../auth/auth";
 import { encodeScope, SCOPE_HEADER } from "../auth/confinement";
 import { type DomainLinkRequest, domainLinkRequest } from "../auth/domainLink";
+import { passwordRefusal } from "../auth/passwordHost";
 import {
   currentUserId,
   requireCapability,
@@ -279,6 +280,13 @@ export default async function portalRoutes(app: FastifyInstance) {
       if (await signupRateLimited(request.ip))
         return reply.code(429).send({ error: "too many sign-ups — please try again later" });
       const body = signupSchema.parse(request.body);
+      // B135 — this is the one route of the platform's own that takes an
+      // account's password from somebody not yet signed in, and no password
+      // is taken on a custom domain (`auth/passwordHost.ts`). A portal there
+      // signs its customers up by emailed link (B133) or through the
+      // platform (B134).
+      const onDomain = await scopeForHost(request.headers.host);
+      if (onDomain) return reply.code(403).send(passwordRefusal(onDomain, env.WEB_URL));
       const { app: application } = await loadApp(workspaceId, appId);
       const config = (application?.config ?? {}) as { portalSignup?: boolean };
       if (!application || config.portalSignup !== true)
@@ -289,11 +297,11 @@ export default async function portalRoutes(app: FastifyInstance) {
         body: { email: body.email, password: body.password, name: body.name },
         // B130: a call made here does not pass through the `/api/auth/*`
         // mount, so this is where the session it may create is told which
-        // host asked for it. A portal on a customer's domain gets a session
-        // for that customer's workspace.
-        headers: new Headers({
-          [SCOPE_HEADER]: encodeScope(await scopeForHost(request.headers.host)),
-        }),
+        // host asked for it. Since B135 that is always the platform's own
+        // — a custom domain was refused above — but it is still said from
+        // the host and not assumed: if that refusal were ever lifted, the
+        // session made here would be confined, and not quietly a whole one.
+        headers: new Headers({ [SCOPE_HEADER]: encodeScope(onDomain) }),
         asResponse: true,
       });
 

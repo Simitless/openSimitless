@@ -18,6 +18,7 @@ import {
   SCOPE_HEADER,
 } from "./auth/confinement";
 import { landingPath, scopeOfAuthRequest } from "./auth/domainLink";
+import { carriesPassword, passwordRefusal } from "./auth/passwordHost";
 import { sessionForWorkspace, sessionOf } from "./auth/session";
 import { env } from "./config";
 import { authorizeCollabJoin } from "./modules/collabAuth";
@@ -400,6 +401,16 @@ export async function buildApp(): Promise<FastifyInstance> {
           if (session?.scope) {
             return reply.code(403).send({ error: refusal(session.scope), confined: true });
           }
+        }
+        // B135 — no password is taken on a custom domain, whichever of these
+        // routes it was sent to (`auth/passwordHost.ts`). After the limiter,
+        // so that guesses sent here are counted like guesses sent anywhere,
+        // and after the refusal above, which says the more exact thing to a
+        // session that may not manage the account at all. The host is only
+        // looked up for a request that carries one.
+        if (carriesPassword(request.body)) {
+          const onDomain = await scopeForHost(request.headers.host);
+          if (onDomain) return reply.code(403).send(passwordRefusal(onDomain, env.WEB_URL));
         }
         const mints =
           path.includes("/sign-up") ||

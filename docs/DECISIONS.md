@@ -2328,6 +2328,90 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B135 — No password is asked for, or taken, on a custom domain ✅ shipped (2026-11-28)
+
+_Step 4, the last, of the sign-in design (issue 437). Issue 450. Nothing
+open held a number when this was claimed._
+
+**What it was.** The sign-in page on `apps.acme.com` and the portal card on
+`crm.acme.com` asked for a password. A custom domain is a hostname its
+tenant controls: they proved they hold its DNS and they hold it still. A
+session collected there is confined and ends (B130); a sign-in link or a
+hand-over's code is confined and single use (B133, B134). A password is
+neither. It opens the whole account and does not expire, and a page that
+asks for it on a customer's domain teaches people that a customer's domain
+is a right place to type it.
+
+**Now, the pages.** Nothing on a custom domain asks for one.
+
+- The sign-in page there is one door, **Sign in through {platform}**, under
+  the domain's own name. No password, no sign-up form, no forgotten-password
+  link, no guest button. Signing in and creating an account both happen on
+  the platform, and the person comes straight back (B134).
+- A portal's card there is the emailed link (B133) with the door beside it.
+  A new customer gets in the same way: the link's route makes the account
+  where the app accepts sign-ups. Where the deployment cannot send mail
+  there is no form, and the door is the way in.
+- A reset link opened on a custom domain, which only happens when the
+  address is moved there by hand, asks for nothing and links to the same
+  address on the platform.
+
+**Now, the server.** A request that carries a password is refused on a
+custom domain with a 403 that names the platform. This cannot stop a
+password being *typed* on a tenant's hostname: a tenant who points the name
+at their own server can put up any page, and what is typed there never
+reaches this code. What it does is make "the real page never asks" a
+property of the system: a form put back by mistake would not work, and
+neither would a script written against a customer's domain.
+
+**By what a request carries, not by its path.** For the auth library's
+routes the rule is on the body: a top-level `password`, `newPassword` or
+`currentPassword`. A list of paths would have to name sign-in, sign-up,
+reset, change, the second factor's enrolment and account deletion, and then
+be remembered when the library adds one. The fields are three.
+
+- _Rejected: the same body rule on every route._ Outside the auth library a
+  field called `password` is as often a mail server's, and a member has to
+  be able to set that on their own domain. The platform's own routes that
+  take the account's password are named instead (today one, the portal's
+  sign-up), and `passwordHost.test.ts` reads the route files and fails when
+  a schema gains a password nobody has classified.
+- _Rejected: leaving it to the web app._ Then the rule is as true as the
+  last change to a form.
+
+**Order at the mount.** After the attempt limiter, so a guess sent to a
+custom domain is counted like any other. After the refusal a confined
+session already gets on the account's routes (B130), which says the more
+exact thing to a session that may not manage the account at all.
+
+**The pages wait to know where they are.** Whether a host is a custom
+domain is asked of the server and kept for a few minutes. Until the first
+answer the three pages draw nothing: the alternative is a password field on
+screen for a moment on exactly the hostname that must never show one.
+
+**What the previous step left conditional is now gone.** B134 hid the
+passkey and single sign-on buttons on a custom domain while leaving the
+form. The form is not drawn there, so those conditions were removed.
+
+**What is still asked for there.** The passphrase of a passphrase-protected
+open app, which is the app's and not an account's. The secrets a member
+types into their own workspace's settings. The password-again prompt (B57)
+does not open for a confined session: its status route is refused, and the
+action goes on to be refused by the server, without a sentence of its own.
+That missing sentence is a follow-up.
+
+**Tests.** Unit: `auth/passwordHost.test.ts` (what carries a password, what
+a refusal says, and three locks on the source). End to end in
+`custom-domain.spec.ts`: sign-in with the right and the wrong password,
+sign-up, a reset and the portal's sign-up each refused on the domain with
+the same answer and nothing made; a reset request and a link request still
+served there; the same requests on the platform's host unchanged; the
+sign-in page at three addresses, the moved reset link and the portal's card
+read for what they offer, with and without mail; and both pages on the
+platform's host still asking. The mount's check and the page's branch were
+each removed in turn to see the test fail. The earlier test that signed in
+on the domain by password signs in through the hand-over.
+
 ## B134 — A custom domain is signed in to through the platform ✅ shipped (2026-11-28)
 
 _Step 3 of the sign-in design (issue 437). Issue 448. Nothing open held a

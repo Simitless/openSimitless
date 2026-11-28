@@ -994,4 +994,12 @@ export const de: Partial<Record<TranslationKey, string>> = {
     "Dieser Link ist unvollständig. Gehen Sie zurück zu der Seite, von der Sie gekommen sind, und wählen Sie erneut die Anmeldung.",
   "handover.error":
     "Wir konnten Sie nicht bei {domain} anmelden. Gehen Sie dorthin zurück und versuchen Sie es erneut.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint":
+    "Sie melden sich auf {platform} an oder erstellen dort ein Konto und kommen direkt hierher zurück.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "Ein neues Passwort wird auf {platform} festgelegt, nicht hier.",
+  "auth.resetElsewhereLink": "Auf {platform} fortfahren",
 };

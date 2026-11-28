@@ -12,7 +12,7 @@ import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
 import { LOCALES, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
-import HandoverDoor, { useOnCustomDomain } from "../components/HandoverDoor";
+import HandoverDoor, { useHostKind } from "../components/HandoverDoor";
 import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
 import { clearServiceWorkerCaches } from "../registerServiceWorker";
@@ -107,8 +107,19 @@ function PortalAuth({
   // Log in first when sign-up is refused here: the tab that cannot work must
   // not be the one the visitor lands on.
   const t = useT();
-  const elsewhere = useOnCustomDomain();
-  const [mode, setMode] = useState<"signup" | "login" | "magic">(canSignUp ? "signup" : "login");
+  const host = useHostKind();
+  const elsewhere = host === "custom";
+  const [chosen, setMode] = useState<"signup" | "login" | "magic">(canSignUp ? "signup" : "login");
+  /**
+   * B135 — on a custom domain there is one way to use this card, the emailed
+   * link, whatever was chosen: no password is asked for on a hostname its
+   * tenant controls, and the server takes none there
+   * (`apps/server/src/auth/passwordHost.ts`). A new customer gets in the
+   * same way — the link's route makes the account where the app accepts
+   * sign-ups — so nothing is lost with the "create account" tab but the
+   * password.
+   */
+  const mode = elsewhere ? "magic" : chosen;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -156,6 +167,14 @@ function PortalAuth({
     }
   };
 
+  // Not known yet whether this is a custom domain: draw nothing, so that a
+  // password field is never on screen, even for a moment, where there must
+  // not be one (`useHostKind`).
+  if (host === undefined) {
+    return <p className="p-8 text-gray-500 dark:text-gray-400">{t("portal.loading")}</p>;
+  }
+  const canMail = signupMode.data?.magicLink ?? false;
+
   if (checkInbox) {
     return (
       <div className="mx-auto mt-16 max-w-sm rounded-lg border p-6 text-center">
@@ -190,90 +209,98 @@ function PortalAuth({
       <p className="mb-4 text-sm text-gray-500">
         {canSignUp ? t("portal.signInOrCreate") : t("portal.signInOnly")}
       </p>
-      <div className="mb-4 flex gap-4 text-sm font-medium" data-testid="portal-tabs">
-        {/* Offered only where it can work: sign-up is per-app, and the server
-          refuses it outright for an app that has not enabled it. */}
-        {canSignUp && (
+      {/* B135 — nothing to choose between on a custom domain: see `mode`. */}
+      {!elsewhere && (
+        <div className="mb-4 flex gap-4 text-sm font-medium" data-testid="portal-tabs">
+          {/* Offered only where it can work: sign-up is per-app, and the server
+            refuses it outright for an app that has not enabled it. */}
+          {canSignUp && (
+            <button
+              type="button"
+              className={mode === "signup" ? "text-blue-600" : "text-gray-500 dark:text-gray-400"}
+              onClick={() => setMode("signup")}
+            >
+              {t("portal.createAccount")}
+            </button>
+          )}
           <button
             type="button"
-            className={mode === "signup" ? "text-blue-600" : "text-gray-500 dark:text-gray-400"}
-            onClick={() => setMode("signup")}
-          >
-            {t("portal.createAccount")}
-          </button>
-        )}
-        <button
-          type="button"
-          className={mode === "login" ? "text-blue-600" : "text-gray-500 dark:text-gray-400"}
-          onClick={() => setMode("login")}
-        >
-          {t("portal.logIn")}
-        </button>
-      </div>
-      <form className="flex flex-col gap-2" onSubmit={submit}>
-        {(mode === "signup" || mode === "magic") && (
-          <input
-            className="rounded-lg border px-3 py-1.5 text-sm"
-            placeholder={t("portal.yourName")}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required={mode === "signup"}
-          />
-        )}
-        <input
-          className="rounded-lg border px-3 py-1.5 text-sm"
-          type="email"
-          placeholder={t("portal.email")}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          required
-        />
-        {mode !== "magic" && (
-          <input
-            className="rounded-lg border px-3 py-1.5 text-sm"
-            type="password"
-            placeholder={t("portal.password")}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-        )}
-        <button
-          className="mt-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-          type="submit"
-          disabled={pending}
-        >
-          {mode === "signup"
-            ? t("portal.createAccount")
-            : mode === "magic"
-              ? t("portal.emailMeALink")
-              : t("portal.logIn")}
-        </button>
-        {signupMode.data?.magicLink && mode !== "magic" && (
-          <button
-            type="button"
-            className="text-left text-xs text-blue-600 hover:underline"
-            onClick={() => setMode("magic")}
-          >
-            {t("portal.noPassword")}
-          </button>
-        )}
-        {mode === "magic" && (
-          <button
-            type="button"
-            className="text-left text-xs text-gray-500 hover:underline"
+            className={mode === "login" ? "text-blue-600" : "text-gray-500 dark:text-gray-400"}
             onClick={() => setMode("login")}
           >
-            {t("portal.usePassword")}
+            {t("portal.logIn")}
           </button>
-        )}
-        {error && <p className="text-sm text-red-600">{error}</p>}
-      </form>
+        </div>
+      )}
+      {/* On a custom domain the form is the emailed link, so where the
+          deployment cannot send mail there is no form, and the door below
+          is the way in. */}
+      {(!elsewhere || canMail) && (
+        <form className="flex flex-col gap-2" onSubmit={submit}>
+          {(mode === "signup" || mode === "magic") && (
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm"
+              placeholder={t("portal.yourName")}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              required={mode === "signup"}
+            />
+          )}
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            type="email"
+            placeholder={t("portal.email")}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+          {mode !== "magic" && (
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm"
+              type="password"
+              placeholder={t("portal.password")}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          )}
+          <button
+            className="mt-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+            type="submit"
+            disabled={pending}
+          >
+            {mode === "signup"
+              ? t("portal.createAccount")
+              : mode === "magic"
+                ? t("portal.emailMeALink")
+                : t("portal.logIn")}
+          </button>
+          {signupMode.data?.magicLink && mode !== "magic" && (
+            <button
+              type="button"
+              className="text-left text-xs text-blue-600 hover:underline"
+              onClick={() => setMode("magic")}
+            >
+              {t("portal.noPassword")}
+            </button>
+          )}
+          {mode === "magic" && !elsewhere && (
+            <button
+              type="button"
+              className="text-left text-xs text-gray-500 hover:underline"
+              onClick={() => setMode("login")}
+            >
+              {t("portal.usePassword")}
+            </button>
+          )}
+          {error && <p className="text-sm text-red-600">{error}</p>}
+        </form>
+      )}
       {/* B134 — a provider's redirect lands on the platform (P-S9), so on a
           custom domain these buttons cannot finish. There the door below
           leads to them, and to every other way in. */}
       {!elsewhere && <SocialButtons providers={signupMode.data?.social ?? []} onError={setError} />}
-      <HandoverDoor />
+      <HandoverDoor only={elsewhere && !canMail} />
     </div>
   );
 }

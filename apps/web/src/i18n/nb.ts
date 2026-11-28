@@ -975,4 +975,12 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "handover.incomplete":
     "Denne lenken er ufullstendig. Gå tilbake til nettstedet du kom fra, og velg å logge inn på nytt.",
   "handover.error": "Vi kunne ikke logge deg inn på {domain}. Gå tilbake dit og prøv igjen.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint":
+    "Du logger inn, eller oppretter en konto, på {platform} og kommer rett tilbake hit.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "Et nytt passord settes på {platform}, ikke her.",
+  "auth.resetElsewhereLink": "Fortsett på {platform}",
 };

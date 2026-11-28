@@ -9,7 +9,7 @@ import {
   signUp,
   twoFactorApi,
 } from "./auth-client";
-import HandoverDoor, { useOnCustomDomain } from "./components/HandoverDoor";
+import HandoverDoor, { useHostKind } from "./components/HandoverDoor";
 import { useT } from "./i18n";
 
 /**
@@ -94,6 +94,7 @@ export default function AuthForm({
   // B6 — whether this deployment offers SSO (self-host, one IdP). Public
   // deployment capability, like the terms metadata above.
   const authMeta = useQuery({ queryKey: ["auth-meta"], queryFn: api.authMeta });
+  const host = useHostKind();
   const sso = authMeta.data?.sso ?? null;
   const samlSso = authMeta.data?.samlSso ?? null;
   /**
@@ -103,16 +104,7 @@ export default function AuthForm({
    * says whether it can run the ceremony. Offering the button on either one
    * alone produces a button that fails, which is worse than no button.
    */
-  /**
-   * B134 — on a custom domain, none of the three below can finish: a passkey
-   * is bound to the platform's name, and an identity provider's redirect
-   * lands on the platform (P-S9). A button that cannot work is worse than
-   * no button, so there they are replaced by one door that leads to all of
-   * them (`HandoverDoor`).
-   */
-  const elsewhere = useOnCustomDomain();
   const passkeysOffered =
-    !elsewhere &&
     (authMeta.data?.passkeys ?? false) &&
     typeof window !== "undefined" &&
     typeof window.PublicKeyCredential !== "undefined";
@@ -209,6 +201,39 @@ export default function AuthForm({
     // to come down here, or the next signed-out arrival in this tab opens on
     // a challenge for a sign-in that finished.
     setChallenge(false);
+  }
+
+  /**
+   * B135 — on a custom domain this page asks for nothing. Not a password:
+   * the hostname is its tenant's to point anywhere, and a password is the
+   * one credential worth the whole account that does not expire. Not a
+   * passkey or the organisation's sign-in either (B134): a passkey is bound
+   * to the platform's name and a provider's redirect lands on the platform
+   * (P-S9), so neither could finish here. What is left is one door, to the
+   * platform, where all of them work and where an account is made too.
+   *
+   * The server holds the same line (`auth/passwordHost.ts`), so a form put
+   * back here by mistake would be a form that cannot work.
+   *
+   * And while the host is not yet known, nothing is drawn: the one thing
+   * this page must not do is show a password field for a moment on the
+   * hostname that must never have one.
+   */
+  if (host === undefined) {
+    return <p className="p-8 text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>;
+  }
+  if (host === "custom") {
+    return (
+      <div
+        className="mx-auto mt-24 max-w-sm rounded-xl border p-8 font-sans"
+        data-testid="signin-elsewhere"
+      >
+        <h1 className="mb-1 break-words text-2xl font-bold">{window.location.hostname}</h1>
+        <p className="mb-6 text-sm text-gray-500">{t("auth.signInTitle")}</p>
+        <HandoverDoor only />
+        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      </div>
+    );
   }
 
   if (secondFactor) {
@@ -359,7 +384,7 @@ export default function AuthForm({
         </button>
       </form>
 
-      {sso && !elsewhere && mode !== "forgot" && (
+      {sso && mode !== "forgot" && (
         <button
           className="mt-3 w-full rounded-lg border px-4 py-2 disabled:opacity-50"
           type="button"
@@ -422,7 +447,7 @@ export default function AuthForm({
           browser has to LEAVE with a GET so the IdP can redirect it onward,
           and `fetch` cannot do that. No pending state either, for the same
           reason — the page is gone before one would render. */}
-      {samlSso && !elsewhere && mode !== "forgot" && (
+      {samlSso && mode !== "forgot" && (
         <a
           className="mt-3 block w-full rounded-lg border px-4 py-2 text-center"
           href="/api/auth/saml/login"
@@ -431,8 +456,6 @@ export default function AuthForm({
           {t("auth.continueWithSso", { name: samlSso.name })}
         </a>
       )}
-
-      {mode !== "forgot" && <HandoverDoor />}
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
       {notice && <p className="mt-3 text-sm text-green-700">{notice}</p>}

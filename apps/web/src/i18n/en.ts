@@ -978,6 +978,14 @@ export const en = {
   "handover.incomplete":
     "This link is incomplete. Go back to the site you came from and choose to sign in again.",
   "handover.error": "We could not sign you in to {domain}. Go back to it and try again.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint":
+    "You sign in, or create an account, on {platform} and come straight back here.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "A new password is set on {platform}, not here.",
+  "auth.resetElsewhereLink": "Continue on {platform}",
 } as const;
 
 export type TranslationKey = keyof typeof en;
