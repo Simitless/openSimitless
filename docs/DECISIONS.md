@@ -2328,6 +2328,77 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B136 — A proof of identity is given on the platform and handed to a custom domain ✅ fixed (2026-11-28)
+
+_Issue 452. A follow-up noted in B135. Nothing open held a number when this
+was claimed._
+
+**What it was.** A member working on their workspace's own domain could not
+export a table, download a backup or generate a document. Those routes ask
+for a fresh proof that it is still the same person (B57): the password
+again, a code, or a trip to the identity provider. A session made on a
+custom domain is confined (B130) and may not call the route that takes the
+proof; since B135 no password is taken on a custom domain at all. So such a
+session could never be fresh. The prompt that normally stands in front of
+the link did not open either, because the route that says whether a prompt
+is needed was refused too, and the click landed on a tab of JSON saying
+`recent verification required`.
+
+**Now.** The proof is given where every credential is given, on the
+platform, and comes back the way a sign-in does (B134).
+
+1. On the custom domain the prompt is one sentence and one link. The link
+   is the domain's `begin` route with `proof=1` and the page the person is
+   on.
+2. The platform's `/handover` page says which site asked, and puts up the
+   prompt it uses for its own exports, by whichever method the account has.
+3. `POST /api/handover` with `proof: true` makes a code only if the
+   platform's own session is fresh, and marks the record kept beside the
+   code. If it is not, the refusal is the one an export gives.
+4. `accept` records the proof on the session it makes. The person is back
+   on the page they left, and the same click goes through.
+
+**Nothing the browser carries says "proved".** The mark is in the row kept
+beside the code, written by the route that checked, and read back as a
+proof only when it is exactly `true`. `proof=1` in an address is a request,
+and the platform decides.
+
+**A confined session may now read whether it needs a proof**
+(`GET /api/me/step-up` joins the short list of routes open to it). That is
+what lets the page put up a prompt in place of a refusal. Giving one, the
+`POST`, stays closed.
+
+- _Rejected: do the export on the platform's host._ It sends a member away
+  from the domain their company gave them for the most ordinary of tasks,
+  to a host where they may not be signed in.
+- _Rejected: count a hand-over as a proof._ Somebody signed in on the
+  platform a week ago is handed over without a question, and a week-old
+  session is what the proof exists not to trust.
+- _Rejected: resume the download automatically on return._ It would mean
+  carrying a download's address through two redirects and acting on it
+  unasked. The person comes back to the page and clicks again.
+
+**What a collected code is worth.** As in B134, a session confined to the
+tenant's own workspace; with a proof, one that may export that workspace's
+data. The tenant owns it.
+
+**Left as it is.** Each hand-over makes a new session on the domain and
+leaves the previous one to expire. Somebody who has just signed in on the
+platform's page is asked again straight away, as they are on the platform
+itself: a sign-in is not a proof there either.
+
+**Tests.** Unit: the record's proof and the two addresses in
+`auth/domainHandover.test.ts`, with a lock on where the mark is set and
+where it is recorded; `handover.test.ts` for the link and the page's
+address. End to end in `custom-domain.spec.ts`: a session on the domain
+reads that it needs a proof, cannot give one there and is refused the
+export; a hand-over asking for a proof is refused while the platform's
+session has none; in a browser, from the click through the platform's
+prompt to the download; the same by hand with the exported data read; and
+an ordinary sign-in from a proved platform session is not fresh. The
+route's check and the plugin's recording were each removed in turn to see
+the test fail.
+
 ## B135 — No password is asked for, or taken, on a custom domain ✅ shipped (2026-11-28)
 
 _Step 4, the last, of the sign-in design (issue 437). Issue 450. Nothing

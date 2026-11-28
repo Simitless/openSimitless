@@ -1332,7 +1332,8 @@ Two properties this deliberately keeps:
   - on the socket, for events of any other workspace.
 
   It can read "my workspaces" (it gets the one), search (within it), its
-  display preferences and the terms gate, and it can sign out. On a custom
+  display preferences, the terms gate and whether it has to prove itself
+  again before an export, and it can sign out. On a custom
   domain the web app's account pages say that the account is managed on the
   platform's host, and link there. A session made on the platform's own host
   is unchanged.
@@ -1343,7 +1344,8 @@ Two properties this deliberately keeps:
   issued for a custom domain carries its workspace in the token itself
   (B133, below), and is confined by that wherever it is followed; so does
   the code of a sign-in handed over from the platform (B134, below). Actions that ask for the password again (B57)
-  are refused to such a session and are done on the platform's host.
+  ask for it on the platform's host and are then done on the custom domain
+  (B136, below).
 - **Origins match exactly.** The list holds full origins, never wildcards or
   suffixes, so trusting `shop.acme.com` never implies trusting `acme.com` or
   `evil-shop.acme.com`. In particular the CORS origin is never reflected:
@@ -1435,6 +1437,23 @@ take one there.
   Remove the domain from the workspace, or use `WEB_URL`.
 - Asking for a reset by email works anywhere: it types nothing secret, and
   its link lands on the platform.
+
+### Exports, backups and generated documents on a custom domain (B136)
+
+These ask for a fresh proof that it is still the same person
+(`STEP_UP_TTL_MINUTES`, B57). On a custom domain the proof is not given
+there: the prompt sends the browser to the platform's host, the person
+confirms by the method their account has, and comes back to the page they
+were on with a session that is recently verified.
+
+- It uses the same three routes as signing in through the platform (B134),
+  with `proof=1` on the first. Nothing else has to be reachable.
+- **The session on the custom domain is replaced by a new one** each time,
+  and the old one is left to expire.
+- A proof given on the platform is good on the custom domain for
+  `STEP_UP_TTL_MINUTES` from when the person comes back, not from when they
+  gave it.
+- An API token is still exempt, on any host.
 
 ## Security headers at the edge
 
