@@ -2485,7 +2485,14 @@ export const api = {
    * sent back to that custom domain as me? `go` is where to send it; `ask`
    * is a question to put first, to somebody the domain does not know.
    */
-  handover: (input: { domain: string; state: string; to: string; agreed?: boolean }) =>
+  handover: (input: {
+    domain: string;
+    state: string;
+    to: string;
+    agreed?: boolean;
+    /** B136 — hand a fresh proof over too; refused unless this session has one. */
+    proof?: boolean;
+  }) =>
     request<{ go: string } | { ask: { domain: string; email: string } }>(
       "/api/handover",
       json(input),

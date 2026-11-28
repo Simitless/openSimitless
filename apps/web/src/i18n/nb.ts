@@ -983,4 +983,13 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   // B135 — a reset link opened on a custom domain
   "auth.resetElsewhere": "Et nytt passord settes på {platform}, ikke her.",
   "auth.resetElsewhereLink": "Fortsett på {platform}",
+
+  // B136 — confirming it is you, from a custom domain
+  "stepUp.elsewhereBody":
+    "Før dette må vi sjekke at det fortsatt er deg. Det gjøres på {platform}, og du kommer rett tilbake hit.",
+  "stepUp.elsewhereContinue": "Fortsett på {platform}",
+  "handover.proofTitle": "Bekreft at det er deg, for {domain}",
+  "handover.proofBody":
+    "{domain} ba oss sjekke at det fortsatt er deg før det gir fra seg noe. Når du har bekreftet, går du rett tilbake dit.",
+  "handover.proofButton": "Bekreft at det er deg",
 };

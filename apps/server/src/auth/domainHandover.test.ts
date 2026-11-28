@@ -20,6 +20,7 @@ import {
   newCode,
   scopeOfCode,
   stateMatches,
+  wantsProof,
 } from "./domainHandover";
 import { scopeOfAuthRequest } from "./domainLink";
 
@@ -160,6 +161,21 @@ describe("the two addresses the browser is sent to", () => {
     });
   });
 
+  it("the platform's page is told a proof is wanted only when one was asked for", () => {
+    const ask = { domain: "apps.acme.com", stateHash: "h4sh", to: "/" };
+    const plain = new URL(handoverPageUrl("https://app.simitless.example", ask));
+    expect(plain.searchParams.has("proof")).toBe(false);
+    const wanted = new URL(
+      handoverPageUrl("https://app.simitless.example", { ...ask, proof: true }),
+    );
+    expect(wanted.searchParams.get("proof")).toBe("1");
+    // And asking is `proof=1`, exactly.
+    expect(wantsProof("1")).toBe(true);
+    for (const not of [undefined, null, "", "0", "true", "yes", "11"]) {
+      expect(wantsProof(not), String(not)).toBe(false);
+    }
+  });
+
   it("the domain's accept route is given the code and nothing else", () => {
     const code = newCode(scope, "s3cret");
     const url = new URL(acceptUrl("https://apps.acme.com", code));
@@ -171,10 +187,23 @@ describe("the two addresses the browser is sent to", () => {
 });
 
 describe("what is kept beside a code", () => {
-  const record = { userId: "user_1", stateHash: hashOf("s"), to: "/t/customers" };
+  const record = { userId: "user_1", stateHash: hashOf("s"), to: "/t/customers", proved: false };
 
   it("round-trips", () => {
     expect(decodeRecord(encodeRecord(record))).toEqual(record);
+    const proved = { ...record, proved: true };
+    expect(decodeRecord(encodeRecord(proved))).toEqual(proved);
+  });
+
+  it("carries a proof only as the server's own mark", () => {
+    // B136. A record written before the field existed, or with anything in
+    // it that is not exactly `true`, is a record without a proof.
+    const { proved: _left, ...older } = record;
+    expect(decodeRecord(JSON.stringify(older))?.proved).toBe(false);
+    for (const not of ["true", 1, "yes", {}, [], null]) {
+      const decoded = decodeRecord(JSON.stringify({ ...record, proved: not }));
+      expect(decoded?.proved, JSON.stringify(not)).toBe(false);
+    }
   });
 
   it("is nothing when it is not a record", () => {
@@ -276,6 +305,23 @@ describe("the hand-over and the rules it lives under", () => {
   it("the platform's route is not one a confined session may call", () => {
     // Refused by default: not under a workspace, and not on the open list.
     expect(source("confinement.ts")).not.toContain("/api/handover");
+  });
+
+  it("a proof is recorded only for a record the server marked, on the session just checked", () => {
+    // B136. The mark is written by the route, after it has asked whether the
+    // platform's own session is fresh; the plugin records it on the session
+    // it made and has already found to be confined.
+    const plugin = source("domainHandoverPlugin.ts");
+    const recorded = plugin.indexOf("await recordStepUp(user.id, session.token)");
+    expect(recorded).toBeGreaterThan(plugin.indexOf("if (record.proved) {"));
+    expect(recorded).toBeGreaterThan(
+      plugin.indexOf("stored?.scopeWorkspaceId !== bound.workspaceId"),
+    );
+    const route = readFileSync(join(import.meta.dirname, "../routes/handover.ts"), "utf8");
+    expect(route.indexOf("proved = true;")).toBeGreaterThan(route.indexOf("if (!state.fresh) {"));
+    // One place sets it, and it is not from the request.
+    expect(route.match(/proved = /g)).toHaveLength(2);
+    expect(route).not.toMatch(/proved:\s*body\./);
   });
 
   it("the plugin checks the session it made, not only the one it meant to make", () => {

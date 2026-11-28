@@ -983,4 +983,13 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // B135 — a reset link opened on a custom domain
   "auth.resetElsewhere": "Uusi salasana asetetaan palvelussa {platform}, ei täällä.",
   "auth.resetElsewhereLink": "Jatka palvelussa {platform}",
+
+  // B136 — confirming it is you, from a custom domain
+  "stepUp.elsewhereBody":
+    "Sitä ennen meidän on varmistettava, että se olet edelleen sinä. Se tehdään palvelussa {platform}, ja palaat suoraan tänne.",
+  "stepUp.elsewhereContinue": "Jatka palvelussa {platform}",
+  "handover.proofTitle": "Vahvista sivustoa {domain} varten, että se olet sinä",
+  "handover.proofBody":
+    "{domain} pyysi meitä varmistamaan, että se olet edelleen sinä, ennen kuin se luovuttaa jotakin. Kun olet vahvistanut, palaat suoraan sinne.",
+  "handover.proofButton": "Vahvista, että se olet sinä",
 };

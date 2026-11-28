@@ -1,6 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
+import { useSession } from "../auth-client";
+import { confinementOf, hostOf } from "../confinement";
+import { beginHref } from "../handover";
 import { useT } from "../i18n";
 
 /**
@@ -37,6 +40,11 @@ export function useStepUpGate(purpose: "export" | "identity" = "export"): {
   const [busy, setBusy] = useState(false);
 
   const status = useQuery({ queryKey: ["me", "step-up"], queryFn: api.stepUpStatus });
+  // B136 — a session made on a custom domain, and the platform's name for
+  // the sentence that sends it there.
+  const confined = confinementOf(useSession().data) !== null;
+  const authMeta = useQuery({ queryKey: ["auth-meta"], queryFn: api.authMeta, enabled: confined });
+  const platform = hostOf(authMeta.data?.platformUrl);
   // A code where the account has one, the password otherwise — the server
   // decides which, and the dialog only has to render what it was told.
   const method = status.data?.methods?.[0] ?? "password";
@@ -87,7 +95,48 @@ export function useStepUpGate(purpose: "export" | "identity" = "export"): {
     then?.run();
   }
 
-  const dialog = pending ? (
+  /**
+   * B136 — on a custom domain the proof is not given here. No password is
+   * typed on a hostname its tenant controls (B135), a code is no different,
+   * and the identity provider's redirect lands on the platform. So the
+   * prompt there is one sentence and one link: to the platform, which asks
+   * in the ordinary way and hands the proof back with a fresh session
+   * (`handover.ts`). The link carries the page the person is on, not the
+   * download they asked for — they come back to where they were, and the
+   * same click then goes through.
+   */
+  const dialog = !pending ? null : confined ? (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+      data-testid="step-up-dialog"
+    >
+      <div className="w-full max-w-sm rounded-xl border bg-white p-5 shadow-lg dark:bg-gray-900">
+        <h2 className="mb-1 text-lg font-semibold">{t("stepUp.title")}</h2>
+        <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">
+          {t("stepUp.elsewhereBody", { platform })}
+        </p>
+        <div className="flex gap-2">
+          <a
+            className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white"
+            href={beginHref(`${window.location.pathname}${window.location.search}`, {
+              proof: true,
+            })}
+            data-testid="step-up-elsewhere"
+          >
+            {t("stepUp.elsewhereContinue", { platform })}
+          </a>
+          <button
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            type="button"
+            onClick={() => setPending(null)}
+            data-testid="step-up-cancel"
+          >
+            {t("stepUp.cancel")}
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
       data-testid="step-up-dialog"
@@ -146,7 +195,7 @@ export function useStepUpGate(purpose: "export" | "identity" = "export"): {
         </div>
       </form>
     </div>
-  ) : null;
+  );
 
   return { guard, ensure, dialog };
 }

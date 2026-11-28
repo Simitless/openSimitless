@@ -8,6 +8,7 @@ import {
   createWorkspace,
   freshApp,
   openSettingsSection,
+  proveStepUp,
   signUp,
 } from "./helpers";
 
@@ -829,6 +830,10 @@ test("a session made on a custom domain reaches that domain's workspace and noth
     ).toEqual([workspaceId]);
     // What draws a page is still there.
     expect(await status("/api/me/prefs"), where).toBe(200);
+    // It may read whether it has to prove itself again before an export, so
+    // that the page can say so (B136). Giving the proof is refused below,
+    // with the rest of what manages the account.
+    expect(await status("/api/me/step-up"), where).toBe(200);
 
     // Another workspace of the very same person: refused.
     expect(await status(`/api/workspaces/${elsewhere.id}/applications`), where).toBe(403);
@@ -838,7 +843,6 @@ test("a session made on a custom domain reaches that domain's workspace and noth
       "/api/me/tokens",
       "/api/me/devices",
       "/api/me/emails",
-      "/api/me/step-up",
       "/api/notifications",
       "/api/invitations",
       "/api/admin/stats",
@@ -862,6 +866,7 @@ test("a session made on a custom domain reaches that domain's workspace and noth
         true,
       );
     };
+    await refusedAsConfined(await context.post("/api/me/step-up", { data: { code: "000000" } }));
     await refusedAsConfined(
       await context.post("/api/auth/change-password", {
         data: { currentPassword: password, newPassword: "Another-passw0rd-entirely" },
@@ -1592,4 +1597,128 @@ test("nothing on a custom domain asks for a password, and the server takes none 
 
   await onDomain.dispose();
   await onPlatform.dispose();
+});
+
+/**
+ * B136 — confirming it is you, from a custom domain.
+ *
+ * An export asks for a fresh proof (B57). A session on a custom domain can
+ * give none there: it may not call the route that takes one (B130), and no
+ * password is taken on a custom domain at all (B135). Before this, a member
+ * on their company's own domain who exported a table got a tab of JSON.
+ */
+test("an export on a custom domain is confirmed on the platform, and then goes through", async ({
+  browser,
+}) => {
+  const PLATFORM_ORIGIN = "http://localhost:5173";
+  const { api, password, workspaceId, appId, tableId } = await freshApp();
+  const claimed = await claim(api, workspaceId, OTHER_HOST);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+  const exportUrl = `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${tableId}&format=csv`;
+  type Status = { required: boolean; fresh: boolean; methods: string[] };
+  const statusOf = async (context: APIRequestContext) =>
+    (await (await context.get("/api/me/step-up")).json()) as Status;
+  /** The three steps, asking for a proof to ride along. */
+  const handOverWithProof = async (platform: APIRequestContext) => {
+    const onDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+    const begun = await onDomain.get("/api/auth/domain/begin?to=%2F&proof=1", { maxRedirects: 0 });
+    const sentTo = new URL(begun.headers().location ?? "");
+    // The domain asks; it is the platform that decides.
+    expect(sentTo.searchParams.get("proof")).toBe("1");
+    const handed = await platform.post("/api/handover", {
+      data: {
+        domain: sentTo.searchParams.get("domain"),
+        state: sentTo.searchParams.get("state"),
+        to: sentTo.searchParams.get("to"),
+        proof: true,
+      },
+      headers: { origin: PLATFORM_ORIGIN },
+    });
+    return { onDomain, handed };
+  };
+
+  // 1. As it stands for a session made on the domain: it can read that a
+  // proof is needed, cannot give one there, and the export is refused.
+  const onDomain = await signInOnDomain(api);
+  const before = await statusOf(onDomain);
+  expect(before.required).toBe(true);
+  expect(before.fresh).toBe(false);
+  const given = await onDomain.post("/api/me/step-up", {
+    data: { password },
+    headers: { origin: `http://${OTHER_HOST}:5173` },
+  });
+  expect(given.status()).toBe(403);
+  expect((await statusOf(onDomain)).fresh).toBe(false);
+  const refused = await onDomain.get(exportUrl);
+  expect(refused.status()).toBe(403);
+  expect(((await refused.json()) as { stepUp?: { required: boolean } }).stepUp?.required).toBe(
+    true,
+  );
+
+  // 2. A proof cannot be claimed without being given: the platform's own
+  // session has not proved itself, so nothing is handed over.
+  const unproved = await handOverWithProof(api);
+  expect(unproved.handed.status(), await unproved.handed.text()).toBe(403);
+  expect(
+    ((await unproved.handed.json()) as { stepUp?: { required: boolean } }).stepUp?.required,
+  ).toBe(true);
+
+  // 3. In a browser, from the click to the download. (Before the platform's
+  // session below is proved by the API, so that the browser is really asked.)
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`${OTHER_ORIGIN}/`);
+  await page.getByTestId("handover-door").click();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/`);
+  await page.goto(`${OTHER_ORIGIN}/w/${workspaceId}/a/${appId}`);
+  await page.getByTestId("export-zip").click();
+  // The prompt, with nothing to type into: a sentence and the way there.
+  const prompt = page.getByTestId("step-up-dialog");
+  await expect(prompt).toContainText("localhost:5173");
+  await expect(prompt.locator("input")).toHaveCount(0);
+  await expect(page.getByTestId("step-up-secret")).toHaveCount(0);
+  const appAddress = page.url();
+  await page.getByTestId("step-up-elsewhere").click();
+  // On the platform: told which site asked, and asked there in the ordinary way.
+  await expect(page.getByTestId("handover-proof")).toContainText(OTHER_HOST);
+  expect(new URL(page.url()).origin).toBe(PLATFORM_ORIGIN);
+  await page.getByTestId("step-up-secret").fill(password);
+  await page.getByTestId("step-up-confirm").click();
+  // Back where they were, on the domain…
+  await expect(page).toHaveURL(appAddress);
+  // …and the same click now hands the file over, with no second prompt.
+  const download = page.waitForEvent("download");
+  await page.getByTestId("export-zip").click();
+  expect((await download).suggestedFilename()).toContain(".zip");
+  await expect(page.getByTestId("step-up-dialog")).toHaveCount(0);
+  await context.close();
+
+  // 4. The same by hand, once the platform's session has proved itself: the
+  // session the domain makes starts out fresh, and the export is the data.
+  await proveStepUp(api, password);
+  const proved = await handOverWithProof(api);
+  expect(proved.handed.status(), await proved.handed.text()).toBe(200);
+  const { pathname, search } = new URL(((await proved.handed.json()) as { go: string }).go);
+  expect((await proved.onDomain.get(`${pathname}${search}`, { maxRedirects: 0 })).status()).toBe(
+    302,
+  );
+  expect((await statusOf(proved.onDomain)).fresh).toBe(true);
+  const exported = await proved.onDomain.get(exportUrl);
+  expect(exported.ok(), await exported.text()).toBeTruthy();
+  // Still a confined session: fresh, and for this workspace only.
+  const session = (await (await proved.onDomain.get("/api/auth/get-session")).json()) as {
+    session: { scopeWorkspaceId: string | null };
+  };
+  expect(session.session.scopeWorkspaceId).toBe(workspaceId);
+
+  // 5. A proof is handed over only when it was asked for. An ordinary
+  // sign-in from the same, proved, platform session is not fresh.
+  const plain = await signInOnDomain(api);
+  expect((await statusOf(plain)).fresh).toBe(false);
+  expect((await plain.get(exportUrl)).status()).toBe(403);
+  // And the first session, which never came back with one, is as it was.
+  expect((await statusOf(onDomain)).fresh).toBe(false);
+
+  for (const each of [onDomain, unproved.onDomain, proved.onDomain, plain]) await each.dispose();
 });

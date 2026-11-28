@@ -989,4 +989,13 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // B135 — a reset link opened on a custom domain
   "auth.resetElsewhere": "Az új jelszót a(z) {platform} oldalon lehet beállítani, nem itt.",
   "auth.resetElsewhereLink": "Folytatás a(z) {platform} oldalon",
+
+  // B136 — confirming it is you, from a custom domain
+  "stepUp.elsewhereBody":
+    "Előtte ellenőriznünk kell, hogy még mindig Ön az. Ez a(z) {platform} oldalon történik, és azonnal visszakerül ide.",
+  "stepUp.elsewhereContinue": "Folytatás a(z) {platform} oldalon",
+  "handover.proofTitle": "Erősítse meg, hogy Ön az, a(z) {domain} számára",
+  "handover.proofBody":
+    "A(z) {domain} arra kért minket, hogy ellenőrizzük, még mindig Ön az, mielőtt átadna valamit. A megerősítés után azonnal visszakerül oda.",
+  "handover.proofButton": "Erősítse meg, hogy Ön az",
 };
