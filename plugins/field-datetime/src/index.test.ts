@@ -347,3 +347,74 @@ describe("expandOccurrences — a recurrence is a promise about a clock", () => 
     ).toHaveLength(0);
   });
 });
+
+/**
+ * #394 — a rule records the zone it was written in, so that it repeats on one
+ * clock for every reader, and keeps it through an export and back.
+ */
+describe("a recurring period keeps the zone it was written in", () => {
+  const LA = "America/Los_Angeles";
+  const span = {
+    start: "2026-10-30T16:00:00.000Z",
+    end: "2026-10-30T17:00:00.000Z",
+    recurrence: { freq: "daily" },
+  };
+
+  it("stamps the writer's zone, or the pin, on a rule without one", () => {
+    expect(startend.normalize?.(span, {}, { zone: LA })).toEqual({
+      ...span,
+      recurrence: { freq: "daily", zone: LA },
+    });
+    expect(startend.normalize?.(span, { zone: "Europe/Paris" }, { zone: LA })).toEqual({
+      ...span,
+      recurrence: { freq: "daily", zone: "Europe/Paris" },
+    });
+  });
+
+  it("keeps a zone once written, whoever edits the event after", () => {
+    const written = { ...span, recurrence: { freq: "daily", zone: LA } };
+    expect(startend.normalize?.(written, {}, { zone: "Asia/Tokyo" })).toEqual(written);
+    // Idempotent: a second pass changes nothing.
+    const once = startend.normalize?.(span, {}, { zone: LA });
+    expect(startend.normalize?.(once!, {}, { zone: "Asia/Tokyo" })).toEqual(once);
+  });
+
+  it("leaves no rule, and a rule it cannot read, alone", () => {
+    const plain = { start: span.start, end: span.end };
+    expect(startend.normalize?.(plain, {}, { zone: LA })).toEqual(plain);
+    const odd = { ...span, recurrence: { freq: "hourly" } };
+    expect(startend.normalize?.(odd, {}, { zone: LA })).toEqual(odd);
+  });
+
+  it("refuses a zone that is not one", () => {
+    const bad = { ...span, recurrence: { freq: "daily", zone: "Mars/Olympus" } };
+    expect(startend.validate?.(bad, {})).toEqual({
+      ok: false,
+      message: "recurrence.zone must be a time zone",
+    });
+  });
+
+  it("writes the zone into its text and reads it back", () => {
+    const written = { ...span, recurrence: { freq: "daily", zone: LA } };
+    const text = startend.toText?.(written, {}, { zone: "UTC" });
+    expect(text).toBe(
+      "2026-10-30 16:00 Z → 2026-10-30 17:00 Z (every 1 daily in America/Los_Angeles)",
+    );
+    // An importer in Tokyo gets the Los Angeles event back, not a Tokyo one.
+    expect(startend.deserialize?.(text, {}, { zone: "Asia/Tokyo" })).toEqual(written);
+  });
+
+  it("expands as the calendar does: 31 January monthly takes each month's last day", () => {
+    const monthly = {
+      start: "2026-01-31T17:00:00.000Z",
+      end: "2026-01-31T18:00:00.000Z",
+      recurrence: { freq: "monthly" as const },
+    };
+    const days = expandOccurrences(
+      monthly,
+      new Date("2026-01-01T00:00:00Z"),
+      new Date("2026-04-30T23:59:00Z"),
+    ).map((occurrence) => occurrence.start.toISOString().slice(0, 10));
+    expect(days).toEqual(["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"]);
+  });
+});

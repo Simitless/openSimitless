@@ -3,7 +3,9 @@ import {
   expandSpanOccurrences,
   instantToWall,
   parseStoredInstant,
+  recurrenceZone,
   useFieldZone,
+  useWorkspaceZone,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -37,6 +39,7 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
   const dateField = fields.find((field) => field.id === config.dateFieldId);
   // On the date field's clock: its pin, else the view's display zone (#400).
   const zone = useFieldZone(dateField?.config ?? {});
+  const workspaceZone = useWorkspaceZone();
   if (!dateField) {
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -71,9 +74,15 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
           rangeEnd.setDate(rangeEnd.getDate() + 90);
           return entries
             .flatMap((entry) =>
-              expandSpanOccurrences(entry.data[dateField.id], rangeStart, rangeEnd, 30, zone).map(
-                (occurrence) => ({ entry, raw: instantToWall(occurrence.start, zone) }),
-              ),
+              // Repeated on the event's clock, listed on the reader's (#394):
+              // `zone` decides only which day an occurrence is shown under.
+              expandSpanOccurrences(
+                entry.data[dateField.id],
+                rangeStart,
+                rangeEnd,
+                30,
+                recurrenceZone(entry.data[dateField.id], dateField.config?.zone, workspaceZone),
+              ).map((occurrence) => ({ entry, raw: instantToWall(occurrence.start, zone) })),
             )
             .sort((a, b) => a.raw.localeCompare(b.raw));
         })()
