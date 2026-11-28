@@ -159,6 +159,47 @@ describe("ROADMAP rows point at sections that exist", () => {
 });
 
 /**
+ * One number, one decision record.
+ *
+ * Code comments and docs cite records by number ("since B63", "B35 P2"), so
+ * a number that heads two records makes every one of those citations mean
+ * two things, and nothing about the citation says so. It has happened three
+ * times. Two records shipped as B63 on the same morning (2026-08-23, found
+ * three months later). Two were called B124 on 2026-11-26, when one was
+ * claimed while the other sat in an open draft. B130 was claimed twice the
+ * next day, and that was caught only because somebody read the other claim.
+ * CLAUDE.md says how a number is taken; this is the part a machine can check,
+ * once the two pull requests meet on `main`.
+ *
+ * What counts as a clash:
+ * - A phase is part of its record. `B6`, `B6 P2` and `B6 P3` are one record
+ *   written up three times, and share the number on purpose; each phase is
+ *   unique in its own right.
+ * - A heading that names two numbers (`B59 / B60`) holds both.
+ * - Milestones (`M56`) are numbered the same way and checked the same way.
+ * - A half number (`B63.5`) is a number of its own: the way to give one of
+ *   two clashing records a new number without moving it.
+ */
+describe("every decision record has a number of its own", () => {
+  it("no number heads two records", () => {
+    const seen = new Map<string, string[]>();
+    for (const line of read("docs/DECISIONS.md").split("\n")) {
+      const heading = /^## ((?:[BM]\d+(?:\.\d+)?)(?: \/ [BM]\d+(?:\.\d+)?)*)( P\d+)? /.exec(line);
+      if (!heading) continue;
+      for (const number of (heading[1] ?? "").split(" / ")) {
+        const key = `${number}${heading[2] ?? ""}`;
+        seen.set(key, [...(seen.get(key) ?? []), line.slice(3, 80)]);
+      }
+    }
+    const shared = [...seen].filter(([, headings]) => headings.length > 1);
+    // A parser that stopped matching would pass the check above by finding
+    // nothing at all; the file holds well over a hundred numbers.
+    expect(seen.size).toBeGreaterThan(100);
+    expect(shared, "decision numbers held by more than one record").toEqual([]);
+  });
+});
+
+/**
  * Relative links between docs, checked. Anchors are checked too: the M45
  * cross-reference in INTEGRATIONS.md pointed into ROADMAP.md and kept
  * pointing there after the section moved to DECISIONS.md, which a
