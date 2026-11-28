@@ -1408,6 +1408,34 @@ finish.
   one sentence. The reason is in the server's log, under
   `[domain-handover]`.
 
+### No password on a custom domain (B135)
+
+No page on a custom domain asks for a password, and the server does not
+take one there.
+
+- **The sign-in page on a custom domain is the door through the platform**
+  and nothing else. Signing in, creating an account and recovering a
+  password are all done on the platform's host, so that host has to be
+  reachable by everybody who uses a custom domain, members and portal
+  customers alike.
+- **A portal on a custom domain signs its customers in by emailed link**,
+  with the door beside it. That needs a mail transport: without one the
+  card has no form and the door is the only way in. A deployment that
+  serves portals on custom domains should configure SMTP.
+- **A request carrying a password is refused there with a 403** whose body
+  has `passwordElsewhere: true` and the platform's address. For
+  `/api/auth/*` that is any body with a top-level `password`, `newPassword`
+  or `currentPassword`; outside it, the portal's sign-up. A script that
+  signs in by password has to do so against the platform's host; the
+  session it gets there is not confined.
+- **If the platform's own address is also registered as a custom domain**
+  of some workspace, passwords stop working on it. `WEB_URL` is never
+  treated as a custom domain, so this takes registering a *second* name the
+  deployment is reached by and then using that name as the front door.
+  Remove the domain from the workspace, or use `WEB_URL`.
+- Asking for a reset by email works anywhere: it types nothing secret, and
+  its link lands on the platform.
+
 ## Security headers at the edge
 
 Set by `docker/caddy/Caddyfile`, because the web app is one `index.html` served
