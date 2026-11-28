@@ -441,3 +441,88 @@ test("a maker who opts in gets true deletion instead", async () => {
   ).json()) as unknown[];
   expect(rows).toHaveLength(0);
 });
+
+/**
+ * B138 — the sign-in card is for somebody who is not signed in.
+ *
+ * The page used to read "signed in, with no access here yet" as "not signed
+ * in". Somebody arriving signed in at a portal that accepts sign-ups is
+ * granted access on arrival, and for the moment that took was shown a form
+ * asking them to sign in. Where access could not be granted the form simply
+ * stayed, with no word about why.
+ */
+test("somebody who arrives signed in is never shown the sign-in card", async ({ browser }) => {
+  const maker = await portalApp(); // accepts sign-ups
+  await setPortalConfig(maker, undefined);
+  const visitor = await signUp();
+  const context = await browser.newContext({ storageState: await visitor.api.storageState() });
+  const page = await context.newPage();
+  // Watch the whole visit, not the moment an assertion happens to look: the
+  // card was on screen for as long as granting access took, and no longer.
+  await page.addInitScript(() => {
+    const seen = window as unknown as { sawSignInCard: boolean };
+    seen.sawSignInCard = false;
+    new MutationObserver(() => {
+      if (document.querySelector('[data-testid="portal-app-name"]')) seen.sawSignInCard = true;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  // Granting access is given time to be seen, so that this does not pass by
+  // being quick.
+  await page.route("**/api/portal/*/*/claim", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.continue();
+  });
+  await page.goto(portalPath(maker.workspaceId, maker.appId));
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as unknown as { sawSignInCard: boolean }).sawSignInCard),
+    "the sign-in card was drawn for somebody who was signed in",
+  ).toBe(false);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await context.close();
+});
+
+test("somebody signed in with no access is told so, and can use another account", async ({
+  browser,
+}) => {
+  const maker = await portalApp();
+  await setPortalConfig(maker, undefined);
+  // People are invited to this one: it does not accept sign-ups.
+  const closed = await maker.api.patch(
+    `/api/workspaces/${maker.workspaceId}/applications/${maker.appId}`,
+    { data: { name: "Bluebird Deliveries", config: { portalSignup: false } } },
+  );
+  expect(closed.ok(), await closed.text()).toBeTruthy();
+  const visitor = await signUp();
+  const context = await browser.newContext({ storageState: await visitor.api.storageState() });
+  const page = await context.newPage();
+  await page.goto(portalPath(maker.workspaceId, maker.appId));
+
+  // Which account, and that it has not been let in here. Not a form asking
+  // somebody who is signed in to sign in.
+  const told = page.getByTestId("portal-no-access");
+  await expect(told).toContainText(visitor.email);
+  await expect(told).toContainText("Bluebird Deliveries");
+  await expect(page.getByTestId("portal-app-name")).toHaveCount(0);
+  await expect(page.locator("input")).toHaveCount(0);
+
+  // The way on: out, and in as somebody else.
+  await told.getByRole("button", { name: "Sign out and use another account" }).click();
+  await expect(page.getByTestId("portal-app-name")).toHaveText("Bluebird Deliveries");
+  await expect(page.getByTestId("portal-no-access")).toHaveCount(0);
+  expect(await (await context.request.get("/api/auth/get-session")).json()).toBeNull();
+
+  await context.close();
+});
+
+test("an app with no portal says so to somebody signed in too", async ({ browser }) => {
+  const plain = await freshApp();
+  const visitor = await signUp();
+  const context = await browser.newContext({ storageState: await visitor.api.storageState() });
+  const page = await context.newPage();
+  await page.goto(portalPath(plain.workspaceId, plain.appId));
+  await expect(page.getByTestId("public-notice")).toBeVisible();
+  await expect(page.getByTestId("portal-no-access")).toHaveCount(0);
+  await expect(page.getByTestId("portal-app-name")).toHaveCount(0);
+  await context.close();
+});

@@ -998,4 +998,16 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "handover.proofBody":
     "A(z) {domain} arra kért minket, hogy ellenőrizzük, még mindig Ön az, mielőtt átadna valamit. A megerősítés után azonnal visszakerül oda.",
   "handover.proofButton": "Erősítse meg, hogy Ön az",
+
+  // B138 — signed in at a portal, with no access to it
+  "portal.noAccessTitle": "Nincs hozzáférés ehhez: {app}",
+  "portal.noAccessBody": "{email} néven van bejelentkezve. Ez a fiók itt nem kapott hozzáférést.",
+  "portal.noAccessHint":
+    "Ha másik címmel kapott hozzáférést, jelentkezzen ki, és jelentkezzen be azzal.",
+  "portal.useAnotherAccount": "Kijelentkezés és másik fiók használata",
+
+  // B138 — a portal that could not be read
+  "portal.loadFailed":
+    "Az oldalt nem sikerült betölteni. Ellenőrizze a kapcsolatot, és próbálja újra.",
+  "portal.retry": "Újrapróbálás",
 };

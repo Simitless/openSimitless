@@ -998,4 +998,17 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "handover.proofBody":
     "Gofynnodd {domain} i ni wirio mai chi sydd yno o hyd cyn rhywbeth y mae ar fin ei drosglwyddo. Ar ôl i chi gadarnhau, byddwch yn mynd yn syth yn ôl yno.",
   "handover.proofButton": "Cadarnhau mai chi sydd yno",
+
+  // B138 — signed in at a portal, with no access to it
+  "portal.noAccessTitle": "Dim mynediad i {app}",
+  "portal.noAccessBody":
+    "Rydych wedi mewngofnodi fel {email}. Nid yw'r cyfrif hwnnw wedi cael mynediad yma.",
+  "portal.noAccessHint":
+    "Os cawsoch fynediad o dan gyfeiriad arall, allgofnodwch a mewngofnodwch gyda hwnnw.",
+  "portal.useAnotherAccount": "Allgofnodi a defnyddio cyfrif arall",
+
+  // B138 — a portal that could not be read
+  "portal.loadFailed":
+    "Nid oedd modd llwytho'r dudalen hon. Gwiriwch eich cysylltiad a rhowch gynnig arall arni.",
+  "portal.retry": "Rhoi cynnig arall arni",
 };
