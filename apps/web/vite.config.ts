@@ -18,10 +18,16 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // The visitor's `Host` goes through unchanged, as it does through the
+    // shipped proxy (docker/caddy/Caddyfile). The server decides things by
+    // it — what a custom domain is a name for (B109), what a session made
+    // there is good for (B130), where a sign-in link lands (B133) — and a
+    // dev proxy that rewrote it to the API's own address made every one of
+    // those untestable in a browser: the server only ever saw itself.
     proxy: {
-      "/api": "http://localhost:3001",
-      "/files": "http://localhost:3001",
-      "/ws": { target: "ws://localhost:3001", ws: true },
+      "/api": { target: "http://localhost:3001", changeOrigin: false },
+      "/files": { target: "http://localhost:3001", changeOrigin: false },
+      "/ws": { target: "ws://localhost:3001", ws: true, changeOrigin: false },
     },
   },
   test: {

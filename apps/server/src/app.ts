@@ -17,10 +17,12 @@ import {
   refusal,
   SCOPE_HEADER,
 } from "./auth/confinement";
+import { landingPath, scopeOfAuthRequest } from "./auth/domainLink";
 import { sessionForWorkspace, sessionOf } from "./auth/session";
 import { env } from "./config";
 import { authorizeCollabJoin } from "./modules/collabAuth";
 import { allowedOrigins, isAllowedOrigin, webSocketOriginAllowed } from "./modules/domainOrigins";
+import { normaliseDomain } from "./modules/domains";
 import { recordEgress } from "./modules/egress";
 import { parseFilesPath, servesAuthorisedPath } from "./modules/filesPath";
 import { verifyFileSig } from "./modules/fileUrls";
@@ -429,16 +431,33 @@ export async function buildApp(): Promise<FastifyInstance> {
         // B130 — where this sign-in was asked for, decided here from the host
         // and set the same way: overwritten, never forwarded. The session
         // hook refuses to create a session that arrives without it.
-        headers.set(SCOPE_HEADER, encodeScope(await scopeForHost(request.headers.host)));
+        //
+        // B133 — unless the request carries its scope in itself: a sign-in
+        // link issued for a customer's domain is being followed. Then the
+        // token says what the session is for, and says it wherever the link
+        // is presented — which is what stops a link collected on a tenant's
+        // hostname being turned into a whole session on this one.
+        const bound = scopeOfAuthRequest(
+          authPathOf(request.url, env.BETTER_AUTH_URL),
+          url.searchParams,
+        );
+        headers.set(SCOPE_HEADER, encodeScope(bound ?? (await scopeForHost(request.headers.host))));
         const webRequest = new Request(url.toString(), {
           method: request.method,
           headers,
           ...(request.body ? { body: JSON.stringify(request.body) } : {}),
         });
         const response = await auth.handler(webRequest);
+        // B133 — a domain's link followed on that domain lands on that
+        // domain. Not when it was presented anywhere else: then the library's
+        // own redirect stands, and nobody is helped to a tenant's hostname.
+        const landing =
+          bound && normaliseDomain(request.headers.host ?? "") === bound.domain
+            ? landingPath(response.headers.get("location"), env.BETTER_AUTH_URL)
+            : null;
         reply.status(response.status);
         response.headers.forEach((value, key) => {
-          reply.header(key, value);
+          reply.header(key, landing && key.toLowerCase() === "location" ? landing : value);
         });
         return reply.send(response.body ? await response.text() : null);
       },

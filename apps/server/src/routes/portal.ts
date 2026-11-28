@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { auth, portalSocialProviders } from "../auth/auth";
 import { encodeScope, SCOPE_HEADER } from "../auth/confinement";
+import { type DomainLinkRequest, domainLinkRequest } from "../auth/domainLink";
 import {
   currentUserId,
   requireCapability,
@@ -14,6 +15,9 @@ import {
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
+import { normaliseDomain } from "../modules/domains";
+import { hostSiteOf, publicPathOn, siteNames } from "../modules/hostSite";
+import { resolvePublicAddress } from "../modules/publicAddress";
 import { scopeForHost } from "../modules/sessionScope";
 import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
@@ -102,6 +106,37 @@ async function isEmailVerified(userId: string): Promise<boolean> {
     .where(eq(users.id, userId))
     .limit(1);
   return row?.verified === true;
+}
+
+/**
+ * B133 — what a sign-in link asked for on this request's host should be, if
+ * the host is a verified custom domain that is a name for this app; null
+ * otherwise, and the link is the platform's.
+ *
+ * "A name for this app" and not merely "a custom domain": a request for app
+ * A's link arriving on app B's domain is somebody typing an address by hand,
+ * and the portal's address on that domain would be B's.
+ */
+async function domainLinkFor(
+  request: FastifyRequest,
+  workspaceId: string,
+  appId: string,
+  appName: string,
+): Promise<DomainLinkRequest | null> {
+  const host = request.headers.host;
+  const site = await hostSiteOf(host, env.WEB_URL);
+  const domain = host ? normaliseDomain(host) : null;
+  if (!site || !domain || !siteNames(site, { workspaceId, appId })) return null;
+  // The app's name in the address, on a workspace's domain. Null for an app
+  // that is not public, which a portal's app is by having a portal.
+  const address = await resolvePublicAddress(workspaceId, appId);
+  if (!address) return null;
+  return {
+    scope: { workspaceId, domain },
+    origin: `${request.protocol}://${host}`,
+    path: publicPathOn(site, "portal", address),
+    appName,
+  };
 }
 
 const signupSchema = z.object({
@@ -414,21 +449,23 @@ export default async function portalRoutes(app: FastifyInstance) {
           allowed = Boolean(grant);
         }
       }
-      if (allowed) {
-        await auth.api
-          .signInMagicLink({
-            body: {
-              email: body.email,
-              name: body.name,
-              callbackURL: `${env.WEB_URL}/portal/${workspaceId}/${appId}`,
-            },
-            headers: new Headers(
-              Object.entries(request.headers).flatMap(([key, value]) =>
-                typeof value === "string" ? [[key, value] as [string, string]] : [],
-              ),
-            ),
-          })
-          .catch(() => {});
+      if (allowed && application) {
+        const headers = new Headers(
+          Object.entries(request.headers).flatMap(([key, value]) =>
+            typeof value === "string" ? [[key, value] as [string, string]] : [],
+          ),
+        );
+        // B133 — asked for on the portal's own domain: the link goes there,
+        // and its token is bound to that domain's workspace. Asked for
+        // anywhere else — the platform's host, or a domain that is not a
+        // name for this app — it is the platform's link, as it always was.
+        const forDomain = await domainLinkFor(request, workspaceId, appId, application.name);
+        const send = (callbackURL: string) =>
+          auth.api
+            .signInMagicLink({ body: { email: body.email, name: body.name, callbackURL }, headers })
+            .catch(() => {});
+        if (forDomain) await domainLinkRequest.run(forDomain, () => send(forDomain.path));
+        else await send(`${env.WEB_URL}/portal/${workspaceId}/${appId}`);
       }
       return reply.code(202).send({ ok: true, pending: true });
     },

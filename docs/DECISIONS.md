@@ -2328,6 +2328,111 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B133 — A portal's sign-in link goes to the portal's own domain ✅ shipped (2026-11-27)
+
+_Step 2 of the sign-in design (issue 437). Issue 444. B132 is held by an
+open pull request (443)._
+
+**What it was.** Acme's customer opens `crm.acme.com/portal`, asks for a
+sign-in link and follows it from their mail. The link went to the platform's
+host and signed them in there. They were not signed in on `crm.acme.com`,
+where they started.
+
+That was deliberate (P-S9): a link to a tenant's hostname is a link the
+tenant can collect, because the name is theirs to point anywhere.
+
+**Now.** A link asked for on a verified custom domain that is a name for the
+portal's app is a link to that domain. Following it signs the customer in
+there, in a session confined to that domain's workspace (B130), and lands on
+the portal's address on that domain.
+
+**What makes it safe is the token, not the address.** B130 confines a
+session by the host the sign-in arrives on. That is not enough here: a token
+is a string, and whoever has collected it can present it to the platform's
+own host instead, where the session would be a whole one.
+
+So a token issued for a custom domain says, in its own text, which workspace
+and domain it is for (`sd1.{workspace}.{domain}.{secret}`), and the server
+takes the session's scope from the token before it looks at the host. The
+token is a random secret that Better Auth looks up exactly, so the part
+naming the scope cannot be altered or cut off: the result is a token that
+does not exist. A link collected on the tenant's hostname and presented on
+the platform's is worth the same confined session there, which the
+end-to-end test does.
+
+- _Rejected: a table from token to scope._ The same fact in a second place,
+  to be kept, expired and cleaned in step with the library's own.
+- _Rejected: the scope beside the token, signed._ A caller presenting the
+  token without it would be presenting an ordinary one.
+
+**The verification is unchanged and is Better Auth's own.** The same route
+spends the token, the link proves the mailbox to the same standard, and an
+unproven account is cleaned up the same way. What changed is where the link
+points, what its token is bound to, and one line of the email, which now
+says which app and domain it is for. The request still answers the same
+neutral 202 whoever asks.
+
+**How the plugin is told.** The library's `generateToken` is handed the
+address and nothing else, so the portal's route cannot pass it the request.
+The request is in scope for the length of the call instead
+(`AsyncLocalStorage`), and a test holds that one request's does not leak
+into another running beside it.
+
+**"A name for this app", not "a custom domain".** A link for app A asked for
+on app B's domain is somebody typing an address by hand; it gets the
+platform's link.
+
+**Landing.** The link asks to land on `/portal`. Better Auth resolves that
+against its own base URL before redirecting, so the first version signed
+the customer in on their own domain and then sent them to the platform's
+for the last step. The redirect is made a path again when a domain's link
+was followed on that domain, and only then.
+
+- A crafted link can choose the landing. All it can choose is a path on the
+  customer's own domain: the result is never more than a path, and a path
+  beginning `//`, which a browser reads as another host, is reduced to one
+  slash. That case was caught by the test written for it, before it was
+  pushed.
+- A domain's link presented anywhere else keeps the library's redirect.
+  Nobody is helped onto a tenant's hostname.
+
+**The dev proxy forwards the visitor's `Host` now.** Vite rewrote it to the
+API's own address, so the server only ever saw itself and nothing it decides
+by host could be exercised in a browser: what a domain is a name for, what a
+session made there is good for, where a link lands. The shipped proxy has
+always forwarded it. `apps/web/vite.config.ts` says so.
+
+**Not done.**
+
+- **The sign-up verification email** still lands on the platform's host.
+  Once a portal on a custom domain signs in by link only (step 4), signing
+  up there is asking for a link.
+- **Other ways of signing in** on a custom domain (step 3), and **not asking
+  for a password there** (step 4).
+- **The email itself is not read by a test.** With no mail server in a test
+  run it goes to the server's log. What it says, and the link in it, are
+  unit-tested; the end-to-end test follows the link as the email writes it.
+- The token is in the link, in mail, as every emailed sign-in link is. It is
+  spent on first use and expires in minutes.
+
+**Proved by.** Unit `auth/domainLink.test.ts`: the token carries and gives
+back its scope, cannot be re-pointed or shortened into another valid one,
+and anything not exactly the written shape is an ordinary token; only the
+route that spends a token reads its scope; the link's address on an app's
+domain and a workspace's; the landing is the same path on the same host, is
+left alone when it goes elsewhere, and is never more than a path; the
+request does not outlive its call or leak into another · e2e
+`custom-domain.spec.ts` "a portal's sign-in link lands on its own domain,
+and is worth no more anywhere else": asked for and followed on a second
+host (the token bound, the landing `/portal`, the session confined, the
+portal's access claimed, the email's subject naming the app, the token
+spent); followed in a browser from the address the mail would carry, ending
+on the portal on that host, signed in and confined; **a second link
+presented on the platform's own host and confined all the same**; a link
+asked for on the platform's host ordinary, and confined by the host when
+followed on the domain; and a link for an app the domain does not name
+ordinary.
+
 ## B132 — A formula reads dates in the workspace's zone ✅ fixed (2026-11-27)
 
 _From the time-zone audit (#389): #397. B132 because B128 to B131 were held
