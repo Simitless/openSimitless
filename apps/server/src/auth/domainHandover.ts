@@ -57,6 +57,23 @@ import { bindToken, scopeOfToken } from "./domainLink";
  * by sending them through, so they are asked on the platform's page, by
  * name of the domain, and nothing leaves until they say yes.
  *
+ * ## A proof can ride along (B136)
+ *
+ * Some actions ask for a fresh proof that it is still the same person
+ * (B57): an export, a backup, a generated document. The proof is a
+ * password, a code or a trip to the identity provider, and none of those is
+ * given on a custom domain (B130, B135) — so a session made there could
+ * never be fresh, and a member on their company's own domain could not
+ * export a table.
+ *
+ * The proof is given where every credential is given, on the platform, and
+ * comes back the way the sign-in does. The domain's `begin` route is asked
+ * for one (`proof=1`); the platform's page gets it from the person before it
+ * asks for a code; the route makes the code only if the platform's own
+ * session really is fresh, and marks it; and `accept` records the proof on
+ * the session it makes. Nothing the browser carries says "proved": the mark
+ * is in the row kept beside the code, written by the server that checked.
+ *
  * Pure: the plugin (`domainHandoverPlugin.ts`) and the route
  * (`routes/handover.ts`) do the reading and writing.
  */
@@ -147,10 +164,18 @@ export function fromPlatformItself(origin: string | undefined, platformUrl: stri
 /** Step 1's redirect: the platform's page, told which domain is asking. */
 export function handoverPageUrl(
   platformUrl: string,
-  ask: { domain: string; stateHash: string; to: string },
+  ask: { domain: string; stateHash: string; to: string; proof?: boolean },
 ): string {
   const query = new URLSearchParams({ domain: ask.domain, state: ask.stateHash, to: ask.to });
+  // B136 — only when asked for, so that an ordinary sign-in's address is
+  // what it was and nobody is asked for a proof they did not need.
+  if (ask.proof) query.set("proof", "1");
   return `${platformUrl.replace(/\/+$/, "")}/handover?${query}`;
+}
+
+/** How a request says it wants a proof to ride along: `proof=1`, exactly. */
+export function wantsProof(value: string | null | undefined): boolean {
+  return value === "1";
 }
 
 /** Step 2's redirect: back to the domain, with the code. */
@@ -189,6 +214,12 @@ export interface HandoverRecord {
   stateHash: string;
   /** Where on the domain to land. Already a path (`landingOn`). */
   to: string;
+  /**
+   * B136 — the person proved themselves on the platform just before this
+   * code was made, and the session it makes starts out fresh (B57). Written
+   * by the route that checked, and by nothing else.
+   */
+  proved: boolean;
 }
 
 export function encodeRecord(record: HandoverRecord): string {
@@ -205,11 +236,13 @@ export function decodeRecord(value: string | null | undefined): HandoverRecord |
     return null;
   }
   if (typeof parsed !== "object" || parsed === null) return null;
-  const { userId, stateHash, to } = parsed as Record<string, unknown>;
+  const { userId, stateHash, to, proved } = parsed as Record<string, unknown>;
   if (typeof userId !== "string" || !userId) return null;
   if (typeof stateHash !== "string" || !stateHash) return null;
   if (typeof to !== "string" || landingOn(to) !== to) return null;
-  return { userId, stateHash, to };
+  // `true` and nothing like it: a proof is the one field here that grants
+  // something, so anything short of the server's own mark is no proof.
+  return { userId, stateHash, to, proved: proved === true };
 }
 
 /** What the platform knows about the person and the domain's workspace. */

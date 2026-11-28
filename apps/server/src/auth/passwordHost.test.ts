@@ -115,7 +115,11 @@ describe("the rule and the server it is a rule for", () => {
   it("the step-up, which asks for the password again, is not open to a confined session", () => {
     // It reads its body without a schema, so the scan above cannot see it.
     // It needs a session, and a session on a custom domain is confined
-    // (B130): `/api/me/step-up` is refused to it by default.
-    expect(read("auth/confinement.ts")).not.toContain("/api/me/step-up");
+    // (B130): `POST /api/me/step-up` is refused to it by default.
+    // Reading whether a proof is needed is open to it (B136); giving one,
+    // which is where the password goes, is not.
+    const confinement = read("auth/confinement.ts");
+    expect(confinement).toContain('"GET /api/me/step-up"');
+    expect(confinement).not.toContain('"POST /api/me/step-up"');
   });
 });

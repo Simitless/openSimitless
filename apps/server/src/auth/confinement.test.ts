@@ -261,6 +261,8 @@ describe("the rule and the server it is a rule for", () => {
   it("the open routes are these, and adding one is a decision", () => {
     expect([...CONFINED_OPEN_ROUTES].sort()).toEqual([
       "GET /api/me/prefs",
+      // B136 — reading whether a proof is needed. Giving one is not here.
+      "GET /api/me/step-up",
       "GET /api/me/terms",
       "GET /api/search",
       "GET /api/workspaces",
