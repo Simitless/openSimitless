@@ -7067,7 +7067,14 @@ section hides itself when there is nothing to say, so a healthy deployment does
 not train its operator to scroll past a permanent green banner and stop seeing
 it.
 
-## B63 — The write-path audit, and the two doors it found open ✅ shipped (2026-08-23)
+## B63.5 — The write-path audit, and the two doors it found open ✅ shipped (2026-08-23)
+
+_Numbered B63 when it shipped, the same morning and the same number as the
+self-hosting record, which was written fifty minutes before it. Renumbered to
+a half number on 2026-11-27 (issue 446) so that it keeps its place beside that
+record, and the next new record still takes the next whole number. Commit
+messages from before then say B63; everything that cites B63 means
+self-hosting._
 
 _A testing pass rather than a feature, run against [POSITION.md](POSITION.md)'s
 standing risk: "any feature in this repo without an e2e walking a real browser
