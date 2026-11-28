@@ -961,6 +961,23 @@ export const en = {
   "confined.body":
     "{domain} is the address of one workspace. Signing in here opens that workspace and nothing else. Your password, two-step verification, notifications and other workspaces are on {platform}.",
   "confined.open": "Open my account on {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Sign in through {platform}",
+  "handover.doorHint":
+    "For a passkey or your organisation's sign-in, or if you are already signed in there.",
+  "handover.failed": "That sign-in could not be completed. Please try again.",
+  "handover.signInFor": "Sign in to continue to {domain}",
+  "handover.askTitle": "Sign in to {domain}?",
+  "handover.askBody":
+    "{domain} is run by one of our customers. If you continue, it will know you as {email}.",
+  "handover.continue": "Continue as {email}",
+  "handover.cancel": "Don't sign in there",
+  "handover.working": "Signing you in to {domain}…",
+  "handover.unknownDomain": "{domain} is not a site we serve, so there is nothing to sign in to.",
+  "handover.incomplete":
+    "This link is incomplete. Go back to the site you came from and choose to sign in again.",
+  "handover.error": "We could not sign you in to {domain}. Go back to it and try again.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

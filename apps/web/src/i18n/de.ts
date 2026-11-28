@@ -974,4 +974,24 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "confined.body":
     "{domain} ist die Adresse eines einzelnen Arbeitsbereichs. Eine Anmeldung hier öffnet diesen Arbeitsbereich und sonst nichts. Passwort, Bestätigung in zwei Schritten, Benachrichtigungen und andere Arbeitsbereiche finden Sie auf {platform}.",
   "confined.open": "Mein Konto auf {platform} öffnen",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Über {platform} anmelden",
+  "handover.doorHint":
+    "Für einen Passkey oder die Anmeldung Ihrer Organisation, oder wenn Sie dort bereits angemeldet sind.",
+  "handover.failed":
+    "Diese Anmeldung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+  "handover.signInFor": "Melden Sie sich an, um zu {domain} fortzufahren",
+  "handover.askTitle": "Bei {domain} anmelden?",
+  "handover.askBody":
+    "{domain} wird von einem unserer Kunden betrieben. Wenn Sie fortfahren, kennt die Seite Sie als {email}.",
+  "handover.continue": "Als {email} fortfahren",
+  "handover.cancel": "Dort nicht anmelden",
+  "handover.working": "Sie werden bei {domain} angemeldet…",
+  "handover.unknownDomain":
+    "{domain} ist keine Seite, die wir betreiben, daher gibt es nichts, wobei Sie sich anmelden könnten.",
+  "handover.incomplete":
+    "Dieser Link ist unvollständig. Gehen Sie zurück zu der Seite, von der Sie gekommen sind, und wählen Sie erneut die Anmeldung.",
+  "handover.error":
+    "Wir konnten Sie nicht bei {domain} anmelden. Gehen Sie dorthin zurück und versuchen Sie es erneut.",
 };

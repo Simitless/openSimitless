@@ -157,6 +157,10 @@ const AUTH_OPEN_PREFIXES = [
   "/oauth2/callback/",
   "/sso/",
   "/magic-link/verify",
+  // B134 — being handed a session by the platform is a way in too, and the
+  // session it makes is for this same domain.
+  "/domain/begin",
+  "/domain/accept",
   // The second step of a sign-in, taken before any session exists.
   "/two-factor/verify-",
   "/two-factor/send-otp",

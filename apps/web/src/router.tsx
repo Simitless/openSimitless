@@ -57,6 +57,7 @@ import NotFoundPage from "./pages/NotFoundPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import OpenAppPage from "./pages/OpenAppPage";
 import OpenLegalPage from "./pages/OpenLegalPage";
+import HandoverPage from "./pages/HandoverPage";
 import PortalPage from "./pages/PortalPage";
 import PublicPagePage from "./pages/PublicPagePage";
 import PublicPerspectivePage from "./pages/PublicPerspectivePage";
@@ -77,6 +78,7 @@ import { useUpdateAvailable } from "./useUpdateCheck";
 /** The branded landing overrides the open /welcome in a pro build (M47). */
 const LandingPage = CommercialLanding ?? WelcomePage;
 
+import { tabStore, takePending } from "./handover";
 import { useRealtimeInvalidation } from "./useRealtime";
 
 /**
@@ -152,6 +154,16 @@ function AuthedShell() {
     // Same address, read again: the host's prefix goes back on this time.
     if (nowReadable) router.history.replace(router.history.location.href);
   }, [nowReadable]);
+  // B134 — a hand-over to a custom domain that a sign-in interrupted: single
+  // sign-on and a social provider bring the browser back here, to `/`, and
+  // not to the page that was sending it on (`handover.ts`). Signed in now,
+  // so go back and finish. Once: taking it forgets it.
+  const signedIn = Boolean(session.data);
+  useEffect(() => {
+    if (pathname !== "/" || !signedIn) return;
+    const pending = takePending(tabStore(), Date.now());
+    if (pending) window.location.replace(pending);
+  }, [pathname, signedIn]);
   // Whether this person is in the workspace the host belongs to. The same
   // list, under the same key, that the front page fetches anyway.
   const memberships = useQuery({
@@ -177,6 +189,10 @@ function AuthedShell() {
     // B38: a hand-over link must render its offer to somebody with no session
     // — that is the whole audience. The page carries its own sign-up form.
     pathname.startsWith("/claim/") ||
+    // B134: the platform's half of signing in on a custom domain. It says
+    // what the sign-in is for before asking for it, and has no use for the
+    // app's chrome either way — it is a page people pass through.
+    pathname === "/handover" ||
     pathname.startsWith("/portal/") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/terms") ||
@@ -722,6 +738,13 @@ const claimRoute = createRoute({
   component: ClaimPage,
 });
 
+/** B134 — where a custom domain sends a browser to be signed in. */
+const handoverRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/handover",
+  component: HandoverPage,
+});
+
 const publicPerspectiveRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/p/$token",
@@ -878,6 +901,7 @@ const routeTree = rootRoute.addChildren([
   workflowsRoute,
   inviteRoute,
   claimRoute,
+  handoverRoute,
   notificationsRoute,
   invitationsRoute,
   entryRoute,

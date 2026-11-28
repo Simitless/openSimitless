@@ -9,6 +9,7 @@ import {
   signUp,
   twoFactorApi,
 } from "./auth-client";
+import HandoverDoor, { useOnCustomDomain } from "./components/HandoverDoor";
 import { useT } from "./i18n";
 
 /**
@@ -50,7 +51,15 @@ export default function AuthForm({
   // bundling research consent into the terms checkbox would make it a
   // condition of having an account, which is the one thing consent cannot be.
   const [researchConsent, setResearchConsent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // B134 — a hand-over from the platform that the server refused leaves the
+  // browser here with a marker (`domainHandoverPlugin.ts`). One sentence for
+  // every reason, as the server gives one redirect for every reason.
+  const [error, setError] = useState<string | null>(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("handover") === "failed"
+      ? t("handover.failed")
+      : null,
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // B55: the sign-in is mid-flight, waiting for a code. Seeded from module
@@ -94,7 +103,16 @@ export default function AuthForm({
    * says whether it can run the ceremony. Offering the button on either one
    * alone produces a button that fails, which is worse than no button.
    */
+  /**
+   * B134 — on a custom domain, none of the three below can finish: a passkey
+   * is bound to the platform's name, and an identity provider's redirect
+   * lands on the platform (P-S9). A button that cannot work is worse than
+   * no button, so there they are replaced by one door that leads to all of
+   * them (`HandoverDoor`).
+   */
+  const elsewhere = useOnCustomDomain();
   const passkeysOffered =
+    !elsewhere &&
     (authMeta.data?.passkeys ?? false) &&
     typeof window !== "undefined" &&
     typeof window.PublicKeyCredential !== "undefined";
@@ -341,7 +359,7 @@ export default function AuthForm({
         </button>
       </form>
 
-      {sso && mode !== "forgot" && (
+      {sso && !elsewhere && mode !== "forgot" && (
         <button
           className="mt-3 w-full rounded-lg border px-4 py-2 disabled:opacity-50"
           type="button"
@@ -404,7 +422,7 @@ export default function AuthForm({
           browser has to LEAVE with a GET so the IdP can redirect it onward,
           and `fetch` cannot do that. No pending state either, for the same
           reason — the page is gone before one would render. */}
-      {samlSso && mode !== "forgot" && (
+      {samlSso && !elsewhere && mode !== "forgot" && (
         <a
           className="mt-3 block w-full rounded-lg border px-4 py-2 text-center"
           href="/api/auth/saml/login"
@@ -413,6 +431,8 @@ export default function AuthForm({
           {t("auth.continueWithSso", { name: samlSso.name })}
         </a>
       )}
+
+      {mode !== "forgot" && <HandoverDoor />}
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
       {notice && <p className="mt-3 text-sm text-green-700">{notice}</p>}

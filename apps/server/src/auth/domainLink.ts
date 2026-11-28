@@ -101,12 +101,21 @@ export function scopeOfToken(token: string | null | undefined): SessionScope | n
 export const VERIFY_PATH = "/magic-link/verify";
 
 /**
+ * Where a hand-over's code is accepted (B134, `domainHandover.ts`). Named
+ * here and not imported from there: that module is built on this one.
+ */
+const HANDOVER_ACCEPT_PATH = "/domain/accept";
+
+/**
  * The scope a request to the auth routes carries in itself, ahead of the
- * host it arrived on: a domain-bound token being verified. Null for every
- * other request, which is scoped by its host as before (B130).
+ * host it arrived on: a domain-bound token being verified, or a hand-over's
+ * code being accepted. Null for every other request, which is scoped by its
+ * host as before (B130).
  */
 export function scopeOfAuthRequest(authPath: string, query: URLSearchParams): SessionScope | null {
-  return authPath === VERIFY_PATH ? scopeOfToken(query.get("token")) : null;
+  if (authPath === VERIFY_PATH) return scopeOfToken(query.get("token"));
+  if (authPath === HANDOVER_ACCEPT_PATH) return scopeOfToken(query.get("code"));
+  return null;
 }
 
 /**

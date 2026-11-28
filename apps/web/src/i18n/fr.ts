@@ -987,4 +987,22 @@ export const fr: Record<TranslationKey, string> = {
   "confined.body":
     "{domain} est l’adresse d’un seul espace de travail. Se connecter ici ouvre cet espace et rien d’autre. Votre mot de passe, la vérification en deux étapes, les notifications et vos autres espaces se trouvent sur {platform}.",
   "confined.open": "Ouvrir mon compte sur {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Se connecter via {platform}",
+  "handover.doorHint":
+    "Pour une clé d’accès ou la connexion de votre organisation, ou si vous y êtes déjà connecté.",
+  "handover.failed": "Cette connexion n’a pas pu aboutir. Veuillez réessayer.",
+  "handover.signInFor": "Connectez-vous pour continuer vers {domain}",
+  "handover.askTitle": "Se connecter à {domain} ?",
+  "handover.askBody":
+    "{domain} est géré par l’un de nos clients. Si vous continuez, il vous connaîtra sous {email}.",
+  "handover.continue": "Continuer en tant que {email}",
+  "handover.cancel": "Ne pas s’y connecter",
+  "handover.working": "Connexion à {domain} en cours…",
+  "handover.unknownDomain":
+    "{domain} n’est pas un site que nous hébergeons : il n’y a rien à quoi se connecter.",
+  "handover.incomplete":
+    "Ce lien est incomplet. Retournez sur le site d’où vous venez et choisissez à nouveau de vous connecter.",
+  "handover.error": "Nous n’avons pas pu vous connecter à {domain}. Retournez-y et réessayez.",
 };

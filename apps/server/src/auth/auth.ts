@@ -10,6 +10,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { decodeScope, SCOPE_HEADER } from "./confinement";
 import { bindToken, domainLinkMail, domainLinkRequest, domainLinkUrl } from "./domainLink";
+import { domainHandoverPlugin } from "./domainHandoverPlugin";
 import { configuredOidcProvider } from "./oidcProvider";
 import { samlPlugin } from "./samlPlugin";
 import { configuredSamlProvider } from "./samlProvider";
@@ -173,6 +174,10 @@ export const auth = betterAuth({
     // no endpoint that could only fail — and, more to the point, no ACS
     // accepting posts it has no certificate to check them against.
     ...(samlProvider ? [samlPlugin(samlProvider, env.BETTER_AUTH_URL)] : []),
+    // B134 — being signed in to on a custom domain through the platform:
+    // the two routes the domain serves (`domainHandoverPlugin.ts`). Always
+    // mounted; on a deployment with no custom domains nothing leads to them.
+    domainHandoverPlugin(env.WEB_URL),
     /**
      * B55 — a second factor for maker accounts: TOTP, plus recovery codes.
      *

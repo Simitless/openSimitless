@@ -963,4 +963,22 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "confined.body":
     "{domain} es la dirección de un solo espacio de trabajo. Iniciar sesión aquí abre ese espacio y nada más. Su contraseña, la verificación en dos pasos, las notificaciones y sus otros espacios están en {platform}.",
   "confined.open": "Abrir mi cuenta en {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Iniciar sesión a través de {platform}",
+  "handover.doorHint":
+    "Para una clave de acceso o el inicio de sesión de tu organización, o si ya has iniciado sesión allí.",
+  "handover.failed": "No se pudo completar ese inicio de sesión. Inténtalo de nuevo.",
+  "handover.signInFor": "Inicia sesión para continuar a {domain}",
+  "handover.askTitle": "¿Iniciar sesión en {domain}?",
+  "handover.askBody":
+    "{domain} lo gestiona uno de nuestros clientes. Si continúas, te conocerá como {email}.",
+  "handover.continue": "Continuar como {email}",
+  "handover.cancel": "No iniciar sesión allí",
+  "handover.working": "Iniciando tu sesión en {domain}…",
+  "handover.unknownDomain":
+    "{domain} no es un sitio que alojemos, así que no hay nada en lo que iniciar sesión.",
+  "handover.incomplete":
+    "Este enlace está incompleto. Vuelve al sitio del que vienes y elige iniciar sesión de nuevo.",
+  "handover.error": "No pudimos iniciar tu sesión en {domain}. Vuelve allí e inténtalo de nuevo.",
 };

@@ -956,4 +956,23 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "confined.body":
     "{domain} on yhden työtilan osoite. Kirjautuminen täällä avaa sen työtilan eikä mitään muuta. Salasanasi, kaksivaiheinen vahvistus, ilmoitukset ja muut työtilat ovat osoitteessa {platform}.",
   "confined.open": "Avaa tilini osoitteessa {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Kirjaudu palvelun {platform} kautta",
+  "handover.doorHint":
+    "Pääsyavaimelle tai organisaatiosi kirjautumiselle, tai jos olet jo kirjautunut sinne.",
+  "handover.failed": "Kirjautumista ei voitu viedä loppuun. Yritä uudelleen.",
+  "handover.signInFor": "Kirjaudu sisään jatkaaksesi sivustolle {domain}",
+  "handover.askTitle": "Kirjaudutaanko sivustolle {domain}?",
+  "handover.askBody":
+    "Sivustoa {domain} ylläpitää yksi asiakkaistamme. Jos jatkat, se tuntee sinut osoitteella {email}.",
+  "handover.continue": "Jatka käyttäjänä {email}",
+  "handover.cancel": "Älä kirjaudu sinne",
+  "handover.working": "Kirjaudutaan sivustolle {domain}…",
+  "handover.unknownDomain":
+    "{domain} ei ole meidän palvelemamme sivusto, joten ei ole mitään, mihin kirjautua.",
+  "handover.incomplete":
+    "Tämä linkki on puutteellinen. Palaa sivustolle, jolta tulit, ja valitse kirjautuminen uudelleen.",
+  "handover.error":
+    "Emme voineet kirjata sinua sivustolle {domain}. Palaa sinne ja yritä uudelleen.",
 };

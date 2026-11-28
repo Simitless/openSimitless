@@ -2480,6 +2480,17 @@ export const api = {
     request<AccountActivity[]>(`/api/me/activity${limit ? `?limit=${limit}` : ""}`),
 
   /** B32: free text to the operators — the in-app widget and the exit prompt. */
+  /**
+   * B134 — asked by the platform's `/handover` page: may this browser be
+   * sent back to that custom domain as me? `go` is where to send it; `ask`
+   * is a question to put first, to somebody the domain does not know.
+   */
+  handover: (input: { domain: string; state: string; to: string; agreed?: boolean }) =>
+    request<{ go: string } | { ask: { domain: string; email: string } }>(
+      "/api/handover",
+      json(input),
+    ),
+
   sendFeedback: (input: { message: string; kind?: "general" | "exit"; context?: string }) =>
     request<{ ok: boolean }>("/api/feedback", json(input)),
 

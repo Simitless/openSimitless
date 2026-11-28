@@ -311,6 +311,9 @@ describe("the rule and the server it is a rule for", () => {
       "app.ts",
       "auth/auth.ts",
       "auth/confinement.ts",
+      // B134 — reads it, as the session hook in `auth/auth.ts` does: the
+      // hand-over's routes are told which domain they are on by the mount.
+      "auth/domainHandoverPlugin.ts",
       "routes/portal.ts",
     ]);
   });
