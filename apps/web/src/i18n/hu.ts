@@ -981,4 +981,12 @@ export const hu: Partial<Record<TranslationKey, string>> = {
     "Ez a hivatkozás hiányos. Térjen vissza arra az oldalra, ahonnan jött, és válassza újra a bejelentkezést.",
   "handover.error":
     "Nem sikerült bejelentkeztetni ide: {domain}. Térjen vissza oda, és próbálja újra.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint":
+    "A(z) {platform} oldalon jelentkezik be vagy hoz létre fiókot, és azonnal visszakerül ide.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "Az új jelszót a(z) {platform} oldalon lehet beállítani, nem itt.",
+  "auth.resetElsewhereLink": "Folytatás a(z) {platform} oldalon",
 };

@@ -975,4 +975,12 @@ export const fi: Partial<Record<TranslationKey, string>> = {
     "Tämä linkki on puutteellinen. Palaa sivustolle, jolta tulit, ja valitse kirjautuminen uudelleen.",
   "handover.error":
     "Emme voineet kirjata sinua sivustolle {domain}. Palaa sinne ja yritä uudelleen.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint":
+    "Kirjaudut sisään tai luot tilin palvelussa {platform} ja palaat suoraan tänne.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "Uusi salasana asetetaan palvelussa {platform}, ei täällä.",
+  "auth.resetElsewhereLink": "Jatka palvelussa {platform}",
 };

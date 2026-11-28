@@ -18,6 +18,25 @@ export function useOnCustomDomain(): boolean {
 }
 
 /**
+ * The same question, for a page that must not guess while it waits.
+ *
+ * B135 — a sign-in form is drawn differently on a custom domain: no password
+ * is asked for there. Until the answer is in, `useOnCustomDomain` says "no",
+ * and a page that believed it would show a password field for a moment on
+ * exactly the hostname that must never show one. `undefined` is "not known
+ * yet"; the page waits.
+ *
+ * The answer is kept for a few minutes and never fails (offline, it is the
+ * last one — `hostTarget.ts`), so the wait is one request on a first visit
+ * and nothing after.
+ */
+export function useHostKind(): "custom" | "platform" | undefined {
+  const target = useHostTarget(true);
+  if (target.isPending) return undefined;
+  return target.data ? "custom" : "platform";
+}
+
+/**
  * B134 — the way in, on a custom domain, for everything that is not a
  * password typed here: a passkey, the organisation's sign-in, a social
  * provider, or simply being signed in on the platform already.
@@ -33,7 +52,16 @@ export function useOnCustomDomain(): boolean {
  *
  * Nothing at all on the platform's own host.
  */
-export default function HandoverDoor() {
+export default function HandoverDoor({
+  only = false,
+}: {
+  /**
+   * B135 — the door is the whole sign-in page, not one way in among others:
+   * drawn as the page's one action, and saying that an account is made
+   * there too, since nothing else on the page does.
+   */
+  only?: boolean;
+} = {}) {
   const t = useT();
   const onCustomDomain = useOnCustomDomain();
   const meta = useQuery({ queryKey: ["auth-meta"], queryFn: api.authMeta });
@@ -44,14 +72,18 @@ export default function HandoverDoor() {
   return (
     <div className="mt-3">
       <a
-        className="block w-full rounded-lg border px-4 py-2 text-center"
+        className={
+          only
+            ? "block w-full rounded-lg bg-blue-600 px-4 py-2 text-center font-medium text-white hover:bg-blue-700"
+            : "block w-full rounded-lg border px-4 py-2 text-center"
+        }
         href={beginHref(here)}
         data-testid="handover-door"
       >
         {t("handover.door", { platform })}
       </a>
-      <p className="mt-1 text-center text-xs text-gray-500 dark:text-gray-400">
-        {t("handover.doorHint")}
+      <p className="mt-2 text-center text-xs text-gray-500 dark:text-gray-400">
+        {only ? t("handover.onlyHint", { platform }) : t("handover.doorHint")}
       </p>
     </div>
   );

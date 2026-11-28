@@ -981,4 +981,12 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "handover.incomplete":
     "Este enlace está incompleto. Vuelve al sitio del que vienes y elige iniciar sesión de nuevo.",
   "handover.error": "No pudimos iniciar tu sesión en {domain}. Vuelve allí e inténtalo de nuevo.",
+
+  // B135 — no password is asked for on a custom domain
+  "handover.onlyHint":
+    "Inicias sesión, o creas una cuenta, en {platform} y vuelves directamente aquí.",
+
+  // B135 — a reset link opened on a custom domain
+  "auth.resetElsewhere": "La nueva contraseña se establece en {platform}, no aquí.",
+  "auth.resetElsewhereLink": "Continuar en {platform}",
 };
