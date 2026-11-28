@@ -1013,4 +1013,13 @@ export const fr: Record<TranslationKey, string> = {
   // B135 — a reset link opened on a custom domain
   "auth.resetElsewhere": "Le nouveau mot de passe se définit sur {platform}, pas ici.",
   "auth.resetElsewhereLink": "Continuer sur {platform}",
+
+  // B136 — confirming it is you, from a custom domain
+  "stepUp.elsewhereBody":
+    "Avant cela, nous devons vérifier que c’est toujours vous. Cela se fait sur {platform}, et vous revenez directement ici.",
+  "stepUp.elsewhereContinue": "Continuer sur {platform}",
+  "handover.proofTitle": "Confirmez que c’est bien vous, pour {domain}",
+  "handover.proofBody":
+    "{domain} nous a demandé de vérifier que c’est toujours vous avant de remettre quelque chose. Une fois confirmé, vous y retournez directement.",
+  "handover.proofButton": "Confirmer que c’est vous",
 };

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../api";
 import AuthForm from "../AuthForm";
 import { useSession } from "../auth-client";
+import { useStepUpGate } from "../components/StepUpGate";
 import { forgetPending, readAsk, rememberPending, tabStore } from "../handover";
 import { useT } from "../i18n";
 
@@ -44,10 +45,35 @@ export default function HandoverPage() {
       );
   }, [session.isPending, signedIn, ask]);
 
+  /**
+   * B136 — the domain asked for a proof to ride along: somebody there is
+   * about to export something, and a custom domain takes no password, code
+   * or provider's redirect to prove it is still them (B57, B135). So it is
+   * asked for here, with the same prompt this host uses for its own exports,
+   * and only then is the server asked for a code. The server checks for
+   * itself; this is what gets the person to the point where it will say yes.
+   */
+  const wantsProof = ask?.proof === true;
+  const [proved, setProved] = useState(false);
+  const gate = useStepUpGate();
+  const { ensure } = gate;
+  const here = `${window.location.pathname}${window.location.search}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `ensure` is a new function every render and asking once is the point
+  useEffect(() => {
+    if (signedIn && wantsProof && !proved) ensure(() => setProved(true), here);
+  }, [signedIn, wantsProof, proved]);
+
   const answer = useQuery({
-    queryKey: ["handover", ask?.domain, ask?.state, ask?.to, agreed],
-    queryFn: () => api.handover({ ...(ask as NonNullable<typeof ask>), agreed }),
-    enabled: signedIn && ask !== null,
+    queryKey: ["handover", ask?.domain, ask?.state, ask?.to, agreed, wantsProof],
+    queryFn: () =>
+      api.handover({
+        domain: (ask as NonNullable<typeof ask>).domain,
+        state: (ask as NonNullable<typeof ask>).state,
+        to: (ask as NonNullable<typeof ask>).to,
+        agreed,
+        ...(wantsProof ? { proof: true } : {}),
+      }),
+    enabled: signedIn && ask !== null && (!wantsProof || proved),
     retry: false,
     // Each answer is a code that lives for a minute and is spent by the
     // redirect below. Asking again on focus would make a second one for a
@@ -85,6 +111,33 @@ export default function HandoverPage() {
         </p>
         <AuthForm />
       </main>
+    );
+  }
+  if (wantsProof && !proved) {
+    // The prompt is open over this, or was closed without an answer: say
+    // what is being asked and why, and leave a way to be asked again.
+    return (
+      <>
+        {frame(
+          <div className="rounded-lg border p-6 text-left" data-testid="handover-proof">
+            <h1 className="mb-2 text-xl font-bold">
+              {t("handover.proofTitle", { domain: ask.domain })}
+            </h1>
+            <p className="mb-5 text-sm text-gray-600 dark:text-gray-300">
+              {t("handover.proofBody", { domain: ask.domain })}
+            </p>
+            <button
+              className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              type="button"
+              data-testid="handover-prove"
+              onClick={() => ensure(() => setProved(true), here)}
+            >
+              {t("handover.proofButton")}
+            </button>
+          </div>,
+        )}
+        {gate.dialog}
+      </>
     );
   }
   if (answer.isError) {

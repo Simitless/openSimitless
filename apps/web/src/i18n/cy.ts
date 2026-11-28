@@ -989,4 +989,13 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   // B135 — a reset link opened on a custom domain
   "auth.resetElsewhere": "Mae cyfrinair newydd yn cael ei osod ar {platform}, nid yma.",
   "auth.resetElsewhereLink": "Parhau ar {platform}",
+
+  // B136 — confirming it is you, from a custom domain
+  "stepUp.elsewhereBody":
+    "Cyn hyn, mae angen i ni wirio mai chi sydd yno o hyd. Gwneir hynny ar {platform}, a byddwch yn dod yn syth yn ôl yma.",
+  "stepUp.elsewhereContinue": "Parhau ar {platform}",
+  "handover.proofTitle": "Cadarnhewch mai chi sydd yno, ar gyfer {domain}",
+  "handover.proofBody":
+    "Gofynnodd {domain} i ni wirio mai chi sydd yno o hyd cyn rhywbeth y mae ar fin ei drosglwyddo. Ar ôl i chi gadarnhau, byddwch yn mynd yn syth yn ôl yno.",
+  "handover.proofButton": "Cadarnhau mai chi sydd yno",
 };

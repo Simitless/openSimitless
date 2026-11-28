@@ -29,13 +29,31 @@ describe("the link on a custom domain's sign-in page", () => {
   });
 });
 
+describe("the link in a custom domain's prompt for a proof", () => {
+  it("is the same route, asking to come back recently verified", () => {
+    const query = new URLSearchParams(beginHref("/a/crm", { proof: true }).split("?")[1]);
+    expect(query.get("to")).toBe("/a/crm");
+    expect(query.get("proof")).toBe("1");
+    // An ordinary sign-in does not ask.
+    expect(beginHref("/a/crm")).not.toContain("proof");
+  });
+});
+
 describe("what the platform's page was asked", () => {
   it("is read from its address", () => {
     expect(readAsk(ADDRESS.slice("/handover".length))).toEqual({
       domain: "apps.acme.com",
       state: "h4shh4shh4shh4sh",
       to: "/t/customers",
+      proof: false,
     });
+  });
+
+  it("says a proof is wanted when the domain asked for one, and only then", () => {
+    expect(readAsk("?domain=apps.acme.com&state=h4sh&proof=1")?.proof).toBe(true);
+    for (const not of ["", "&proof=0", "&proof=true", "&proof="]) {
+      expect(readAsk(`?domain=apps.acme.com&state=h4sh${not}`)?.proof, not).toBe(false);
+    }
   });
 
   it("lands on the front page when nobody said where", () => {
