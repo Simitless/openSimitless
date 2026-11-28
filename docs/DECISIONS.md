@@ -2328,6 +2328,118 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B134 — A custom domain is signed in to through the platform ✅ shipped (2026-11-28)
+
+_Step 3 of the sign-in design (issue 437). Issue 448. Nothing open held a
+number when this was claimed._
+
+**What it was.** A password was the only way into an account that worked on
+a customer's domain. A passkey is bound to the platform's name. Single
+sign-on and a social provider finish with a redirect, and that redirect
+lands on the platform on purpose (P-S9): a custom domain is a hostname its
+tenant controls. So a member with a passkey could not sign in on
+`apps.acme.com` at all, the single sign-on button there signed them in
+somewhere else, and somebody already signed in on the platform signed in
+again on every customer's domain by typing their password into a page on a
+name the tenant can point anywhere.
+
+**Now.** On a custom domain the sign-in page, and a portal's sign-in card,
+offer **Sign in through {platform}**. The sign-in happens on the platform,
+by any method, and its result is handed over:
+
+1. `GET {domain}/api/auth/domain/begin` keeps a secret in a cookie on the
+   domain and sends the browser to the platform's `/handover` page with the
+   secret's hash, the domain's name and where the person was going.
+2. The platform's page signs them in if they are not, then asks
+   `POST /api/handover`. The answer is a redirect to the domain with a
+   **code**, or a question to put to the person first.
+3. `GET {domain}/api/auth/domain/accept?code=…` spends the code, checks the
+   browser is the one that began, and makes a session on the domain.
+
+**What the code is worth.** It crosses a redirect to a tenant's hostname, so
+the tenant can collect it, exactly as they could a B133 link, and the answer
+is the same one: the code is `sd1.{workspace}.{domain}.{secret}`, the mount
+reads the session's scope from that text before it looks at the host, and
+the session is confined to that workspace (B130) wherever the code is
+presented. It is kept under its hash, lives sixty seconds, and is spent by
+being presented, whatever happens next. The plugin then reads back the
+session row it wrote and deletes it unless it is confined to the code's
+workspace: the guarantee is checked on what was stored, not on what was
+meant.
+
+**Why the domain keeps a secret.** Without it anybody could finish a
+hand-over they did not start. An attacker makes a code for their own
+account and gets somebody to open the accept link; that person is now
+working, on a domain they trust, in the attacker's account. So a code is
+refused unless the browser presenting it holds the secret whose hash the
+code was made for. The hash and not the secret goes through the platform's
+address, because an address sits in a history and a referrer, and should
+not be enough to finish with.
+
+**Who is asked.** A hand-over tells the domain who somebody is. A member of
+the domain's workspace, or a customer with a grant on an app the domain is a
+name for, is handed over without a question: the tenant knew already. A
+customer of app A is not known to app B's own domain. Anybody else is asked
+on the platform's page, by name of the domain and with the address they
+would be known by, and nothing is made until they agree. Otherwise a
+tenant's page could learn who every signed-in visitor is by sending them
+through.
+
+**Whose page may ask.** `POST /api/handover` answers only a request whose
+`Origin` is exactly the platform's own. That is narrower than the origins
+the deployment allows, which include every custom domain, and the tenant's
+page is the one page that must not be able to say yes for a visitor. The
+session cookie already stays home on a cross-site request; this is for the
+day a custom domain shares a registrable name with the platform. The route
+is not under a workspace and is not on the list a confined session may
+call, so a session that was itself made on a custom domain cannot start a
+hand-over, without the route saying so.
+
+**Where the browser may be sent.** The platform redirects only to a host in
+`custom_domains` that is verified, at the platform's own scheme and port:
+nothing the caller sends is in that address but the name, and the name has
+to be one somebody proved. The landing on the domain is reduced to a path
+on it, twice, and is never one of the server's own routes.
+
+**A sign-in that leaves the page.** Single sign-on and a social provider
+bring the browser back to the platform's front page, not to the hand-over.
+The hand-over's address is kept in the tab's `sessionStorage` for fifteen
+minutes and picked up at the front door, once.
+
+- _Rejected: a return address threaded through each provider's callback._
+  There are three today, each with its own rule about where it may land
+  (P-S9 rewrites one, SAML has a constant), and a fourth would have to be
+  remembered.
+- _Rejected: a table for codes._ The auth library's short-lived values have
+  the three columns a code needs, and a code is read by one atomic delete
+  either way. Expired ones are swept by the next hand-over.
+- _Rejected: Fastify routes for the domain's half._ The session has to pass
+  the hook that confines it, as a SAML sign-in's does.
+- _Rejected: deciding "on a custom domain" in the browser by comparing the
+  address with the platform's._ A deployment reached by a second name of
+  its own is not on a custom domain, and the door there would lead back to
+  the page it is on. The web app asks the server what the host is.
+
+**On a custom domain the three buttons are gone.** The passkey, single
+sign-on and social buttons are not drawn there, since none can finish. The
+password form stays until step 4.
+
+**Not in this step.** Removing the password form on a custom domain (step
+4). Device recognition on a custom domain (B58). The session's domain on
+audit entries.
+
+**Tests.** Unit: `auth/domainHandover.test.ts` (the code and its scope, the
+secret, the landing, the two addresses, the record, who is known, whose page
+may ask, and four locks on the source) and `handover.test.ts` in the web
+app. End to end in `custom-domain.spec.ts`, over a second host: the silent
+path; a code presented by another browser, by none, by one holding only the
+hash, and twice; the code and its secret presented on the platform's host;
+a stranger asked, and agreeing; every refusal of `POST /api/handover`; and
+in a browser, a member already signed in, a visitor signed in nowhere, a
+stranger, a sign-in through the identity provider, and a portal's card.
+Three of the checks were removed in turn to see the test fail: the browser
+check, the question, and the pick-up after the provider.
+
 ## B133 — A portal's sign-in link goes to the portal's own domain ✅ shipped (2026-11-27)
 
 _Step 2 of the sign-in design (issue 437). Issue 444. B132 is held by an

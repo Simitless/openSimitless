@@ -1341,7 +1341,8 @@ Two properties this deliberately keeps:
   of your own must forward it unchanged, as it already must for everything
   else about custom domains. One exception, the other way: a sign-in link
   issued for a custom domain carries its workspace in the token itself
-  (B133, below), and is confined by that wherever it is followed. Actions that ask for the password again (B57)
+  (B133, below), and is confined by that wherever it is followed; so does
+  the code of a sign-in handed over from the platform (B134, below). Actions that ask for the password again (B57)
   are refused to such a session and are done on the platform's host.
 - **Origins match exactly.** The list holds full origins, never wildcards or
   suffixes, so trusting `shop.acme.com` never implies trusting `acme.com` or
@@ -1371,6 +1372,41 @@ link went to the platform's host.
   is English, as every message the server writes is.
 - Password reset and the sign-up verification email are unchanged and stay
   on the platform's host.
+
+### Signing in on a custom domain through the platform (B134)
+
+On a custom domain the sign-in page offers **Sign in through {platform}**.
+It takes the browser to the platform's host, where the person signs in by
+any method the deployment offers (or already is signed in), and brings it
+back signed in on the domain, in a session confined to that domain's
+workspace. A passkey, single sign-on and a social provider are reached this
+way and are not offered on the custom domain itself, where none of them can
+finish.
+
+- **Three routes.** `GET /api/auth/domain/begin` and
+  `GET /api/auth/domain/accept` are served on the custom domain;
+  `POST /api/handover` is asked by the platform's own `/handover` page. A
+  proxy of your own has to pass all of `/api/auth/*` on a custom domain to
+  the server, as the shipped Caddyfile does.
+- **The platform redirects to the custom domain at its own scheme and
+  port**, taken from `WEB_URL`. A custom domain therefore has to be served
+  the way the platform is: the same listener, `https` if the platform is.
+- **A cookie on the custom domain**, `simitless.handover`, for at most
+  fifteen minutes: not readable by the page, sent only to
+  `/api/auth/domain`, and `SameSite=Lax` because the browser returns from
+  the platform by a redirect. It is `Secure` when `WEB_URL` is `https`.
+- **The code in the redirect** is single use, lives sixty seconds, and is
+  worth a session confined to that domain's workspace on whichever host it
+  is presented. It is in the address of one request to the custom domain,
+  so it will be in that request's access log; it is spent by then.
+- **Somebody the domain's workspace does not know is asked first**, on the
+  platform's page. A member, or a customer with access to an app the domain
+  is a name for, is not.
+- **`POST /api/handover` answers only the platform's own origin** (that of
+  `WEB_URL`), whatever else `CORS_ORIGIN` allows.
+- A refused hand-over leaves the browser on the domain's sign-in page with
+  one sentence. The reason is in the server's log, under
+  `[domain-handover]`.
 
 ## Security headers at the edge
 
