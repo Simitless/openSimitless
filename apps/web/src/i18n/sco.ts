@@ -955,4 +955,21 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "confined.body":
     "{domain} is the address o ae warkspace. Signin in here opens that warkspace an naething else. Yer password, twa-step verification, notifications an ither warkspaces are on {platform}.",
   "confined.open": "Open ma accoont on {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Sign in throu {platform}",
+  "handover.doorHint":
+    "For a passkey or yer organisation's sign-in, or gin ye're signed in there awready.",
+  "handover.failed": "Thon sign-in couldnae be feenished. Gie it anither shot.",
+  "handover.signInFor": "Sign in tae cairry on tae {domain}",
+  "handover.askTitle": "Sign in tae {domain}?",
+  "handover.askBody":
+    "{domain} is run by ane o oor customers. Gin ye cairry on, it'll ken ye as {email}.",
+  "handover.continue": "Cairry on as {email}",
+  "handover.cancel": "Dinnae sign in there",
+  "handover.working": "Signin ye in tae {domain}…",
+  "handover.unknownDomain": "{domain} isnae a site we serve, sae there's naething tae sign in tae.",
+  "handover.incomplete":
+    "This link isnae hale. Gang back tae the site ye cam frae an chuise tae sign in again.",
+  "handover.error": "We couldnae sign ye in tae {domain}. Gang back tae it an gie it anither shot.",
 };

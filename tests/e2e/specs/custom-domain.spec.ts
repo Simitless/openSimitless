@@ -8,7 +8,7 @@ import {
   createWorkspace,
   freshApp,
   openSettingsSection,
-  type signUp,
+  signUp,
 } from "./helpers";
 
 /**
@@ -1071,6 +1071,333 @@ test("a portal's sign-in link lands on its own domain, and is worth no more anyw
   expect(await tokenFor(typed)).not.toContain(".");
 
   for (const context of [onDomain, again, carried, onPlatform, followedOnDomain]) {
+    await context.dispose();
+  }
+});
+
+/**
+ * B134 — signing in on a custom domain through the platform.
+ *
+ * The domain remembers the browser that asked and sends it to the platform;
+ * the platform, with the person signed in there, makes a code and sends the
+ * browser back; the domain spends the code and makes a session. Every claim
+ * the design makes about that code is tried here against the running
+ * server, and then the whole journey in a browser, three ways.
+ */
+test("a custom domain is signed in to through the platform, and a stranger is asked first", async ({
+  browser,
+}) => {
+  const PLATFORM_ORIGIN = "http://localhost:5173";
+  const { api, email, password, workspaceId } = await freshApp();
+  const elsewhere = await createWorkspace(api);
+  const claimed = await claim(api, workspaceId, OTHER_HOST);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+
+  type Session = {
+    user: { email: string };
+    session: { scopeWorkspaceId: string | null; scopeDomain: string | null };
+  } | null;
+  const sessionOf = async (context: APIRequestContext) =>
+    (await (await context.get("/api/auth/get-session")).json()) as Session;
+  const onTheDomain = () => pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+  /** Step 1, on the domain: where it sends the browser, and what it told the platform. */
+  const begin = async (context: APIRequestContext, to = "/settings") => {
+    const response = await context.get(`/api/auth/domain/begin?to=${encodeURIComponent(to)}`, {
+      maxRedirects: 0,
+    });
+    expect(response.status(), await response.text()).toBe(302);
+    const sentTo = new URL(response.headers().location ?? "");
+    return {
+      sentTo,
+      ask: {
+        domain: sentTo.searchParams.get("domain") ?? "",
+        state: sentTo.searchParams.get("state") ?? "",
+        to: sentTo.searchParams.get("to") ?? "",
+      },
+    };
+  };
+  /** Step 2, on the platform, as its own page asks. */
+  const handOver = (
+    context: APIRequestContext,
+    data: Record<string, unknown>,
+    origin: string | null = PLATFORM_ORIGIN,
+  ) => context.post("/api/handover", { data, ...(origin ? { headers: { origin } } : {}) });
+  /** Step 3, on whichever host: the accept route, as the redirect names it. */
+  const accept = (context: APIRequestContext, go: string) => {
+    const { pathname, search } = new URL(go);
+    return context.get(`${pathname}${search}`, { maxRedirects: 0 });
+  };
+  const codeFor = async (context: APIRequestContext, ask: Record<string, unknown>) => {
+    const response = await handOver(context, ask);
+    expect(response.status(), await response.text()).toBe(200);
+    return ((await response.json()) as { go: string }).go;
+  };
+
+  // 1. A member, already signed in on the platform: no question.
+  const onDomain = await onTheDomain();
+  const first = await begin(onDomain);
+  // To the platform's own page, told the domain and where to land, and
+  // given the hash of a secret that stayed behind in a cookie.
+  expect(first.sentTo.origin).toBe(PLATFORM_ORIGIN);
+  expect(first.sentTo.pathname).toBe("/handover");
+  expect(first.ask.domain).toBe(OTHER_HOST);
+  expect(first.ask.to).toBe("/settings");
+  const secret = (await onDomain.storageState()).cookies.find(
+    (cookie) => cookie.name === "simitless.handover",
+  );
+  expect(secret?.httpOnly).toBe(true);
+  expect(secret?.value).toBeTruthy();
+  expect(first.ask.state).not.toBe(secret?.value);
+
+  const go = await codeFor(api, first.ask);
+  // Back to the domain, at the platform's own scheme and port, with a code
+  // that says in its own text what it is for.
+  expect(go.startsWith(`${OTHER_ORIGIN}/api/auth/domain/accept?code=`)).toBe(true);
+  expect(new URL(go).searchParams.get("code")?.startsWith(`sd1.${workspaceId}.`)).toBe(true);
+  const landed = await accept(onDomain, go);
+  expect(landed.status(), await landed.text()).toBe(302);
+  expect(landed.headers().location).toBe("/settings");
+  const here = await sessionOf(onDomain);
+  expect(here?.user.email).toBe(email);
+  expect(here?.session.scopeWorkspaceId).toBe(workspaceId);
+  expect(here?.session.scopeDomain).toBe(OTHER_HOST);
+  // A session that works there, and nowhere else.
+  expect((await onDomain.get(`/api/workspaces/${workspaceId}/applications`)).status()).toBe(200);
+  expect((await onDomain.get(`/api/workspaces/${elsewhere.id}`)).status()).toBe(403);
+  // Used once.
+  const twice = await accept(onDomain, go);
+  expect(twice.headers().location).toBe("/?handover=failed");
+
+  // 2. A code is for the browser that began. Somebody else's browser, sent
+  // the accept link, is refused — and the code is gone, not waiting.
+  const starter = await onTheDomain();
+  const second = await begin(starter);
+  const stolen = await codeFor(api, second.ask);
+  const other = await onTheDomain();
+  await begin(other); // a secret of its own, which is not the one
+  const refused = await accept(other, stolen);
+  expect(refused.headers().location).toBe("/?handover=failed");
+  expect(await sessionOf(other)).toBeNull();
+  const bare = await onTheDomain();
+  expect((await accept(bare, stolen)).headers().location).toBe("/?handover=failed");
+  expect(await sessionOf(bare)).toBeNull();
+  expect((await accept(starter, stolen)).headers().location).toBe("/?handover=failed");
+  expect(await sessionOf(starter)).toBeNull();
+  // Nor is what went through the platform's address enough to finish with.
+  const third = await begin(starter);
+  const withHash = await pwRequest.newContext({
+    baseURL: `http://${OTHER_HOST}:3001`,
+    extraHTTPHeaders: { cookie: `simitless.handover=${third.ask.state}` },
+  });
+  expect((await accept(withHash, await codeFor(api, third.ask))).headers().location).toBe(
+    "/?handover=failed",
+  );
+  expect(await sessionOf(withHash)).toBeNull();
+
+  // 3. The code and its secret, both collected by whoever holds the domain,
+  // and presented to the platform's own host: the same confined session.
+  const collector = await onTheDomain();
+  const fourth = await begin(collector);
+  const collected = await codeFor(api, fourth.ask);
+  const collectedSecret = (await collector.storageState()).cookies.find(
+    (cookie) => cookie.name === "simitless.handover",
+  )?.value;
+  const carried = await pwRequest.newContext({
+    baseURL: API_BASE,
+    extraHTTPHeaders: { cookie: `simitless.handover=${collectedSecret}` },
+  });
+  const carriedTo = await accept(carried, collected);
+  expect(carriedTo.status()).toBe(302);
+  const made = carriedTo
+    .headersArray()
+    .filter((header) => header.name.toLowerCase() === "set-cookie")
+    .map((header) => header.value.split(";")[0])
+    .filter((pair) => pair && !pair.startsWith("simitless.handover="))
+    .join("; ");
+  const asCarried = await pwRequest.newContext({
+    baseURL: API_BASE,
+    extraHTTPHeaders: { cookie: made },
+  });
+  const there = await sessionOf(asCarried);
+  expect(there?.user.email).toBe(email);
+  expect(there?.session.scopeWorkspaceId).toBe(workspaceId);
+  expect(there?.session.scopeDomain).toBe(OTHER_HOST);
+  for (const path of [
+    `/api/workspaces/${elsewhere.id}`,
+    "/api/me/tokens",
+    "/api/auth/list-sessions",
+  ]) {
+    expect((await asCarried.get(path)).status(), path).toBe(403);
+  }
+
+  // 4. Somebody the workspace has never heard of is asked, and nothing is
+  // made until they say yes.
+  const stranger = await signUp();
+  const fifth = await begin(await onTheDomain());
+  const asked = await handOver(stranger.api, fifth.ask);
+  expect(asked.status(), await asked.text()).toBe(200);
+  expect(await asked.json()).toEqual({ ask: { domain: OTHER_HOST, email: stranger.email } });
+  const agreed = await handOver(stranger.api, { ...fifth.ask, agreed: true });
+  expect(Object.keys((await agreed.json()) as object)).toEqual(["go"]);
+  // A member who says yes unasked is handed over just the same.
+  expect((await handOver(api, { ...fifth.ask, agreed: true })).status()).toBe(200);
+
+  // 5. Who may ask, and for what.
+  // Only the platform's own page: not the domain's, and not nobody's.
+  expect((await handOver(api, first.ask, OTHER_ORIGIN)).status()).toBe(403);
+  expect((await handOver(api, first.ask, null)).status()).toBe(403);
+  // Not a session that was itself made on a custom domain.
+  const fromConfined = await handOver(onDomain, first.ask);
+  expect(fromConfined.status()).toBe(403);
+  expect(((await fromConfined.json()) as { confined?: boolean }).confined).toBe(true);
+  // Not somebody signed out.
+  expect(
+    (await handOver(await pwRequest.newContext({ baseURL: API_BASE }), first.ask)).status(),
+  ).toBe(401);
+  // Only for a domain this deployment serves, and has seen proved.
+  expect((await handOver(api, { ...first.ask, domain: "nobody.example.test" })).status()).toBe(404);
+  const unproved = named("unproved");
+  expect((await claim(api, workspaceId, unproved)).status()).toBe(201);
+  expect((await handOver(api, { ...first.ask, domain: unproved })).status()).toBe(404);
+  // And the landing is a path on the domain, whatever was asked for.
+  const away = await begin(await onTheDomain(), "//evil.example/x");
+  expect(away.ask.to).toBe("/");
+  // On the platform's own host there is nothing to hand over to.
+  const atHome = await (await pwRequest.newContext({ baseURL: API_BASE })).get(
+    "/api/auth/domain/begin?to=%2Faccount",
+    { maxRedirects: 0 },
+  );
+  expect(atHome.headers().location).toBe("/account");
+
+  // 6. In a browser, as a member already signed in on the platform meets it:
+  // one click on the domain's sign-in page, and they are in.
+  const state = await api.storageState();
+  const memberContext = await browser.newContext({ storageState: state });
+  const page = await memberContext.newPage();
+  await page.goto(`${OTHER_ORIGIN}/settings`);
+  const door = page.getByTestId("handover-door");
+  await expect(door).toHaveText("Sign in through localhost:5173");
+  await door.click();
+  // Through the platform and back, to the page they asked for.
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/settings`);
+  await expect(page.getByTestId("handover-door")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  const inBrowser = (await (
+    await memberContext.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)
+  ).json()) as Session;
+  expect(inBrowser?.user.email).toBe(email);
+  expect(inBrowser?.session.scopeWorkspaceId).toBe(workspaceId);
+  await memberContext.close();
+
+  // 7. Signed in nowhere: the platform says what the sign-in is for, takes
+  // it, and carries on without being asked again.
+  const visitorContext = await browser.newContext();
+  const visitor = await visitorContext.newPage();
+  await visitor.goto(`${OTHER_ORIGIN}/`);
+  await visitor.getByTestId("handover-door").click();
+  await expect(visitor.getByTestId("handover-for")).toHaveText(
+    `Sign in to continue to ${OTHER_HOST}`,
+  );
+  expect(new URL(visitor.url()).origin).toBe(PLATFORM_ORIGIN);
+  await visitor.locator('input[type="email"]').fill(email);
+  await visitor.locator('input[type="password"]').fill(password);
+  await visitor.getByRole("button", { name: /^sign in$/i }).click();
+  await expect(visitor).toHaveURL(`${OTHER_ORIGIN}/`);
+  await expect(visitor.getByTestId("handover-door")).toHaveCount(0);
+  const visitorSession = (await (
+    await visitorContext.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)
+  ).json()) as Session;
+  expect(visitorSession?.user.email).toBe(email);
+  expect(visitorSession?.session.scopeWorkspaceId).toBe(workspaceId);
+  await visitorContext.close();
+
+  // 8. A stranger, signed in on the platform: asked by name of the domain,
+  // and free to say no.
+  const strangerContext = await browser.newContext({
+    storageState: await stranger.api.storageState(),
+  });
+  const unknown = await strangerContext.newPage();
+  await unknown.goto(`${OTHER_ORIGIN}/`);
+  await unknown.getByTestId("handover-door").click();
+  const question = unknown.getByTestId("handover-ask");
+  await expect(question).toContainText(`Sign in to ${OTHER_HOST}?`);
+  await expect(question).toContainText(stranger.email);
+  expect(new URL(unknown.url()).origin).toBe(PLATFORM_ORIGIN);
+  // Nothing has been handed over while the question stands.
+  expect(
+    await (await strangerContext.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)).json(),
+  ).toBeNull();
+  await unknown.getByTestId("handover-agree").click();
+  await expect(unknown).toHaveURL(`${OTHER_ORIGIN}/`);
+  const strangerSession = (await (
+    await strangerContext.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)
+  ).json()) as Session;
+  expect(strangerSession?.user.email).toBe(stranger.email);
+  expect(strangerSession?.session.scopeWorkspaceId).toBe(workspaceId);
+  await strangerContext.close();
+
+  // 9. Signed in nowhere, and signing in with the organisation's identity
+  // provider: the browser leaves for the provider and comes back to the
+  // platform's front page, not to the hand-over. It is picked up from there.
+  const ssoContext = await browser.newContext();
+  const viaSso = await ssoContext.newPage();
+  await viaSso.goto(`${OTHER_ORIGIN}/`);
+  // Not offered on the domain itself, where its redirect could not finish…
+  await expect(viaSso.getByTestId("handover-door")).toBeVisible();
+  await expect(viaSso.getByTestId("sso-button")).toHaveCount(0);
+  await viaSso.getByTestId("handover-door").click();
+  // …but on the platform, where it can.
+  await viaSso.getByTestId("sso-button").click();
+  // The directory's user is nobody this workspace knows, so they are asked.
+  const ssoQuestion = viaSso.getByTestId("handover-ask");
+  await expect(ssoQuestion).toContainText("idp-user@example.test", { timeout: 15_000 });
+  await expect(ssoQuestion).toContainText(`Sign in to ${OTHER_HOST}?`);
+  await viaSso.getByTestId("handover-agree").click();
+  await expect(viaSso).toHaveURL(`${OTHER_ORIGIN}/`);
+  const ssoSession = (await (
+    await ssoContext.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)
+  ).json()) as Session;
+  expect(ssoSession?.user.email).toBe("idp-user@example.test");
+  expect(ssoSession?.session.scopeWorkspaceId).toBe(workspaceId);
+  // Picked up once: the platform's front page is the front page again.
+  const backHome = await ssoContext.newPage();
+  await backHome.goto(`${PLATFORM_ORIGIN}/`);
+  await expect(backHome.getByText(/workspace/i).first()).toBeVisible();
+  expect(new URL(backHome.url()).pathname).toBe("/");
+  await ssoContext.close();
+
+  // 10. A portal on its own domain offers the same door, and the customer
+  // lands on the portal.
+  await forget(OTHER_HOST);
+  const portal = await createApp(api, workspaceId, "Client Area");
+  const enabled = await api.patch(`/api/workspaces/${workspaceId}/applications/${portal.id}`, {
+    data: { config: { portalSignup: true } },
+  });
+  expect(enabled.ok(), await enabled.text()).toBeTruthy();
+  const forPortal = await claim(api, workspaceId, OTHER_HOST, portal.id);
+  expect(forPortal.status(), await forPortal.text()).toBe(201);
+  await verifiedInDb(((await forPortal.json()) as { id: string }).id);
+  const customer = await signUp();
+  const customerContext = await browser.newContext({
+    storageState: await customer.api.storageState(),
+  });
+  const portalPage = await customerContext.newPage();
+  await portalPage.goto(`${OTHER_ORIGIN}/portal`);
+  await expect(portalPage.getByTestId("portal-app-name")).toHaveText("Client Area");
+  await portalPage.getByTestId("handover-door").click();
+  await portalPage.getByTestId("handover-agree").click();
+  await expect(portalPage).toHaveURL(`${OTHER_ORIGIN}/portal`);
+  // The portal itself, signed in — not its sign-in card.
+  await expect(portalPage.getByRole("button", { name: "Log out" })).toBeVisible();
+  // Known to that app now, so the next time there is no question.
+  const known = await begin(await onTheDomain(), "/portal");
+  expect(Object.keys((await (await handOver(customer.api, known.ask)).json()) as object)).toEqual([
+    "go",
+  ]);
+  await customerContext.close();
+
+  for (const context of [onDomain, starter, other, bare, withHash, collector, carried, asCarried]) {
     await context.dispose();
   }
 });

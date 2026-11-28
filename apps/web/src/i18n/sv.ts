@@ -956,4 +956,22 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "confined.body":
     "{domain} är adressen till en enda arbetsyta. Att logga in här öppnar den arbetsytan och inget annat. Lösenord, tvåstegsverifiering, aviseringar och andra arbetsytor finns på {platform}.",
   "confined.open": "Öppna mitt konto på {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Logga in via {platform}",
+  "handover.doorHint":
+    "För en nyckel eller din organisations inloggning, eller om du redan är inloggad där.",
+  "handover.failed": "Den inloggningen kunde inte slutföras. Försök igen.",
+  "handover.signInFor": "Logga in för att fortsätta till {domain}",
+  "handover.askTitle": "Logga in på {domain}?",
+  "handover.askBody":
+    "{domain} drivs av en av våra kunder. Om du fortsätter kommer den att känna dig som {email}.",
+  "handover.continue": "Fortsätt som {email}",
+  "handover.cancel": "Logga inte in där",
+  "handover.working": "Loggar in dig på {domain}…",
+  "handover.unknownDomain":
+    "{domain} är inte en webbplats vi betjänar, så det finns inget att logga in på.",
+  "handover.incomplete":
+    "Den här länken är ofullständig. Gå tillbaka till webbplatsen du kom från och välj att logga in igen.",
+  "handover.error": "Vi kunde inte logga in dig på {domain}. Gå tillbaka dit och försök igen.",
 };

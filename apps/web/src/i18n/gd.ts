@@ -983,4 +983,24 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "confined.body":
     "’S e seòladh aon àite-obrach a th’ ann an {domain}. Ma chlàraicheas tu a-steach an seo, fosglaidh sin an t-àite-obrach sin agus chan eil càil eile. Tha am facal-faire agad, an dearbhadh dà-cheum, na brathan agus na h-àiteachan-obrach eile air {platform}.",
   "confined.open": "Fosgail an cunntas agam air {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Clàraich a-steach tro {platform}",
+  "handover.doorHint":
+    "Airson iuchair-inntrigidh no clàradh a-steach na buidhne agad, no ma tha thu air clàradh a-steach an sin mu thràth.",
+  "handover.failed":
+    "Cha b' urrainn dhuinn an clàradh a-steach sin a choileanadh. Feuch ris a-rithist.",
+  "handover.signInFor": "Clàraich a-steach gus leantainn air adhart gu {domain}",
+  "handover.askTitle": "Clàraich a-steach gu {domain}?",
+  "handover.askBody":
+    "Tha {domain} ga ruith le fear de na teachdaichean againn. Ma leanas tu air adhart, bidh e eòlach ort mar {email}.",
+  "handover.continue": "Lean air adhart mar {email}",
+  "handover.cancel": "Na clàraich a-steach an sin",
+  "handover.working": "Gad chlàradh a-steach gu {domain}…",
+  "handover.unknownDomain":
+    "Chan e làrach a tha sinn a' frithealadh a th' ann an {domain}, mar sin chan eil dad ann gus clàradh a-steach thuige.",
+  "handover.incomplete":
+    "Tha an ceangal seo neo-choileanta. Till dhan làrach bhon tàinig thu agus tagh clàradh a-steach a-rithist.",
+  "handover.error":
+    "Cha b' urrainn dhuinn do chlàradh a-steach gu {domain}. Till thuige agus feuch ris a-rithist.",
 };

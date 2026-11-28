@@ -962,4 +962,23 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "confined.body":
     "Cyfeiriad un gweithle yw {domain}. Mae mewngofnodi yma yn agor y gweithle hwnnw a dim byd arall. Mae eich cyfrinair, dilysu dau gam, hysbysiadau a gweithleoedd eraill ar {platform}.",
   "confined.open": "Agor fy nghyfrif ar {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Mewngofnodi drwy {platform}",
+  "handover.doorHint":
+    "Ar gyfer allwedd mynediad neu ddull mewngofnodi eich sefydliad, neu os ydych eisoes wedi mewngofnodi yno.",
+  "handover.failed": "Nid oedd modd cwblhau'r mewngofnodi hwnnw. Rhowch gynnig arall arni.",
+  "handover.signInFor": "Mewngofnodwch i barhau i {domain}",
+  "handover.askTitle": "Mewngofnodi i {domain}?",
+  "handover.askBody":
+    "Mae {domain} yn cael ei redeg gan un o'n cwsmeriaid. Os byddwch yn parhau, bydd yn eich adnabod fel {email}.",
+  "handover.continue": "Parhau fel {email}",
+  "handover.cancel": "Peidio â mewngofnodi yno",
+  "handover.working": "Wrthi'n eich mewngofnodi i {domain}…",
+  "handover.unknownDomain":
+    "Nid yw {domain} yn safle rydym yn ei gynnal, felly nid oes dim i fewngofnodi iddo.",
+  "handover.incomplete":
+    "Mae'r ddolen hon yn anghyflawn. Ewch yn ôl i'r safle y daethoch ohono a dewiswch fewngofnodi eto.",
+  "handover.error":
+    "Nid oedd modd eich mewngofnodi i {domain}. Ewch yn ôl ato a rhowch gynnig arall arni.",
 };

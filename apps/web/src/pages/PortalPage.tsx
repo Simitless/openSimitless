@@ -12,6 +12,7 @@ import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
 import { LOCALES, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
+import HandoverDoor, { useOnCustomDomain } from "../components/HandoverDoor";
 import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
 import { clearServiceWorkerCaches } from "../registerServiceWorker";
@@ -106,6 +107,7 @@ function PortalAuth({
   // Log in first when sign-up is refused here: the tab that cannot work must
   // not be the one the visitor lands on.
   const t = useT();
+  const elsewhere = useOnCustomDomain();
   const [mode, setMode] = useState<"signup" | "login" | "magic">(canSignUp ? "signup" : "login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -267,7 +269,11 @@ function PortalAuth({
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
-      <SocialButtons providers={signupMode.data?.social ?? []} onError={setError} />
+      {/* B134 — a provider's redirect lands on the platform (P-S9), so on a
+          custom domain these buttons cannot finish. There the door below
+          leads to them, and to every other way in. */}
+      {!elsewhere && <SocialButtons providers={signupMode.data?.social ?? []} onError={setError} />}
+      <HandoverDoor />
     </div>
   );
 }

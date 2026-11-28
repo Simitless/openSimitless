@@ -957,4 +957,22 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "confined.body":
     "{domain} er adressen til ett arbeidsområde. Å logge inn her åpner det arbeidsområdet og ingenting annet. Passord, totrinnsbekreftelse, varsler og andre arbeidsområder finner du på {platform}.",
   "confined.open": "Åpne kontoen min på {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Logg inn via {platform}",
+  "handover.doorHint":
+    "For en passnøkkel eller organisasjonens pålogging, eller hvis du allerede er logget inn der.",
+  "handover.failed": "Den påloggingen kunne ikke fullføres. Prøv igjen.",
+  "handover.signInFor": "Logg inn for å fortsette til {domain}",
+  "handover.askTitle": "Logge inn på {domain}?",
+  "handover.askBody":
+    "{domain} drives av en av kundene våre. Hvis du fortsetter, vil det kjenne deg som {email}.",
+  "handover.continue": "Fortsett som {email}",
+  "handover.cancel": "Ikke logg inn der",
+  "handover.working": "Logger deg inn på {domain}…",
+  "handover.unknownDomain":
+    "{domain} er ikke et nettsted vi betjener, så det er ingenting å logge inn på.",
+  "handover.incomplete":
+    "Denne lenken er ufullstendig. Gå tilbake til nettstedet du kom fra, og velg å logge inn på nytt.",
+  "handover.error": "Vi kunne ikke logge deg inn på {domain}. Gå tilbake dit og prøv igjen.",
 };

@@ -962,4 +962,23 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "confined.body":
     "A(z) {domain} egyetlen munkaterület címe. Az itteni bejelentkezés azt a munkaterületet nyitja meg, és semmi mást. A jelszava, a kétlépcsős ellenőrzés, az értesítések és a többi munkaterület a(z) {platform} címen található.",
   "confined.open": "Fiókom megnyitása itt: {platform}",
+
+  // B134 — signing in on a custom domain through the platform
+  "handover.door": "Bejelentkezés a(z) {platform} oldalon keresztül",
+  "handover.doorHint":
+    "Azonosítókulcshoz vagy a szervezete bejelentkezéséhez, vagy ha ott már be van jelentkezve.",
+  "handover.failed": "Ezt a bejelentkezést nem sikerült befejezni. Próbálja újra.",
+  "handover.signInFor": "Jelentkezzen be a folytatáshoz: {domain}",
+  "handover.askTitle": "Bejelentkezik ide: {domain}?",
+  "handover.askBody":
+    "A(z) {domain} oldalt egyik ügyfelünk üzemelteti. Ha folytatja, {email} néven fogja ismerni Önt.",
+  "handover.continue": "Folytatás mint {email}",
+  "handover.cancel": "Ne jelentkezzen be oda",
+  "handover.working": "Bejelentkezés ide: {domain}…",
+  "handover.unknownDomain":
+    "A(z) {domain} nem általunk kiszolgált oldal, így nincs mibe bejelentkezni.",
+  "handover.incomplete":
+    "Ez a hivatkozás hiányos. Térjen vissza arra az oldalra, ahonnan jött, és válassza újra a bejelentkezést.",
+  "handover.error":
+    "Nem sikerült bejelentkeztetni ide: {domain}. Térjen vissza oda, és próbálja újra.",
 };
