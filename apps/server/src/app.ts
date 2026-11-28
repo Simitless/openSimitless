@@ -48,6 +48,7 @@ import docTemplateRoutes from "./routes/docTemplates";
 import domainRoutes from "./routes/domains";
 import entryRoutes from "./routes/entries";
 import feedbackRoutes from "./routes/feedback";
+import handoverRoutes from "./routes/handover";
 import fileAccessRoutes from "./routes/fileAccess";
 import fileRoutes, { uploadsRoot } from "./routes/files";
 import guestClaimRoutes from "./routes/guestClaim";
@@ -641,6 +642,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(meRoutes, { prefix: "/api" });
   await app.register(guestClaimRoutes, { prefix: "/api" });
   await app.register(feedbackRoutes, { prefix: "/api" });
+  await app.register(handoverRoutes, { prefix: "/api" });
   await app.register(telemetryRoutes, { prefix: "/api" });
   await app.register(openRoutes, { prefix: "/api" });
   await app.register(createLinkRoutes, { prefix: "/api" });
