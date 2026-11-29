@@ -772,8 +772,13 @@ test("a proved domain says whether this site answers on it yet", async ({ browse
  * the hand-over's own test below; this is for tests that only need the
  * session.
  */
-async function signInOnDomain(platform: APIRequestContext): Promise<APIRequestContext> {
-  const onDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+async function signInOnDomain(
+  platform: APIRequestContext,
+  /** A browser that has been there before; a new one when left out. */
+  browser?: APIRequestContext,
+): Promise<APIRequestContext> {
+  const onDomain =
+    browser ?? (await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` }));
   const begun = await onDomain.get("/api/auth/domain/begin?to=%2F", { maxRedirects: 0 });
   const ask = new URL(begun.headers().location ?? "").searchParams;
   const handed = await platform.post("/api/handover", {
@@ -1724,6 +1729,83 @@ test("an export on a custom domain is confirmed on the platform, and then goes t
   expect((await statusOf(onDomain)).fresh).toBe(false);
 
   for (const each of [onDomain, unproved.onDomain, proved.onDomain, plain]) await each.dispose();
+});
+
+/**
+ * B143 — a hand-over replaces the session that browser had, and no other.
+ *
+ * Somebody already signed in on the domain is handed over again every time
+ * they confirm it is them (B136). The new session's cookie overwrites the
+ * old one's, and the old session used to stay: out of that browser's reach,
+ * and one more line in the person's list each time.
+ */
+test("a second hand-over ends the session that browser had on the domain, and no other", async () => {
+  const { api, workspaceId } = await freshApp();
+  const claimed = await claim(api, workspaceId, OTHER_HOST);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+
+  const tokenOf = async (context: APIRequestContext) =>
+    (
+      (await (await context.get("/api/auth/get-session")).json()) as {
+        session: { token: string };
+      } | null
+    )?.session.token ?? null;
+  /** Every session the person has, as their account page on the platform lists them. */
+  const listed = async () =>
+    ((await (await api.get("/api/auth/list-sessions")).json()) as { token: string }[]).map(
+      (session) => session.token,
+    );
+
+  // Two browsers on the domain, the same person in both.
+  const laptop = await signInOnDomain(api);
+  const phone = await signInOnDomain(api);
+  const first = await tokenOf(laptop);
+  const onPhone = await tokenOf(phone);
+  const onPlatform = await tokenOf(api);
+  expect(first).not.toBeNull();
+  expect(await listed()).toEqual(expect.arrayContaining([first, onPhone, onPlatform]));
+  // What somebody who kept the laptop's cookie would still be holding.
+  const kept = await pwRequest.newContext({
+    baseURL: `http://${OTHER_HOST}:3001`,
+    extraHTTPHeaders: {
+      cookie: (await laptop.storageState()).cookies
+        .map((entry) => `${entry.name}=${entry.value}`)
+        .join("; "),
+    },
+  });
+  expect(await tokenOf(kept)).toBe(first);
+
+  // 1. A hand-over that is refused ends nothing. A code made for the phone,
+  // presented by the laptop: spent, refused, and the laptop is as it was.
+  const begun = await phone.get("/api/auth/domain/begin?to=%2F", { maxRedirects: 0 });
+  const ask = new URL(begun.headers().location ?? "").searchParams;
+  const handed = await api.post("/api/handover", {
+    data: { domain: ask.get("domain"), state: ask.get("state"), to: ask.get("to") },
+    headers: { origin: "http://localhost:5173" },
+  });
+  expect(handed.status(), await handed.text()).toBe(200);
+  const { pathname, search } = new URL(((await handed.json()) as { go: string }).go);
+  const refused = await laptop.get(`${pathname}${search}`, { maxRedirects: 0 });
+  expect(refused.headers().location).toBe("/?handover=failed");
+  expect(await tokenOf(laptop)).toBe(first);
+
+  // 2. The laptop is handed over again. It has a new session…
+  await signInOnDomain(api, laptop);
+  const second = await tokenOf(laptop);
+  expect(second).not.toBeNull();
+  expect(second).not.toBe(first);
+  // …the one it had is gone, from the list and for whoever kept its cookie…
+  const now = await listed();
+  expect(now).toContain(second);
+  expect(now).not.toContain(first);
+  expect(await tokenOf(kept)).toBeNull();
+  // …and nobody else's is: the other browser on the domain, and the platform.
+  expect(now).toEqual(expect.arrayContaining([onPhone, onPlatform]));
+  expect(await tokenOf(phone)).toBe(onPhone);
+  expect(await tokenOf(api)).toBe(onPlatform);
+
+  for (const each of [laptop, phone, kept]) await each.dispose();
 });
 
 /**

@@ -270,6 +270,29 @@ export function isKnown(standing: Standing, site: { appId: string | null }): boo
     : standing.grantedApps.includes(site.appId);
 }
 
+/**
+ * B143 — whether the session a browser arrived with ends as its new one
+ * begins.
+ *
+ * The new session's cookie overwrites the old one's. From then on nothing in
+ * that browser can use the old session or sign it out, and it would sit in
+ * the person's list of sessions until it expired: one more line for every
+ * time they confirmed it was them (B136), which is a hand-over made on
+ * purpose by somebody already signed in.
+ *
+ * Only the session *this browser presented*: the same person signed in on
+ * the domain in another browser keeps that one. Whose it was does not come
+ * into it, because the cookie is overwritten whoever it was. And only a
+ * confined one. The accept route does not succeed on the platform's host,
+ * so a whole-account session should never arrive here; if one ever did,
+ * ending it is not this route's to do.
+ */
+export function endsWithHandover(
+  presented: { scopeWorkspaceId?: string | null } | null | undefined,
+): boolean {
+  return Boolean(presented?.scopeWorkspaceId);
+}
+
 /** What the platform's page is told. */
 export type HandoverAnswer =
   /** Send the browser here: the domain's accept route, with a code. */

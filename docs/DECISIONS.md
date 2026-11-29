@@ -2328,6 +2328,58 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B143 — A hand-over replaces the session that browser had ✅ fixed (2026-11-29)
+
+_Issue 470. A follow-up named when B136 shipped. Nothing open held a number
+when this was claimed._
+
+**Why.** A browser signed in on a custom domain is handed over again
+whenever its owner confirms it is them (B136): that is a hand-over, made on
+purpose by somebody already signed in. The accept route made a new session
+and set its cookie over the old one. The old session stayed in the table.
+Nothing in that browser could use it or sign it out any more, and it stood
+in the person's list of active sessions on the platform until it expired:
+one more line per export, every line the same browser.
+
+**What.** As the new session begins, the accept route ends the session the
+browser's own cookie named, if it named one and that one is confined
+(`endsWithHandover`, `domainHandover.ts`). It does so after every refusal
+there is and before the cookie is replaced, so a hand-over that is refused
+ends nothing. Failing to end it does not fail the hand-over.
+
+**Only the one that browser presented.** The same person on the domain in
+another browser keeps that session; a laptop being handed over does not sign
+a phone out.
+
+**Whoever's it was.** If the cookie named somebody else's session on that
+domain, a shared computer, it ends too. The cookie is overwritten whoever it
+was, and the browser that presents a session's cookie is entitled to end it:
+that is what signing out is.
+
+**Never a session for the whole account.** The accept route does not succeed
+on the platform's own host (the cookie it checks is never set there), so one
+should not arrive. If one did, ending it is not this route's to do.
+
+**Rejected.**
+
+- _Ending every session the person has on the domain._ Simpler to state and
+  it would sign out their other devices each time they exported.
+- _Marking the session they already have as proved, and making none._ Fewer
+  sessions still, and a second path through the one route where a session
+  is made from a code: an ordinary hand-over and a proved one would no
+  longer be the same steps.
+- _Leaving it to expiry._ Sessions last a week; the list is what a person
+  reads to decide whether somebody else is in their account.
+
+**Not done.** The proof recorded for the ended session
+(`step_up_verifications`, keyed by its token) is left behind, as it is when
+any session ends; the token it names is dead.
+
+**Proved by** `custom-domain.spec.ts` › "a second hand-over ends the session
+that browser had on the domain, and no other", which failed on the code as
+it was; with the fix made to end the person's other sessions on the domain
+as well, it fails on the second browser. Unit: `domainHandover.test.ts`.
+
 ## B142 — An audit entry says which custom domain it was made through ✅ shipped (2026-11-29)
 
 _Issue 465. The part of the custom-domain sign-in design (issue 437) that
