@@ -1357,6 +1357,23 @@ Two properties this deliberately keeps:
   with `credentials: true`, reflecting an arbitrary origin would let any site
   on the internet make authenticated calls as a signed-in visitor.
 
+### What a custom domain's sessions leave in the audit trail (B142)
+
+An entry in the activity log (`user_actions.via_domain`) or in a record's
+history (`entries_history.via_domain`, in each workspace's schema) says
+which custom domain the session that made it was made on. It is empty for
+anything done on the platform's own host, by an API token, or by a
+background job.
+
+- **Two migrations**, one in the control database and one replayed in every
+  workspace's schema. Both add a nullable column and rewrite nothing.
+- **It is the session's domain, not the request's `Host`.** A session made
+  on `crm.acme.com` writes `crm.acme.com` wherever it is presented.
+- **A record's tamper-evident chain is unaffected**: the column is not part
+  of what is hashed, so chains made before the upgrade still verify.
+- Entries written before the upgrade are empty, which reads as "not
+  through a custom domain".
+
 ### Sign-in links on a custom domain (B133)
 
 A portal's customer who asks for a sign-in link on `crm.acme.com` is sent a

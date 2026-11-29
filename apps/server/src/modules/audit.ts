@@ -9,6 +9,7 @@ import { desc, eq } from "drizzle-orm";
 import { controlDb } from "../db/control";
 import type { DataDb } from "../db/routing";
 import { chainHashOf } from "./certify";
+import { viaDomain } from "./requestContext";
 
 const { entriesHistory } = dataSchema;
 const { userActions } = controlSchema;
@@ -38,6 +39,9 @@ export function recordEntryHistory(
     changedBy: string | null;
   },
 ): void {
+  // B142 — read now, in the request's own turn: by the time the write below
+  // runs the request may be over.
+  const via = viaDomain();
   void (async () => {
     const [previous] = await db
       .select({ chainHash: entriesHistory.chainHash })
@@ -45,13 +49,21 @@ export function recordEntryHistory(
       .where(eq(entriesHistory.workspaceId, input.workspaceId))
       .orderBy(desc(entriesHistory.changedAt))
       .limit(1);
-    await db
-      .insert(entriesHistory)
-      .values({ ...input, chainHash: chainHashOf(previous?.chainHash ?? null, input) });
+    await db.insert(entriesHistory).values({
+      ...input,
+      viaDomain: via,
+      chainHash: chainHashOf(previous?.chainHash ?? null, input),
+    });
   })().catch((error) => console.error("[audit] entry history failed:", error));
 }
 
-/** Record a user action in the control-plane activity log. Never throws. */
+/**
+ * Record a user action in the control-plane activity log. Never throws.
+ *
+ * B142 — the entry says which custom domain the acting session was made on,
+ * if any. Nobody passes it: it is the request's own (`requestContext.ts`),
+ * so that an action logged from a route written tomorrow carries it too.
+ */
 export function logAction(input: {
   userId: string | null;
   workspaceId: string | null;
@@ -60,7 +72,7 @@ export function logAction(input: {
 }): void {
   void controlDb
     .insert(userActions)
-    .values({ ...input, detail: input.detail ?? {} })
+    .values({ ...input, detail: input.detail ?? {}, viaDomain: viaDomain() })
     .catch((error) => console.error("[audit] action log failed:", error));
 }
 

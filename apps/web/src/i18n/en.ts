@@ -1007,6 +1007,9 @@ export const en = {
   // B138 — a portal that could not be read
   "portal.loadFailed": "This page could not be loaded. Check your connection and try again.",
   "portal.retry": "Try again",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "via {domain}",
 } as const;
 
 export type TranslationKey = keyof typeof en;

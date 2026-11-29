@@ -1004,4 +1004,7 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // B138 — a portal that could not be read
   "portal.loadFailed": "Tätä sivua ei voitu ladata. Tarkista yhteytesi ja yritä uudelleen.",
   "portal.retry": "Yritä uudelleen",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "sivuston {domain} kautta",
 };

@@ -1096,6 +1096,8 @@ export default async function entryRoutes(app: FastifyInstance) {
         action: row.action,
         changedAt: row.changedAt,
         changedByLabel: row.changedBy ? (users[row.changedBy] ?? "?") : "system",
+        // B142: the custom domain the change was made through, if any.
+        viaDomain: row.viaDomain,
         data: scrubEntryData(fields, fromStorage(fields, row.data), role),
       }));
     },

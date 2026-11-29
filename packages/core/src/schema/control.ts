@@ -595,6 +595,11 @@ export const userActions = pgTable("user_actions", {
   workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
   kind: text("kind").notNull(),
   detail: jsonb("detail").notNull().default({}),
+  /**
+   * B142 — the custom domain the session that did this was made on. Null on
+   * the platform's own host and for anything no session did.
+   */
+  viaDomain: text("via_domain"),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 

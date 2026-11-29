@@ -464,6 +464,8 @@ export default async function meRoutes(app: FastifyInstance) {
           kind: userActions.kind,
           detail: userActions.detail,
           at: userActions.at,
+          // B142: the custom domain it was done through, if any.
+          viaDomain: userActions.viaDomain,
           workspaceId: userActions.workspaceId,
           // Left join: an action outlives the workspace it happened in, and
           // dropping those rows would quietly rewrite the history.

@@ -1,0 +1,11 @@
+-- B142 — which custom domain a change to a record was made through.
+--
+-- The same column, for the same reason, as `user_actions.via_domain` in the
+-- control database: a record's history says who changed it, and a session
+-- made on a tenant-controlled hostname can be used by the tenant to make
+-- that say somebody else.
+--
+-- Not part of the tamper-evident chain. `chain_hash` is computed over the
+-- entry, the action and the data (modules/certify.ts), so adding this
+-- changes no existing link and no future one.
+ALTER TABLE entries_history ADD COLUMN via_domain text;

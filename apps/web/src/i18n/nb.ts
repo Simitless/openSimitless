@@ -1002,4 +1002,7 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   // B138 — a portal that could not be read
   "portal.loadFailed": "Denne siden kunne ikke lastes. Sjekk tilkoblingen og prøv igjen.",
   "portal.retry": "Prøv igjen",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "via {domain}",
 };

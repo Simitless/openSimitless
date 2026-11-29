@@ -15,6 +15,7 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { auth } from "./auth";
 import { confinedVerdict, type SessionScope, scopeOfSession } from "./confinement";
+import { sayVia } from "../modules/requestContext";
 import { roleAtLeast, type Role } from "./roles";
 
 declare module "fastify" {
@@ -173,11 +174,13 @@ export async function sessionOf(
 ): Promise<ResolvedSession | null> {
   const found = await auth.api.getSession({ headers: fromNodeHeaders(headers) });
   if (!found) return null;
-  return {
-    userId: found.user.id,
-    token: found.session.token,
-    scope: scopeOfSession(found.session),
-  };
+  const scope = scopeOfSession(found.session);
+  // B142 — whatever this request goes on to write down, it did through this
+  // domain. Said here because this is where a session is read, by every
+  // path that reads one; a route that had to say it would be a route that
+  // could forget.
+  sayVia(scope?.domain);
+  return { userId: found.user.id, token: found.session.token, scope };
 }
 
 /**

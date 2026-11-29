@@ -555,6 +555,7 @@ function DisplayPreferences() {
  * say who is signed in, this says what has been done.
  */
 function ActivitySection() {
+  const t = useT();
   const prefs = useQuery({ queryKey: ["me", "prefs"], queryFn: api.mePrefs });
   const dateFormat = dateFormatOf((prefs.data?.displayPrefs ?? {}) as DisplayPrefs);
   const activity = useQuery({ queryKey: ["me", "activity"], queryFn: () => api.myActivity() });
@@ -587,6 +588,18 @@ function ActivitySection() {
                     {/* An action outlives its workspace; say so rather than
                         showing a blank where a name used to be. */}
                     in {row.workspaceName ?? "(deleted workspace)"}
+                  </span>
+                )}
+                {/* B142 — done through a customer's own domain, where the
+                    session is one that domain's owner could have collected.
+                    Said on the row, since "was that me?" is what this list
+                    is read to answer. */}
+                {row.viaDomain && (
+                  <span
+                    className="ml-2 text-gray-500 dark:text-gray-400"
+                    data-testid="activity-via"
+                  >
+                    {t("audit.via", { domain: row.viaDomain })}
                   </span>
                 )}
               </span>

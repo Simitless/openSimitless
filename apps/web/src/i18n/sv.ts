@@ -1002,4 +1002,7 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "portal.loadFailed":
     "Den här sidan kunde inte läsas in. Kontrollera anslutningen och försök igen.",
   "portal.retry": "Försök igen",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "via {domain}",
 };
