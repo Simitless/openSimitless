@@ -2328,6 +2328,74 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B141 — Re-reading the session does not cost a visitor what they typed ✅ fixed (2026-11-29)
+
+_Issue 463. Found by following one failure of `two-factor.spec.ts`, reported
+on pull request 461, to its cause. Nothing open held a number when this was
+claimed._
+
+**What it was.** Somebody signed out, on the sign-in page, typed their
+address, went to another tab for their password, and came back to an empty
+form. An error they had been reading was gone too.
+
+Pages ask the session one thing before they draw: has it been read? Until
+it has, a signed-in person and a stranger look alike, so the shell, the
+portal, the invitation and the hand-over each draw "Loading…" while the
+session is pending. The auth client's `isPending` does not mean "not read
+yet". For somebody signed out it is true again on **every** re-read, and
+the client re-reads on its own: when the tab becomes visible, when the
+browser comes back online, when another tab signs in or out, and after
+every step of a sign-in. Each of those blanked the page and built a new
+one.
+
+**The second-factor screen.** The sign-in that opens the challenge also
+sets off a re-read, ten milliseconds later. So the challenge was drawn,
+torn down and drawn again. A code typed into the first went into a field
+that was then replaced by an empty one, and "Verify" did nothing and said
+nothing, the field being required. The form already carried a workaround
+for this very remount, a module-level flag so that it came back as the
+challenge and not as a password form (B55). It saved the screen, and not
+what was on it.
+
+**How it was found.** `two-factor.spec.ts` failed once in a full run: after
+the code and "Verify", the page still showed the challenge, the field
+empty, no error. Sixteen repeats passed. A trace of twelve more showed why
+they do: the test's typing landed about thirty milliseconds after the
+re-read had come back, every time, which is a margin and not a guarantee.
+Typing into the field in the very frame it first exists lost the code five
+times in five, into a field that a second later was a different element.
+A first experiment, delaying the re-read's answer, had shown nothing: it is
+the start of the re-read that blanks the page, not its end.
+
+**Now.** The question the pages mean is the one asked: has the session
+been *answered once*? `useSession` in `auth-client.ts`, which every such
+page reads through, reports "pending" until the first answer and not
+again (`sessionRead.ts`). A re-read is then the auth client's business: if
+it comes back with a session the page becomes the app, and if it comes
+back with none, nothing has changed and nothing is redrawn.
+
+- _Rejected: turning the client's re-reads off._ They are what makes a
+  sign-in in one tab show in another, and a session ended elsewhere stop
+  here. The re-read was never the fault; blanking the page for it was.
+- _Rejected: fixing it page by page._ Four pages ask, and a fifth would
+  have to remember.
+- _Rejected: making the test wait before it types._ It would have passed,
+  and the form would still have eaten a real person's code.
+
+**Kept.** The module-level flag in the sign-in form, as a second line, with
+its comment brought up to date. The first load is unchanged: nothing is
+drawn until the session has been answered once, and a test watches a whole
+page load for the sign-in form ever appearing to somebody signed in.
+
+**Tests.** Unit: `sessionRead.test.ts`. End to end, `session-reread.spec.ts`:
+an address and a half-typed password on the sign-in page survive the tab
+coming back, in the very same fields; so does an error; so does an address
+on a portal's card; and somebody signed in is never shown the sign-in form
+while the session is first read. `two-factor.spec.ts`: a code typed in the
+frame the challenge first exists is still there, in the same field, and
+verifies. Four of those five failed on the code as it was; the fifth is the
+guard on the other half and passed, as it should.
+
 ## B139 — A day typed into search finds what shows that day ✅ fixed (2026-11-29)
 
 _From the time-zone audit (#389): #402. B139 because B138 is held by an open
