@@ -1,0 +1,13 @@
+-- B142 — which custom domain an action was made through.
+--
+-- A session made on a custom domain is confined to that domain's workspace
+-- (B130), and the hostname is its tenant's: a session collected there can be
+-- used by the tenant, inside their own workspace. What that buys them is an
+-- activity log that says a member did it. So the log says where each entry
+-- came from.
+--
+-- NULL is the platform's own host, a background job, or an entry written
+-- before this column existed. All three mean "not through a custom domain",
+-- which is true of the first two and unknowable for the third; the product
+-- is unreleased, so there is nothing of the third kind to be wrong about.
+ALTER TABLE user_actions ADD COLUMN via_domain text;

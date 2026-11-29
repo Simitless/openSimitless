@@ -24,6 +24,8 @@ import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
+import { logAction } from "../modules/audit";
+import { sayVia } from "../modules/requestContext";
 import { decodeScope, SCOPE_HEADER, type SessionScope } from "./confinement";
 import {
   ACCEPT_PATH,
@@ -192,6 +194,17 @@ export function domainHandoverPlugin(platformUrl: string): BetterAuthPlugin {
             const { recordStepUp } = await import("./stepUp");
             await recordStepUp(user.id, session.token);
           }
+          // B142 — written down, for the person's own activity: a session of
+          // theirs now exists on this domain. Said through the domain even
+          // when the code was presented somewhere else, because that is what
+          // the session is for.
+          sayVia(bound.domain);
+          logAction({
+            userId: user.id,
+            workspaceId: bound.workspaceId,
+            kind: "auth.handover",
+            detail: { domain: bound.domain, proved: record.proved },
+          });
           await setSessionCookie(ctx, { session, user });
           throw ctx.redirect(record.to);
         },

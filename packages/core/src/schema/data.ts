@@ -148,6 +148,11 @@ export const entriesHistory = pgTable("entries_history", {
   action: text("action").notNull(),
   data: jsonb("data").notNull().$type<StoredData>(),
   changedBy: text("changed_by"),
+  /**
+   * B142 — the custom domain the session that made this change was made on.
+   * Beside the chain, not in it: `chain_hash` covers the data.
+   */
+  viaDomain: text("via_domain"),
   /** M41 tamper-evidence: sha256(prev chain_hash || row), chained per workspace. */
   chainHash: text("chain_hash"),
   changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),

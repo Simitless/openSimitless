@@ -25,6 +25,7 @@ import { authorizeCollabJoin } from "./modules/collabAuth";
 import { allowedOrigins, isAllowedOrigin, webSocketOriginAllowed } from "./modules/domainOrigins";
 import { normaliseDomain } from "./modules/domains";
 import { recordEgress } from "./modules/egress";
+import { sayVia, withRequestFacts } from "./modules/requestContext";
 import { parseFilesPath, servesAuthorisedPath } from "./modules/filesPath";
 import { verifyFileSig } from "./modules/fileUrls";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
@@ -110,6 +111,16 @@ export async function buildApp(): Promise<FastifyInstance> {
   // route registrations below.
   clearRecordedRoutes();
   app.addHook("onRoute", recordRoute);
+
+  // B142 — every request gets a place to keep what it learns about itself
+  // (`modules/requestContext.ts`), before anything else runs: the rest of
+  // the request, hooks and handler and whatever they leave running, happens
+  // inside this call. The callback form on purpose. `done` is the
+  // continuation, and running it in the store is what puts everything after
+  // it there; an async hook would return first and continue outside.
+  app.addHook("onRequest", (_request, _reply, done) => {
+    withRequestFacts(done);
+  });
 
   /**
    * Count what leaves, per workspace (docs/OPERATIONS.md §Bandwidth).
@@ -453,7 +464,12 @@ export async function buildApp(): Promise<FastifyInstance> {
           authPathOf(request.url, env.BETTER_AUTH_URL),
           url.searchParams,
         );
-        headers.set(SCOPE_HEADER, encodeScope(bound ?? (await scopeForHost(request.headers.host))));
+        const scope = bound ?? (await scopeForHost(request.headers.host));
+        headers.set(SCOPE_HEADER, encodeScope(scope));
+        // B142 — a session about to be made here is made on this domain, and
+        // what the sign-in itself writes down (a sign-in that looks unlike
+        // this person's others, say) should say so.
+        sayVia(scope?.domain);
         const webRequest = new Request(url.toString(), {
           method: request.method,
           headers,

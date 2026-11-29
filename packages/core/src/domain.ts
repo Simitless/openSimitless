@@ -278,6 +278,11 @@ export const entryHistoryItemSchema = z.object({
   action: z.string(),
   changedAt: z.iso.datetime(),
   changedByLabel: z.string(),
+  /**
+   * B142 — the custom domain the session that made the change was made on;
+   * null for a change made on the platform's own host, or by no session.
+   */
+  viaDomain: z.string().nullable(),
   data: z.record(z.string(), z.unknown()),
 });
 
