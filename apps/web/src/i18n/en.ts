@@ -995,6 +995,18 @@ export const en = {
   "handover.proofBody":
     "{domain} asked us to check it is still you before something it is about to hand over. Once you have confirmed, you go straight back there.",
   "handover.proofButton": "Confirm it is you",
+
+  // B138 — signed in at a portal, with no access to it
+  "portal.noAccessTitle": "No access to {app}",
+  "portal.noAccessBody":
+    "You are signed in as {email}. That account has not been given access here.",
+  "portal.noAccessHint":
+    "If you were given access under another address, sign out and sign in with that one.",
+  "portal.useAnotherAccount": "Sign out and use another account",
+
+  // B138 — a portal that could not be read
+  "portal.loadFailed": "This page could not be loaded. Check your connection and try again.",
+  "portal.retry": "Try again",
 } as const;
 
 export type TranslationKey = keyof typeof en;

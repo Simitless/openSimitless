@@ -47,8 +47,15 @@ function PivotView({ fields, config, context }: ViewProps) {
   const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The host's half of the question: its `aggregate` is made again exactly
+  // when the table, the live filter or the zone changes (#410), so its
+  // identity belongs in the effect's dependencies. `ready` is a boolean. It
+  // used to be `rows && aggregate`, which is the function itself, so it took
+  // part in the dependencies by accident, and only as long as the host made a
+  // new function every render. That is how a filter change reached the pivot
+  // at all; it was also every presence update and toolbar click.
   const aggregate = context?.aggregate;
-  const ready = pivot.rows.length > 0 && aggregate;
+  const ready = pivot.rows.length > 0 && aggregate !== undefined;
   // The query restated as a string so the effect re-runs exactly when the
   // question changes — not when an unrelated render makes a new object. The
   // zone is part of the question: a day bucket is a day on somebody's clock,
@@ -56,9 +63,9 @@ function PivotView({ fields, config, context }: ViewProps) {
   const zone = useDisplayZone();
   const queryKey = JSON.stringify({ pivot, zone });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: queryKey IS the whole query, serialised; pivot and aggregate are re-derived from it each render
+  // biome-ignore lint/correctness/useExhaustiveDependencies: queryKey IS the pivot's half of the query, serialised, and pivot is re-derived from it each render
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !aggregate) return;
     let cancelled = false;
     const groupBy = [...pivot.rows, ...(pivot.column ? [pivot.column] : [])];
     aggregate({ groupBy, measures: pivot.measures })
@@ -80,7 +87,7 @@ function PivotView({ fields, config, context }: ViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [queryKey, ready]);
+  }, [queryKey, ready, aggregate]);
 
   const nameOf = (fieldId: string): string =>
     fields.find((field) => field.id === fieldId)?.name ?? "?";

@@ -1020,4 +1020,17 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "handover.proofBody":
     "Dh'iarr {domain} oirnn dearbhadh gur tusa a th' ann fhathast mus toir e seachad rudeigin. Aon uair 's gun dearbh thu, thèid thu dìreach air ais an sin.",
   "handover.proofButton": "Dearbh gur tusa a th' ann",
+
+  // B138 — signed in at a portal, with no access to it
+  "portal.noAccessTitle": "Chan eil inntrigeadh ann gu {app}",
+  "portal.noAccessBody":
+    "Tha thu air clàradh a-steach mar {email}. Cha deach inntrigeadh a thoirt dhan chunntas sin an seo.",
+  "portal.noAccessHint":
+    "Ma fhuair thu inntrigeadh fo sheòladh eile, clàraich a-mach agus clàraich a-steach leis an fhear sin.",
+  "portal.useAnotherAccount": "Clàraich a-mach agus cleachd cunntas eile",
+
+  // B138 — a portal that could not be read
+  "portal.loadFailed":
+    "Cha b' urrainn dhuinn an duilleag seo a luchdadh. Thoir sùil air a' cheangal agad agus feuch ris a-rithist.",
+  "portal.retry": "Feuch ris a-rithist",
 };

@@ -998,4 +998,15 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "handover.proofBody":
     "{domain} nos ha pedido comprobar que sigues siendo tú antes de entregar algo. Cuando lo confirmes, volverás allí directamente.",
   "handover.proofButton": "Confirmar que eres tú",
+
+  // B138 — signed in at a portal, with no access to it
+  "portal.noAccessTitle": "Sin acceso a {app}",
+  "portal.noAccessBody": "Has iniciado sesión como {email}. Esa cuenta no tiene acceso aquí.",
+  "portal.noAccessHint":
+    "Si te dieron acceso con otra dirección, cierra sesión e inicia sesión con esa.",
+  "portal.useAnotherAccount": "Cerrar sesión y usar otra cuenta",
+
+  // B138 — a portal that could not be read
+  "portal.loadFailed": "No se pudo cargar esta página. Comprueba tu conexión e inténtalo de nuevo.",
+  "portal.retry": "Intentar de nuevo",
 };

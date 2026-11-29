@@ -7,11 +7,12 @@ import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { api, type Entry, type TypeNode } from "../api";
+import { ApiError, api, type Entry, type TypeNode } from "../api";
 import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
 import { LOCALES, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
+import { type Claim, portalView, shouldClaim } from "../portalAccess";
 import HandoverDoor, { useHostKind } from "../components/HandoverDoor";
 import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
@@ -658,31 +659,51 @@ export default function PortalPage() {
       void queryClient.invalidateQueries({ queryKey: ["portal", workspaceId, appId] }),
   });
 
-  // A magic-link sign-in lands here with a session but no grant yet: claim it
-  // once (succeeds only for signup-enabled apps), then reload the portal.
-  const [claimAttempted, setClaimAttempted] = useState(false);
+  /**
+   * B138 — what to draw is decided in one place, from what is known
+   * (`portalAccess.ts`): signed out, access still being worked out, no
+   * access, and "could not find out" are four different answers, and only
+   * the first is the sign-in card.
+   */
+  const [claim, setClaim] = useState<Claim>("idle");
+  const signedIn = Boolean(session.data);
+  const accessRefusedWith = me.isError
+    ? me.error instanceof ApiError
+      ? me.error.status
+      : 0
+    : null;
+  const facts = {
+    sessionPending: session.isPending,
+    signedIn,
+    metaLoading: meta.isLoading,
+    portalExists: meta.data?.portal,
+    accessLoaded: Boolean(me.data) && !me.isError,
+    accessRefusedWith,
+    claim,
+  };
+
+  // An emailed link, the door through the platform, a social sign-in: each
+  // lands here holding a session and no access yet. Ask for it once — it is
+  // given where the app accepts sign-ups — and read the access again before
+  // saying how that went, so that nothing is drawn in between.
+  const wantsClaim = shouldClaim(facts);
   useEffect(() => {
-    if (!session.data || !me.isError || claimAttempted) return;
-    setClaimAttempted(true);
+    if (!wantsClaim) return;
+    setClaim("asking");
     api
       .portalClaim(workspaceId, appId)
       .then(() => queryClient.invalidateQueries({ queryKey: ["portal", workspaceId, appId, "me"] }))
-      .catch(() => {});
-  }, [session.data, me.isError, claimAttempted, workspaceId, appId, queryClient]);
+      .then(
+        () => setClaim("granted"),
+        () => setClaim("refused"),
+      );
+  }, [wantsClaim, workspaceId, appId, queryClient]);
 
-  if (session.isPending || meta.isLoading)
+  const view = portalView(facts);
+  if (view === "loading")
     return <p className="p-8 text-gray-500 dark:text-gray-400">{t("portal.loading")}</p>;
-
-  // Not signed in, or signed in but without portal access → show the auth card.
-  if (!session.data || me.isError) {
-    // Nothing published here, or no such app: say so, rather than asking a
-    // stranger to make an account for something that does not exist. The
-    // wording is the same either way on purpose — a portal that has been
-    // taken down and an app id that was never real are the same fact to
-    // somebody holding the link, and telling them apart would answer a
-    // question they were not asked.
-    if (meta.data && !meta.data.portal)
-      return <PublicNotice>{t("portal.unavailable")}</PublicNotice>;
+  if (view === "unavailable") return <PublicNotice>{t("portal.unavailable")}</PublicNotice>;
+  if (view === "sign-in") {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
         <PortalAuth
@@ -691,6 +712,50 @@ export default function PortalPage() {
           appName={meta.data?.name ?? ""}
           canSignUp={meta.data?.signup ?? false}
         />
+      </div>
+    );
+  }
+  if (view === "failed") {
+    return (
+      <div className="mx-auto mt-16 max-w-sm px-4 text-center" data-testid="portal-failed">
+        <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">{t("portal.loadFailed")}</p>
+        <button
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          type="button"
+          onClick={() => void me.refetch()}
+        >
+          {t("portal.retry")}
+        </button>
+      </div>
+    );
+  }
+  if (view === "no-access") {
+    // Which account, and that this portal has not let it in — and the one
+    // thing to do about it from here. Not a form: they are signed in.
+    return (
+      <div
+        className="mx-auto mt-16 max-w-sm rounded-lg border p-6 font-sans"
+        data-testid="portal-no-access"
+      >
+        <h1 className="mb-2 text-xl font-bold">
+          {t("portal.noAccessTitle", { app: meta.data?.name ?? "" })}
+        </h1>
+        <p className="mb-2 text-sm text-gray-600 dark:text-gray-300">
+          {t("portal.noAccessBody", { email: session.data?.user.email ?? "" })}
+        </p>
+        <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">{t("portal.noAccessHint")}</p>
+        <button
+          className="w-full rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
+          type="button"
+          onClick={() =>
+            void authClient
+              .signOut()
+              .then(() => clearServiceWorkerCaches())
+              .then(() => window.location.reload())
+          }
+        >
+          {t("portal.useAnotherAccount")}
+        </button>
       </div>
     );
   }

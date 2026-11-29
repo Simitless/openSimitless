@@ -1011,4 +1011,17 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "handover.proofBody":
     "{domain} hat uns gebeten zu prüfen, dass Sie es noch sind, bevor dort etwas herausgegeben wird. Nach der Bestätigung gelangen Sie direkt dorthin zurück.",
   "handover.proofButton": "Bestätigen, dass Sie es sind",
+
+  // B138 — signed in at a portal, with no access to it
+  "portal.noAccessTitle": "Kein Zugang zu {app}",
+  "portal.noAccessBody":
+    "Sie sind als {email} angemeldet. Dieses Konto hat hier keinen Zugang erhalten.",
+  "portal.noAccessHint":
+    "Falls Sie unter einer anderen Adresse Zugang erhalten haben, melden Sie sich ab und mit dieser an.",
+  "portal.useAnotherAccount": "Abmelden und ein anderes Konto verwenden",
+
+  // B138 — a portal that could not be read
+  "portal.loadFailed":
+    "Diese Seite konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+  "portal.retry": "Erneut versuchen",
 };

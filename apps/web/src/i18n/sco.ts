@@ -988,4 +988,15 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "handover.proofBody":
     "{domain} asked us tae check it's still yersel afore it hauns ower somethin. Aince ye've confirmed, ye gang straucht back there.",
   "handover.proofButton": "Confirm it's yersel",
+
+  // B138 — signed in at a portal, with no access to it
+  "portal.noAccessTitle": "Nae access tae {app}",
+  "portal.noAccessBody": "Ye're signed in as {email}. Thon accoont hasnae been gien access here.",
+  "portal.noAccessHint":
+    "Gin ye wis gien access unner anither address, sign oot an sign in wi thon ane.",
+  "portal.useAnotherAccount": "Sign oot an uise anither accoont",
+
+  // B138 — a portal that could not be read
+  "portal.loadFailed": "This page couldnae be loadit. Check yer connection an gie it anither shot.",
+  "portal.retry": "Gie it anither shot",
 };
