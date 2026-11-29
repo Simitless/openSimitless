@@ -1348,7 +1348,12 @@ Two properties this deliberately keeps:
   (B136, below).
 - **Origins match exactly.** The list holds full origins, never wildcards or
   suffixes, so trusting `shop.acme.com` never implies trusting `acme.com` or
-  `evil-shop.acme.com`. In particular the CORS origin is never reflected:
+  `evil-shop.acme.com`. A verified domain is trusted at `https://{domain}`
+  and, when `WEB_URL` names a port, at that same port (B140): a deployment
+  on `:8443` trusts `https://shop.acme.com:8443` and no other port of it.
+  Custom domains therefore have to be served on the listener the platform
+  is, which the hand-over already assumes (B134). In production the origin
+  is `https` whatever `WEB_URL` says. In particular the CORS origin is never reflected:
   with `credentials: true`, reflecting an arbitrary origin would let any site
   on the internet make authenticated calls as a signed-in visitor.
 
