@@ -738,23 +738,16 @@ export default function EntriesArea({
     </div>
   );
 
-  const viewContext = {
-    // B15 `displc`: the TABLE's config, distinct from the perspective's, which
-    // arrives separately as `config`. A view needs both — what is true of these
-    // records, and how this saved view draws them.
-    typeConfig: (table.config ?? {}) as Record<string, unknown>,
-    subTables: subTables.map((subTable) => ({ id: subTable.id, name: subTable.name })),
-    listChildren: (typeId: string, parentEntryId: string) =>
-      inZone(displayZone, () =>
-        api.entries(workspaceId, appId, typeId, undefined, undefined, parentEntryId),
-      ),
-    members: (members.data ?? []).map((member) => ({
-      id: member.userId,
-      label: member.name || member.email,
-    })),
-    // The pivot view's query. The live filter bar rides along, so a report
-    // over "this quarter, region = EU" means exactly what the table shows.
-    aggregate: (params: {
+  // The pivot view's query. The live filter bar rides along, so a report
+  // over "this quarter, region = EU" means exactly what the table shows.
+  //
+  // A stable function, made again only when the table, the filter or the zone
+  // changes (#410): its identity is the host's half of the pivot's question,
+  // and the pivot asks again exactly when it changes. Built inline, it was a
+  // new function on every render, and the pivot sent a GROUP BY over the
+  // whole table for every presence update or toolbar click.
+  const aggregate = useCallback(
+    (params: {
       groupBy: { fieldId: string; bucket?: "day" | "month" | "year" }[];
       measures: { fieldId: string; fn: "sum" | "avg" | "min" | "max" }[];
     }) =>
@@ -769,6 +762,24 @@ export default function EntriesArea({
           filterTree,
         ),
       ),
+    [workspaceId, appId, table.id, filterTree, displayZone],
+  );
+
+  const viewContext = {
+    // B15 `displc`: the TABLE's config, distinct from the perspective's, which
+    // arrives separately as `config`. A view needs both — what is true of these
+    // records, and how this saved view draws them.
+    typeConfig: (table.config ?? {}) as Record<string, unknown>,
+    subTables: subTables.map((subTable) => ({ id: subTable.id, name: subTable.name })),
+    listChildren: (typeId: string, parentEntryId: string) =>
+      inZone(displayZone, () =>
+        api.entries(workspaceId, appId, typeId, undefined, undefined, parentEntryId),
+      ),
+    members: (members.data ?? []).map((member) => ({
+      id: member.userId,
+      label: member.name || member.email,
+    })),
+    aggregate,
     // B32 drag-to-reorder: one atomic renumber, then re-read.
     reorder: async (fieldId: string, orderedIds: string[]) => {
       await api.reorderEntries(workspaceId, appId, table.id, fieldId, orderedIds);
