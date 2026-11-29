@@ -1,3 +1,4 @@
+import { domainOrigin } from "../auth/domainHandover";
 import { env } from "../config";
 import { verifiedDomains } from "./domains";
 
@@ -39,12 +40,39 @@ export function staticOrigins(): string[] {
  * the http twin was only ever needed by local development, and in production
  * it was an origin whose every byte, cookie included, crosses the network in
  * the clear, trusted on the strength of a DNS record.
+ *
+ * **And on the port the deployment is reached on (B140).** An `Origin` also
+ * names the port, whenever it is not the scheme's default, and this list is
+ * matched exactly. Built without one, it described a custom domain on 443
+ * and nowhere else: on a self-host at `:8443`, or a developer's `:5173`, a
+ * page on a customer's domain was a stranger to the server that served it.
+ * The auth library turned its sign-out away, and both sockets were refused
+ * before they opened.
+ *
+ * Which port is not asked of anybody. A custom domain is served by the same
+ * proxy on the same listener as the platform (`docker/caddy/Caddyfile`), so
+ * it is reached as the platform is, and `platformUrl` says how — the rule
+ * the hand-over already redirects by (`domainOrigin`, B134). That adds one
+ * origin, for one port. No other port of the name is trusted: another port
+ * is another program, and the domain's owner need not be the one running it.
  */
 export function originsForDomain(
   domain: string,
   production = env.NODE_ENV === "production",
+  platformUrl = env.WEB_URL,
 ): string[] {
-  return production ? [`https://${domain}`] : [`https://${domain}`, `http://${domain}`];
+  const origins = production ? [`https://${domain}`] : [`https://${domain}`, `http://${domain}`];
+  let asServed: string | null = null;
+  try {
+    asServed = domainOrigin(domain, platformUrl);
+  } catch {
+    // An address that is not one says nothing about a port.
+  }
+  // In production, never over http, whatever the platform's own address
+  // says: a deployment configured with an `http://` address is a mistake to
+  // be found, not a reason to trust a customer's domain in the clear.
+  if (asServed && (!production || asServed.startsWith("https://"))) origins.push(asServed);
+  return [...new Set(origins)];
 }
 
 /** Static origins plus every verified custom domain. Cached for {@link TTL_MS}. */
