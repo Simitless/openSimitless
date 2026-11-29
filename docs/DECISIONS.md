@@ -2368,6 +2368,70 @@ day and a note that says the date; without the header it finds the workshop
 and the note and not the stand-up; a word is still a word. Before the change
 the Vancouver search found the note alone: neither the stand-up nor the
 workshop.
+## B140 — A custom domain is an origin on the port the deployment is on ✅ fixed (2026-11-29)
+
+_Issue 460. Found while testing B138. B139 is held by an open pull request
+(458)._
+
+**What it was.** A verified custom domain was allowed as an origin as
+`https://{domain}`, and outside production also `http://{domain}`. A
+browser's `Origin` names the port whenever it is not the scheme's default,
+and the list is matched exactly. So it described a custom domain on 443 and
+nowhere else. On a self-host at `:8443`, or a developer's `:5173`, a page on
+a customer's domain was a stranger to the server that served it, in the
+three places the list is read:
+
+- the auth library turned away its sign-out, and the page reloaded still
+  signed in: the portal's "Log out", the shell's "Sign out", and B138's
+  "Sign out and use another account";
+- the live-update socket was refused before the upgrade, so the page did
+  not hear about changes;
+- the co-editing socket was refused the same way.
+
+Production on 443 was never affected, which is how it stayed hidden: the
+end-to-end suite runs on a port, and until B138 no test signed out from a
+page on the second host in a browser.
+
+**Now.** The origins of a verified domain also include the domain *as the
+deployment serves it*: at the platform's own scheme and port, read from
+`WEB_URL`. A custom domain is served by the same proxy on the same listener
+as the platform, which is the rule the hand-over already redirects by
+(`domainOrigin`, B134); the two now agree because they are the same
+function.
+
+**One port, and https in production.** Only the platform's port is added.
+Another port of the same name is another program, and the domain's owner
+need not be the one running it. In production the added origin is `https`
+or it is not added: a deployment configured with an `http://` address is a
+mistake to be found, not a reason to trust a customer's domain in the
+clear. On the standard port the list is exactly what it was.
+
+- _Rejected: match a domain's origin on its hostname and ignore the port._
+  That trusts every port of a customer's hostname, for cookies and sockets
+  both.
+- _Rejected: let the request's own `Host` say which port to trust._ The
+  list answers "is this origin one of ours", and an answer taken from the
+  request under question is not an answer.
+- _Rejected: a setting for it._ The port is already known, twice: in
+  `WEB_URL` and in the proxy's listener.
+
+**Tests.** Unit: `domainOrigins.test.ts` — the standard port unchanged, a
+self-host on 8443, the dev server, one port and no other, never `http` in
+production, and the same list as a socket is matched against. End to end in
+`custom-domain.spec.ts`, which runs on a port: the page's origin is
+recognised and a neighbouring port's is not; a sign-out from that origin
+ends the session and one from another port does not; in a browser, a
+member's page on the domain opens its socket and its "Sign out" signs them
+out; and B138's test now follows "Sign out and use another account"
+through on the domain, which it could not before. The new test failed on
+the server as it was.
+
+**About the tests themselves.** The list is cached for a minute and these
+tests prove a domain by writing to the database, which drops no cache. A
+test that needs the origin now waits for it to be on the list. The older
+sign-out assertion in the confinement test (B130) does not wait, and has
+passed on the same hostname having been verified moments before; it is
+left as it is, and named here.
 
 ## B138 — A portal's sign-in card is for somebody who is not signed in ✅ fixed (2026-11-28)
 

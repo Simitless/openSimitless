@@ -1734,6 +1734,8 @@ test("an export on a custom domain is confirmed on the platform, and then goes t
 test("somebody handed over to a portal that has not let them in is told so, once", async ({
   browser,
 }) => {
+  // Room for the server's list of origins to turn over once (`originIsKnown`).
+  test.setTimeout(180_000);
   const { api, workspaceId, appId, tableId } = await freshApp();
   const named = await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
     data: { name: "Client Area", config: { portalSignup: false } },
@@ -1769,10 +1771,118 @@ test("somebody handed over to a portal that has not let them in is told so, once
     await context.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)
   ).json()) as { user: { email: string } } | null;
   expect(session?.user.email).toBe(uninvited.email);
-  // And the way on is offered: out, and in as somebody else. (Followed on
-  // the platform's host in `portal.spec.ts`.)
-  await expect(
-    told.getByRole("button", { name: "Sign out and use another account" }),
-  ).toBeVisible();
+  // The way on is out. Then the card is the right thing to show, and the
+  // door with it. (On a port, as this suite runs, that needed B140: the
+  // sign-out was turned away for coming from an origin nobody recognised.)
+  await originIsKnown(OTHER_ORIGIN);
+  await told.getByRole("button", { name: "Sign out and use another account" }).click();
+  await expect(page.getByTestId("portal-app-name")).toHaveText("Client Area");
+  await expect(page.getByTestId("handover-door")).toBeVisible();
+  expect(
+    await (await context.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)).json(),
+  ).toBeNull();
   await context.close();
+});
+
+/**
+ * Whether the server treats a page's origin as one of its own, asked the way
+ * a browser's request asks: the answer names the origin back, or does not.
+ */
+const allowsOrigin = async (origin: string) => {
+  const probe = await pwRequest.newContext({ baseURL: API_BASE });
+  const response = await probe.get("/api/health", { headers: { origin } });
+  await probe.dispose();
+  return response.headers()["access-control-allow-origin"] === origin;
+};
+
+/**
+ * Wait until a verified domain's origin is on the server's list.
+ *
+ * The list is kept for a minute (`domainOrigins.ts`), and these tests prove a
+ * domain by writing to the database, which the server is not told about. It
+ * is nearly always there already, the same hostname having been verified by
+ * the test before; "nearly" is how a test comes to fail one run in fifty.
+ */
+async function originIsKnown(origin: string): Promise<void> {
+  await expect.poll(() => allowsOrigin(origin), { timeout: 75_000 }).toBe(true);
+}
+
+/**
+ * B140 — a custom domain is an origin at the port the deployment is on.
+ *
+ * A browser's `Origin` carries the port whenever it is not the scheme's
+ * default. The origins allowed for a verified domain were built without
+ * one, so on any deployment reached on a port — this suite's, a developer's,
+ * a self-host on 8443 — a page on a custom domain was a stranger: it could
+ * not sign out, and its sockets were refused before they opened.
+ */
+test("a page on a custom domain is recognised on the port the deployment is on", async ({
+  browser,
+}) => {
+  // Room for the server's list of origins to turn over once (`originIsKnown`).
+  test.setTimeout(180_000);
+  const { api, email, workspaceId } = await freshApp();
+  const claimed = await claim(api, workspaceId, OTHER_HOST);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+
+  // 1. The origin a browser on that page sends, port and all.
+  await originIsKnown(OTHER_ORIGIN);
+  // Not another port of the same name, and not a name nobody proved.
+  expect(await allowsOrigin(`http://${OTHER_HOST}:9999`)).toBe(false);
+  expect(await allowsOrigin("http://nobody.example.test:5173")).toBe(false);
+  // The platform's own is what it was.
+  expect(await allowsOrigin("http://localhost:5173")).toBe(true);
+
+  // 2. Signing out, as that page asks: the auth library wants an origin it
+  // trusts on a request that carries a session.
+  const onDomain = await signInOnDomain(api);
+  const fromAnotherPort = await onDomain.post("/api/auth/sign-out", {
+    data: {},
+    headers: { origin: `http://${OTHER_HOST}:9999` },
+  });
+  expect(fromAnotherPort.ok()).toBe(false);
+  expect(await (await onDomain.get("/api/auth/get-session")).json()).not.toBeNull();
+  const ended = await onDomain.post("/api/auth/sign-out", {
+    data: {},
+    headers: { origin: OTHER_ORIGIN },
+  });
+  expect(ended.ok(), `${ended.status()} ${await ended.text()}`).toBeTruthy();
+  expect(await (await onDomain.get("/api/auth/get-session")).json()).toBeNull();
+
+  // 3. In a browser: a member on the domain, whose page opens its socket
+  // and whose "Sign out" signs them out.
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`${OTHER_ORIGIN}/`);
+  await page.getByTestId("handover-door").click();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/`);
+  await expect(page.getByTestId("handover-door")).toHaveCount(0);
+  const socket = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const opened = new WebSocket(`ws://${window.location.host}/ws`);
+        const timer = setTimeout(() => resolve("no answer"), 8_000);
+        const say = (what: string) => {
+          clearTimeout(timer);
+          resolve(what);
+        };
+        opened.onopen = () => {
+          opened.close();
+          say("open");
+        };
+        opened.onclose = (event) => say(`closed ${event.code}`);
+      }),
+  );
+  expect(socket, "the live-update socket from a page on the custom domain").toBe("open");
+
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  // Signed out: the domain's sign-in page, and no session behind it.
+  await expect(page.getByTestId("signin-elsewhere")).toBeVisible();
+  const after = (await (
+    await context.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)
+  ).json()) as { user: { email: string } } | null;
+  expect(after, `still signed in as ${email}`).toBeNull();
+  await context.close();
+  await onDomain.dispose();
 });
