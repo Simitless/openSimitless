@@ -3210,6 +3210,10 @@ placeholder in it, through the same lazy scope step conditions already use.
 function on records drawn from several tables; they keep `String(value)`
 for now and are a follow-up.
 
+_(Done 2026-11-29, #459: a wizard's notify step now fills its address,
+subject and body through `fieldTextRenderer`, over the fields of every table
+the run's steps report, on the workspace's clock.)_
+
 **Proved by.** Unit `workflows/engine.test.ts`: a date & time and a pinned
 one, a period, numbers, money and lists left as they were, `{{now}}`, a
 whole-value placeholder copied and one inside text rendered, a series' start
