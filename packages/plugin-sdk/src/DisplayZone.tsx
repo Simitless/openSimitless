@@ -18,9 +18,30 @@ import { isValidZone, localZone, sameClock, zoneAbbrev } from "./zone.js";
  * is a different thing — that is the field's pinned `zone`, below.
  */
 const DisplayZoneContext = createContext<string | null>(null);
+/** The workspace's zone; see {@link useWorkspaceZone}. */
+const WorkspaceZoneContext = createContext<string | null>(null);
 
-export function DisplayZoneProvider({ zone, children }: { zone: string; children: ReactNode }) {
-  return <DisplayZoneContext.Provider value={zone}>{children}</DisplayZoneContext.Provider>;
+/**
+ * `workspaceZone` is the workspace's own zone, for {@link useWorkspaceZone}.
+ * It rides on this provider because every view that has a display zone sits
+ * under it already; it is a context of its own all the same (below).
+ */
+export function DisplayZoneProvider({
+  zone,
+  workspaceZone,
+  children,
+}: {
+  zone: string;
+  workspaceZone?: string | null | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <DisplayZoneContext.Provider value={zone}>
+      <WorkspaceZoneContext.Provider value={workspaceZone ?? null}>
+        {children}
+      </WorkspaceZoneContext.Provider>
+    </DisplayZoneContext.Provider>
+  );
 }
 
 /** The view's chosen zone, or the viewer's own when nothing has overridden it. */
@@ -45,6 +66,21 @@ export function useFieldZone(config: FieldConfig): string {
   const viewZone = useDisplayZone();
   const pinned = config.zone;
   return typeof pinned === "string" && isValidZone(pinned) ? pinned : viewZone;
+}
+
+/**
+ * #394 — the workspace's own zone, for what belongs to the workspace rather
+ * than to whoever is reading: a recurring event whose rule names no zone
+ * repeats on it (`recurrenceZone`).
+ *
+ * A context of its own rather than the display zone's fallback. The display
+ * zone is the reader's, and may be switched to Tokyo to check something;
+ * an event's schedule must not move when somebody does that. Absent, it is
+ * UTC, as on the server.
+ */
+export function useWorkspaceZone(): string {
+  const zone = useContext(WorkspaceZoneContext);
+  return zone && isValidZone(zone) ? zone : "UTC";
 }
 
 const ZONES: string[] = (() => {

@@ -86,7 +86,11 @@ test("an export imports back to the same values, written on the workspace's cloc
   // column on its own.
   expect(row[1]).toBe("2026-08-04 19:34:56.789 -07:00");
   expect(row[2]).toBe("2026-08-05 04:34:56.789 +02:00");
-  expect(row[3]).toBe("2026-08-04 19:00 -07:00 → 2026-08-04 20:00 -07:00 (every 1 weekly)");
+  // The rule says the zone it repeats in (#394), the workspace's here, so an
+  // import from Tokyo below brings back a Vancouver event and not a Tokyo one.
+  expect(row[3]).toBe(
+    "2026-08-04 19:00 -07:00 → 2026-08-04 20:00 -07:00 (every 1 weekly in America/Vancouver)",
+  );
 
   // Into an empty copy of the table, by somebody who says they are in Tokyo:
   // the offsets decide, not the importer's zone.
