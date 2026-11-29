@@ -992,4 +992,16 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "handover.proofBody":
     "{domain} pyysi meitä varmistamaan, että se olet edelleen sinä, ennen kuin se luovuttaa jotakin. Kun olet vahvistanut, palaat suoraan sinne.",
   "handover.proofButton": "Vahvista, että se olet sinä",
+
+  // B138 — signed in at a portal, with no access to it
+  "portal.noAccessTitle": "Ei pääsyä kohteeseen {app}",
+  "portal.noAccessBody":
+    "Olet kirjautunut käyttäjänä {email}. Tälle tilille ei ole annettu pääsyä tänne.",
+  "portal.noAccessHint":
+    "Jos sait pääsyn toisella osoitteella, kirjaudu ulos ja kirjaudu sisään sillä.",
+  "portal.useAnotherAccount": "Kirjaudu ulos ja käytä toista tiliä",
+
+  // B138 — a portal that could not be read
+  "portal.loadFailed": "Tätä sivua ei voitu ladata. Tarkista yhteytesi ja yritä uudelleen.",
+  "portal.retry": "Yritä uudelleen",
 };

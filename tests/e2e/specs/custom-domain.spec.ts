@@ -1722,3 +1722,57 @@ test("an export on a custom domain is confirmed on the platform, and then goes t
 
   for (const each of [onDomain, unproved.onDomain, proved.onDomain, plain]) await each.dispose();
 });
+
+/**
+ * B138 — the door through the platform does not lead back to itself.
+ *
+ * A portal by invitation, on its own domain. Somebody who was not invited
+ * signs in through the platform and is handed over. The portal's page used
+ * to answer with its sign-in card, whose way in is that same door: round
+ * again, for as long as they cared to try.
+ */
+test("somebody handed over to a portal that has not let them in is told so, once", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const named = await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { name: "Client Area", config: { portalSignup: false } },
+  });
+  expect(named.ok(), await named.text()).toBeTruthy();
+  // A table is offered through it, so there is a portal here; nobody may
+  // let themselves in.
+  const exposed = await api.patch(
+    `/api/workspaces/${workspaceId}/applications/${appId}/types/${tableId}`,
+    { data: { config: { portal: true } } },
+  );
+  expect(exposed.ok(), await exposed.text()).toBeTruthy();
+  const claimed = await claim(api, workspaceId, OTHER_HOST, appId);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+
+  const uninvited = await signUp();
+  const context = await browser.newContext({ storageState: await uninvited.api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`${OTHER_ORIGIN}/portal`);
+  await page.getByTestId("handover-door").click();
+  await page.getByTestId("handover-agree").click();
+  await expect(page).toHaveURL(`${OTHER_ORIGIN}/portal`);
+
+  // Signed in on the domain, and told where they stand.
+  const told = page.getByTestId("portal-no-access");
+  await expect(told).toContainText(uninvited.email);
+  await expect(told).toContainText("Client Area");
+  // Not the card, and so not the door again.
+  await expect(page.getByTestId("portal-app-name")).toHaveCount(0);
+  await expect(page.getByTestId("handover-door")).toHaveCount(0);
+  const session = (await (
+    await context.request.get(`${OTHER_ORIGIN}/api/auth/get-session`)
+  ).json()) as { user: { email: string } } | null;
+  expect(session?.user.email).toBe(uninvited.email);
+  // And the way on is offered: out, and in as somebody else. (Followed on
+  // the platform's host in `portal.spec.ts`.)
+  await expect(
+    told.getByRole("button", { name: "Sign out and use another account" }),
+  ).toBeVisible();
+  await context.close();
+});

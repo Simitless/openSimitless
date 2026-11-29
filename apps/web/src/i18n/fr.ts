@@ -1022,4 +1022,16 @@ export const fr: Record<TranslationKey, string> = {
   "handover.proofBody":
     "{domain} nous a demandé de vérifier que c’est toujours vous avant de remettre quelque chose. Une fois confirmé, vous y retournez directement.",
   "handover.proofButton": "Confirmer que c’est vous",
+
+  // B138 — signed in at a portal, with no access to it
+  "portal.noAccessTitle": "Pas d’accès à {app}",
+  "portal.noAccessBody":
+    "Vous êtes connecté en tant que {email}. Ce compte n’a pas reçu d’accès ici.",
+  "portal.noAccessHint":
+    "Si l’accès vous a été donné sous une autre adresse, déconnectez-vous et connectez-vous avec celle-ci.",
+  "portal.useAnotherAccount": "Se déconnecter et utiliser un autre compte",
+
+  // B138 — a portal that could not be read
+  "portal.loadFailed": "Cette page n’a pas pu être chargée. Vérifiez votre connexion et réessayez.",
+  "portal.retry": "Réessayer",
 };

@@ -2328,6 +2328,74 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B138 — A portal's sign-in card is for somebody who is not signed in ✅ fixed (2026-11-28)
+
+_Issue 455. B137 is held by an open pull request (454)._
+
+**What it was.** A portal's page asked one question, "is there a session,
+and did reading my access work?", and drew the sign-in card on any no. That
+folded three people into one.
+
+- Somebody **not signed in**, whom the card is for.
+- Somebody signed in whose access is **still being granted**. A portal that
+  accepts sign-ups grants it on arrival: an emailed link (B133), the door
+  through the platform (B134) and a social sign-in all land holding a session
+  and no grant. For as long as granting took, they were shown a form asking
+  them to sign in. An end-to-end test once passed ten runs in eleven by
+  catching that moment.
+- Somebody signed in who **has no access and will get none**: the portal is
+  by invitation and this address was not invited. The card simply stayed. On
+  a custom domain it was a loop, since the card's way in there is the door
+  through the platform, which hands them straight back to the card.
+
+**Now.** What the page draws is decided in one place, from what it knows
+(`portalAccess.ts`), and the sign-in card is drawn for the first person
+only.
+
+| What is known | What is drawn |
+| --- | --- |
+| The session or the portal's description is still being read | nothing yet |
+| There is no portal here | that, to anybody |
+| Nobody is signed in, or the server no longer knows the session (401) | the sign-in card |
+| Signed in, access not read yet; or refused (403) and not yet asked, or asking | nothing yet |
+| Signed in, refused, and asking did not change it | which account, that it has not been let in here, and a way to sign out and use another |
+| Signed in, and the page could not find out (no answer, or a 5xx) | that it could not be loaded, and a way to try again |
+| Signed in, access read | the portal |
+
+**Asking is one act, and its result is read before it is reported.** The
+page asks to be granted access once, then reads the access again, and only
+then records how the asking went. Between the grant and the second read
+nothing is drawn, so there is no frame in which a granted person is told
+they have no access.
+
+**"Could not find out" is not "no".** A network failure used to be the
+sign-in card as well. It would now have been "no access", which is a
+statement about the person and would have been false; it is its own answer.
+
+- _Rejected: keep the card for a signed-in person with no access, with a
+  line above it._ The card's forms sign somebody in, and they are signed in.
+  What they can usefully do is sign out, which is one button.
+- _Rejected: a way to ask for access from that page._ There is nobody to
+  send the request to: a portal by invitation has no route by which a maker
+  lets an address in ahead of its owner. That is a gap in the product, and
+  the page says what is true rather than promising it.
+
+**Found on the way, not fixed here.** Signing out from a page on a custom
+domain is refused when the deployment is reached on a port: the origins
+allowed for a custom domain are built without one
+(`modules/domainOrigins.ts`). It is the portal's existing "Log out" as much
+as the new button, in development and on any self-host that is not on 443.
+
+**Tests.** Unit: `portalAccess.test.ts`, every row of the table and the
+rule that being refused is never the sign-in card. End to end in
+`portal.spec.ts`: an arrival signed in at a portal that accepts sign-ups,
+with the granting slowed and the whole visit watched for the card ever
+being drawn; an arrival signed in at a portal by invitation, told so, then
+signing out to the card; an app with no portal, signed in. In
+`custom-domain.spec.ts`: somebody handed over from the platform to a portal
+that has not let them in is told so, and is not offered the door again. The
+first two failed on the page as it was.
+
 ## B137 — A recurring event repeats on its own clock ✅ fixed (2026-11-28)
 
 _From the time-zone audit (#389): #394 and #395, one function. B137 because
