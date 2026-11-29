@@ -979,4 +979,13 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // B135 — a reset link opened on a custom domain
   "auth.resetElsewhere": "A new password is set on {platform}, no here.",
   "auth.resetElsewhereLink": "Cairry on on {platform}",
+
+  // B136 — confirming it is you, from a custom domain
+  "stepUp.elsewhereBody":
+    "Afore this, we need tae check it's still yersel. That's done on {platform}, an ye come straucht back here.",
+  "stepUp.elsewhereContinue": "Cairry on on {platform}",
+  "handover.proofTitle": "Confirm it's yersel, for {domain}",
+  "handover.proofBody":
+    "{domain} asked us tae check it's still yersel afore it hauns ower somethin. Aince ye've confirmed, ye gang straucht back there.",
+  "handover.proofButton": "Confirm it's yersel",
 };

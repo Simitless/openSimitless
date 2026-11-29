@@ -989,4 +989,13 @@ export const es: Partial<Record<TranslationKey, string>> = {
   // B135 — a reset link opened on a custom domain
   "auth.resetElsewhere": "La nueva contraseña se establece en {platform}, no aquí.",
   "auth.resetElsewhereLink": "Continuar en {platform}",
+
+  // B136 — confirming it is you, from a custom domain
+  "stepUp.elsewhereBody":
+    "Antes, tenemos que comprobar que sigues siendo tú. Eso se hace en {platform}, y vuelves directamente aquí.",
+  "stepUp.elsewhereContinue": "Continuar en {platform}",
+  "handover.proofTitle": "Confirma que eres tú, para {domain}",
+  "handover.proofBody":
+    "{domain} nos ha pedido comprobar que sigues siendo tú antes de entregar algo. Cuando lo confirmes, volverás allí directamente.",
+  "handover.proofButton": "Confirmar que eres tú",
 };

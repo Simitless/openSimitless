@@ -18,6 +18,7 @@ import {
   newCode,
 } from "../auth/domainHandover";
 import { currentUserId, refuseApiTokenWhereSessionOnly, requireUser } from "../auth/session";
+import { stepUpStateFor } from "../auth/stepUp";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { normaliseDomain } from "../modules/domains";
@@ -45,6 +46,12 @@ const handoverSchema = z.object({
   to: z.string().max(2000).optional(),
   /** The person's own yes, when they were asked. */
   agreed: z.boolean().optional(),
+  /**
+   * B136 — the domain asked for a proof to ride along: the session it makes
+   * should start out recently verified (B57). Granted only if this session
+   * is, which is decided here and not by the caller.
+   */
+  proof: z.boolean().optional(),
 });
 
 export default async function handoverRoutes(app: FastifyInstance) {
@@ -102,6 +109,23 @@ export default async function handoverRoutes(app: FastifyInstance) {
         if (!domain || !site?.verifiedAt)
           return reply.code(404).send({ error: "this site does not serve that domain" });
 
+        // B136 — a proof that is to be handed over has to exist. Checked on
+        // this session, the platform's, where the password, the code or the
+        // identity provider was just asked for; refused in the same words and
+        // shape as an export is (`requireStepUp`), so the page that asked
+        // knows to put the prompt up and try again.
+        let proved = false;
+        if (body.proof === true) {
+          const state = await stepUpStateFor(userId, request.sessionToken ?? "");
+          if (!state.fresh) {
+            return reply.code(403).send({
+              error: "recent verification required",
+              stepUp: { required: true, methods: state.methods, ttlMinutes: state.ttlMinutes },
+            });
+          }
+          proved = true;
+        }
+
         const [member] = await controlDb
           .select({ userId: workspaceMembers.userId })
           .from(workspaceMembers)
@@ -153,7 +177,7 @@ export default async function handoverRoutes(app: FastifyInstance) {
           );
         await controlDb.insert(verifications).values({
           identifier: identifierOf(code),
-          value: encodeRecord({ userId, stateHash: body.state, to: landingOn(body.to) }),
+          value: encodeRecord({ userId, stateHash: body.state, to: landingOn(body.to), proved }),
           expiresAt: new Date(Date.now() + CODE_TTL_MS),
         });
         const answer: HandoverAnswer = { go: acceptUrl(domainOrigin(domain, env.WEB_URL), code) };

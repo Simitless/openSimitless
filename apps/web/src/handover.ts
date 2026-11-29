@@ -9,8 +9,12 @@
  */
 
 /** The link on a custom domain's sign-in page: begin, and come back to `to`. */
-export function beginHref(to: string): string {
-  return `/api/auth/domain/begin?${new URLSearchParams({ to })}`;
+export function beginHref(to: string, options: { proof?: boolean } = {}): string {
+  const query = new URLSearchParams({ to });
+  // B136 — come back recently verified: the platform asks for the password,
+  // a code or the identity provider before it hands over (B57).
+  if (options.proof) query.set("proof", "1");
+  return `/api/auth/domain/begin?${query}`;
 }
 
 /** What the domain's `begin` route put in the platform page's address. */
@@ -18,6 +22,8 @@ export interface HandoverAsk {
   domain: string;
   state: string;
   to: string;
+  /** B136 — the domain wants the session it gets to be recently verified. */
+  proof: boolean;
 }
 
 /**
@@ -30,7 +36,7 @@ export function readAsk(search: string): HandoverAsk | null {
   const domain = query.get("domain") ?? "";
   const state = query.get("state") ?? "";
   if (!domain || !state) return null;
-  return { domain, state, to: query.get("to") ?? "/" };
+  return { domain, state, to: query.get("to") ?? "/", proof: query.get("proof") === "1" };
 }
 
 /**

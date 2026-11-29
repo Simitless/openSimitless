@@ -38,6 +38,7 @@ import {
   STATE_COOKIE,
   STATE_TTL_SECONDS,
   stateMatches,
+  wantsProof,
 } from "./domainHandover";
 
 const { customDomains, sessions, verifications } = controlSchema;
@@ -97,7 +98,11 @@ export function domainHandoverPlugin(platformUrl: string): BetterAuthPlugin {
     endpoints: {
       domainHandoverBegin: createAuthEndpoint(
         BEGIN_PATH,
-        { method: "GET", query: z.object({ to: z.string().optional() }), metadata: NOT_AN_ACTION },
+        {
+          method: "GET",
+          query: z.object({ to: z.string().optional(), proof: z.string().optional() }),
+          metadata: NOT_AN_ACTION,
+        },
         async (ctx) => {
           const to = landingOn(ctx.query.to);
           const scope = decodeScope(ctx.headers?.get(SCOPE_HEADER));
@@ -107,7 +112,14 @@ export function domainHandoverPlugin(platformUrl: string): BetterAuthPlugin {
           const secret = generateRandomString(32, "a-z", "A-Z", "0-9");
           ctx.setCookie(STATE_COOKIE, secret, { ...stateCookie, maxAge: STATE_TTL_SECONDS });
           throw ctx.redirect(
-            handoverPageUrl(platformUrl, { domain: scope.domain, stateHash: hashOf(secret), to }),
+            handoverPageUrl(platformUrl, {
+              domain: scope.domain,
+              stateHash: hashOf(secret),
+              to,
+              // B136 — a proof is asked for, here; whether one is given is
+              // decided on the platform.
+              proof: wantsProof(ctx.query.proof),
+            }),
           );
         },
       ),
@@ -170,6 +182,15 @@ export function domainHandoverPlugin(platformUrl: string): BetterAuthPlugin {
           if (stored?.scopeWorkspaceId !== bound.workspaceId) {
             await ctx.context.internalAdapter.deleteSession(session.token);
             throw refuse("the session made was not confined to the code's workspace");
+          }
+          // B136 — the person proved themselves on the platform a moment ago
+          // (`routes/handover.ts` checked, and marked the record). The
+          // session made here starts out fresh, so the export they came back
+          // for goes through. Imported late: `stepUp.ts` imports the auth
+          // instance this plugin is part of.
+          if (record.proved) {
+            const { recordStepUp } = await import("./stepUp");
+            await recordStepUp(user.id, session.token);
           }
           await setSessionCookie(ctx, { session, user });
           throw ctx.redirect(record.to);

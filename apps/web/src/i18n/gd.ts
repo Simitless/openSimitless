@@ -1011,4 +1011,13 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   // B135 — a reset link opened on a custom domain
   "auth.resetElsewhere": "Thèid facal-faire ùr a shuidheachadh air {platform}, chan ann an seo.",
   "auth.resetElsewhereLink": "Lean air adhart air {platform}",
+
+  // B136 — confirming it is you, from a custom domain
+  "stepUp.elsewhereBody":
+    "Ron seo, feumaidh sinn dearbhadh gur tusa a th' ann fhathast. Thèid sin a dhèanamh air {platform}, agus thig thu dìreach air ais an seo.",
+  "stepUp.elsewhereContinue": "Lean air adhart air {platform}",
+  "handover.proofTitle": "Dearbh gur tusa a th' ann, airson {domain}",
+  "handover.proofBody":
+    "Dh'iarr {domain} oirnn dearbhadh gur tusa a th' ann fhathast mus toir e seachad rudeigin. Aon uair 's gun dearbh thu, thèid thu dìreach air ais an sin.",
+  "handover.proofButton": "Dearbh gur tusa a th' ann",
 };

@@ -986,6 +986,15 @@ export const en = {
   // B135 — a reset link opened on a custom domain
   "auth.resetElsewhere": "A new password is set on {platform}, not here.",
   "auth.resetElsewhereLink": "Continue on {platform}",
+
+  // B136 — confirming it is you, from a custom domain
+  "stepUp.elsewhereBody":
+    "Before this, we need to check it is still you. That is done on {platform}, and you come straight back here.",
+  "stepUp.elsewhereContinue": "Continue on {platform}",
+  "handover.proofTitle": "Confirm it is you, for {domain}",
+  "handover.proofBody":
+    "{domain} asked us to check it is still you before something it is about to hand over. Once you have confirmed, you go straight back there.",
+  "handover.proofButton": "Confirm it is you",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -105,6 +105,11 @@ export const CONFINED_OPEN_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/me/terms/accept",
   // The feedback button is on every page.
   "POST /api/feedback",
+  // B136 — whether this session has to prove itself again before an export
+  // (B57). Reading it is what lets the page put up a prompt in place of a
+  // refusal. *Giving* the proof stays closed: that is `POST`, it takes a
+  // password or a code, and it is done on the platform and handed over.
+  "GET /api/me/step-up",
 ]);
 
 export type Verdict = { allowed: true } | { allowed: false; error: string };
