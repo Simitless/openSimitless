@@ -2328,6 +2328,78 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B142 — An audit entry says which custom domain it was made through ✅ shipped (2026-11-29)
+
+_Issue 465. The part of the custom-domain sign-in design (issue 437) that
+was agreed and not built. Nothing open held a number when this was claimed._
+
+**Why.** A session made on a custom domain is confined to that domain's
+workspace (B130). The tenant controls the hostname, so a session collected
+there can be used by the tenant, inside their own workspace, which they own
+and can read anyway. The design named what that buys them: a trail that
+says a member did something. Its answer was to record the session's domain
+on audit entries, so that what was done through `crm.acme.com` can be told
+from what was done on the platform's own host, where the tenant holds
+nothing. Neither the activity log nor a record's history said where an
+entry came from.
+
+**Now.** Both do. `user_actions.via_domain` and, in each workspace's
+schema, `entries_history.via_domain` hold the custom domain the acting
+session was made on; null for the platform's own host and for anything no
+session did. A session arriving on a domain through the platform is itself
+written down (`auth.handover`). The account's activity and a record's
+history show "via {domain}" on the entries that have one.
+
+**It rides with the request.** Fifty-five places write an activity entry
+and eight write a record's history. A domain that each had to be handed
+and pass on would be missing from the fifty-sixth. So each request is given
+a store when it starts (`modules/requestContext.ts`), the domain is put in
+it in the one place a session is resolved (`sessionOf`) and the one place
+one is about to be made (the `/api/auth/*` mount), and the two writers in
+`modules/audit.ts` read it. Nobody in between knows.
+
+**From the session, never from the request.** The same confined session
+carried to the platform's own host still writes "via" its domain, and a
+request on the platform's host that names a domain in a header or a body
+writes none. Within a request it only goes from none to a domain: a
+request has one session, and something later in it finding "no scope" is
+not news about the session already found. Outside a request there is no
+store and the answer is none, which is right for a scheduled job.
+
+**The first hook, in the callback form.** The store is entered with the
+request's continuation as the thing to run inside it. An `async` hook would
+return first and let the rest of the request continue outside the store,
+and every entry would say "none" while every test of the store alone
+passed.
+
+**Not in the chain.** A record's history is hash-chained over the entry,
+the action and the data. The new column is beside that and not in it: no
+existing link changes and no future one does. A test holds
+`chainHashOf` to that.
+
+- _Rejected: pass the domain to each writer._ See the count above.
+- _Rejected: put it in the activity entry's free-form `detail`._ A column
+  can be asked for; a key that some entries have inside a blob cannot be
+  indexed, and a record's history has no such blob.
+- _Rejected: record the `Host` of the request._ That is the caller's to
+  write. The question is what the session is, which the server decided
+  when it made it.
+
+**Not in this.** The platform administrators' activity screen gets the
+field in its data and no column on screen. Work done later by a queue for
+a request that has ended is not attributed to that request's domain.
+
+**Tests.** Unit: `requestContext.test.ts` — the store per request, across
+awaits and timers, not shared between two requests, not arguable back to
+none, and four locks on the source (who may set it, that it is entered
+first, that both writers read it, that the chain does not). End to end in
+`custom-domain.spec.ts`: none on the platform's host; the hand-over
+written down with its domain; a record made through the domain and edited
+on the platform, with the two history entries saying so; the carried
+session; a request that tries to name a domain; and the account's activity
+in a browser. Removing the note in `sessionOf`, and the column from the
+history write, each failed it.
+
 ## B141 — Re-reading the session does not cost a visitor what they typed ✅ fixed (2026-11-29)
 
 _Issue 463. Found by following one failure of `two-factor.spec.ts`, reported
