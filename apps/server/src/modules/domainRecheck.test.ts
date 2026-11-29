@@ -52,11 +52,16 @@ describe("which origins may carry a session", () => {
     // http exists for local development. A browser behind a TLS-terminating
     // proxy still says `https://` in its Origin, so production never needed
     // the plaintext twin — and trusting it meant trusting a cleartext page.
-    expect(originsForDomain("shop.acme.com", false)).toEqual([
+    //
+    // On a platform at the standard port, so that this is about the scheme
+    // and nothing else: a platform on a port adds the domain at that port
+    // (B140, `domainOrigins.test.ts`).
+    const platform = "https://app.example.com";
+    expect(originsForDomain("shop.acme.com", false, platform)).toEqual([
       "https://shop.acme.com",
       "http://shop.acme.com",
     ]);
-    expect(originsForDomain("shop.acme.com", true)).toEqual(["https://shop.acme.com"]);
+    expect(originsForDomain("shop.acme.com", true, platform)).toEqual(["https://shop.acme.com"]);
   });
 
   it("keeps the platform's own configured origins", () => {
