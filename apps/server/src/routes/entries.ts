@@ -104,6 +104,8 @@ import { forgetEntryLinks, indexLinks, referencesInData } from "../modules/entry
 import { markOrphans } from "../modules/orphanObjects";
 import { entryQuotaError } from "../modules/quota";
 import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
+import { leafToSql } from "../modules/entries/filterOps";
+import { daySearchFilters, searchedDay } from "../modules/entries/searchDay";
 import { fileUrlsIn } from "../modules/storageKeys";
 import { triggerWorkflows } from "../modules/workflows/engine";
 
@@ -418,12 +420,13 @@ export default async function entryRoutes(app: FastifyInstance) {
         // searchable — a match is an answer about a value.
         const searchHidden = hiddenFieldIds(fields, role);
         const readable = dataFields.filter((f) => !searchHidden.has(f.id));
+        let textMatch: SQL;
         if (readable.length === dataFields.length) {
           // No hidden fields for this role: use the indexed generated tsvector.
-          conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
+          textMatch = sql`search @@ websearch_to_tsquery('simple', ${query.q})`;
         } else if (readable.length === 0) {
           // Every field is hidden from this role: search can match nothing.
-          conditions.push(sql`false`);
+          textMatch = sql`false`;
         } else {
           // The role has hidden fields. Matching the full-row tsvector would let a
           // search confirm a value in a field the role can't read (an oracle), so
@@ -446,10 +449,23 @@ export default async function entryRoutes(app: FastifyInstance) {
             sql`coalesce(jsonb_path_query_array(i18n, ${`$.*."${storageKeyOf(f)}"`}::jsonpath)::text, '')`,
           ]);
           const doc = sql.join(parts, sql`, `);
-          conditions.push(
-            sql`to_tsvector('simple', concat_ws(' ', ${doc})) @@ websearch_to_tsquery('simple', ${query.q})`,
-          );
+          textMatch = sql`to_tsvector('simple', concat_ws(' ', ${doc})) @@ websearch_to_tsquery('simple', ${query.q})`;
         }
+        // #402: a search that is a day also finds what *shows* that day, in
+        // the asker's zone, through the filter planner's own day rule. Over
+        // readable fields only, like the text match above.
+        const day = searchedDay(query.q);
+        const dayFilters = day ? daySearchFilters(readable, day) : [];
+        const byDay: SQL[] = [];
+        if (dayFilters.length > 0) {
+          const zone = await resolveRequestZone(request, workspaceId);
+          const fieldsById = new Map(fields.map((field) => [field.id, field]));
+          for (const filter of dayFilters) {
+            const { condition } = leafToSql(filter, fieldsById, registry, zone);
+            if (condition) byDay.push(condition);
+          }
+        }
+        conditions.push(byDay.length > 0 ? (or(textMatch, ...byDay) ?? textMatch) : textMatch);
       }
       // Nested filter tree (legacy dataFilter groups) takes precedence; otherwise
       // fall back to the flat filters + match combiner.

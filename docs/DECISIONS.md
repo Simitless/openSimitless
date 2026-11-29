@@ -2328,6 +2328,46 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B139 — A day typed into search finds what shows that day ✅ fixed (2026-11-29)
+
+_From the time-zone audit (#389): #402. B139 because B138 is held by an open
+pull request (#456)._
+
+**What it was.** A table's search matches the stored JSON's text through the
+generated `search` column, and a date & time is stored as its UTC instant. A
+stand-up at 19:30 on 4 August in Vancouver is `2026-08-05T02:30:00.000Z`, so
+searching for `2026-08-04`, the day its cell shows, found nothing, and
+`2026-08-05` found it. B35 listed the search index among the renderings that
+go through `toText`; it never did (a note there now says so).
+
+**Now.** A search that is exactly a day is also asked as a day filter over
+every readable date & time and event field, by the filter planner's own rule
+(B35 P2): the day in the asker's zone, else the workspace's, else UTC; for an
+event, overlap. The text match is kept and the two are OR'd, so a date
+written into a note or held in a `date` field is found as before. Hidden
+fields stay out of both halves.
+
+**Rejected.** Indexing the shown day. The index is a generated column, with
+no zone to read a day in, and a day is somebody's: the same record is on the
+4th in Vancouver and the 5th in Tokyo. Reading a day out of a longer search
+("stand-up 2026-08-04") as a filter and the rest as words: that is a query
+language, and the search box is not one; the filter bar does it properly.
+
+**Not changed.** The generated index still holds the instant's own tokens,
+so near midnight the UTC day matches as well: from Vancouver, `2026-08-05`
+also finds the stand-up. Taking those tokens out would need the index to
+leave date & times out, a migration of every workspace's tables, for a match
+that is wrong only within the offset of midnight. The workspace-wide search
+(`routes/search.ts`) is a prefix search across tables and is unchanged.
+
+**Proved by.** Unit `searchDay.test.ts`: only a whole search that is a day,
+only the fields that hold a moment, and the day read in the asker's zone.
+e2e `search-shown-day.spec.ts`: `q=2026-08-04` with `x-time-zone:
+America/Vancouver` finds the 19:30 stand-up, a workshop running across the
+day and a note that says the date; without the header it finds the workshop
+and the note and not the stand-up; a word is still a word. Before the change
+the Vancouver search found the note alone: neither the stand-up nor the
+workshop.
 ## B140 — A custom domain is an origin on the port the deployment is on ✅ fixed (2026-11-29)
 
 _Issue 460. Found while testing B138. B139 is held by an open pull request
@@ -10307,6 +10347,10 @@ larger on inspection than the one-line gap suggested.
   deployment accident. Renderings carry their offset
   (`2026-08-04 14:00 +02:00`): unambiguous, and `deserialize` takes it
   back unchanged.
+
+  _(Corrected 2026-11-29, #402: the search index was never among these. It
+  is a generated column over the stored JSON, so it holds the UTC instant's
+  text. B139 has what search does with a day now.)_
 
   Two legacy bugs did **not** need porting-and-fixing because the port
   never had them: the calendar's fetch-window/display-zone disagreement
