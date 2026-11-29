@@ -1,6 +1,7 @@
 import { passkeyClient } from "@better-auth/passkey/client";
 import { anonymousClient, twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
+import { pendingUntilAnswered } from "./sessionRead";
 
 // Same-origin in dev (Vite proxies /api to the server) and in prod (Caddy).
 export const authClient = createAuthClient({
@@ -17,7 +18,27 @@ export const authClient = createAuthClient({
   plugins: [anonymousClient(), twoFactorClient(), passkeyClient()],
 });
 
-export const { useSession, signIn, signUp, signOut } = authClient;
+export const { signIn, signUp, signOut } = authClient;
+
+/**
+ * B141 — the session, pending only until it has been answered once.
+ *
+ * Every page that decides what to draw from the session reads it here. The
+ * auth client's own hook calls a signed-out session "pending" on every
+ * re-read, and it re-reads whenever the tab comes back into view; the pages
+ * that blank themselves while the session is pending then threw away what
+ * a visitor had typed (`sessionRead.ts`).
+ *
+ * One flag for the page's whole life, and not one per component: "has the
+ * session been read" is a fact about the tab, and a component mounted later
+ * should not have to find it out again.
+ */
+let sessionAnswered = false;
+export function useSession(): ReturnType<typeof authClient.useSession> {
+  const [state, answered] = pendingUntilAnswered(authClient.useSession(), sessionAnswered);
+  sessionAnswered = answered;
+  return state;
+}
 export const requestPasswordReset = authClient.requestPasswordReset;
 export const resetPassword = authClient.resetPassword;
 export const changePassword = authClient.changePassword;

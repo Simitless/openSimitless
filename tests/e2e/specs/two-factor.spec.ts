@@ -96,9 +96,10 @@ test("enrol in the browser, then the next sign-in is challenged", async ({ brows
   await expect(signIn.getByRole("button", { name: /sign out/i })).toHaveCount(0);
 
   // The challenge has to survive its own arrival: the sign-in that opens it
-  // also makes the session store refetch, which blanks the tree and remounts
-  // this form. It used to come back as an empty password form with the
-  // half-finished sign-in stranded server-side.
+  // also makes the session store refetch, which used to blank the tree and
+  // remount this form (until B141; the next test is about that). It once
+  // came back as an empty password form with the half-finished sign-in
+  // stranded server-side.
   await signIn.reload();
   await expect(signIn.getByPlaceholder(/email/i)).toBeVisible();
 
@@ -115,6 +116,75 @@ test("enrol in the browser, then the next sign-in is challenged", async ({ brows
   await signIn.getByRole("button", { name: /^sign in$/i }).click();
 
   await signIn.getByTestId("signin-otp").fill(totp(secret));
+  await signIn.getByTestId("signin-otp-submit").click();
+  await expect(signIn.getByRole("button", { name: /sign out/i })).toBeVisible();
+
+  await second.close();
+  await context.close();
+});
+
+/**
+ * B141 — the challenge that first appears is the one that stays.
+ *
+ * The sign-in that opens the challenge also makes the auth client re-read
+ * the session, about ten milliseconds later. The app used to blank the page
+ * for that re-read, so the challenge was drawn, torn down and drawn again,
+ * and a code typed into the first one went into a field that was then
+ * replaced by an empty one: "Verify" did nothing, and said nothing. The
+ * test above typed the moment the field appeared, and lost that race about
+ * one run in a few hundred. Here it is lost on purpose, every time: the
+ * code goes in during the very frame the field first exists.
+ */
+test("a code typed the moment the challenge appears is still there, and verifies", async ({
+  browser,
+}) => {
+  const { api, email, password } = await signUp();
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto("/account");
+  const section = page.getByTestId("two-factor-section");
+  await section.getByPlaceholder(/current password/i).fill(password);
+  await page.getByTestId("two-factor-enable").click();
+  const secret = secretOf((await page.getByTestId("two-factor-uri").textContent()) ?? "");
+  await page.getByTestId("two-factor-code").fill(totp(secret));
+  await page.getByTestId("two-factor-arm").click();
+  await expect(page.getByTestId("two-factor-status")).toBeVisible();
+
+  const second = await browser.newContext();
+  const signIn = await second.newPage();
+  // Type as a keystroke reaches React — the native setter, then an input
+  // event — from inside the page, in the frame the field is first there.
+  await signIn.addInitScript((code) => {
+    const seen = window as unknown as { firstField?: HTMLInputElement };
+    new MutationObserver(() => {
+      const field = document.querySelector<HTMLInputElement>('[data-testid="signin-otp"]');
+      if (!field || seen.firstField) return;
+      seen.firstField = field;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(field, code);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }).observe(document, { childList: true, subtree: true });
+  }, totp(secret));
+  await signIn.goto("/");
+  await signIn.getByPlaceholder(/email/i).fill(email);
+  await signIn.getByPlaceholder(/password/i).fill(password);
+  const reread = signIn.waitForResponse((response) =>
+    response.url().includes("/api/auth/get-session"),
+  );
+  await signIn.getByRole("button", { name: /^sign in$/i }).click();
+  await reread;
+
+  const field = signIn.getByTestId("signin-otp");
+  await expect(field).toBeVisible();
+  // The same field, with the code still in it.
+  expect(
+    await field.evaluate(
+      (now) => now === (window as unknown as { firstField?: HTMLInputElement }).firstField,
+    ),
+    "the challenge was torn down and drawn again",
+  ).toBe(true);
+  await expect(field).toHaveValue(/^\d{6}$/);
+  // And it is enough to finish with: nothing has to be typed twice.
   await signIn.getByTestId("signin-otp-submit").click();
   await expect(signIn.getByRole("button", { name: /sign out/i })).toBeVisible();
 

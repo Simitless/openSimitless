@@ -27,6 +27,13 @@ import { useT } from "./i18n";
  * (where starting the sign-in over is the honest thing to offer). It is not
  * a credential — the half-signed-in state is a signed, http-only cookie the
  * server set; this is only the app remembering to ask.
+ *
+ * B141 — that remount no longer happens: a re-read of the session does not
+ * blank the page any more (`sessionRead.ts`), so the challenge that is drawn
+ * is the one that stays, with what was typed into it. This saved the screen
+ * and never what was on it. It is kept as the second line it now is: if the
+ * form is ever remounted mid-challenge for another reason, it comes back
+ * asking for the code and not for a password the server has already taken.
  */
 let challengeOpen = false;
 
