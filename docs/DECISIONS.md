@@ -2328,6 +2328,70 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B137 — A recurring event repeats on its own clock ✅ fixed (2026-11-28)
+
+_From the time-zone audit (#389): #394 and #395, one function. B137 because
+B136 is held by an open pull request (#453)._
+
+**What it was.** B35 made a rule step the wall clock rather than the instant,
+so "every day at 09:00" stays at 09:00 through a change of clocks. But the
+calendar and agenda passed the *reader's* zone, so a span, which stores no
+zone, repeated on whoever was looking. A daily 09:00 in Los Angeles was 09:00
+there after its clocks went back on 1 November for a reader in Los Angeles,
+and 08:00 for one in Kolkata; an `until` ended on a different occurrence in
+Tokyo. And each step added a month to the *previous* occurrence, so 31
+January went to "31 February", which is 3 March, and stayed on the 3rd: no
+February at all. 29 February yearly moved to 1 March for good. A third fault
+turned up in the same loop: it gave up after a thousand steps counted from
+the first occurrence, so a daily event begun in 2020 drew nothing in 2026.
+
+**Now.**
+- **A rule records its zone when it is written.** `normalize` stamps
+  `recurrence.zone` with the zone a typed wall clock is read in (B110's
+  second rule): the field's pin, else the writer's, else the workspace's. A
+  zone once stamped is kept, so an edit from another zone does not move the
+  event. An export writes it (`… (every 1 daily in America/Los_Angeles)`) and
+  an import reads it back.
+- **A rule repeats in one zone**, `recurrenceZone`: the pin, then the rule's
+  zone, then the workspace's, then UTC; never the reader's. The views expand
+  in it and only *show* each occurrence in the reader's zone. The workspace's
+  zone reaches them through a context of its own (`useWorkspaceZone`, set by
+  the same provider as the display zone), not as the display zone's
+  fallback, because the display zone can be switched to Tokyo to check
+  something and a schedule must not move with it.
+- **Each occurrence is worked out from the start and its step number**
+  (`occurrenceWall`), with the day clamped to the month's length, so a clamp
+  is never carried forward: 31 January monthly is 31 Jan, 28 Feb, 31 Mar,
+  30 Apr. This is how `generateSeries` reads a month (B43). Because an
+  occurrence no longer depends on the one before, the loop starts just
+  before the range instead of at the event's first occurrence.
+- **One expansion.** It lives in the SDK's `recurrence.ts`, exported from
+  both entry points; the field plugin's `expandOccurrences` had a copy with
+  the same month-end fault, and is now that function.
+
+**Rejected.** The workspace's zone for every rule, with nothing on the rule.
+It is simpler, but a workspace's zone can be changed, and every event in it
+would then move by the difference. A rule written in Los Angeles means Los
+Angeles. Stamping the reader's zone in the browser editor instead of on the
+server: the API, imports and n8n write rules too, and the server sees them
+all.
+
+**Not changed.** A rule stored before this has no zone and repeats in the
+workspace's, the best guess left; it gets one the next time the record is
+written. The gantt draws one bar per span and does not expand rules.
+
+**Proved by.** Unit `packages/plugin-sdk/src/recurrence.test.ts`: the Los
+Angeles change of clocks, the same occurrences in four zones, `until`, the
+order of zones, the month end and 29 February, and an event begun in 2020.
+`plugins/field-datetime/src/index.test.ts`: the stamp (writer's zone, pin,
+kept once written, idempotent, not on an unreadable rule), a bad zone
+refused, the round trip through text, and the plugin's expansion. e2e
+`recurrence-own-clock.spec.ts`: in a Kolkata browser on 29 October, a
+stand-up written from Los Angeles is at 21:30 on 31 October and 22:30 from 1
+November, and 31 October monthly falls on 30 November and 31 December. On
+main the rule stores no zone, and with that check set aside the stand-up
+stays at 21:30 on 1 November.
+
 ## B136 — A proof of identity is given on the platform and handed to a custom domain ✅ fixed (2026-11-28)
 
 _Issue 452. A follow-up noted in B135. Nothing open held a number when this

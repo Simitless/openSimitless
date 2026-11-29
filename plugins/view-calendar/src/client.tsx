@@ -5,7 +5,9 @@ import {
   HelpTip,
   instantToWall,
   parseStoredInstant,
+  recurrenceZone,
   useFieldZone,
+  useWorkspaceZone,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -99,6 +101,7 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
    * itself said the 5th. A `date` has no pin and stays on the view's clock.
    */
   const zone = useFieldZone(dateField?.config ?? {});
+  const workspaceZone = useWorkspaceZone();
   const now = new Date();
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
   // B30 (legacy opts.recent): once the entries are in, land on the month of
@@ -156,8 +159,11 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
     const raw = entry.data[dateField.id];
     if (dateField.kind === "startend") {
       // Event spans (incl. recurrence rules) place the entry on each
-      // occurrence's start day within the visible month.
-      for (const occurrence of expandSpanOccurrences(raw, monthStart, monthEnd, 62, zone)) {
+      // occurrence's start day within the visible month. The rule repeats on
+      // the event's clock, not the reader's (#394); `zone` only decides which
+      // day of the reader's calendar each occurrence lands on.
+      const eventZone = recurrenceZone(raw, dateField.config?.zone, workspaceZone);
+      for (const occurrence of expandSpanOccurrences(raw, monthStart, monthEnd, 62, eventZone)) {
         addOnDay(occurrence.start, entry);
       }
       continue;

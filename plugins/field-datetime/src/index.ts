@@ -1,6 +1,7 @@
 import {
   defineFieldType,
   definePlugin,
+  expandSpanOccurrences,
   INSTANT_PATTERN,
   instantToWall,
   invalid,
@@ -318,9 +319,14 @@ const datetime = defineFieldType({
 
 export const RECURRENCE_FREQS = ["daily", "weekly", "monthly", "yearly"] as const;
 
-/** The rule a period's `toText` writes after its two ends. */
+/**
+ * The rule a period's `toText` writes after its two ends. The zone it repeats
+ * in comes last (#394), so a period exported and imported back keeps its
+ * clock: without it, the importer's zone would be stamped on the way in and
+ * the event would move to it.
+ */
 const RULE_SUFFIX =
-  /\s*\(every (\d+) (daily|weekly|monthly|yearly)(?: until (\d{4}-\d{2}-\d{2}))?\)$/;
+  /\s*\(every (\d+) (daily|weekly|monthly|yearly)(?: until (\d{4}-\d{2}-\d{2}))?(?: in ([A-Za-z][\w+-]*(?:\/[\w+-]+)*))?\)$/;
 export type RecurrenceFreq = (typeof RECURRENCE_FREQS)[number];
 
 /** Recurrence rule (legacy recurrenceConfig): every `interval` freq until `until`. */
@@ -337,6 +343,14 @@ const recurrenceSchema = z.object({
     .refine((value) => !Number.isNaN(Date.parse(value)), {
       error: "recurrence.until must be a date",
     })
+    .optional(),
+  /**
+   * The zone the rule repeats in (#394), stamped by `normalize` when the rule
+   * is written. A rule without one repeats in the workspace's zone.
+   */
+  zone: z
+    .string({ error: "recurrence.zone must be a time zone" })
+    .refine(isValidZone, { error: "recurrence.zone must be a time zone" })
     .optional(),
 });
 
@@ -382,6 +396,7 @@ const readableRecurrence = z.object({
   freq: z.enum(RECURRENCE_FREQS),
   interval: z.number().optional().catch(undefined),
   until: z.string().optional().catch(undefined),
+  zone: z.string().refine(isValidZone).optional().catch(undefined),
 });
 
 export type Recurrence = z.infer<typeof recurrenceSchema>;
@@ -409,51 +424,23 @@ export function asStartEnd(value: unknown): StartEnd | null {
 }
 
 /**
- * Advance a wall clock by one step of a recurrence rule.
- *
- * The arithmetic runs on a UTC `Date` used purely as a calendar — UTC has no
- * DST, so `setUTCDate` never lands on a day that repeats or a day that does
- * not exist, and the fields that come back out are the wall fields that went
- * in. Reading them with `instantToWall(…, "UTC")` is the inverse of putting
- * them in with `Date.UTC`.
- */
-function stepWall(wall: string, freq: RecurrenceFreq, interval: number): string {
-  const [datePart = "", timePart = ""] = wall.split("T");
-  const [year, month, day] = datePart.split("-").map(Number);
-  const [hour, minute] = timePart.split(":").map(Number);
-  const calendar = new Date(
-    Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0),
-  );
-  switch (freq) {
-    case "daily":
-      calendar.setUTCDate(calendar.getUTCDate() + interval);
-      break;
-    case "weekly":
-      calendar.setUTCDate(calendar.getUTCDate() + 7 * interval);
-      break;
-    case "monthly":
-      calendar.setUTCMonth(calendar.getUTCMonth() + interval);
-      break;
-    case "yearly":
-      calendar.setUTCFullYear(calendar.getUTCFullYear() + interval);
-      break;
-  }
-  return instantToWall(calendar, "UTC");
-}
-
-/**
  * Expand a (possibly recurring) span into its occurrences overlapping
- * [rangeStart, rangeEnd] — used by calendar/agenda/gantt views. Non-recurring
- * spans yield themselves when overlapping. Capped at `max` occurrences.
+ * [rangeStart, rangeEnd]. Non-recurring spans yield themselves when
+ * overlapping. Capped at `max` occurrences.
+ *
+ * The SDK's `expandSpanOccurrences`, which the calendar and agenda use. This
+ * had a copy of its own, and the copy had the same month-end fault (#395);
+ * two expansions of one rule are two chances to disagree about when a
+ * meeting is. `zone` is the event's (`recurrenceZone`), not the reader's.
  *
  * ## Why the stepping happens on the wall clock (B35)
  *
  * "Every day at 09:00" is a promise about a *clock*, not about a duration. Add
  * 24 hours to an instant and the meeting drifts to 08:00 or 10:00 the week the
- * clocks change — right through the fortnight it matters most. So each step
- * moves the wall reading in `zone` and converts back, which keeps every
- * occurrence at 09:00 and lets the interval between two of them be 23 or 25
- * hours where the calendar says it should be.
+ * clocks change, right through the fortnight it matters most. So each
+ * occurrence is a wall reading in `zone` converted back, which keeps every
+ * one at 09:00 and lets the interval between two of them be 23 or 25 hours
+ * where the calendar says it should be.
  */
 export function expandOccurrences(
   span: StartEnd,
@@ -462,31 +449,7 @@ export function expandOccurrences(
   max = 100,
   zone = "UTC",
 ): { start: Date; end: Date }[] {
-  const start = new Date(span.start);
-  const end = new Date(span.end);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return [];
-  const duration = end.getTime() - start.getTime();
-  const rule = span.recurrence;
-  if (!rule) {
-    return start <= rangeEnd && end >= rangeStart ? [{ start, end }] : [];
-  }
-  const interval = Math.max(1, Math.floor(rule.interval ?? 1));
-  // The last day the rule covers, ending at that day's end *in `zone`* — an
-  // "until" is a date someone picked off a calendar, not an instant.
-  const until = rule.until ? wallToInstant(`${rule.until.slice(0, 10)}T23:59`, zone) : null;
-  const occurrences: { start: Date; end: Date }[] = [];
-  let wall = instantToWall(start, zone);
-  for (let count = 0; count < 1000 && occurrences.length < max; count++) {
-    const cursor = wallToInstant(wall, zone);
-    if (!cursor || cursor > rangeEnd) break;
-    if (until && cursor > until) break;
-    const occurrenceEnd = new Date(cursor.getTime() + duration);
-    if (occurrenceEnd >= rangeStart) {
-      occurrences.push({ start: cursor, end: occurrenceEnd });
-    }
-    wall = stepWall(wall, rule.freq, interval);
-  }
-  return occurrences;
+  return expandSpanOccurrences(span, rangeStart, rangeEnd, max, zone);
 }
 
 const startend = defineFieldType({
@@ -511,7 +474,17 @@ const startend = defineFieldType({
       const instant = datetimeInstant(part, zone);
       return instant ? toInstant(instant) : part;
     };
-    return { ...value, start: convert(value.start), end: convert(value.end) };
+    const span = { ...value, start: convert(value.start), end: convert(value.end) };
+    // #394 — a rule records the zone it was written in, so that it repeats on
+    // one clock for every reader: the zone a typed wall clock is read in, by
+    // the same rule (the pin, else the writer's, else the workspace's). Once
+    // written it is kept, so an edit made from another zone does not move the
+    // event; a rule the reader cannot parse is left as it is, for `validate`.
+    const rule = value.recurrence as { freq?: unknown; zone?: unknown } | null | undefined;
+    const known = (RECURRENCE_FREQS as readonly unknown[]).includes(rule?.freq);
+    if (rule && typeof rule === "object" && known && rule.zone === undefined)
+      return { ...span, recurrence: { ...rule, zone } };
+    return span;
   },
   validate(value) {
     for (const part of [value.start, value.end]) {
@@ -537,16 +510,18 @@ const startend = defineFieldType({
     let recurrence: Recurrence | undefined;
     const rule = RULE_SUFFIX.exec(text);
     if (rule) {
-      const [, interval, freq, until] = rule as unknown as [
+      const [, interval, freq, until, ruleZone] = rule as unknown as [
         string,
         string,
         RecurrenceFreq,
+        string?,
         string?,
       ];
       recurrence = {
         freq,
         ...(Number(interval) !== 1 ? { interval: Number(interval) } : {}),
         ...(until ? { until } : {}),
+        ...(ruleZone && isValidZone(ruleZone) ? { zone: ruleZone } : {}),
       };
       text = text.slice(0, rule.index).trim();
     }
@@ -569,7 +544,7 @@ const startend = defineFieldType({
       return instant ? renderInstant(instant, zone) : raw;
     };
     const suffix = span.recurrence
-      ? ` (every ${span.recurrence.interval ?? 1} ${span.recurrence.freq}${span.recurrence.until ? ` until ${span.recurrence.until}` : ""})`
+      ? ` (every ${span.recurrence.interval ?? 1} ${span.recurrence.freq}${span.recurrence.until ? ` until ${span.recurrence.until}` : ""}${span.recurrence.zone ? ` in ${span.recurrence.zone}` : ""})`
       : "";
     return `${part(span.start)} → ${part(span.end)}${suffix}`;
   },

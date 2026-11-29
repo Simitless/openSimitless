@@ -949,6 +949,17 @@ export {
   zoneOffsetMinutes,
 } from "./zone.js";
 /**
+ * Recurrence (#394, #395): exported here as well as from the client entry,
+ * because the field plugin's own reader of a rule runs on the server and
+ * must expand it exactly as the calendar does.
+ */
+export {
+  type DateSpanLike,
+  expandSpanOccurrences,
+  occurrenceWall,
+  recurrenceZone,
+} from "./recurrence.js";
+/**
  * B89 — a default worked out when the record is made ("today", "whoever is
  * creating this"). On both entry points for the reason the zone helpers are:
  * the browser resolves it when a form opens, the server when a create left

@@ -10,7 +10,6 @@
 import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import type { FieldConfig, FieldValue } from "./index.js";
-import { instantToWall, parseStoredInstant, wallToInstant } from "./zone.js";
 
 /**
  * Ref-based substitute for the `autoFocus` JSX attribute (flagged by
@@ -78,6 +77,7 @@ export {
   TIME_ZONES,
   useDisplayZone,
   useFieldZone,
+  useWorkspaceZone,
   ZoneSwitcher,
 } from "./DisplayZone.js";
 /**
@@ -701,77 +701,17 @@ export interface ClientPluginManifest {
   // Future: workflow step editors.
 }
 
-/** A {start, end} value with an optional recurrence rule (startend fields). */
-export interface DateSpanLike {
-  start?: string;
-  end?: string;
-  recurrence?: { freq: string; interval?: number; until?: string };
-}
-
 /**
- * Advance a wall clock by one step of a recurrence rule. The arithmetic runs
- * on a UTC `Date` used purely as a calendar: UTC has no DST, so a step never
- * lands on an hour that repeats or one that does not exist, and the fields
- * that come out are the wall fields that went in.
+ * Recurrence (B35, #394, #395) lives in `recurrence.ts`, which is pure and
+ * exported from both entry points: the views expand an event in the browser,
+ * and the field plugin reads the same rule on the server.
  */
-function stepWallClock(wall: string, freq: string, interval: number): string {
-  const [datePart = "", timePart = ""] = wall.split("T");
-  const [year, month, day] = datePart.split("-").map(Number);
-  const [hour, minute] = timePart.split(":").map(Number);
-  const calendar = new Date(
-    Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0),
-  );
-  if (freq === "daily") calendar.setUTCDate(calendar.getUTCDate() + interval);
-  else if (freq === "weekly") calendar.setUTCDate(calendar.getUTCDate() + 7 * interval);
-  else if (freq === "monthly") calendar.setUTCMonth(calendar.getUTCMonth() + interval);
-  else calendar.setUTCFullYear(calendar.getUTCFullYear() + interval);
-  return instantToWall(calendar, "UTC");
-}
-
-/**
- * Expand a (possibly recurring) date span into occurrences overlapping
- * [rangeStart, rangeEnd]. Shared by time-based views (calendar, agenda,
- * gantt) so recurrence semantics stay consistent. Capped at `max`.
- *
- * B35: the stepping walks the **wall clock** in `zone`, not the instant.
- * "Every Monday at 09:00" is a promise about a clock — add 168 hours and the
- * meeting slides to 08:00 or 10:00 the week the clocks change.
- */
-export function expandSpanOccurrences(
-  value: unknown,
-  rangeStart: Date,
-  rangeEnd: Date,
-  max = 100,
-  zone = "UTC",
-): { start: Date; end: Date }[] {
-  const span = (value ?? null) as DateSpanLike | null;
-  if (!span || typeof span !== "object" || typeof span.start !== "string") return [];
-  const start = parseStoredInstant(span.start, zone);
-  const end = parseStoredInstant(
-    typeof span.end === "string" && span.end !== "" ? span.end : span.start,
-    zone,
-  );
-  if (!start || !end) return [];
-  const duration = end.getTime() - start.getTime();
-  const rule = span.recurrence;
-  if (!rule || !["daily", "weekly", "monthly", "yearly"].includes(rule.freq)) {
-    return start <= rangeEnd && end >= rangeStart ? [{ start, end }] : [];
-  }
-  const interval = Math.max(1, Math.floor(rule.interval ?? 1));
-  // An "until" is a date off a calendar, so it ends with that day in `zone`.
-  const until = rule.until ? wallToInstant(`${rule.until.slice(0, 10)}T23:59`, zone) : null;
-  const occurrences: { start: Date; end: Date }[] = [];
-  let wall = instantToWall(start, zone);
-  for (let count = 0; count < 1000 && occurrences.length < max; count++) {
-    const cursor = wallToInstant(wall, zone);
-    if (!cursor || cursor > rangeEnd) break;
-    if (until && cursor > until) break;
-    const occurrenceEnd = new Date(cursor.getTime() + duration);
-    if (occurrenceEnd >= rangeStart) occurrences.push({ start: cursor, end: occurrenceEnd });
-    wall = stepWallClock(wall, rule.freq, interval);
-  }
-  return occurrences;
-}
+export {
+  type DateSpanLike,
+  expandSpanOccurrences,
+  occurrenceWall,
+  recurrenceZone,
+} from "./recurrence.js";
 
 /** A `#rgb` or `#rrggbb` colour, which is what `field-color` stores. */
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;

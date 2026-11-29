@@ -143,6 +143,12 @@ export default function EntriesArea({
   // #12 P2 — presence for this table (the record-level stack lives on the
   // record screen; this one is "who is looking at this data").
   const presence = usePlacePresence(workspaceId, appId, table.id);
+  // The workspace's own zone, which a recurring event without a zone of its
+  // own repeats on (#394). The breadcrumbs load the same list, so this is
+  // normally a cache read.
+  const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
+  const workspaceZone = workspaces.data?.find((workspace) => workspace.id === workspaceId)?.settings
+    ?.defaultZone;
   // M43 item 8 — the table opens in the maker's stored default (legacy
   // per-type `as`), and the switcher stays a transient override on top of
   // it, exactly legacy's split: the default is configuration, the switch is
@@ -776,7 +782,7 @@ export default function EntriesArea({
     /* B35 — one zone for the whole view. Every datetime under here, in cells,
        the detail panel, the calendar and the kanban alike, reads on the same
        clock; a column showing two zones at once is not a column. */
-    <DisplayZoneProvider zone={displayZone}>
+    <DisplayZoneProvider zone={displayZone} workspaceZone={workspaceZone}>
       <div>
         {/* Unified toolbar (legacy searchedData bar): one icon-led row — display
           type · perspective · filters · utilities · new-entry. The data is the
