@@ -1006,4 +1006,7 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "portal.loadFailed":
     "Não foi possível carregar esta página. Verifique a ligação e tente novamente.",
   "portal.retry": "Tentar novamente",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "através de {domain}",
 };

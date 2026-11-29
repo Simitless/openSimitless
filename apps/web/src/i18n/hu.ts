@@ -1010,4 +1010,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "portal.loadFailed":
     "Az oldalt nem sikerült betölteni. Ellenőrizze a kapcsolatot, és próbálja újra.",
   "portal.retry": "Újrapróbálás",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "ezen keresztül: {domain}",
 };

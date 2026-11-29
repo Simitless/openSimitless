@@ -794,6 +794,8 @@ export interface AccountActivity {
   kind: string;
   detail: Record<string, unknown>;
   at: string;
+  /** B142: the custom domain the acting session was made on, if any. */
+  viaDomain: string | null;
   workspaceId: string | null;
   /** Null when the workspace has since been deleted — the action still stands. */
   workspaceName: string | null;
@@ -2522,6 +2524,8 @@ export const api = {
         action: string;
         changedAt: string;
         changedByLabel: string;
+        /** B142: the custom domain the change was made through, if any. */
+        viaDomain: string | null;
         data: Record<string, unknown>;
       }[]
     >(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/history`),

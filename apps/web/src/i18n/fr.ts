@@ -1034,4 +1034,7 @@ export const fr: Record<TranslationKey, string> = {
   // B138 — a portal that could not be read
   "portal.loadFailed": "Cette page n’a pas pu être chargée. Vérifiez votre connexion et réessayez.",
   "portal.retry": "Réessayer",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "via {domain}",
 };

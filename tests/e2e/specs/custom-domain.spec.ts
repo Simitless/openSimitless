@@ -4,9 +4,12 @@ import { expect, request as pwRequest, test } from "./fixtures";
 import {
   API_BASE,
   createApp,
+  createField,
   createTable,
   createWorkspace,
+  entryPath,
   freshApp,
+  oneEntryPath,
   openSettingsSection,
   proveStepUp,
   signUp,
@@ -1885,4 +1888,111 @@ test("a page on a custom domain is recognised on the port the deployment is on",
   expect(after, `still signed in as ${email}`).toBeNull();
   await context.close();
   await onDomain.dispose();
+});
+
+/**
+ * B142 — an audit entry says which custom domain it was made through.
+ *
+ * A session made on a custom domain can be collected by whoever holds the
+ * hostname, and used inside that tenant's own workspace. What that buys is a
+ * trail saying a member did something. So the trail says where each entry
+ * came from, and it takes that from the session, not from the request.
+ */
+test("what is done through a custom domain is written down as done through it", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const title = await createField(api, workspaceId, appId, tableId, "text", "Title");
+  const claimed = await claim(api, workspaceId, OTHER_HOST);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+
+  type Action = { kind: string; viaDomain: string | null; detail: Record<string, unknown> };
+  const activity = async () =>
+    (await (await api.get("/api/me/activity?limit=200")).json()) as Action[];
+  const newRecord = async (context: APIRequestContext, name: string) => {
+    const made = await context.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [title.id]: name } },
+    });
+    expect(made.ok(), await made.text()).toBeTruthy();
+    return ((await made.json()) as { id: string }).id;
+  };
+  type Change = { action: string; viaDomain: string | null };
+  const historyOf = async (entryId: string) =>
+    (await (
+      await api.get(`${entryPath(workspaceId, appId)}/${entryId}/history`)
+    ).json()) as Change[];
+
+  // 1. On the platform's own host: no domain, as before.
+  const atHome = await newRecord(api, "made at home");
+  expect((await historyOf(atHome)).map((change) => change.viaDomain)).toEqual([null]);
+  const before = await activity();
+  expect(before.length).toBeGreaterThan(0);
+  expect(before.every((action) => action.viaDomain === null)).toBe(true);
+
+  // 2. Through the domain. Arriving there is itself written down…
+  const onDomain = await signInOnDomain(api);
+  await expect
+    .poll(async () => (await activity()).find((action) => action.kind === "auth.handover"))
+    .toMatchObject({ viaDomain: OTHER_HOST, detail: { domain: OTHER_HOST, proved: false } });
+  // …and so is what is done there: a record, and the trail of it.
+  const there = await newRecord(onDomain, "made through the domain");
+  const edited = await api.patch(oneEntryPath(workspaceId, appId, tableId, there), {
+    data: { data: { [title.id]: "edited at home" } },
+  });
+  expect(edited.ok(), await edited.text()).toBeTruthy();
+  await expect
+    .poll(async () => (await historyOf(there)).map((change) => [change.action, change.viaDomain]))
+    .toEqual([
+      // Newest first: the edit came from the platform, the record from the domain.
+      ["updated", null],
+      ["created", OTHER_HOST],
+    ]);
+  await expect
+    .poll(async () =>
+      (await activity())
+        .filter((action) => action.kind === "entry.created")
+        .map((a) => a.viaDomain),
+    )
+    .toEqual([OTHER_HOST, null]);
+
+  // 3. It is the session that says, not the host the request arrived on. The
+  // same confined session, carried to the platform's own host: still through
+  // the domain it was made on.
+  const cookie = (await onDomain.storageState()).cookies
+    .map((entry) => `${entry.name}=${entry.value}`)
+    .join("; ");
+  const carried = await pwRequest.newContext({
+    baseURL: API_BASE,
+    extraHTTPHeaders: { cookie },
+  });
+  const carriedRecord = await newRecord(carried, "made with a carried session");
+  await expect
+    .poll(async () => (await historyOf(carriedRecord)).map((change) => change.viaDomain))
+    .toEqual([OTHER_HOST]);
+  // And nothing a request sends can name a domain, or un-name one.
+  const claimedByRequest = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [title.id]: "says it came through" }, viaDomain: OTHER_HOST },
+    headers: { "x-via-domain": OTHER_HOST, "x-forwarded-host": OTHER_HOST },
+  });
+  expect(claimedByRequest.ok(), await claimedByRequest.text()).toBeTruthy();
+  const pretended = ((await claimedByRequest.json()) as { id: string }).id;
+  await expect
+    .poll(async () => (await historyOf(pretended)).map((change) => change.viaDomain))
+    .toEqual([null]);
+
+  // 4. Where a person reads it: their own activity, on the platform…
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto("/account");
+  const list = page.getByTestId("activity-list");
+  await expect(list.getByTestId("activity-via").first()).toHaveText(`via ${OTHER_HOST}`);
+  // …on some rows and not on all of them.
+  const marked = await list.getByTestId("activity-via").count();
+  expect(marked).toBeGreaterThan(0);
+  expect(marked).toBeLessThan(await list.locator("li").count());
+  await context.close();
+
+  await onDomain.dispose();
+  await carried.dispose();
 });

@@ -999,4 +999,7 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // B138 — a portal that could not be read
   "portal.loadFailed": "This page couldnae be loadit. Check yer connection an gie it anither shot.",
   "portal.retry": "Gie it anither shot",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "throu {domain}",
 };

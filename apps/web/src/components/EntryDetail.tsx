@@ -145,6 +145,14 @@ function HistorySection({
                 <span className="font-medium">{event.action}</span>
                 <span className="ml-2 text-gray-500 dark:text-gray-400">
                   {new Date(event.changedAt).toLocaleString()} · {event.changedByLabel}
+                  {/* B142 — which of the workspace's own domains it came
+                      through, when it did not come through the platform. */}
+                  {event.viaDomain && (
+                    <span data-testid="history-via">
+                      {" "}
+                      · {t("audit.via", { domain: event.viaDomain })}
+                    </span>
+                  )}
                 </span>
               </span>
               {["updated", "restored"].includes(event.action) && (

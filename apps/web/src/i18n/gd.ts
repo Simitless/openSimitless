@@ -1033,4 +1033,7 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "portal.loadFailed":
     "Cha b' urrainn dhuinn an duilleag seo a luchdadh. Thoir sùil air a' cheangal agad agus feuch ris a-rithist.",
   "portal.retry": "Feuch ris a-rithist",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "tro {domain}",
 };

@@ -1011,4 +1011,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "portal.loadFailed":
     "Nid oedd modd llwytho'r dudalen hon. Gwiriwch eich cysylltiad a rhowch gynnig arall arni.",
   "portal.retry": "Rhoi cynnig arall arni",
+
+  // B142 — which custom domain an audit entry was made through
+  "audit.via": "drwy {domain}",
 };
