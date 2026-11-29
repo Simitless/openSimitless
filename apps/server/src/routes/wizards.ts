@@ -28,7 +28,14 @@ import {
   type WizardExecEntry,
   wizardStepErrors,
 } from "../modules/wizards";
-import { fieldsOfType, resolveTemplateString } from "../modules/workflows/engine";
+import type { FieldRow } from "../modules/entries/validate";
+import { resolveScopeZone } from "../modules/requestZone";
+import {
+  fieldsOfType,
+  fieldTextRenderer,
+  resolveTemplateString,
+} from "../modules/workflows/engine";
+import { registry } from "../plugins";
 import { bus } from "../realtime";
 
 const { wizards, wizardRuns } = dataSchema;
@@ -38,13 +45,18 @@ const advanceSchema = z.object({
   entryId: idSchema("entry").optional(),
 });
 
-/** Every produced record's data, keyed by entry id — a notify step's template source. */
+/**
+ * Every produced record's data, keyed by entry id — a notify step's template
+ * source — and the fields of the tables they are in, which say how each value
+ * is written into text (#459). They are loaded here anyway, to decode the
+ * records, so they come back rather than being loaded a second time.
+ */
 async function fetchRunEntryData(
   db: DataDb,
   workspaceId: string,
   steps: WizardStep[],
   execOrder: WizardExecEntry[],
-): Promise<Map<string, Record<string, unknown>>> {
+): Promise<{ entryData: Map<string, Record<string, unknown>>; fields: FieldRow[] }> {
   const idsByType = new Map<string, string[]>();
   for (const line of execOrder) {
     if (!line.entryId) continue;
@@ -55,6 +67,7 @@ async function fetchRunEntryData(
     idsByType.set(producingStep.typeId, ids);
   }
   const result = new Map<string, Record<string, unknown>>();
+  const allFields: FieldRow[] = [];
   for (const [typeId, ids] of idsByType) {
     const entryTable = entryTableFor(typeId);
     const [fields, rows] = await Promise.all([
@@ -65,8 +78,9 @@ async function fetchRunEntryData(
         .where(and(eq(entryTable.workspaceId, workspaceId), inArray(entryTable.id, ids))),
     ]);
     for (const row of rows) result.set(row.id, fromStorage(fields, row.data));
+    allFields.push(...fields);
   }
-  return result;
+  return { entryData: result, fields: allFields };
 }
 
 /**
@@ -322,13 +336,19 @@ export default async function wizardRoutes(app: FastifyInstance) {
         run.status === "active"
       ) {
         const execOrder = run.execOrder as WizardExecEntry[];
-        const entryData = await fetchRunEntryData(db, workspaceId, steps, execOrder);
+        const { entryData, fields } = await fetchRunEntryData(db, workspaceId, steps, execOrder);
         const source = mergeRunData(execOrder, entryData);
+        // #459: a placeholder is written as its field reads, on the field's pin
+        // or the workspace's clock (B110's first rule: nobody is watching a
+        // mail being written), as a workflow's actions are since B129. It was
+        // `String(value)`: a meeting mailed as its UTC instant, a period as
+        // `[object Object]`.
+        const text = fieldTextRenderer(fields, registry, await resolveScopeZone(workspaceId));
         try {
           await sendMail({
-            to: resolveTemplateString(currentStepDef.notifyTo ?? "", source),
-            subject: resolveTemplateString(currentStepDef.notifySubject ?? "", source),
-            text: resolveTemplateString(currentStepDef.notifyBody ?? "", source),
+            to: resolveTemplateString(currentStepDef.notifyTo ?? "", source, text),
+            subject: resolveTemplateString(currentStepDef.notifySubject ?? "", source, text),
+            text: resolveTemplateString(currentStepDef.notifyBody ?? "", source, text),
           });
         } catch (error) {
           return reply
