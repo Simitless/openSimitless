@@ -153,8 +153,14 @@ describe.skipIf(!reachable)("leaderLock — one scanner across the fleet", () =>
     const b = leaderLock("connectorScheduler", connect);
     try {
       expect(await a.isLeader()).toBe(true);
+      // The form that waits. `pg_terminate_backend(pid)` returns once the
+      // signal is sent, not once the backend has gone, and until it has gone
+      // it still holds its lock: asked at once, the lock was still held in 18
+      // of 300 tries on this database. The next line would then find no
+      // leader, and this test said so once, in a run where the database was
+      // busy. Given a timeout, the call returns when the backend has exited.
       await other!`
-        SELECT pg_terminate_backend(pid) FROM pg_locks
+        SELECT pg_terminate_backend(pid, 5000) FROM pg_locks
         WHERE locktype = 'advisory' AND classid = ${JOB_LOCK_NAMESPACE}::int::oid
           AND objid = ${JOB_LOCK_KEYS.connectorScheduler}::int::oid AND objsubid = 2
       `;

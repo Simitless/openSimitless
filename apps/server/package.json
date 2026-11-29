@@ -9,7 +9,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "bench:entries": "tsx scripts/bench-entries.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "bench:ceiling": "tsx scripts/bench-ceiling.ts",
     "admin:verify": "tsx scripts/verify-admin.ts"
   },
