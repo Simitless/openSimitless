@@ -22,7 +22,12 @@
         "../../README.md",
         "../../CLAUDE.md",
         "../../docs/**",
-        "../../plugins/*/package.json"
+        "../../plugins/*/package.json",
+        // `gate.test.ts` reads every package's test command, for the same
+        // reason and with the same risk: a package added without the time
+        // limit, and a cached pass to say it is fine.
+        "../../apps/*/package.json",
+        "../../packages/*/package.json"
       ]
     },
     "dev": {

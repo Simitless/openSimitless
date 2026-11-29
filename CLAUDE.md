@@ -87,7 +87,7 @@ Two things about reading a CI failure:
 **A local full run is what you do before pushing**, with CI or without: it
 takes twelve minutes rather than fifty-five, and it is the only run you can
 look inside.
-Five things about it will cost you an afternoon if you meet them without
+Six things about it will cost you an afternoon if you meet them without
 warning:
 
 1. **Reset the database before every full run, including a re-run of one you
@@ -125,6 +125,16 @@ warning:
    Postgres's log says `not properly shut down; automatic recovery` when this
    was the cause.
 
+6. **A unit test that fails once and passes alone has a cause; find it before
+   running it again.** Two kinds have turned up. A timeout on the first run
+   after the machine was idle was the five-second default, which is why every
+   package now runs with thirty (below). A failed assertion was a real race:
+   `jobLock.test.ts` terminated a database connection and at once expected its
+   lock to be free, and `pg_terminate_backend(pid)` returns before the backend
+   has gone — measured, the lock was still held in 18 of 300 immediate checks.
+   The end-to-end suite has had the same: a two-factor test that failed once
+   was the sign-in form throwing away what was typed (B141).
+
 The `/ship` skill runs the whole gate in order. Use it rather than reassembling
 the sequence by hand.
 
@@ -144,6 +154,13 @@ expects (`Executable doesn't exist at …`), point at the installed one:
   kinds by name and number, deliberately — a kind appearing or vanishing without
   anybody noticing is exactly what it is there to catch. Update the list in the
   same commit.
+- **A new package's `test` script needs `--testTimeout=30000`.** `gate.test.ts`
+  reads every package's test command and fails on one that runs vitest
+  without it. The runner's default is five seconds, and the first `pnpm test`
+  after this machine has been idle can make a 28 ms test take six: three
+  different tests timed out that way in the last week of November 2026, each
+  in code the change at hand had not touched, each passing when run again. A
+  limit is there to catch a test that hangs, and thirty seconds still does.
 
 ## House style
 
