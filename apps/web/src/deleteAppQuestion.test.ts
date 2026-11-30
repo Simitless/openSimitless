@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deleteAppQuestion } from "./deleteAppQuestion";
+import { addressAfterDelete, deleteAppQuestion } from "./deleteAppQuestion";
 
 describe("what is asked before an app is deleted", () => {
   it("with no custom domain, what it always asked", () => {
@@ -26,5 +26,34 @@ describe("what is asked before an app is deleted", () => {
     const question = deleteAppQuestion("CRM", undefined);
     expect(question).toContain("Any custom domain that opens it");
     expect(question).not.toBe(deleteAppQuestion("CRM", []));
+  });
+});
+
+describe("where the browser goes once the app is deleted", () => {
+  const platform = "https://app.example.test";
+
+  it("to the workspace on the platform, from a domain that opened the app", () => {
+    expect(addressAfterDelete({ appId: "app_1" }, "app_1", platform, "ws_1")).toBe(
+      "https://app.example.test/w/ws_1",
+    );
+    // However the platform's address was written down.
+    expect(addressAfterDelete({ appId: "app_1" }, "app_1", `${platform}/`, "ws_1")).toBe(
+      "https://app.example.test/w/ws_1",
+    );
+  });
+
+  it("nowhere, on the platform's own host", () => {
+    expect(addressAfterDelete(null, "app_1", platform, "ws_1")).toBeNull();
+    expect(addressAfterDelete(undefined, "app_1", platform, "ws_1")).toBeNull();
+  });
+
+  it("nowhere, from a domain that outlives the app: the workspace's, or another app's", () => {
+    expect(addressAfterDelete({ appId: null }, "app_1", platform, "ws_1")).toBeNull();
+    expect(addressAfterDelete({ appId: "app_2" }, "app_1", platform, "ws_1")).toBeNull();
+  });
+
+  it("nowhere, with no platform address to go to", () => {
+    expect(addressAfterDelete({ appId: "app_1" }, "app_1", undefined, "ws_1")).toBeNull();
+    expect(addressAfterDelete({ appId: "app_1" }, "app_1", "", "ws_1")).toBeNull();
   });
 });

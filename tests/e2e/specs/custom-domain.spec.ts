@@ -1937,6 +1937,44 @@ test("being handed over to a custom domain is not a sign-in from a new device", 
 });
 
 /**
+ * The app is deleted from a page on its own domain. The domain goes with
+ * it (B111), so the address the maker is standing on stops being this
+ * site's as they press the button: wherever the page sends them next has to
+ * be somewhere that still exists.
+ */
+test("deleting an app from its own domain leaves the maker on the platform, not a dead address", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId } = await freshApp();
+  const claimed = await claim(api, workspaceId, OTHER_HOST, appId);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.goto(`${OTHER_ORIGIN}/`);
+  await page.getByTestId("handover-door").click();
+  await expect(page).toHaveURL(new RegExp(`^${OTHER_ORIGIN}/`));
+  await page
+    .getByRole("navigation", { name: /data types/i })
+    .getByRole("button", { name: /Settings/ })
+    .click();
+  await expect(page.getByTestId("custom-domain")).toContainText(OTHER_HOST);
+  await page.getByRole("button", { name: "Delete this app" }).click();
+
+  // On the platform, in the workspace the app was in, signed in as before.
+  // (The platform writes the workspace into the address by its short name.)
+  await expect(page).toHaveURL(/^http:\/\/localhost:5173\/w\/[^/]+$/);
+  await expect(page.getByRole("heading", { name: /apps/i })).toBeVisible();
+  // And the app and its domain are gone.
+  expect((await api.get(`/api/workspaces/${workspaceId}/applications/${appId}`)).status()).toBe(
+    404,
+  );
+  await context.close();
+});
+
+/**
  * B138 — the door through the platform does not lead back to itself.
  *
  * A portal by invitation, on its own domain. Somebody who was not invited

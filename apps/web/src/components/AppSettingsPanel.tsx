@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ApiError, type Application, api, OBJECT_KIND } from "../api";
-import { deleteAppQuestion } from "../deleteAppQuestion";
+import { addressAfterDelete, deleteAppQuestion } from "../deleteAppQuestion";
+import { useHostTarget } from "../hostTarget";
 import { LOCALES } from "../i18n";
 import { IconPicker, type IconValue } from "../icons";
 import { getLicence } from "../licences";
@@ -1284,9 +1285,30 @@ export default function AppSettingsPanel({
     queryFn: () => api.domains(workspaceId, application.id),
     enabled: open,
   });
+  // What this hostname opens, and where the platform is when it opens this
+  // very app: the domain goes with the app, and the page cannot stay on it
+  // (`addressAfterDelete`). Asked for before the button is pressed, because
+  // afterwards this host is nobody's to ask.
+  const here = useHostTarget(true).data;
+  const authMeta = useQuery({
+    queryKey: ["auth-meta"],
+    queryFn: api.authMeta,
+    enabled: open && here?.appId === application.id,
+  });
   const remove = useMutation({
     mutationFn: () => api.deleteApplication(workspaceId, application.id),
     onSuccess: () => {
+      const elsewhere = addressAfterDelete(
+        here,
+        application.id,
+        authMeta.data?.platformUrl,
+        workspaceId,
+      );
+      if (elsewhere) {
+        // A whole navigation and not the router's: it is another origin.
+        window.location.assign(elsewhere);
+        return;
+      }
       void invalidate();
       void navigate({ to: "/w/$workspaceId", params: { workspaceId } });
     },
