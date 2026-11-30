@@ -1,4 +1,6 @@
 import type { EntryFilter } from "@simitless/core";
+import type { PluginRegistry } from "@simitless/plugin-sdk";
+import { matchesFilterTree } from "./evaluateFilter";
 import { DAY_RE, INSTANT_KINDS } from "./filterOps";
 import type { FieldRow } from "./validate";
 
@@ -36,4 +38,23 @@ export function daySearchFilters(readable: FieldRow[], day: string): EntryFilter
   return readable
     .filter((field) => INSTANT_KINDS.has(field.kind) || field.kind === "startend")
     .map((field) => ({ fieldId: field.id, op: "eq", value: day }));
+}
+
+/**
+ * Does any of these fields hold a moment that falls on `day` in `zone`? The
+ * in-memory form of the same rule, for a caller that has a record in hand:
+ * the workspace-wide search keeps a hit only if the asker could have seen
+ * why it matched (#474). The caller passes data with what the asker cannot
+ * read already removed, so a hidden column has no value here to match.
+ */
+export function shownOnDay(
+  fields: FieldRow[],
+  data: Record<string, unknown>,
+  day: string,
+  registry: PluginRegistry,
+  zone: string,
+): boolean {
+  const conditions = daySearchFilters(fields, day);
+  if (conditions.length === 0) return false;
+  return matchesFilterTree(fields, { match: "any", conditions }, data, registry, zone).matches;
 }
