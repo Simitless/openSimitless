@@ -2374,6 +2374,107 @@ migration is the 0038 pattern with its rehearsal test.
 
 **Proved by.** The numbers above, from a scratch database built and dropped
 for the purpose; the script is in the pull request (#483).
+## B145 — A formula reads a pinned date & time in its pin ✅ fixed (2026-11-30)
+
+_#472, left open by B132. B145 because B144 is held by an open pull request
+(#480)._
+
+**What it was.** Since B132 a formula reads dates in the workspace's zone.
+The evaluator sees values, not the fields they came from, so a date & time
+pinned to `Europe/Paris` was read in it like any other: in a Vancouver
+workspace, an opening time of 08:30 on 5 August in Paris (06:30Z) was
+`day()` 4 and `hour()` 23 beside a cell saying Aug 5, 08:30. A pinned column
+means its zone for everybody, and the formula was the one reader that did
+not know.
+
+**Now.** The host passes the row's pinned date & time fields with the zone
+(`ComputeContext.pins`, built by `pinsOf`), on a write and in the trace
+alike. Before evaluating, the plugin notes which stored instants came from a
+pinned field, and `date()`, which every calendar reader uses, reads those in
+their pin. `instant()` is unchanged, so `timestamp()` and `datediff()` of a
+pinned value are the same moments as before.
+
+**Why on the value.** The functions take values and nothing else, and an
+addon's functions do too, so a pin cannot ride as an argument. A stored
+instant is fixed-width to the millisecond, so a text that a pinned field
+holds is, in practice, that field's. Where it is not, where an unpinned field
+or a field with another pin holds the very same text, it is read in the
+workspace's zone, the answer it had before.
+
+**Rejected.** Turning a pinned value into a Paris wall clock before the
+formula sees it. It is simpler, but the value then has no zone, so
+`timestamp()` of it would be read in Vancouver and come out nine hours wrong.
+
+**Not changed.** A value worked out from a pinned one (`dateadd`,
+`startofday`) is a wall clock in the library's form and no longer knows its
+pin. It keeps the Paris numbers, which is what `day()` and `hour()` of it
+read, but an elapsed time measured on it is read in the workspace's zone.
+Pins on a referenced record (`ref()`, `parent()`, `backlinks()`) are not
+passed: the host sends this row's pins only. A workspace with no pinned date
+& time computes exactly what it did.
+
+**Proved by.** Unit `plugins/field-calculation/src/pinnedZone.test.ts`, under
+three host zones: a pinned and an unpinned field in one row, elapsed time
+exact, a chain, no pins as before, no pin leaking into the next evaluation,
+and which instants carry a pin. `prepare.test.ts`: the host's pins reach the
+formula, and `pinsOf` names only date & time fields with a known pin. e2e
+`formula-pinned-zone.spec.ts`: in a Vancouver workspace, a Paris-pinned
+opening stores `day` 5 and `hour` 8, an unpinned meeting `day` 4, and the
+trace says 8. On main it stores 4 where the cell says the 5th.
+## B144 — A hand-over is not a sign-in from a new device ✅ fixed (2026-11-30)
+
+_Issue 479. A follow-up named when B134 shipped. The one other open pull
+request held no number when this was claimed._
+
+**Why.** Every session that is created is recorded as a sign-in (B58):
+which browser it was, a line under "Devices" on the account, and an email
+when the browser is one never seen before. A browser is known by a cookie,
+and a cookie belongs to the hostname that set it. So the browser somebody
+had used on the platform for a year arrived on each custom domain as a
+stranger. The first time a member opened their company's domain, their
+account listed a second device that was the same browser, and they were
+emailed that a new device had signed in, seconds after they chose to go
+there. A platform administrator's hand-over emailed every other
+administrator too.
+
+B58 does not email about an account's first device, and says why: a warning
+that fires when nothing happened teaches people that it means nothing. This
+was the same warning, firing once per domain.
+
+**What.** A session made by the hand-over's accept route is not recorded as
+a sign-in (`isSignIn`, `domainHandover.ts`, asked in the one hook where
+every new session is recorded). The person signed in on the platform, and
+that was recorded there with the browser it happened in. What the accept
+route makes is a session for them on another hostname, and it is written
+down as that: the `auth.handover` entry (B142).
+
+**Only the hand-over.** An emailed link followed on a custom domain (B133)
+is somebody signing in on that hostname, and is still recorded as one.
+
+**Rejected.**
+
+- _Carrying the platform's device cookie over to the domain_, so that the
+  browser would be recognised there. That hostname is the tenant's, and the
+  cookie is what makes a later sign-in to the account pass as a browser we
+  know. It is worth little, and it is not theirs to hold.
+- _Telling the accept route which device the platform saw, and recording
+  the hand-over against it._ It would keep "last seen" a little fresher and
+  put a device id in the hand-over's record for nothing else.
+- _Recording it and not emailing._ The second line under "Devices" is the
+  same false statement without the email.
+
+**What this gives up.** A sign-in is also scored: a new network, another
+country, a journey nobody could have made (B59, B60). A hand-over is no
+longer scored. Nothing on the platform scores a session's later use either,
+only its beginning, and the beginning of this one was the sign-in on the
+platform.
+
+**Proved by** `custom-domain.spec.ts` › "being handed over to a custom
+domain is not a sign-in from a new device", which failed on the code as it
+was (two devices after one hand-over), and by a line in "a portal's sign-in
+link lands on its own domain" that an emailed link followed on the domain
+is still recorded; with that path exempted as well, that line fails. Unit:
+`domainHandover.test.ts`.
 
 ## B143 — A hand-over replaces the session that browser had ✅ fixed (2026-11-29)
 
@@ -2598,6 +2699,11 @@ also finds the stand-up. Taking those tokens out would need the index to
 leave date & times out, a migration of every workspace's tables, for a match
 that is wrong only within the offset of midnight. The workspace-wide search
 (`routes/search.ts`) is a prefix search across tables and is unchanged.
+
+_(Done 2026-11-30, #474: the workspace-wide search asks a day the same way.
+Each table's day conditions are built from its date & time and event fields,
+loaded in one query per workspace, and a hit found by its day stands only if
+a value the asker can read shows that day.)_
 
 **Proved by.** Unit `searchDay.test.ts`: only a whole search that is a day,
 only the fields that hold a moment, and the day read in the asker's zone.
@@ -3219,9 +3325,14 @@ would be shown as typed in a text cell. A pin on the referenced field: the
 evaluator sees values, not their fields, so a pinned date & time is read in
 the workspace's zone like any other. That is left for when someone needs it.
 
+_(Done 2026-11-30, #472: a pinned date & time is read in its pin. See B145.)_
+
 **Not changed.** A workspace with no zone, or in UTC, computes what it did:
 every conversion is the identity there, and the tests pin it. The enrichment
 field's lookup formula is still evaluated without a zone.
+
+_(Done 2026-11-30, #473: the enrichment field's input formulas are evaluated
+in the workspace's zone too, resolved once per entry by the enrichment job.)_
 
 **Proved by.** Unit `plugins/field-calculation/src/workspaceZone.test.ts`,
 under three host zones by the package's test script. In Vancouver it checks

@@ -65,6 +65,7 @@ import { createTypeTable, dropTypeTable } from "../modules/entries/typeTables";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { pinsOf } from "../modules/entries/prepare";
 import { resolveScopeZone } from "../modules/requestZone";
 
 const { types } = dataSchema;
@@ -1002,6 +1003,7 @@ export default async function typeRoutes(app: FastifyInstance) {
       const { value, steps } = evaluateFormulaTraced(formula, data as never, {
         ...context,
         zone: await resolveScopeZone(workspaceId),
+        pins: pinsOf(fields),
       });
       return {
         value,

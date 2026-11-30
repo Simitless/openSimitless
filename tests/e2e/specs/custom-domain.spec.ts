@@ -63,6 +63,15 @@ async function control<T>(run: (sql: ReturnType<typeof postgres>) => Promise<T>)
 const verifiedInDb = (domainId: string) =>
   control((sql) => sql`UPDATE custom_domains SET verified_at = now() WHERE id = ${domainId}`);
 
+/** How many browsers an account has signed in from (B58), for one the test cannot ask as. */
+const devicesInDb = async (email: string) =>
+  control(
+    async (sql) =>
+      (
+        await sql`SELECT count(*)::int AS n FROM known_devices d JOIN users u ON u.id = d.user_id WHERE u.email = ${email}`
+      )[0].n as number,
+  );
+
 const forget = (domain: string) =>
   control((sql) => sql`DELETE FROM custom_domains WHERE domain = ${domain}`);
 
@@ -1137,6 +1146,9 @@ test("a portal's sign-in link lands on its own domain, and is worth no more anyw
   ).json()) as { user: { email: string }; session: { scopeWorkspaceId: string | null } };
   expect(inBrowser.user.email).toBe(reader);
   expect(inBrowser.session.scopeWorkspaceId).toBe(workspaceId);
+  // This one IS a sign-in, on this hostname, and is recorded as one (B58):
+  // only a session handed over by the platform is not (B144).
+  expect(await devicesInDb(reader)).toBe(1);
   await mailbox.close();
 
   // 2. A second link, collected on the way and presented to the platform's
@@ -1880,6 +1892,48 @@ test("a second hand-over ends the session that browser had on the domain, and no
   expect(await tokenOf(api)).toBe(onPlatform);
 
   for (const each of [laptop, phone, kept]) await each.dispose();
+});
+
+/**
+ * B144 — a hand-over is not a sign-in from a new device.
+ *
+ * The cookie a browser is recognised by belongs to the hostname that set
+ * it, so the browser a person has used on the platform for a year arrived
+ * on each custom domain as one never seen before: one more line under
+ * "Devices" on their account, and an email telling them that a new device
+ * had signed in, seconds after they chose to go there.
+ */
+test("being handed over to a custom domain is not a sign-in from a new device", async () => {
+  const { api, email, password, workspaceId } = await freshApp();
+  const claimed = await claim(api, workspaceId, OTHER_HOST);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+  const devices = async () =>
+    ((await (await api.get("/api/me/devices")).json()) as { id: string }[]).length;
+
+  // The browser the account was made in, and nothing else.
+  expect(await devices()).toBe(1);
+
+  // Handed over, twice, to two browsers on the domain: still that one device.
+  const laptop = await signInOnDomain(api);
+  expect(await devices(), "a hand-over was recorded as a new device").toBe(1);
+  const again = await signInOnDomain(api);
+  expect(await devices()).toBe(1);
+  // And it is written down all the same, as what it is (B142).
+  const activity = (await (await api.get("/api/me/activity")).json()) as { kind: string }[];
+  expect(activity.filter((entry) => entry.kind === "auth.handover")).toHaveLength(2);
+
+  // A sign-in is still a sign-in: the same account, by its password, from a
+  // browser the platform has never seen.
+  const stranger = await pwRequest.newContext({
+    baseURL: API_BASE,
+    extraHTTPHeaders: { Origin: "http://localhost:5173" },
+  });
+  const signedIn = await stranger.post("/api/auth/sign-in/email", { data: { email, password } });
+  expect(signedIn.ok(), await signedIn.text()).toBeTruthy();
+  expect(await devices()).toBe(2);
+
+  for (const each of [laptop, again, stranger]) await each.dispose();
 });
 
 /**
