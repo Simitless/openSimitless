@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ApiError, type Application, api, OBJECT_KIND } from "../api";
+import { deleteAppQuestion } from "../deleteAppQuestion";
 import { LOCALES } from "../i18n";
 import { IconPicker, type IconValue } from "../icons";
 import { getLicence } from "../licences";
@@ -1275,6 +1276,14 @@ export default function AppSettingsPanel({
       void invalidate();
     },
   });
+  // The same key the domains section below reads by, so this is its answer
+  // and not a second request. Wanted for what deleting the app is about to
+  // cost (`deleteAppQuestion`).
+  const domains = useQuery({
+    queryKey: ["domains", workspaceId, application.id],
+    queryFn: () => api.domains(workspaceId, application.id),
+    enabled: open,
+  });
   const remove = useMutation({
     mutationFn: () => api.deleteApplication(workspaceId, application.id),
     onSuccess: () => {
@@ -1391,7 +1400,7 @@ export default function AppSettingsPanel({
           <div className="rounded-lg border border-red-200 p-3">
             <p className="mb-2 text-gray-500">
               Deleting this app permanently removes its tables, records, views, dashboards and
-              workflows.
+              workflows, along with any custom domain that opens it.
             </p>
             <button
               className="rounded-lg border border-red-300 px-3 py-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
@@ -1400,7 +1409,12 @@ export default function AppSettingsPanel({
               onClick={() => {
                 if (
                   window.confirm(
-                    `Really delete "${application.name}" and ALL of its data? This cannot be undone.`,
+                    deleteAppQuestion(
+                      application.name,
+                      // Not `data ?? []`: a list that was not read is not an
+                      // empty one, and the question says which it has.
+                      domains.isSuccess ? domains.data.map((each) => each.domain) : undefined,
+                    ),
                   )
                 )
                   remove.mutate();
