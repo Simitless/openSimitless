@@ -24,3 +24,33 @@ export function deleteAppQuestion(name: string, domains: readonly string[] | und
   // in a sentence are not read.
   return `${really} Its custom domains are removed with it and will stop working:\n\n${domains.join("\n")}\n\n${final}`;
 }
+
+/**
+ * Where the browser goes once the app is gone, when it cannot stay on the
+ * hostname it is on. Null is "it can": carry on as the page would have.
+ *
+ * A custom domain that opens the app is deleted with it (B111). A maker who
+ * pressed the button on that very domain used to be sent to the workspace's
+ * page there, on a name that had stopped being this site's a moment before:
+ * drawn from what the page already held, refused at the first thing that
+ * changed anything, and behind a proxy that serves only the names it knows,
+ * not served again. The platform's own address is the one place the
+ * workspace is certain still to be.
+ *
+ * `here` is what the server said this hostname opens: null on the
+ * platform's own host. A domain for the whole workspace, or for another
+ * app, outlives this one and is stayed on.
+ *
+ * With no platform address to go to the answer is null, and the page does
+ * what it did. That is the old fault, and better than a link to nowhere.
+ */
+export function addressAfterDelete(
+  here: { appId: string | null } | null | undefined,
+  appId: string,
+  platformUrl: string | null | undefined,
+  workspaceId: string,
+): string | null {
+  if (!here || here.appId !== appId) return null;
+  if (!platformUrl) return null;
+  return `${platformUrl.replace(/\/+$/, "")}/w/${workspaceId}`;
+}
