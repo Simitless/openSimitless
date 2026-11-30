@@ -2375,6 +2375,60 @@ formula, and `pinsOf` names only date & time fields with a known pin. e2e
 `formula-pinned-zone.spec.ts`: in a Vancouver workspace, a Paris-pinned
 opening stores `day` 5 and `hour` 8, an unpinned meeting `day` 4, and the
 trace says 8. On main it stores 4 where the cell says the 5th.
+## B144 — A hand-over is not a sign-in from a new device ✅ fixed (2026-11-30)
+
+_Issue 479. A follow-up named when B134 shipped. The one other open pull
+request held no number when this was claimed._
+
+**Why.** Every session that is created is recorded as a sign-in (B58):
+which browser it was, a line under "Devices" on the account, and an email
+when the browser is one never seen before. A browser is known by a cookie,
+and a cookie belongs to the hostname that set it. So the browser somebody
+had used on the platform for a year arrived on each custom domain as a
+stranger. The first time a member opened their company's domain, their
+account listed a second device that was the same browser, and they were
+emailed that a new device had signed in, seconds after they chose to go
+there. A platform administrator's hand-over emailed every other
+administrator too.
+
+B58 does not email about an account's first device, and says why: a warning
+that fires when nothing happened teaches people that it means nothing. This
+was the same warning, firing once per domain.
+
+**What.** A session made by the hand-over's accept route is not recorded as
+a sign-in (`isSignIn`, `domainHandover.ts`, asked in the one hook where
+every new session is recorded). The person signed in on the platform, and
+that was recorded there with the browser it happened in. What the accept
+route makes is a session for them on another hostname, and it is written
+down as that: the `auth.handover` entry (B142).
+
+**Only the hand-over.** An emailed link followed on a custom domain (B133)
+is somebody signing in on that hostname, and is still recorded as one.
+
+**Rejected.**
+
+- _Carrying the platform's device cookie over to the domain_, so that the
+  browser would be recognised there. That hostname is the tenant's, and the
+  cookie is what makes a later sign-in to the account pass as a browser we
+  know. It is worth little, and it is not theirs to hold.
+- _Telling the accept route which device the platform saw, and recording
+  the hand-over against it._ It would keep "last seen" a little fresher and
+  put a device id in the hand-over's record for nothing else.
+- _Recording it and not emailing._ The second line under "Devices" is the
+  same false statement without the email.
+
+**What this gives up.** A sign-in is also scored: a new network, another
+country, a journey nobody could have made (B59, B60). A hand-over is no
+longer scored. Nothing on the platform scores a session's later use either,
+only its beginning, and the beginning of this one was the sign-in on the
+platform.
+
+**Proved by** `custom-domain.spec.ts` › "being handed over to a custom
+domain is not a sign-in from a new device", which failed on the code as it
+was (two devices after one hand-over), and by a line in "a portal's sign-in
+link lands on its own domain" that an emailed link followed on the domain
+is still recorded; with that path exempted as well, that line fails. Unit:
+`domainHandover.test.ts`.
 
 ## B143 — A hand-over replaces the session that browser had ✅ fixed (2026-11-29)
 
@@ -2599,6 +2653,11 @@ also finds the stand-up. Taking those tokens out would need the index to
 leave date & times out, a migration of every workspace's tables, for a match
 that is wrong only within the offset of midnight. The workspace-wide search
 (`routes/search.ts`) is a prefix search across tables and is unchanged.
+
+_(Done 2026-11-30, #474: the workspace-wide search asks a day the same way.
+Each table's day conditions are built from its date & time and event fields,
+loaded in one query per workspace, and a hit found by its day stands only if
+a value the asker can read shows that day.)_
 
 **Proved by.** Unit `searchDay.test.ts`: only a whole search that is a day,
 only the fields that hold a moment, and the day read in the asker's zone.

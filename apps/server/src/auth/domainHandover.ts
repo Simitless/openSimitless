@@ -293,6 +293,35 @@ export function endsWithHandover(
   return Boolean(presented?.scopeWorkspaceId);
 }
 
+/**
+ * B144 — whether a session being made is somebody signing in.
+ *
+ * Every session that is created is recorded as a sign-in (B58): which
+ * browser it was, and an email to the account when it is one never seen
+ * before. A browser is known by a cookie, and a cookie belongs to the
+ * hostname that set it. So the browser somebody has used on the platform
+ * for a year arrived on each custom domain as a stranger: a second line
+ * under "Devices" for the same browser, and "a new device signed in",
+ * seconds after they chose to go there. A warning that fires when nothing
+ * happened teaches people that it means nothing.
+ *
+ * A hand-over is not a sign-in. The person signed in on the platform, and
+ * that was recorded there, with the browser it happened in. What the accept
+ * route makes is a session for them on another hostname, and it is written
+ * down as that (`auth.handover`, B142).
+ *
+ * Only the accept route. An emailed link followed on a custom domain (B133)
+ * is a sign-in on that hostname, and is still recorded as one.
+ *
+ * The other way to quiet it was to carry the platform's device cookie over
+ * to the domain, so that the browser would be recognised there. That
+ * hostname is the tenant's, and the cookie is what makes a later sign-in to
+ * the account pass as a browser we know.
+ */
+export function isSignIn(path: string | null | undefined): boolean {
+  return path !== ACCEPT_PATH;
+}
+
 /** What the platform's page is told. */
 export type HandoverAnswer =
   /** Send the browser here: the domain's accept route, with a code. */

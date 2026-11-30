@@ -5,7 +5,7 @@ import {
   type StoredData,
   type StoredI18n,
 } from "@simitless/core";
-import { and, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { roleAtLeast } from "../auth/roles";
@@ -15,12 +15,14 @@ import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly, scrubEntryData, typeAccessDenied } from "../modules/entries/acl";
 import { displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { INSTANT_KINDS, leafToSql } from "../modules/entries/filterOps";
+import { daySearchFilters, searchedDay, shownOnDay } from "../modules/entries/searchDay";
 import { fromStorage, i18nFromStorage } from "../modules/entries/storageEncoding";
 import { tableTypeIdsOfApps } from "../modules/entries/typeScope";
 import { prefixTsquery } from "../modules/entries/tsquery";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
-import { resolveScopeZone } from "../modules/requestZone";
+import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
 
 const { workspaces, workspaceMembers } = controlSchema;
 const { applications, types } = dataSchema;
@@ -55,6 +57,9 @@ export default async function searchRoutes(app: FastifyInstance) {
     const userId = currentUserId(request);
     // Real prefix matching (websearch_to_tsquery drops the trailing :*).
     const entryTsq = prefixTsquery(q);
+    // #474: a search that is a day also finds what shows that day, as a
+    // table's own search does (B139).
+    const day = searchedDay(q);
 
     let memberships = await controlDb
       .select({ workspaceId: workspaces.id, name: workspaces.name, role: workspaceMembers.role })
@@ -137,8 +142,53 @@ export default async function searchRoutes(app: FastifyInstance) {
         createdBy: string | null;
       }[] = [];
       const entryBudget = Math.min(10, Math.max(limit - hits.length, 0));
+      // For a day search: every table's date & time and event fields, in one
+      // query for the workspace rather than one per table, and the asker's
+      // zone to read the day in. Nothing is loaded for an ordinary search.
+      const momentFields = new Map<string, FieldRow[]>();
+      const dayZone = day ? await resolveRequestZone(request, membership.workspaceId) : "UTC";
+      if (day && searchTables.length > 0) {
+        const rows = (await db
+          .select({
+            id: types.id,
+            kind: types.kind,
+            name: types.name,
+            config: types.config,
+            storageKey: types.storageKey,
+            parentId: types.parentId,
+          })
+          .from(types)
+          .where(
+            and(
+              eq(types.workspaceId, membership.workspaceId),
+              inArray(
+                types.parentId,
+                searchTables.map((node) => node.id),
+              ),
+              inArray(types.kind, [...INSTANT_KINDS, "startend"]),
+            ),
+          )) as (FieldRow & { parentId: string | null })[];
+        for (const { parentId, ...field } of rows) {
+          if (!parentId) continue;
+          momentFields.set(parentId, [...(momentFields.get(parentId) ?? []), field]);
+        }
+      }
       for (const node of searchTables) {
-        if (entryRows.length >= entryBudget || !entryTsq) break;
+        if (entryRows.length >= entryBudget) break;
+        // Hidden fields are filtered out below, hit by hit, as for the text
+        // match; the condition is over every moment field of the table.
+        const fields = momentFields.get(node.id) ?? [];
+        const byDay: SQL[] = [];
+        if (day) {
+          const byId = new Map(fields.map((field) => [field.id, field]));
+          for (const filter of daySearchFilters(fields, day)) {
+            const { condition } = leafToSql(filter, byId, registry, dayZone);
+            if (condition) byDay.push(condition);
+          }
+        }
+        const byText = entryTsq ? sql`search @@ to_tsquery('simple', ${entryTsq})` : undefined;
+        const match = or(byText, ...byDay);
+        if (!match) continue;
         const table = entryTableFor(node.id);
         const found = await db
           .select({
@@ -149,12 +199,7 @@ export default async function searchRoutes(app: FastifyInstance) {
             createdBy: table.createdBy,
           })
           .from(table)
-          .where(
-            and(
-              eq(table.workspaceId, membership.workspaceId),
-              sql`search @@ to_tsquery('simple', ${entryTsq})`,
-            ),
-          )
+          .where(and(eq(table.workspaceId, membership.workspaceId), match))
           .limit(entryBudget - entryRows.length);
         for (const row of found) entryRows.push({ ...row, typeId: node.id });
       }
@@ -217,7 +262,13 @@ export default async function searchRoutes(app: FastifyInstance) {
           .toLowerCase();
         // Every query token must appear in the readable text (prefix-friendly
         // substring match); otherwise the tsvector hit was on a hidden field.
-        if (!qTokens.every((token) => readableText.includes(token))) continue;
+        // A day search may also have matched by a date & time's day (#474):
+        // that stands only if a field this role can read shows that day. It
+        // is asked of `scrubbed`, which holds no value this role cannot read,
+        // so a hidden column cannot vouch for a hit.
+        const readByText = qTokens.every((token) => readableText.includes(token));
+        const readByDay = day !== null && shownOnDay(fields, scrubbed, day, registry, dayZone);
+        if (!readByText && !readByDay) continue;
         hits.push({
           kind: pageTypeIds.has(row.typeId) ? "page" : "entry",
           ...base,
