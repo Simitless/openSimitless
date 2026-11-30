@@ -145,8 +145,15 @@ who saved last. In that zone:
 - **A date is a date.** `day("2026-08-04")` is 4 in every zone.
 
 A workspace with no zone, or one set to UTC, computes exactly what it did
-before. A field's own pin is not consulted yet: a formula reads a pinned
-date & time in the workspace's zone too.
+before.
+
+**A pinned field is read in its pin** (#472). A date & time field pinned to
+`Europe/Paris` means Paris for everybody, so `day()` and `hour()` of it give
+the Paris day and hour, as its cell does, in any workspace. Elapsed time is
+unchanged: `timestamp()` of it is the same moment. A value worked out from it
+(`dateadd`, `startofday`) keeps the Paris wall-clock numbers but no longer
+knows it was Paris, so a `timestamp()` of *that* is read in the workspace's
+zone.
 
 `dateadd` and `datediff` take their unit in any case, singular or plural:
 `"hours"` used to fall back to a day.
