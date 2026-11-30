@@ -2328,6 +2328,53 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B146 — Search keeps a date & time's UTC text, and says so ✅ decided (2026-11-30)
+
+_#475, left open by B139. B146 because B144 and B145 are held by open pull
+requests (#480, #481)._
+
+**The question.** Since B139 a search that is a day also matches by the
+day filter in the asker's zone, ORed with the text match. The text match
+runs over the generated `search` column, which holds each date & time as its
+UTC instant's text, so near midnight the UTC day matches too: from
+Vancouver, `2026-08-05` finds a stand-up at 19:30 on the 4th
+(`2026-08-05T02:30:00.000Z`). Should the index stop holding that text?
+
+**What it would take, measured.** A filter on the value's shape works as a
+generated column (it is immutable) and needs no list of fields, so it would
+not churn with the schema: `jsonb_path_query_array` keeping every string that
+is not exactly a stored instant, fed to `jsonb_to_tsvector`. On a table of
+100,000 entry-shaped rows (text, two date & times, a date, a number, a
+period; 104 MB with its index), in the local Postgres:
+
+| | Today | Instants left out |
+| --- | --- | --- |
+| Rebuild the column, then the index | 2.8 s + 1.4 s | 2.5 s + 0.9 s |
+| 20,000 inserts | 0.85 s | 0.68 s |
+| Table and index | 104 MB | 77 MB |
+| `2026-08-05` | 476 rows (date & times by UTC text, plus `date` fields) | 274 (`date` fields only; date & times come from the day filter) |
+| `2026-08` | 14,058 | 8,494 (no date & time any more) |
+
+So the change is cheap per row and makes the index smaller. But it is a
+rewrite of every type table in every workspace, each locked while it runs,
+the same class of migration as 0038 (M58 P2). And it takes something
+away: a partial date (`2026-08`, `2026`) would no longer match any date &
+time at all.
+
+**Decided: keep the text, and say so.** The false match is confined to the
+zone's offset around midnight, and the true match, finding what shows that
+day, is already delivered by the day filter. Removing it would cost a
+rewrite of every table and turn a partial date from roughly right (by UTC)
+to never. The limit is stated in `FEATURES.md`'s full-text search row.
+
+**When to revisit.** When a month or a year typed into search is read like a
+day, as a range in the asker's zone. Then the instants' text adds nothing a
+filter does not, the shape filter above can go in with nothing lost, and the
+migration is the 0038 pattern with its rehearsal test.
+
+**Proved by.** The numbers above, from a scratch database built and dropped
+for the purpose; the script is in the pull request (#483).
+
 ## B143 — A hand-over replaces the session that browser had ✅ fixed (2026-11-29)
 
 _Issue 470. A follow-up named when B136 shipped. Nothing open held a number
