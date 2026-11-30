@@ -125,14 +125,22 @@ export function enrichmentHash(config: EnrichmentConfig, inputs: Record<string, 
     .slice(0, 32);
 }
 
-/** Evaluate ONE input formula over a row; null when unconfigured or blank. */
+/**
+ * Evaluate ONE input formula over a row; null when unconfigured or blank.
+ *
+ * `zone` is the workspace's (#473), the zone a calculation field's formula
+ * reads dates in since B132, so `day({{when}})` or `today()` gives the same
+ * answer in both kinds of field. Without it the input was UTC's: a lookup
+ * keyed on today's date asked for tomorrow every evening west of Greenwich.
+ */
 function evaluateInput(
   formula: InputFormula | undefined,
   data: Record<string, FieldValue>,
+  zone?: string,
 ): string | null {
   const resolved = formulaOf((formula ?? null) as CalculationConfig | null);
   if (resolved === null) return null;
-  const value = evaluateFormula(resolved, data);
+  const value = evaluateFormula(resolved, data, zone ? { zone } : undefined);
   if (value === null || value === undefined) return null;
   const text = String(value).trim();
   if (text === "" || text.startsWith("#ERR")) return null;
@@ -148,6 +156,7 @@ function evaluateInput(
 export function enrichmentInputs(
   config: EnrichmentConfig,
   data: Record<string, FieldValue>,
+  zone?: string,
 ): Record<string, string> | null {
   const named = Object.entries(config.inputs ?? {});
   const specs: [string, InputFormula | undefined][] =
@@ -155,7 +164,7 @@ export function enrichmentInputs(
   const inputs: Record<string, string> = {};
   for (const [name, formula] of specs) {
     if (!/^[a-z][a-z0-9_]*$/i.test(name)) return null;
-    const value = evaluateInput(formula, data);
+    const value = evaluateInput(formula, data, zone);
     if (value === null) return null;
     inputs[name] = value;
   }
@@ -166,8 +175,9 @@ export function enrichmentInputs(
 export function enrichmentInput(
   config: EnrichmentConfig,
   data: Record<string, FieldValue>,
+  zone?: string,
 ): string | null {
-  return enrichmentInputs(config, data)?.input ?? null;
+  return enrichmentInputs(config, data, zone)?.input ?? null;
 }
 
 /** `{name}` placeholders substituted, each value URL-encoded independently. */
@@ -185,10 +195,11 @@ export function fillUrlTemplate(template: string, inputs: Record<string, string>
 export function pendingEnrichment(
   config: EnrichmentConfig,
   data: Record<string, FieldValue>,
+  zone?: string,
 ): { inputs: Record<string, string>; url: string; hash: string } | null {
   const template = typeof config.urlTemplate === "string" ? config.urlTemplate.trim() : "";
   if (template === "") return null;
-  const inputs = enrichmentInputs(config, data);
+  const inputs = enrichmentInputs(config, data, zone);
   if (inputs === null) return null;
   return {
     inputs,
