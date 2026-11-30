@@ -665,6 +665,80 @@ test("deleting an app takes its domains with it, and nobody else's", async () =>
 });
 
 /**
+ * What the maker is told before they do it. A domain is the one thing an
+ * app has that other people hold, and the confirmation used to ask about
+ * "ALL of its data" and say nothing of the address.
+ */
+test("deleting an app asks first, naming the custom domains that go with it", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId } = await freshApp();
+  const first = named("shop");
+  const second = named("orders");
+  for (const domain of [first, second]) {
+    const claimed = await claim(api, workspaceId, domain, appId);
+    expect(claimed.status(), await claimed.text()).toBe(201);
+  }
+  // Somebody else's: a second app's domain is not this one's to lose.
+  const other = await createApp(api, workspaceId);
+  const ofOther = named("other");
+  expect((await claim(api, workspaceId, ofOther, other.id)).status()).toBe(201);
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  const asked: string[] = [];
+  // Read, and answered no: the app and its domains are still there after.
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  const openSettings = async (app: string) => {
+    await page.goto(`/w/${workspaceId}/a/${app}`);
+    await page
+      .getByRole("navigation", { name: /data types/i })
+      .getByRole("button", { name: /Settings/ })
+      .click();
+    await expect(page.getByTestId("custom-domains")).toBeVisible();
+  };
+  /**
+   * What "Delete this app" asks. Until the app's domains have been read the
+   * question is the general one, so it is asked again until it is not: the
+   * answer is no every time.
+   */
+  const question = async () => {
+    await page.getByRole("button", { name: "Delete this app" }).click();
+    return asked.at(-1) ?? "";
+  };
+
+  await openSettings(appId);
+  // The standing warning says it in general…
+  await expect(page.getByText(/along with any custom domain that opens it/)).toBeVisible();
+  // …and the question by name: this app's, both of them, and nobody else's.
+  await expect.poll(question).toContain(first);
+  const byName = asked.at(-1) ?? "";
+  expect(byName).toContain(first);
+  expect(byName).toContain(second);
+  expect(byName).not.toContain(ofOther);
+  expect(byName).toContain("will stop working");
+
+  // An app with none is asked what it always was.
+  const plain = await createApp(api, workspaceId);
+  await openSettings(plain.id);
+  await expect
+    .poll(question)
+    .toMatch(/^Really delete ".*" and ALL of its data\? This cannot be undone\.$/);
+
+  // Nothing was deleted by asking.
+  const still = (await (await api.get(`/api/workspaces/${workspaceId}/domains`)).json()) as {
+    domain: string;
+  }[];
+  expect(still.map((each) => each.domain)).toEqual(
+    expect.arrayContaining([first, second, ofOther]),
+  );
+  await context.close();
+});
+
+/**
  * B128 — "verified" is that the name is theirs; whether it opens anything is
  * a second fact, and the screen now says it.
  *
