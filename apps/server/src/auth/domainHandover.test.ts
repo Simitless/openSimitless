@@ -8,6 +8,7 @@ import {
   BEGIN_PATH,
   CODE_TTL_MS,
   decodeRecord,
+  endsWithHandover,
   domainOrigin,
   encodeRecord,
   fromPlatformItself,
@@ -261,6 +262,25 @@ describe("who is handed over without a question", () => {
   });
 });
 
+describe("what a hand-over replaces", () => {
+  // B143.
+  it("the confined session the browser arrived with, whoever's and wherever it was confined", () => {
+    expect(endsWithHandover({ scopeWorkspaceId: "ws_here" })).toBe(true);
+    expect(endsWithHandover({ scopeWorkspaceId: "ws_elsewhere" })).toBe(true);
+  });
+
+  it("never a session for the whole account", () => {
+    expect(endsWithHandover({ scopeWorkspaceId: null })).toBe(false);
+    expect(endsWithHandover({ scopeWorkspaceId: "" })).toBe(false);
+    expect(endsWithHandover({})).toBe(false);
+  });
+
+  it("nothing, for a browser that arrived with none", () => {
+    expect(endsWithHandover(null)).toBe(false);
+    expect(endsWithHandover(undefined)).toBe(false);
+  });
+});
+
 describe("whose page may ask", () => {
   const platform = "https://app.simitless.example";
 
@@ -322,6 +342,17 @@ describe("the hand-over and the rules it lives under", () => {
     // One place sets it, and it is not from the request.
     expect(route.match(/proved = /g)).toHaveLength(2);
     expect(route).not.toMatch(/proved:\s*body\./);
+  });
+
+  it("the session a browser arrived with ends only once its new one is good", () => {
+    // B143. After every refusal there is, and before the cookie is replaced.
+    const plugin = source("domainHandoverPlugin.ts");
+    const ended = plugin.indexOf("deleteSession(previous.token)");
+    expect(ended).toBeGreaterThan(plugin.lastIndexOf("throw refuse("));
+    expect(ended).toBeLessThan(plugin.indexOf("await setSessionCookie("));
+    // One session is ended there, and it is the one the cookie named: not
+    // every session the person has on the domain.
+    expect(plugin).not.toMatch(/deleteSessions\(|revokeSessions|delete\(sessions\)/);
   });
 
   it("the plugin checks the session it made, not only the one it meant to make", () => {

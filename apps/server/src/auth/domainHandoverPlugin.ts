@@ -31,6 +31,7 @@ import {
   ACCEPT_PATH,
   BEGIN_PATH,
   decodeRecord,
+  endsWithHandover,
   handoverPageUrl,
   hashOf,
   type HandoverRecord,
@@ -66,6 +67,30 @@ async function spendCode(code: string): Promise<HandoverRecord | null> {
     .returning({ value: verifications.value, expiresAt: verifications.expiresAt });
   if (!row || row.expiresAt.getTime() <= Date.now()) return null;
   return decodeRecord(row.value);
+}
+
+/**
+ * B143 — the session this browser's own cookie names, if it names one.
+ *
+ * Read from the signed cookie and then from the table, and nothing more
+ * asked of it: the two things wanted are whether the row is still there
+ * and whether it is confined. Whether it has expired does not matter to
+ * ending it.
+ */
+async function presentedSession(ctx: {
+  getSignedCookie: (name: string, secret: string) => Promise<string | undefined | false | null>;
+  context: { secret: string; authCookies: { sessionToken: { name: string } } };
+}): Promise<{ token: string; scopeWorkspaceId: string | null } | null> {
+  const signed = await ctx
+    .getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret)
+    .catch(() => null);
+  if (!signed) return null;
+  const [row] = await controlDb
+    .select({ token: sessions.token, scopeWorkspaceId: sessions.scopeWorkspaceId })
+    .from(sessions)
+    .where(eq(sessions.token, signed))
+    .limit(1);
+  return row ?? null;
 }
 
 /** Whether the domain is still a verified name for the workspace. */
@@ -193,6 +218,17 @@ export function domainHandoverPlugin(platformUrl: string): BetterAuthPlugin {
           if (record.proved) {
             const { recordStepUp } = await import("./stepUp");
             await recordStepUp(user.id, session.token);
+          }
+          // B143 — the session this browser had here ends as the new one
+          // begins (`endsWithHandover`). Here and not earlier: a hand-over
+          // that was refused has ended nothing. And not allowed to fail the
+          // hand-over: a session left behind is the fault this mends, and
+          // no reason to turn away somebody who has just proved themselves.
+          const previous = await presentedSession(ctx).catch(() => null);
+          if (previous && previous.token !== session.token && endsWithHandover(previous)) {
+            await ctx.context.internalAdapter.deleteSession(previous.token).catch((error) => {
+              ctx.context.logger.warn(`[domain-handover] previous session not ended: ${error}`);
+            });
           }
           // B142 — written down, for the person's own activity: a session of
           // theirs now exists on this domain. Said through the domain even
