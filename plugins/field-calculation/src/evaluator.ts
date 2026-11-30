@@ -40,6 +40,7 @@ import {
   instant,
   nowWall,
   num,
+  pinnedInstantsOf,
   str,
   withEvaluationZone,
   type FormulaFn,
@@ -813,6 +814,11 @@ export interface EvalContext {
   backlinks?: Record<string, Record<string, Value>[]>;
   /** The formula's zone, the workspace's (#397). Absent is UTC. */
   zone?: string;
+  /**
+   * Pinned date & time fields of the row, `{ fieldId: zone }` (#472): their
+   * values are read in their pin rather than in `zone`.
+   */
+  pins?: Record<string, string>;
 }
 
 interface EvalEnv {
@@ -970,7 +976,11 @@ export function evaluateFormula(
   ctx?: EvalContext,
 ): Value {
   try {
-    return withEvaluationZone(ctx?.zone, () => evaluateNode(nodeOf(formula), { data, ctx }));
+    return withEvaluationZone(
+      ctx?.zone,
+      () => evaluateNode(nodeOf(formula), { data, ctx }),
+      pinnedInstantsOf(data, ctx?.pins),
+    );
   } catch (error) {
     return `#ERR: ${error instanceof Error ? error.message : String(error)}`;
   }

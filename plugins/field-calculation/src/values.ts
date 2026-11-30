@@ -61,22 +61,75 @@ const NAMES_ZONE = /\d(?:Z|\s*[+-]\d{2}:?\d{2})\s*$|\b(?:GMT|UTC|Z)\b/i;
  */
 let evaluationZone = "UTC";
 
-/** Run `evaluate` with `zone` as the formula's zone; an unknown zone is UTC. */
-export function withEvaluationZone<T>(zone: string | undefined, evaluate: () => T): T {
+/**
+ * #472 — stored instants that came from a field with a pinned zone, and the
+ * pin each is read in.
+ *
+ * A pinned column means its zone for everybody ("opening time in Paris"),
+ * and its cell shows it there; a formula reading it in the workspace's zone
+ * said the 4th at 23:30 beside a cell saying the 5th at 08:30. The functions
+ * see values, not fields, so the pin is attached to the *value*: a stored
+ * instant is fixed-width to the millisecond, so a text that a pinned field
+ * holds is, in practice, that field's.
+ *
+ * Only `date()` consults it, which is what the calendar readers use; elapsed
+ * time (`instant()`) is the same moment whatever zone it is read in. A value
+ * derived from a pinned one (`dateadd`, `startofday`) is a wall clock in the
+ * library's form and no longer knows its pin. It keeps the pin's wall-clock
+ * numbers, which is what `day()` and `hour()` of it read.
+ */
+let pinnedInstants: ReadonlyMap<string, string> = new Map();
+
+/**
+ * The instants a row's pinned fields hold, each with its pin. A text that an
+ * unpinned field also holds is left out: it would be read two ways, and the
+ * workspace's zone is the answer it had before.
+ */
+export function pinnedInstantsOf(
+  data: Record<string, Value>,
+  pins: Record<string, string> | undefined,
+): Map<string, string> {
+  const pinned = new Map<string, string>();
+  if (!pins) return pinned;
+  const zonesOf = new Map<string, Set<string>>();
+  const unpinned = new Set<string>();
+  for (const [fieldId, value] of Object.entries(data)) {
+    if (typeof value !== "string") continue;
+    const zone = pins[fieldId];
+    if (zone && isValidZone(zone)) zonesOf.set(value, (zonesOf.get(value) ?? new Set()).add(zone));
+    else unpinned.add(value);
+  }
+  for (const [value, zones] of zonesOf) {
+    const [only] = zones;
+    if (zones.size === 1 && only && !unpinned.has(value)) pinned.set(value, only);
+  }
+  return pinned;
+}
+
+/**
+ * Run `evaluate` with `zone` as the formula's zone, an unknown zone being
+ * UTC, and `pinned` as the instants read in their own (#472).
+ */
+export function withEvaluationZone<T>(
+  zone: string | undefined,
+  evaluate: () => T,
+  pinned: ReadonlyMap<string, string> = new Map(),
+): T {
   const previous = evaluationZone;
+  const previousPinned = pinnedInstants;
   evaluationZone = zone && isValidZone(zone) ? zone : "UTC";
+  pinnedInstants = pinned;
   try {
     return evaluate();
   } finally {
     evaluationZone = previous;
+    pinnedInstants = previousPinned;
   }
 }
 
 /** A moment as the evaluation zone's wall clock, in the library's UTC-field form. */
-const toWall = (moment: Date): Date =>
-  evaluationZone === "UTC"
-    ? moment
-    : new Date(moment.getTime() + zoneOffsetMinutes(moment, evaluationZone) * 60_000);
+const toWall = (moment: Date, zone = evaluationZone): Date =>
+  zone === "UTC" ? moment : new Date(moment.getTime() + zoneOffsetMinutes(moment, zone) * 60_000);
 
 /** A wall clock in the library's form back to the moment it is in the evaluation zone. */
 const fromWall = (wall: Date): Date => {
@@ -142,7 +195,10 @@ function readValue(value: Value): { at: Date; moment: boolean } {
  */
 export const date = (value: Value): Date => {
   const { at, moment } = readValue(value);
-  return moment ? toWall(at) : at;
+  if (!moment) return at;
+  // A pinned field's instant is read in its pin (#472).
+  const pin = typeof value === "string" ? pinnedInstants.get(value.trim()) : undefined;
+  return toWall(at, pin ?? evaluationZone);
 };
 
 /**

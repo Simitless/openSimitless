@@ -2,6 +2,7 @@ import {
   type ComputeContext,
   type ComputePhase,
   type FieldConfig,
+  isValidZone,
   type PluginRegistry,
   resolveDefault,
 } from "@simitless/plugin-sdk";
@@ -60,6 +61,21 @@ export type PrepareOptions = {
   isCreate: boolean;
 };
 
+/**
+ * The pinned date & time fields of a table, `{ fieldId: zone }`, for a
+ * formula to read each in its pin (#472). A pin the runtime does not know is
+ * left out, so the field reads in the workspace's zone, as it renders.
+ */
+export function pinsOf(fields: FieldRow[]): Record<string, string> {
+  const pins: Record<string, string> = {};
+  for (const field of fields) {
+    const zone = (field.config as { zone?: unknown } | null)?.zone;
+    if (field.kind === "datetime" && typeof zone === "string" && isValidZone(zone))
+      pins[field.id] = zone;
+  }
+  return pins;
+}
+
 export function prepareEntryData(
   fields: FieldRow[],
   data: Record<string, unknown>,
@@ -112,7 +128,11 @@ export function prepareEntryData(
     // left in place — for an init-once field on an update, that is the stored
     // (possibly hand-corrected) value, which is the whole point of the mode.
     if (plugin.shouldCompute && !plugin.shouldCompute(config, computePhase)) continue;
-    const computed = plugin.compute(prepared, config, { ...computeContext, zone: workspaceZone });
+    const computed = plugin.compute(prepared, config, {
+      ...computeContext,
+      zone: workspaceZone,
+      pins: pinsOf(fields),
+    });
     if (computed === undefined || computed === null) delete prepared[field.id];
     else prepared[field.id] = computed;
   }

@@ -53,6 +53,12 @@ export interface ComputeContext {
    * on who saved last (#397). Absent is UTC.
    */
   zone?: string;
+  /**
+   * The row's date & time fields that have a pinned zone, `{ fieldId: zone }`
+   * (#472). A computed value reads each of those in its pin, as its cell
+   * shows it, and every other in `zone`.
+   */
+  pins?: Record<string, string>;
 }
 
 /** Why a compute pass is running — see `FieldTypePlugin.shouldCompute`. */

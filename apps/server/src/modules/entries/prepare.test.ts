@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { registry } from "../../plugins";
-import { prepareEntryData } from "./prepare";
+import { pinsOf, prepareEntryData } from "./prepare";
 import { readOnlyFieldErrors } from "./acl";
 import type { FieldRow } from "./validate";
 
@@ -232,5 +232,53 @@ describe("the zone a formula is computed in", () => {
   it("is not whoever writes", () => {
     expect(computed("Asia/Tokyo", "America/Vancouver")).toBe(4);
     expect(computed("America/Vancouver", "UTC")).toBe(5);
+  });
+});
+
+/**
+ * #472 — the host passes the pins, so a computed value reads a pinned date &
+ * time in its own zone and an unpinned one in the workspace's.
+ */
+describe("a pinned field in a formula", () => {
+  const opens: FieldRow = {
+    id: "f-opens",
+    kind: "datetime",
+    name: "Opens",
+    config: { zone: "Europe/Paris" },
+  };
+  const when: FieldRow = { id: "f-when", kind: "datetime", name: "When", config: {} };
+  const calc = (formula: string): FieldRow => ({
+    id: "f-calc",
+    kind: "calculation",
+    name: "Calc",
+    config: { formula },
+  });
+  /** 08:30 on 5 August in Paris; 23:30 on the 4th in Vancouver. */
+  const data = { "f-opens": "2026-08-05T06:30:00.000Z", "f-when": "2026-08-05T02:30:00.000Z" };
+  const computed = (formula: string) =>
+    prepareEntryData([opens, when, calc(formula)], data, registry, {
+      isCreate: true,
+      zone: "UTC",
+      workspaceZone: "America/Vancouver",
+    })["f-calc"];
+
+  it("is read in its pin", () => {
+    expect(computed("day({{f-opens}})")).toBe(5);
+    expect(computed("hour({{f-opens}})")).toBe(8);
+  });
+
+  it("leaves an unpinned field in the workspace's zone", () => {
+    expect(computed("day({{f-when}})")).toBe(4);
+  });
+
+  it("names only date & time fields with a pin the runtime knows", () => {
+    const odd: FieldRow = {
+      id: "f-odd",
+      kind: "datetime",
+      name: "Odd",
+      config: { zone: "Nope/Nope" },
+    };
+    const text: FieldRow = { id: "f-t", kind: "text", name: "T", config: { zone: "Europe/Paris" } };
+    expect(pinsOf([opens, when, odd, text])).toEqual({ "f-opens": "Europe/Paris" });
   });
 });

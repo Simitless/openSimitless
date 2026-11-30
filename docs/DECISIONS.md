@@ -2328,6 +2328,53 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B145 — A formula reads a pinned date & time in its pin ✅ fixed (2026-11-30)
+
+_#472, left open by B132. B145 because B144 is held by an open pull request
+(#480)._
+
+**What it was.** Since B132 a formula reads dates in the workspace's zone.
+The evaluator sees values, not the fields they came from, so a date & time
+pinned to `Europe/Paris` was read in it like any other: in a Vancouver
+workspace, an opening time of 08:30 on 5 August in Paris (06:30Z) was
+`day()` 4 and `hour()` 23 beside a cell saying Aug 5, 08:30. A pinned column
+means its zone for everybody, and the formula was the one reader that did
+not know.
+
+**Now.** The host passes the row's pinned date & time fields with the zone
+(`ComputeContext.pins`, built by `pinsOf`), on a write and in the trace
+alike. Before evaluating, the plugin notes which stored instants came from a
+pinned field, and `date()`, which every calendar reader uses, reads those in
+their pin. `instant()` is unchanged, so `timestamp()` and `datediff()` of a
+pinned value are the same moments as before.
+
+**Why on the value.** The functions take values and nothing else, and an
+addon's functions do too, so a pin cannot ride as an argument. A stored
+instant is fixed-width to the millisecond, so a text that a pinned field
+holds is, in practice, that field's. Where it is not, where an unpinned field
+or a field with another pin holds the very same text, it is read in the
+workspace's zone, the answer it had before.
+
+**Rejected.** Turning a pinned value into a Paris wall clock before the
+formula sees it. It is simpler, but the value then has no zone, so
+`timestamp()` of it would be read in Vancouver and come out nine hours wrong.
+
+**Not changed.** A value worked out from a pinned one (`dateadd`,
+`startofday`) is a wall clock in the library's form and no longer knows its
+pin. It keeps the Paris numbers, which is what `day()` and `hour()` of it
+read, but an elapsed time measured on it is read in the workspace's zone.
+Pins on a referenced record (`ref()`, `parent()`, `backlinks()`) are not
+passed: the host sends this row's pins only. A workspace with no pinned date
+& time computes exactly what it did.
+
+**Proved by.** Unit `plugins/field-calculation/src/pinnedZone.test.ts`, under
+three host zones: a pinned and an unpinned field in one row, elapsed time
+exact, a chain, no pins as before, no pin leaking into the next evaluation,
+and which instants carry a pin. `prepare.test.ts`: the host's pins reach the
+formula, and `pinsOf` names only date & time fields with a known pin. e2e
+`formula-pinned-zone.spec.ts`: in a Vancouver workspace, a Paris-pinned
+opening stores `day` 5 and `hour` 8, an unpinned meeting `day` 4, and the
+trace says 8. On main it stores 4 where the cell says the 5th.
 ## B144 — A hand-over is not a sign-in from a new device ✅ fixed (2026-11-30)
 
 _Issue 479. A follow-up named when B134 shipped. The one other open pull
@@ -3231,6 +3278,8 @@ back right, but it is the only date & time in the library with one, and it
 would be shown as typed in a text cell. A pin on the referenced field: the
 evaluator sees values, not their fields, so a pinned date & time is read in
 the workspace's zone like any other. That is left for when someone needs it.
+
+_(Done 2026-11-30, #472: a pinned date & time is read in its pin. See B145.)_
 
 **Not changed.** A workspace with no zone, or in UTC, computes what it did:
 every conversion is the identity there, and the tests pin it. The enrichment
