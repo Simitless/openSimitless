@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { registry } from "../../plugins";
 import { matchesFilterTree } from "./evaluateFilter";
-import { daySearchFilters, searchedDay } from "./searchDay";
+import { daySearchFilters, searchedDay, shownOnDay } from "./searchDay";
 import type { FieldRow } from "./validate";
 
 const field = (kind: string, id: string): FieldRow => ({ id, kind, name: id, config: {} });
@@ -38,5 +38,26 @@ describe("a day typed into search (#402)", () => {
         .matches;
     expect(matches("America/Vancouver")).toBe(true);
     expect(matches("UTC")).toBe(false);
+  });
+});
+
+describe("a record shown on a day, in memory (#474)", () => {
+  const record = { "f-when": "2026-08-05T02:30:00.000Z", "f-note": "hello" };
+
+  it("is the day a readable moment falls on, in the asker's zone", () => {
+    expect(shownOnDay([NOTE, WHEN], record, "2026-08-04", registry, "America/Vancouver")).toBe(
+      true,
+    );
+    expect(shownOnDay([NOTE, WHEN], record, "2026-08-04", registry, "UTC")).toBe(false);
+    expect(shownOnDay([NOTE, WHEN], record, "2026-08-05", registry, "UTC")).toBe(true);
+  });
+
+  it("cannot be vouched for by a value the asker was not given", () => {
+    // The caller scrubs what the role cannot read; a field with no value matches nothing.
+    const { "f-when": _hidden, ...scrubbed } = record;
+    expect(shownOnDay([NOTE, WHEN], scrubbed, "2026-08-04", registry, "America/Vancouver")).toBe(
+      false,
+    );
+    expect(shownOnDay([NOTE], record, "2026-08-04", registry, "America/Vancouver")).toBe(false);
   });
 });

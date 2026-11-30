@@ -2552,6 +2552,11 @@ leave date & times out, a migration of every workspace's tables, for a match
 that is wrong only within the offset of midnight. The workspace-wide search
 (`routes/search.ts`) is a prefix search across tables and is unchanged.
 
+_(Done 2026-11-30, #474: the workspace-wide search asks a day the same way.
+Each table's day conditions are built from its date & time and event fields,
+loaded in one query per workspace, and a hit found by its day stands only if
+a value the asker can read shows that day.)_
+
 **Proved by.** Unit `searchDay.test.ts`: only a whole search that is a day,
 only the fields that hold a moment, and the day read in the asker's zone.
 e2e `search-shown-day.spec.ts`: `q=2026-08-04` with `x-time-zone:
