@@ -9,6 +9,7 @@ import {
   CODE_TTL_MS,
   decodeRecord,
   endsWithHandover,
+  isSignIn,
   domainOrigin,
   encodeRecord,
   fromPlatformItself,
@@ -278,6 +279,39 @@ describe("what a hand-over replaces", () => {
   it("nothing, for a browser that arrived with none", () => {
     expect(endsWithHandover(null)).toBe(false);
     expect(endsWithHandover(undefined)).toBe(false);
+  });
+});
+
+describe("what counts as signing in", () => {
+  // B144.
+  it("not the session a hand-over makes", () => {
+    expect(isSignIn(ACCEPT_PATH)).toBe(false);
+  });
+
+  it("every other way a session is made, an emailed link on a custom domain among them", () => {
+    for (const path of [
+      "/sign-in/email",
+      "/sign-up/email",
+      "/magic-link/verify",
+      "/two-factor/verify-totp",
+      "/passkey/verify-authentication",
+      "/callback/:id",
+      BEGIN_PATH,
+    ])
+      expect(isSignIn(path), path).toBe(true);
+  });
+
+  it("a session made outside any request is recorded, not let through unseen", () => {
+    expect(isSignIn(undefined)).toBe(true);
+    expect(isSignIn(null)).toBe(true);
+  });
+
+  it("the hook asks before it records, and nothing else decides", () => {
+    const auth = readFileSync(join(import.meta.dirname, "auth.ts"), "utf8");
+    const asked = auth.indexOf("if (!isSignIn(context?.path)) return;");
+    expect(asked).toBeGreaterThan(-1);
+    expect(asked).toBeLessThan(auth.indexOf("await recordSignIn(session, context)"));
+    expect(auth.match(/isSignIn\(/g)).toHaveLength(1);
   });
 });
 

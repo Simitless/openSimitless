@@ -9,6 +9,7 @@ import { controlSchema, newId } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { decodeScope, SCOPE_HEADER } from "./confinement";
+import { isSignIn } from "./domainHandover";
 import { bindToken, domainLinkMail, domainLinkRequest, domainLinkUrl } from "./domainLink";
 import { domainHandoverPlugin } from "./domainHandoverPlugin";
 import { configuredOidcProvider } from "./oidcProvider";
@@ -447,6 +448,9 @@ export const auth = betterAuth({
           };
         },
         after: async (session, context) => {
+          // B144 — a session the platform hands to a custom domain is not
+          // somebody signing in; see `isSignIn`.
+          if (!isSignIn(context?.path)) return;
           await recordSignIn(session, context).catch((error) =>
             console.error("[auth] sign-in device record failed:", error),
           );
