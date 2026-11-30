@@ -3285,6 +3285,9 @@ _(Done 2026-11-30, #472: a pinned date & time is read in its pin. See B145.)_
 every conversion is the identity there, and the tests pin it. The enrichment
 field's lookup formula is still evaluated without a zone.
 
+_(Done 2026-11-30, #473: the enrichment field's input formulas are evaluated
+in the workspace's zone too, resolved once per entry by the enrichment job.)_
+
 **Proved by.** Unit `plugins/field-calculation/src/workspaceZone.test.ts`,
 under three host zones by the package's test script. In Vancouver it checks
 the readers of a stored moment, `today`, `now` and `age` at a fixed clock,

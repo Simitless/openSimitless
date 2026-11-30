@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { evaluateFormula } from "@simitless/field-calculation";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import plugin, { enrichmentHash, enrichmentInput, pendingEnrichment } from "./index";
 
 const field = plugin.fieldTypes![0]!;
@@ -150,5 +151,45 @@ describe("the stored value is machine-shaped", () => {
       ),
     ).toBe("error: HTTP 500");
     expect(field.toText!(null, {}, UTC)).toBe("");
+  });
+});
+
+/**
+ * #473 — an input formula reads dates in the workspace's zone, as a
+ * calculation field's formula does since B132, so the same expression gives
+ * the same answer in both.
+ */
+describe("an input formula reads dates in the workspace's zone", () => {
+  /** 19:30 on 4 August in Vancouver: the 5th in UTC. */
+  const data = { "f-when": "2026-08-05T02:30:00.000Z" };
+  const byDay = { input: { formula: "day({{f-when}})" } };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-05T02:30:00.000Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is the workspace's day, as the calculation field beside it says", () => {
+    const zone = "America/Vancouver";
+    expect(enrichmentInput(byDay, data, zone)).toBe("4");
+    expect(enrichmentInput(byDay, data, zone)).toBe(
+      String(evaluateFormula("day({{f-when}})", data, { zone })),
+    );
+    expect(enrichmentInput({ input: { formula: "today()" } }, {}, zone)).toBe("2026-08-04");
+  });
+
+  it("reaches the URL and the hash, so a new day is a new fetch", () => {
+    const config = { ...byDay, urlTemplate: "https://example.test/day/{input}" };
+    const vancouver = pendingEnrichment(config, data, "America/Vancouver");
+    const utc = pendingEnrichment(config, data, "UTC");
+    expect(vancouver?.url).toBe("https://example.test/day/4");
+    expect(utc?.url).toBe("https://example.test/day/5");
+    expect(vancouver?.hash).not.toBe(utc?.hash);
+  });
+
+  it("is UTC's when no zone is given, as before", () => {
+    expect(enrichmentInput(byDay, data)).toBe("5");
   });
 });

@@ -10,6 +10,7 @@ import type { DataConnection } from "../../db/routing";
 import { bus } from "../../realtime";
 import { acquireSecrets } from "../credentialPool";
 import { secretRefsIn, substituteSecrets } from "../credentials";
+import { resolveScopeZone } from "../requestZone";
 import { entryTableFor } from "./entryTable";
 import { fromStorage, storageKeyOf } from "./storageEncoding";
 import type { FieldRow } from "./validate";
@@ -74,6 +75,10 @@ export async function enrichEntry(
     .limit(1);
   if (!row) return;
   const data = fromStorage(fields, row.data);
+  // The workspace's zone, never a writer's: an enrichment runs after the
+  // write, with nobody watching, and its inputs are formulas that read dates
+  // as a calculation field's do (B132, #473).
+  const zone = await resolveScopeZone(event.workspaceId);
 
   let fetched = 0;
   let changed = false;
@@ -83,7 +88,7 @@ export async function enrichEntry(
     // interpolating it into the jsonb path below.
     if (!/^[A-Za-z0-9-]+$/.test(field.id)) continue;
     const config = (field.config ?? {}) as EnrichmentConfig;
-    const pending = pendingEnrichment(config, data);
+    const pending = pendingEnrichment(config, data, zone);
     if (pending === null) continue;
     const { url, hash, inputs } = pending;
     // Human-readable provenance: the value itself for the single-input form,
