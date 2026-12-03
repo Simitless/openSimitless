@@ -541,6 +541,52 @@ export const appGrants = pgTable("app_grants", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * B147 — an address the maker has let into one app's portal, ahead of its
+ * owner signing in.
+ *
+ * Keyed by the address and not by an account, because the person usually
+ * has no account yet. There is no token on it: the row is an entry on an
+ * allow-list, and what lets somebody in is proving the address, which
+ * signing in already does. It is spent — deleted — as it becomes a grant.
+ *
+ * `email` is stored lower-cased and trimmed; the unique index is what makes
+ * inviting the same address twice one invitation.
+ *
+ * No `expires_at`, on purpose (decided with the feature): it is not a
+ * secret, and an expiry would mostly mean a customer who took a month to
+ * click being told no. It is revoked by deleting it.
+ *
+ * `app_id` has no foreign key for the reason `app_grants.app_id` has none:
+ * the app lives in the workspace's own database. `purgeApp` deletes these
+ * with the app.
+ */
+export const portalInvitations = pgTable(
+  "portal_invitations",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => newId("portalInvitation")),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    appId: text("app_id").notNull(),
+    email: text("email").notNull(),
+    /** The organisation the grant will be in; lost with the organisation. */
+    orgId: text("org_id").references(() => portalOrgs.id, { onDelete: "set null" }),
+    /** "admin" or "member", read as the grant's is (`endUserRoleOf`). */
+    role: text("role").notNull().default("member"),
+    invitedBy: text("invited_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When the email last went out; null where the deployment sends none. */
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("portal_invitations_address").on(table.workspaceId, table.appId, table.email),
+    index("portal_invitations_email").on(table.email),
+  ],
+);
+
 export const invitations = pgTable("invitations", {
   id: text("id")
     .primaryKey()
