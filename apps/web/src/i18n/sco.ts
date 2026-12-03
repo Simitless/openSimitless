@@ -1002,4 +1002,37 @@ export const sco: Partial<Record<TranslationKey, string>> = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "throu {domain}",
+
+  // Portal invitations (B147)
+  "portal.invitedAs": "This invite is for {email}. Sign in wi thon address tae get in.",
+  "portal.noAccessUnconfirmed":
+    "This address hasnae been confirmed yet. Gin ye wis invitit here, confirm it first: signin in wi a link sent tae it by email daes that.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Invite fowk",
+  "portalInvite.noPortal":
+    "Tae invite fowk, first shaw a table in the portal: in the table's settins, tick ‘veesible in the portal’.",
+  "portalInvite.addressesLabel": "Email addresses tae invite",
+  "portalInvite.addressesPlaceholder":
+    "Email addresses — ane tae a line or pairtit wi commas, up tae {max} at a time",
+  "portalInvite.orgLabel": "Organisation for the fowk invitit",
+  "portalInvite.noOrg": "nae organisation",
+  "portalInvite.roleLabel": "Role in the organisation",
+  "portalInvite.roleAdmin": "organisation admin",
+  "portalInvite.resultMailed":
+    "Invitit: {count}. The portal's address is bein emailed tae ilk ane.",
+  "portalInvite.resultNotMailed": "Invitit: {count}. Nae email wis sent.",
+  "portalInvite.resultAlready": "Invitit already: {list}.",
+  "portalInvite.resultHasAccess": "Haes access already: {list}.",
+  "portalInvite.resultInvalid": "No an email address: {list}.",
+  "portalInvite.addressMail": "Invitit fowk sign in at:",
+  "portalInvite.addressNoMail":
+    "This server sends nae email. Tell the fowk ye invite tae sign in, wi the address ye invitit, at:",
+  "portalInvite.copied": "Copied ✓",
+  "portalInvite.pendingTitle": "Invitit, no signed in yet ({count})",
+  "portalInvite.emailedOn": "emailed {date}",
+  "portalInvite.notEmailed": "no emailed",
+  "portalInvite.send": "Send email",
+  "portalInvite.sendAgain": "Send again",
+  "portalInvite.revokeConfirm": "Tak back the invite for {email}?",
 };

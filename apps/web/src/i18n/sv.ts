@@ -1005,4 +1005,38 @@ export const sv: Partial<Record<TranslationKey, string>> = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "via {domain}",
+
+  // Portal invitations (B147)
+  "portal.invitedAs":
+    "Den här inbjudan gäller {email}. Logga in med den adressen för att komma in.",
+  "portal.noAccessUnconfirmed":
+    "Den här adressen har inte bekräftats än. Om du har bjudits in hit, bekräfta den först: det räcker att logga in med en länk som skickas till den via e-post.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Bjud in personer",
+  "portalInvite.noPortal":
+    "För att bjuda in personer, visa först en tabell i portalen: kryssa i ”synlig i portalen” i tabellens inställningar.",
+  "portalInvite.addressesLabel": "E-postadresser att bjuda in",
+  "portalInvite.addressesPlaceholder":
+    "E-postadresser — en per rad eller åtskilda med kommatecken, högst {max} åt gången",
+  "portalInvite.orgLabel": "Organisation för de inbjudna",
+  "portalInvite.noOrg": "ingen organisation",
+  "portalInvite.roleLabel": "Roll i organisationen",
+  "portalInvite.roleAdmin": "organisationens administratör",
+  "portalInvite.resultMailed":
+    "Inbjudna: {count}. Portalens adress skickas till var och en via e-post.",
+  "portalInvite.resultNotMailed": "Inbjudna: {count}. Ingen e-post har skickats.",
+  "portalInvite.resultAlready": "Redan inbjudna: {list}.",
+  "portalInvite.resultHasAccess": "Har redan åtkomst: {list}.",
+  "portalInvite.resultInvalid": "Inte en e-postadress: {list}.",
+  "portalInvite.addressMail": "Inbjudna personer loggar in på:",
+  "portalInvite.addressNoMail":
+    "Den här servern skickar ingen e-post. Be dem du bjuder in att logga in, med adressen du bjöd in, på:",
+  "portalInvite.copied": "Kopierat ✓",
+  "portalInvite.pendingTitle": "Inbjudna, inte inloggade än ({count})",
+  "portalInvite.emailedOn": "e-post skickad {date}",
+  "portalInvite.notEmailed": "ingen e-post skickad",
+  "portalInvite.send": "Skicka e-post",
+  "portalInvite.sendAgain": "Skicka igen",
+  "portalInvite.revokeConfirm": "Ta tillbaka inbjudan för {email}?",
 };

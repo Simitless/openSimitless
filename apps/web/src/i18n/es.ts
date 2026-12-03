@@ -1012,4 +1012,38 @@ export const es: Partial<Record<TranslationKey, string>> = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "a través de {domain}",
+
+  // Portal invitations (B147)
+  "portal.invitedAs":
+    "Esta invitación es para {email}. Inicia sesión con esa dirección para entrar.",
+  "portal.noAccessUnconfirmed":
+    "Esta dirección aún no se ha confirmado. Si te invitaron aquí, confírmala primero: basta con iniciar sesión con un enlace enviado a ella por correo.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Invitar a personas",
+  "portalInvite.noPortal":
+    "Para invitar a personas, muestra primero una tabla en el portal: en los ajustes de la tabla, marca «visible en el portal».",
+  "portalInvite.addressesLabel": "Direcciones de correo a invitar",
+  "portalInvite.addressesPlaceholder":
+    "Direcciones de correo — una por línea o separadas por comas, hasta {max} a la vez",
+  "portalInvite.orgLabel": "Organización de las personas invitadas",
+  "portalInvite.noOrg": "sin organización",
+  "portalInvite.roleLabel": "Rol en la organización",
+  "portalInvite.roleAdmin": "administrador de la organización",
+  "portalInvite.resultMailed":
+    "Invitaciones: {count}. Se está enviando por correo la dirección del portal a cada persona.",
+  "portalInvite.resultNotMailed": "Invitaciones: {count}. No se ha enviado ningún correo.",
+  "portalInvite.resultAlready": "Ya tenían invitación: {list}.",
+  "portalInvite.resultHasAccess": "Ya tienen acceso: {list}.",
+  "portalInvite.resultInvalid": "No es una dirección de correo: {list}.",
+  "portalInvite.addressMail": "Las personas invitadas inician sesión en:",
+  "portalInvite.addressNoMail":
+    "Este servidor no envía correo. Di a las personas que invites que inicien sesión, con la dirección que invitaste, en:",
+  "portalInvite.copied": "Copiado ✓",
+  "portalInvite.pendingTitle": "Con invitación, aún sin iniciar sesión ({count})",
+  "portalInvite.emailedOn": "correo enviado el {date}",
+  "portalInvite.notEmailed": "sin correo enviado",
+  "portalInvite.send": "Enviar correo",
+  "portalInvite.sendAgain": "Enviar de nuevo",
+  "portalInvite.revokeConfirm": "¿Retirar la invitación de {email}?",
 };

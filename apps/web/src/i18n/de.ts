@@ -1027,4 +1027,38 @@ export const de: Partial<Record<TranslationKey, string>> = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "über {domain}",
+
+  // Portal invitations (B147)
+  "portal.invitedAs":
+    "Diese Einladung gilt für {email}. Melden Sie sich mit dieser Adresse an, um Zugang zu erhalten.",
+  "portal.noAccessUnconfirmed":
+    "Diese Adresse wurde noch nicht bestätigt. Falls Sie hierher eingeladen wurden, bestätigen Sie sie zuerst: Die Anmeldung über einen per E-Mail an sie gesendeten Link genügt dafür.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Personen einladen",
+  "portalInvite.noPortal":
+    "Um Personen einzuladen, zeigen Sie zuerst eine Tabelle im Portal an: Aktivieren Sie in den Einstellungen der Tabelle „im Portal sichtbar“.",
+  "portalInvite.addressesLabel": "E-Mail-Adressen, die eingeladen werden sollen",
+  "portalInvite.addressesPlaceholder":
+    "E-Mail-Adressen — eine pro Zeile oder durch Kommas getrennt, höchstens {max} auf einmal",
+  "portalInvite.orgLabel": "Organisation für die eingeladenen Personen",
+  "portalInvite.noOrg": "keine Organisation",
+  "portalInvite.roleLabel": "Rolle in der Organisation",
+  "portalInvite.roleAdmin": "Admin der Organisation",
+  "portalInvite.resultMailed":
+    "Eingeladen: {count}. Die Adresse des Portals wird jeder Person per E-Mail geschickt.",
+  "portalInvite.resultNotMailed": "Eingeladen: {count}. Es wurde keine E-Mail gesendet.",
+  "portalInvite.resultAlready": "Bereits eingeladen: {list}.",
+  "portalInvite.resultHasAccess": "Hat bereits Zugang: {list}.",
+  "portalInvite.resultInvalid": "Keine E-Mail-Adresse: {list}.",
+  "portalInvite.addressMail": "Eingeladene Personen melden sich hier an:",
+  "portalInvite.addressNoMail":
+    "Dieser Server versendet keine E-Mails. Bitten Sie die eingeladenen Personen, sich mit der eingeladenen Adresse hier anzumelden:",
+  "portalInvite.copied": "Kopiert ✓",
+  "portalInvite.pendingTitle": "Eingeladen, noch nicht angemeldet ({count})",
+  "portalInvite.emailedOn": "E-Mail gesendet am {date}",
+  "portalInvite.notEmailed": "keine E-Mail gesendet",
+  "portalInvite.send": "E-Mail senden",
+  "portalInvite.sendAgain": "Erneut senden",
+  "portalInvite.revokeConfirm": "Die Einladung für {email} zurücknehmen?",
 };

@@ -91,3 +91,48 @@ export function portalView(facts: PortalFacts): PortalView {
 export function shouldClaim(facts: Pick<PortalFacts, "signedIn" | "accessRefusedWith" | "claim">) {
   return facts.signedIn && facts.accessRefusedWith === 403 && facts.claim === "idle";
 }
+
+/**
+ * B147 — who a visit is for, when it came from an invitation's email.
+ *
+ * The email's link is the portal's address with the invited address after
+ * the `#` (`invitationLink`, `apps/server/src/modules/portalInvitations.ts`),
+ * so the sign-in card can open with it filled in: the one thing an invited
+ * person has to get right is which of their addresses to use, and typing a
+ * different one gets them a page saying they have no access.
+ *
+ * It is only ever **shown and filled in**. Nothing is sent because a link
+ * was opened — mail scanners open links, and one that asked for a sign-in
+ * link on arrival would have every invitation answered by a robot.
+ *
+ * Anybody can write anything after a `#`, so it is believed only as far as
+ * looking like an address; what it then does is what typing it would do.
+ */
+export function invitedAddress(hash: string): string | null {
+  const value = new URLSearchParams(hash.replace(/^#/, "")).get("as")?.trim() ?? "";
+  if (value.length > 254 || !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(value)) return null;
+  return value;
+}
+
+export type CardMode = "signup" | "login" | "magic";
+
+/**
+ * Which way in the sign-in card opens on, before anybody has chosen.
+ *
+ * Somebody invited is offered the emailed link where there is one: it needs
+ * no account and no password, and following it is what proves the address,
+ * which is the one thing their invitation is waiting for. A password would
+ * get somebody with an unconfirmed account a page saying no.
+ *
+ * Otherwise as it was: creating an account where the portal accepts that,
+ * and logging in where it does not — the tab that cannot work must not be
+ * the one a visitor lands on.
+ */
+export function openingMode(facts: {
+  invited: boolean;
+  canMail: boolean;
+  canSignUp: boolean;
+}): CardMode {
+  if (facts.invited && facts.canMail) return "magic";
+  return facts.canSignUp ? "signup" : "login";
+}

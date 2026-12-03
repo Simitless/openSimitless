@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { type Claim, type PortalFacts, portalView, shouldClaim } from "./portalAccess";
+import {
+  type Claim,
+  invitedAddress,
+  openingMode,
+  type PortalFacts,
+  portalView,
+  shouldClaim,
+} from "./portalAccess";
 
 /** Somebody signed in, at a portal that exists, whose access has not been read. */
 const arrived: PortalFacts = {
@@ -100,5 +107,46 @@ describe("asking to be granted access", () => {
     expect(shouldClaim({ signedIn: true, accessRefusedWith: null, claim: "idle" })).toBe(false);
     expect(shouldClaim({ signedIn: true, accessRefusedWith: 500, claim: "idle" })).toBe(false);
     expect(shouldClaim({ signedIn: true, accessRefusedWith: 401, claim: "idle" })).toBe(false);
+  });
+});
+
+describe("B147 — arriving from an invitation", () => {
+  it("reads who it is for from after the #", () => {
+    expect(invitedAddress("#as=cass%40example.test")).toBe("cass@example.test");
+    expect(invitedAddress("#as=cass%2Borders%40example.test")).toBe("cass+orders@example.test");
+    expect(invitedAddress("as=cass@example.test")).toBe("cass@example.test");
+  });
+
+  it("is nobody in particular for any other address of the page", () => {
+    for (const hash of ["", "#", "#section", "#as=", "#other=cass%40example.test"]) {
+      expect(invitedAddress(hash), hash).toBeNull();
+    }
+  });
+
+  it("believes only what looks like an address", () => {
+    for (const value of [
+      "not-an-address",
+      "cass@",
+      "@example.test",
+      "cass@example",
+      "cass @example.test",
+      "<b>cass@example.test</b>",
+      `${"c".repeat(250)}@example.test`,
+    ]) {
+      expect(invitedAddress(`#as=${encodeURIComponent(value)}`), value).toBeNull();
+    }
+  });
+
+  it("opens on the emailed link for somebody invited, where there is one", () => {
+    expect(openingMode({ invited: true, canMail: true, canSignUp: false })).toBe("magic");
+    expect(openingMode({ invited: true, canMail: true, canSignUp: true })).toBe("magic");
+  });
+
+  it("opens as it always did otherwise", () => {
+    // No mail server: an emailed link is not a way in here.
+    expect(openingMode({ invited: true, canMail: false, canSignUp: false })).toBe("login");
+    expect(openingMode({ invited: true, canMail: false, canSignUp: true })).toBe("signup");
+    expect(openingMode({ invited: false, canMail: true, canSignUp: true })).toBe("signup");
+    expect(openingMode({ invited: false, canMail: true, canSignUp: false })).toBe("login");
   });
 });

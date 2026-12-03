@@ -1041,6 +1041,29 @@ function domainsBase(workspaceId: string, scope: string): string {
     : `/api/workspaces/${workspaceId}/applications/${scope}/domains`;
 }
 
+/** B147 — an address let into a portal ahead of its owner signing in. */
+export interface PortalInvitation {
+  id: string;
+  email: string;
+  orgId: string | null;
+  role: string;
+  createdAt: string;
+  /** When this deployment last wrote to them; null if it never has. */
+  lastSentAt: string | null;
+}
+
+/** B147 — what became of each address a maker named. */
+export interface PortalInviteResult {
+  invited: string[];
+  already: string[];
+  hasAccess: string[];
+  /** What was written that is not an address, as it was written. */
+  invalid: string[];
+  /** Whether this deployment is writing to the new ones itself. */
+  mailed: boolean;
+  address: string;
+}
+
 export const api = {
   health: () => request<{ ok: boolean }>("/api/health"),
   fieldTypes: () => request<FieldTypeMeta[]>("/api/meta/field-types"),
@@ -2688,6 +2711,40 @@ export const api = {
     request<{ orgId: string | null; role: string }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/portal-users/${userId}`,
       { method: "PATCH", body: JSON.stringify(patch) },
+    ),
+  /**
+   * B147 — who has been invited to this app's portal and has not arrived,
+   * where the portal is, and whether this deployment can write to them.
+   */
+  portalInvitations: (workspaceId: string, appId: string) =>
+    request<{
+      /** False when the app shows nothing in a portal: there is nowhere to invite to. */
+      portal: boolean;
+      /** The portal as its customers reach it, on the workspace's domain if it has one. */
+      address: string | null;
+      mail: boolean;
+      max: number;
+      invitations: PortalInvitation[];
+    }>(`/api/workspaces/${workspaceId}/applications/${appId}/portal-invitations`),
+  /** B147 — invite the addresses in a typed or pasted list. */
+  invitePortalUsers: (
+    workspaceId: string,
+    appId: string,
+    input: { addresses: string; orgId?: string | null; role?: "admin" | "member" },
+  ) =>
+    request<PortalInviteResult>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/portal-invitations`,
+      json(input),
+    ),
+  revokePortalInvitation: (workspaceId: string, appId: string, invitationId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/portal-invitations/${invitationId}`,
+      { method: "DELETE" },
+    ),
+  resendPortalInvitation: (workspaceId: string, appId: string, invitationId: string) =>
+    request<{ ok: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/portal-invitations/${invitationId}/send`,
+      json({}),
     ),
   /** M48 — my organisation's people (portal side, org admins only). */
   portalOrgMembers: (workspaceId: string, appId: string) =>
