@@ -159,6 +159,17 @@ export async function purgeApp(
   // Not on the 60-second expiry: a name whose app has just been deleted is
   // no longer an origin that may carry a session.
   if (goneDomains.length > 0) invalidateOriginCache();
+  // B147 — and the invitations to its portal, for the same reason: an id in
+  // a column is all that ties them to the app. These are other people's
+  // email addresses, kept for one purpose, and the purpose has just gone.
+  await controlDb
+    .delete(controlSchema.portalInvitations)
+    .where(
+      and(
+        eq(controlSchema.portalInvitations.workspaceId, workspaceId),
+        eq(controlSchema.portalInvitations.appId, appId),
+      ),
+    );
   await db
     .delete(dashboards)
     .where(and(eq(dashboards.workspaceId, workspaceId), eq(dashboards.appId, appId)));

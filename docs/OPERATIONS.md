@@ -1397,6 +1397,32 @@ link went to the platform's host.
 - Password reset and the sign-up verification email are unchanged and stay
   on the platform's host.
 
+### Portal invitations (B147)
+
+A workspace admin can let named people into an app's portal. What that means
+for whoever runs the deployment:
+
+- **It sends mail to addresses a maker chose**, from the deployment's own
+  mail domain. One workspace may send 500 invitation messages an hour, and
+  one invitation may be sent again three times an hour. Neither is
+  configurable. Running out stops the mail only: the invitation stands and
+  is listed as not emailed.
+- **With no mail server nothing is sent**, and the maker's panel says so and
+  shows the portal's address to give out. (The message is still written to
+  the server's log, as every unsent message is.) An invited person then has
+  to prove their address some other way, a social sign-in or an account
+  verified earlier, because the emailed sign-in link is not on offer either.
+- **The link in the email is the portal's address**, on the workspace's own
+  verified domain where it has one that is a name for the app, and on
+  `WEB_URL` otherwise. It is built from stored configuration, not from the
+  request. The invited address follows the `#`, so it is in no access log.
+- **`portal_invitations` holds the addresses of people who are not users
+  yet.** A row goes when its owner arrives, when the maker revokes it, when
+  the app is deleted, and with the workspace. Nothing sweeps the ones that
+  are never answered; they do not expire, by decision.
+- The message is in English or French, in the invited person's language if
+  they have an account that says one and the inviter's otherwise.
+
 ### Signing in on a custom domain through the platform (B134)
 
 On a custom domain the sign-in page offers **Sign in through {platform}**.

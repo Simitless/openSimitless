@@ -2328,6 +2328,146 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B147 — A maker lets a named person into a portal ✅ shipped (2026-12-03)
+
+_Issue 469, the design proposed when B138 shipped; built as proposed, with
+its five recommendations taken. B147 because no open pull request held a
+number when this was claimed._
+
+**Why.** A portal either accepts sign-ups or it does not. Where it does
+not, the maker could list who had access, revoke it, and put somebody in an
+organisation, and could not add anybody. B138's page for somebody with no
+access says the portal is "by invitation", and nothing in the product could
+invite. The way round was to switch sign-ups on, ask the customer to
+register, and switch them off again; for as long as that took, anybody with
+the address could let themselves in.
+
+**What an invitation is.** A row keyed by an email address
+(`portal_invitations`: workspace, app, address, and the organisation and
+role it will be given). **There is no token on it.** It is an entry on an
+allow-list, and what lets somebody in is proving the address, which signing
+in already does. An emailed sign-in link, the door through the platform
+(B134), a social sign-in: all of them arrive at the portal's one `claim`
+holding a session, and `claim` now also redeems the invitation for an
+address the account has **proved**. So there is nothing in an invitation to
+steal or to forward, and no second way in to keep safe.
+
+**The five things decided with the proposal.**
+
+1. _Built._
+2. _No expiry; revocable._ It is not a secret, so there is nothing for time
+   to protect. An expiry would mostly mean a customer who took a month to
+   open their mail being told no. It is taken back by deleting it.
+3. _The address must be proved._ The verified sign-in address and verified
+   secondary addresses count (`provenAddresses`), the rule a workspace
+   invitation is listed by and for its reason: signing up with
+   `cass@acme.com` is not being Cass. An address that is invited and not
+   proved is answered exactly as one that is not invited, so that signing
+   up with somebody's address does not find out whether it is on a list.
+   The no-access page tells anybody whose address is unconfirmed, invited or
+   not, that confirming it is what an invitation waits for.
+4. _Emailed where the deployment can send mail, and the address shown
+   either way._ The maker's panel shows the portal's address and says
+   whether anybody is being written to. With no mail server the maker tells
+   their customers, and the address is the whole of the message.
+5. _Several at once._ A pasted list, up to 200 addresses a request
+   (`parseAddresses`): one to a line, commas, semicolons, or as a mail
+   program writes them with names beside. A list over the limit is refused
+   whole, not cut short. Every address is answered for: invited, already
+   invited, already has access, or not an address.
+
+**One departure from the proposal's diagram: the email carries the portal's
+address, not a sign-in link.** A sign-in link lasts five minutes here, and
+an invitation is read the next morning. A link that lasted a week would be a
+credential sitting in an inbox, which is what an invitation with no token on
+it was designed not to be. So the link is the portal's address with the
+invited address after the `#` (`invitationLink`); the sign-in card opens
+with it filled in and on the emailed-link form, and one press sends the
+five-minute link when its owner is there to use it. After the `#` so that
+the address reaches no server's log. **Opening the link sends nothing**:
+mail scanners open links, and a page that asked for a sign-in link on
+arrival would have every invitation answered by a robot.
+
+**Where the link points** (`portalAddressOf`). The portal's own domain where
+the workspace has a verified one that is a name for the app: the app's
+before the workspace's, and of several the one proved first. Otherwise the
+platform. Written from what is stored and never from the request, so a
+maker reading the panel on the platform's host is given the same address as
+their customers use.
+
+**Smaller rules.**
+
+- Somebody who already has access is not invited: nobody would ever come to
+  spend the invitation, and the list of who is still to arrive would be
+  wrong.
+- Naming an invited address again changes its organisation or role, to what
+  was said and nothing else, and does not write to it again.
+- Redeeming is one transaction whose `DELETE … RETURNING` decides it, so an
+  invitation becomes one grant however many requests arrive together.
+  Somebody invited at two of their addresses gets the earlier one's place
+  and both are spent.
+- An invitation is looked for before the sign-up rule, on an app that
+  accepts sign-ups too: it carries an organisation and a role.
+- An app with no portal refuses invitations (409): the email would point at
+  a page that says there is nothing here.
+- A portal that takes no sign-ups now sends a sign-in link to an invited
+  address as well as to somebody with access. The answer is the same 202
+  for everybody, as before.
+- The sign-in link route compares addresses as they are stored. Typed with
+  a capital, an address used to match neither an account nor, now, an
+  invitation, and the person was answered 202 and sent nothing.
+- Deleting the app deletes its invitations (`purgeApp`): they are other
+  people's addresses, kept for one purpose.
+- The invitation speaks for the workspace, not for the member who clicked:
+  a customer knows the company and has usually never heard of whoever keeps
+  its client list.
+
+**Mail on a maker's word.** An invitation goes to an address its sender
+chose, from the deployment's own mail domain. One workspace's invitations
+may send 500 messages an hour; the budget is spent per message, and running
+out stops the mail and nothing else (the invitation stands, is listed as
+not emailed, and can be sent again). One invitation may be sent again three
+times an hour. Messages go out after the request has answered, one after
+another, and `last_sent_at` records the ones that left.
+
+**Rejected.**
+
+- _A token in the email that grants access by itself._ Forwarded, it lets
+  in whoever holds it; it needs an expiry, a single use and a revocation of
+  its own, and it is a second way in beside the one that already exists.
+- _A long-lived sign-in link in the email._ Above.
+- _Creating the account at invitation time._ An account nobody asked for,
+  holding an address nobody proved, for every typing mistake in a pasted
+  list.
+- _Asking for the link automatically when the invitation is opened._ Above.
+- _One invitation per request._ A client area is filled twenty at a time.
+
+**Not done.** The maker cannot write their own words into the email. An
+invited person is not reminded. An organisation's own admin cannot invite
+into their organisation; only the workspace's admins can (`portal.manage`).
+The email is in English or French, as every templated message is.
+
+**A limit, on a portal that also takes sign-ups.** Somebody invited who
+creates an account with a password there, instead of following the emailed
+link, is let in by the sign-up rule before their address is proved: with no
+organisation, and with their invitation left in the list as not yet
+arrived. Nothing redeems it afterwards, because `claim` is asked only by
+somebody with no access. The maker sets the organisation in the list of
+portal users and revokes the leftover. The invitation's own link opens on
+the emailed-link form, which is the path that does not do this.
+
+**Proved by** `portal.spec.ts` › "a named person is let into a portal that
+takes no sign-ups, and nobody else is", "what an invitation is refused for,
+and what goes with a deleted app" and "the maker pastes a list, and the
+person invited arrives with their address filled in", and
+`custom-domain.spec.ts` › "an invitation names the portal's own domain, and
+the address invited gets its link there". Each was run against six
+deliberate breaks (an unproved address counting, no link for an invited
+address, the organisation dropped on redeeming, the invitations left behind
+by a deleted app, the domain ignored in the address, the card not filled
+in) and failed on each. Unit: `portalInvitations.test.ts`,
+`portalAccess.test.ts`, `portalInvites.test.ts`.
+
 ## B146 — Search keeps a date & time's UTC text, and says so ✅ decided (2026-11-30)
 
 _#475, left open by B139. B146 because B144 and B145 are held by open pull

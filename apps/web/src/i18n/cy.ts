@@ -1014,4 +1014,38 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "drwy {domain}",
+
+  // Portal invitations (B147)
+  "portal.invitedAs":
+    "Mae'r gwahoddiad hwn ar gyfer {email}. Mewngofnodwch gyda'r cyfeiriad hwnnw i fynd i mewn.",
+  "portal.noAccessUnconfirmed":
+    "Nid yw'r cyfeiriad hwn wedi'i gadarnhau eto. Os cawsoch wahoddiad yma, cadarnhewch ef yn gyntaf: mae mewngofnodi gyda dolen a anfonir ato drwy e-bost yn gwneud hynny.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Gwahodd pobl",
+  "portalInvite.noPortal":
+    "I wahodd pobl, dangoswch dabl yn y porth yn gyntaf: yng ngosodiadau'r tabl, ticiwch ‘gweladwy yn y porth’.",
+  "portalInvite.addressesLabel": "Cyfeiriadau e-bost i'w gwahodd",
+  "portalInvite.addressesPlaceholder":
+    "Cyfeiriadau e-bost — un i bob llinell neu wedi'u gwahanu â chomas, hyd at {max} ar y tro",
+  "portalInvite.orgLabel": "Sefydliad ar gyfer y bobl a wahoddir",
+  "portalInvite.noOrg": "dim sefydliad",
+  "portalInvite.roleLabel": "Rôl yn y sefydliad",
+  "portalInvite.roleAdmin": "gweinyddwr y sefydliad",
+  "portalInvite.resultMailed":
+    "Wedi'u gwahodd: {count}. Mae cyfeiriad y porth yn cael ei e-bostio at bob un.",
+  "portalInvite.resultNotMailed": "Wedi'u gwahodd: {count}. Ni anfonwyd e-bost.",
+  "portalInvite.resultAlready": "Wedi'u gwahodd eisoes: {list}.",
+  "portalInvite.resultHasAccess": "Â mynediad eisoes: {list}.",
+  "portalInvite.resultInvalid": "Nid cyfeiriad e-bost: {list}.",
+  "portalInvite.addressMail": "Mae'r bobl a wahoddir yn mewngofnodi yn:",
+  "portalInvite.addressNoMail":
+    "Nid yw'r gweinydd hwn yn anfon e-bost. Dywedwch wrth y bobl rydych yn eu gwahodd am fewngofnodi, gyda'r cyfeiriad a wahoddwyd gennych, yn:",
+  "portalInvite.copied": "Wedi'i gopïo ✓",
+  "portalInvite.pendingTitle": "Wedi'u gwahodd, heb fewngofnodi eto ({count})",
+  "portalInvite.emailedOn": "e-bost wedi'i anfon {date}",
+  "portalInvite.notEmailed": "dim e-bost wedi'i anfon",
+  "portalInvite.send": "Anfon e-bost",
+  "portalInvite.sendAgain": "Anfon eto",
+  "portalInvite.revokeConfirm": "Tynnu'r gwahoddiad ar gyfer {email} yn ôl?",
 };

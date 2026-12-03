@@ -1,10 +1,11 @@
 import { controlSchema, dataSchema, idSchema } from "@simitless/core";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { auth, portalSocialProviders } from "../auth/auth";
 import { encodeScope, SCOPE_HEADER } from "../auth/confinement";
+import { domainOrigin } from "../auth/domainHandover";
 import { type DomainLinkRequest, domainLinkRequest } from "../auth/domainLink";
 import { passwordRefusal } from "../auth/passwordHost";
 import {
@@ -22,6 +23,7 @@ import { resolvePublicAddress } from "../modules/publicAddress";
 import { scopeForHost } from "../modules/sessionScope";
 import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
+import { sendTemplated } from "../modules/emailTemplates";
 import { readOnlyFieldErrors } from "../modules/entries/acl";
 import { contentLangsOf } from "../modules/entries/i18n";
 import { entryTableFor } from "../modules/entries/entryTable";
@@ -40,14 +42,26 @@ import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { toWire } from "../modules/entries/wire";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { type PortalIdentity, portalAccessOf, substituteMeTokens } from "../modules/portalAccess";
+import {
+  domainForPortal,
+  invitationLink,
+  invitedRole,
+  MAX_ADDRESSES,
+  normaliseAddress,
+  parseAddresses,
+  portalUrl,
+  provenAddresses,
+  sortInvites,
+} from "../modules/portalInvitations";
 import { endUserRoleOf, ownerIdsForScope } from "../modules/portalOrgs";
 import { erasureModeOf } from "../modules/portalPrivacy";
 import { loadPublicPage, pageTitles, pageTypeIdOf } from "../modules/publicPage";
-import { rateLimit } from "../modules/rateLimit";
+import { HOUR_MS, rateLimit } from "../modules/rateLimit";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
-const { appGrants, portalOrgs, users } = controlSchema;
+const { appGrants, customDomains, portalInvitations, portalOrgs, userEmails, users, workspaces } =
+  controlSchema;
 const { applications, types } = dataSchema;
 
 /**
@@ -140,6 +154,191 @@ async function domainLinkFor(
   };
 }
 
+/**
+ * B147 — where this app's portal is, as its customers reach it: on the
+ * workspace's own domain where it has one that is a name for the app, and
+ * on the platform otherwise.
+ *
+ * Written from what is stored, never from the request: this is the address
+ * that goes in an email to somebody outside, and a maker reading the panel
+ * on the platform's host must be given the same one as a maker reading it
+ * anywhere else.
+ */
+async function portalAddressOf(workspaceId: string, appId: string): Promise<string> {
+  const domains = await controlDb
+    .select({
+      domain: customDomains.domain,
+      appId: customDomains.appId,
+      verifiedAt: customDomains.verifiedAt,
+    })
+    .from(customDomains)
+    .where(and(eq(customDomains.workspaceId, workspaceId), isNotNull(customDomains.verifiedAt)));
+  const own = domainForPortal(domains, appId);
+  const address = await resolvePublicAddress(workspaceId, appId);
+  // An app with a portal has a public address; this is for the one that
+  // lost its portal between the check and here. The ids always arrive.
+  if (!address) return `${env.WEB_URL}/portal/${workspaceId}/${appId}`;
+  return portalUrl({
+    origin: own ? domainOrigin(own.domain, env.WEB_URL) : env.WEB_URL,
+    site: own ? { workspaceId, appId: own.appId } : null,
+    address,
+  });
+}
+
+/**
+ * B147 — what a signed-in account may redeem here: the invitation for an
+ * address it has **proved**, turned into a grant in one transaction.
+ *
+ * The delete is what decides it: of two requests arriving together only one
+ * gets the row back, so an invitation becomes one grant and is never spent
+ * twice. Somebody invited at two of their addresses gets the earlier
+ * invitation's place, and both are spent — a second one left behind would
+ * sit in the maker's list as a person still to arrive.
+ */
+async function redeemInvitation(
+  userId: string,
+  workspaceId: string,
+  appId: string,
+): Promise<{ id: string; email: string } | null> {
+  const [account] = await controlDb
+    .select({ email: users.email, emailVerified: users.emailVerified })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  const secondaries = await controlDb
+    .select({ email: userEmails.email })
+    .from(userEmails)
+    .where(and(eq(userEmails.userId, userId), isNotNull(userEmails.verifiedAt)));
+  const proved = provenAddresses(
+    account,
+    secondaries.map((row) => row.email),
+  );
+  if (proved.length === 0) return null;
+  return controlDb.transaction(async (tx) => {
+    const spent = await tx
+      .delete(portalInvitations)
+      .where(
+        and(
+          eq(portalInvitations.workspaceId, workspaceId),
+          eq(portalInvitations.appId, appId),
+          inArray(portalInvitations.email, proved),
+        ),
+      )
+      .returning({
+        id: portalInvitations.id,
+        email: portalInvitations.email,
+        orgId: portalInvitations.orgId,
+        role: portalInvitations.role,
+        createdAt: portalInvitations.createdAt,
+      });
+    const [first] = spent.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    if (!first) return null;
+    await tx
+      .insert(appGrants)
+      .values({
+        userId,
+        workspaceId,
+        appId,
+        orgId: first.orgId,
+        role: invitedRole(first.role),
+      })
+      .onConflictDoNothing();
+    return { id: first.id, email: first.email };
+  });
+}
+
+/**
+ * B147 — the mail one workspace's invitations may send in an hour.
+ *
+ * An invitation goes to an address its sender chose, from this deployment's
+ * own mail domain, so the feature is a way to make the platform write to
+ * strangers. The budget is what bounds that. It is spent per message and
+ * not per request: running out stops the mail and nothing else — the
+ * invitation stands, is listed as not emailed, and can be sent again.
+ */
+const INVITE_MAIL_PER_HOUR = 500;
+/** How often one workspace may send a list: a guard on the work, not the mail. */
+const INVITE_CALLS_PER_HOUR = 30;
+/** How often one invitation may be mailed again: nobody is nagged hourly. */
+const INVITE_RESEND_PER_HOUR = 3;
+
+/**
+ * Mail the invitations, one after another.
+ *
+ * Not awaited by the route that invites a list: two hundred messages
+ * through one SMTP connection is a minute, and the maker's list should not
+ * wait on it. What was mailed is read back from `last_sent_at`. (Sending
+ * one again does wait, and answers with whether it left.) A message that
+ * fails is logged and the rest go on — one bad address must not cost the
+ * other 199. Returns how many were handed to the mailer.
+ */
+async function mailInvitations(
+  workspaceId: string,
+  appId: string,
+  invitations: readonly { id: string; email: string }[],
+  inviter: { locale?: string | null },
+): Promise<number> {
+  if (invitations.length === 0) return 0;
+  const { app: application } = await loadApp(workspaceId, appId);
+  if (!application) return 0;
+  const [workspace] = await controlDb
+    .select({ name: workspaces.name })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1);
+  const portal = await portalAddressOf(workspaceId, appId);
+  const delivered = outOfBandSignup();
+  // In the invited person's language where they have an account that says
+  // one, and the inviter's otherwise: a maker writing to their customers
+  // mostly shares a language with them.
+  const known = await controlDb
+    .select({ email: users.email, locale: users.locale })
+    .from(users)
+    .where(
+      inArray(
+        users.email,
+        invitations.map((each) => each.email),
+      ),
+    );
+  const localeOf = new Map(known.map((row) => [normaliseAddress(row.email), row.locale]));
+  let sent = 0;
+  for (const invitation of invitations) {
+    const { limited } = await rateLimit(
+      `portal-invite-mail:${workspaceId}`,
+      HOUR_MS,
+      INVITE_MAIL_PER_HOUR,
+    );
+    if (limited) break;
+    try {
+      await sendTemplated(
+        "portalInvitation",
+        {
+          email: invitation.email,
+          locale: localeOf.get(invitation.email) ?? inviter.locale ?? "en",
+        },
+        {
+          workspaceName: workspace?.name ?? "",
+          appName: application.name,
+          url: invitationLink(portal, invitation.email),
+          email: invitation.email,
+        },
+      );
+      // Only where a message actually left. With no mail server it went to
+      // the server's log, and "emailed" in the maker's list would be a lie.
+      if (delivered) {
+        await controlDb
+          .update(portalInvitations)
+          .set({ lastSentAt: new Date() })
+          .where(eq(portalInvitations.id, invitation.id));
+      }
+      sent += 1;
+    } catch (error) {
+      console.error("[portal] invitation mail failed:", (error as Error).message);
+    }
+  }
+  return sent;
+}
+
 const signupSchema = z.object({
   name: z.string().min(1).max(200),
   email: z.email(),
@@ -152,6 +351,17 @@ const portalUpdateSchema = z.object({ data: z.record(z.string(), z.unknown()) })
 const portalOrgSchema = z.object({ name: z.string().min(1).max(200) });
 /** M48: a grant's place in an organisation, and its role there. */
 const portalGrantSchema = z.object({
+  orgId: z.string().max(64).nullable().optional(),
+  role: z.enum(["admin", "member"]).optional(),
+});
+/**
+ * B147: the addresses to let in, as typed or pasted, and the place each is
+ * given. The text is bounded for what two hundred addresses with names
+ * beside them come to; the count is checked after parsing, where it can be
+ * said in the maker's terms.
+ */
+const portalInviteSchema = z.object({
+  addresses: z.union([z.string().max(40_000), z.array(z.string().max(400)).max(1000)]),
   orgId: z.string().max(64).nullable().optional(),
   role: z.enum(["admin", "member"]).optional(),
 });
@@ -193,6 +403,24 @@ async function loadApp(workspaceId: string, appId: string) {
     .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
     .limit(1);
   return { db, app };
+}
+
+/**
+ * Whether a table of this app is exposed to its portal — one half of "this
+ * app has a portal"; the other is accepting sign-ups (`config.portalSignup`).
+ */
+async function exposesATable(
+  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
+  workspaceId: string,
+  appId: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ parentId: types.parentId, config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
+  return rows.some(
+    (row) => row.parentId === null && (row.config as { portal?: boolean }).portal === true,
+  );
 }
 
 /**
@@ -387,16 +615,7 @@ export default async function portalRoutes(app: FastifyInstance) {
     // A portal exists if somebody can sign up for it OR there is something to
     // read once inside. Sign-up alone is a portal (the tables may come later);
     // an exposed table alone is a portal for the people already granted.
-    let exposed = false;
-    if (db && application) {
-      const rows = await db
-        .select({ parentId: types.parentId, config: types.config })
-        .from(types)
-        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
-      exposed = rows.some(
-        (row) => row.parentId === null && (row.config as { portal?: boolean }).portal === true,
-      );
-    }
+    const exposed = db && application ? await exposesATable(db, workspaceId, appId) : false;
     const portal = Boolean(application) && (signup || exposed);
     if (!portal) return { ...deployment, portal: false, signup: false };
     return {
@@ -431,6 +650,10 @@ export default async function portalRoutes(app: FastifyInstance) {
       if (await signupRateLimited(request.ip))
         return reply.code(429).send({ error: "too many requests — please try again later" });
       const body = magicLinkSchema.parse(request.body);
+      // As it is stored, for an account and for an invitation alike. Typed
+      // with a capital, an address used to match neither: the person was
+      // answered 202 and sent nothing.
+      const email = normaliseAddress(body.email);
       const { app: application } = await loadApp(workspaceId, appId);
       const config = (application?.config ?? {}) as { portalSignup?: boolean };
 
@@ -440,7 +663,7 @@ export default async function portalRoutes(app: FastifyInstance) {
         const [existing] = await controlDb
           .select({ id: users.id })
           .from(users)
-          .where(eq(users.email, body.email))
+          .where(eq(users.email, email))
           .limit(1);
         if (existing) {
           const [grant] = await controlDb
@@ -457,6 +680,23 @@ export default async function portalRoutes(app: FastifyInstance) {
           allowed = Boolean(grant);
         }
       }
+      if (!allowed && application) {
+        // B147 — or somebody the maker has invited. The link is how an
+        // invited address proves itself; the answer below is the same 202
+        // either way, so asking tells nobody who has been invited.
+        const [invited] = await controlDb
+          .select({ id: portalInvitations.id })
+          .from(portalInvitations)
+          .where(
+            and(
+              eq(portalInvitations.workspaceId, workspaceId),
+              eq(portalInvitations.appId, appId),
+              eq(portalInvitations.email, email),
+            ),
+          )
+          .limit(1);
+        allowed = Boolean(invited);
+      }
       if (allowed && application) {
         const headers = new Headers(
           Object.entries(request.headers).flatMap(([key, value]) =>
@@ -470,7 +710,7 @@ export default async function portalRoutes(app: FastifyInstance) {
         const forDomain = await domainLinkFor(request, workspaceId, appId, application.name);
         const send = (callbackURL: string) =>
           auth.api
-            .signInMagicLink({ body: { email: body.email, name: body.name, callbackURL }, headers })
+            .signInMagicLink({ body: { email, name: body.name, callbackURL }, headers })
             .catch(() => {});
         if (forDomain) await domainLinkRequest.run(forDomain, () => send(forDomain.path));
         else await send(`${env.WEB_URL}/portal/${workspaceId}/${appId}`);
@@ -481,9 +721,19 @@ export default async function portalRoutes(app: FastifyInstance) {
 
   /**
    * Claim portal access for the signed-in user (no grant yet). Used after a
-   * magic-link sign-in lands back on the portal page. Grants only what the
-   * public signup endpoint would have granted: access to an app that has
-   * sign-ups enabled.
+   * magic-link sign-in lands back on the portal page. Grants what the public
+   * signup endpoint would have granted — access to an app that has sign-ups
+   * enabled — and, since B147, what the maker granted ahead of time: the
+   * place an invitation holds for an address this account has proved.
+   *
+   * The invitation is looked for before the sign-up rule, on an app that
+   * accepts sign-ups too: it carries an organisation and a role, and
+   * somebody invited as their company's admin must not arrive as nobody in
+   * particular because the door happened to be open as well.
+   *
+   * An address that is invited and **not proved** is answered exactly as one
+   * that is not invited. Saying "verify it first" would tell whoever signed
+   * up with somebody else's address that the address is on the list.
    */
   app.post(
     "/portal/:workspaceId/:appId/claim",
@@ -505,9 +755,36 @@ export default async function portalRoutes(app: FastifyInstance) {
         )
         .limit(1);
       if (existing) return reply.code(200).send({ ok: true });
+      const redeemed = await redeemInvitation(userId, workspaceId, appId);
+      if (redeemed) {
+        logAction({
+          userId,
+          workspaceId,
+          kind: "portal.invitationRedeemed",
+          detail: { appId, invitationId: redeemed.id, email: redeemed.email },
+        });
+        return reply.code(201).send({ ok: true });
+      }
       const config = (application.config ?? {}) as { portalSignup?: boolean };
-      if (config.portalSignup !== true)
+      if (config.portalSignup !== true) {
+        // A second look before refusing: of two claims arriving together
+        // (a page opened in two tabs), the one that lost the invitation to
+        // the other finds nothing to redeem, and its account has just been
+        // let in all the same.
+        const [meanwhile] = await controlDb
+          .select({ id: appGrants.id })
+          .from(appGrants)
+          .where(
+            and(
+              eq(appGrants.userId, userId),
+              eq(appGrants.workspaceId, workspaceId),
+              eq(appGrants.appId, appId),
+            ),
+          )
+          .limit(1);
+        if (meanwhile) return reply.code(200).send({ ok: true });
         return reply.code(403).send({ error: "this app does not accept sign-ups" });
+      }
       await controlDb
         .insert(appGrants)
         .values({ userId, workspaceId, appId })
@@ -1417,6 +1694,291 @@ export default async function portalRoutes(app: FastifyInstance) {
           detail: { appId, portalUserId: userId },
         });
         return reply.code(204).send();
+      },
+    );
+
+    // ---- B147: letting a named person in ---------------------------------
+
+    const invitationsOf = (workspaceId: string, appId: string) =>
+      and(eq(portalInvitations.workspaceId, workspaceId), eq(portalInvitations.appId, appId));
+
+    /**
+     * Who has been invited and has not arrived, and what the maker needs to
+     * tell them by hand: where the portal is, and whether this deployment
+     * can write to them itself.
+     *
+     * `address` is null for an app with no portal — there is nowhere to
+     * send anybody, and the panel says what to do about that instead.
+     */
+    maker.get(
+      "/workspaces/:workspaceId/applications/:appId/portal-invitations",
+      async (request, reply) => {
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+        const { db, app: application } = await loadApp(workspaceId, appId);
+        if (!application) return reply.code(404).send({ error: "app not found" });
+        const config = (application.config ?? {}) as { portalSignup?: boolean };
+        const portal =
+          config.portalSignup === true || (await exposesATable(db, workspaceId, appId));
+        const invitations = await controlDb
+          .select({
+            id: portalInvitations.id,
+            email: portalInvitations.email,
+            orgId: portalInvitations.orgId,
+            role: portalInvitations.role,
+            createdAt: portalInvitations.createdAt,
+            lastSentAt: portalInvitations.lastSentAt,
+          })
+          .from(portalInvitations)
+          .where(invitationsOf(workspaceId, appId))
+          .orderBy(portalInvitations.createdAt, portalInvitations.email);
+        return {
+          portal,
+          address: portal ? await portalAddressOf(workspaceId, appId) : null,
+          mail: outOfBandSignup(),
+          max: MAX_ADDRESSES,
+          invitations,
+        };
+      },
+    );
+
+    /**
+     * Invite the addresses in a typed or pasted list.
+     *
+     * All of a list or none of an over-long one: a list cut at two hundred
+     * would leave the maker working out which of their customers fell off
+     * the end. Within the limit every address is answered for by name —
+     * invited, already invited, already in, or not an address — because
+     * "184 invited" about a list of 190 is a question, not an answer.
+     *
+     * Refused for an app with no portal: the invitation would be an email
+     * pointing at a page that says there is nothing here.
+     */
+    maker.post(
+      "/workspaces/:workspaceId/applications/:appId/portal-invitations",
+      { schema: { zodBody: portalInviteSchema } },
+      async (request, reply) => {
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+        const body = portalInviteSchema.parse(request.body);
+        const userId = currentUserId(request);
+        const { limited } = await rateLimit(
+          `portal-invite:${workspaceId}`,
+          HOUR_MS,
+          INVITE_CALLS_PER_HOUR,
+        );
+        if (limited)
+          return reply.code(429).send({ error: "too many invitations — please try again later" });
+        const { db, app: application } = await loadApp(workspaceId, appId);
+        if (!application) return reply.code(404).send({ error: "app not found" });
+        const config = (application.config ?? {}) as { portalSignup?: boolean };
+        if (config.portalSignup !== true && !(await exposesATable(db, workspaceId, appId)))
+          return reply.code(409).send({
+            error: "this app has no portal yet — show a table in the portal first",
+            noPortal: true,
+          });
+
+        const parsed = parseAddresses(body.addresses);
+        if (parsed.addresses.length > MAX_ADDRESSES)
+          return reply.code(422).send({
+            error: `that is ${parsed.addresses.length} addresses — at most ${MAX_ADDRESSES} at a time`,
+            tooMany: true,
+          });
+        if (parsed.addresses.length === 0)
+          return reply.code(422).send({
+            error: "there is no email address in that",
+            invalid: parsed.invalid,
+          });
+        // The same check a grant's organisation gets, for the same reason:
+        // an id from another app's portal must not become a place here.
+        if (body.orgId) {
+          const [org] = await controlDb
+            .select({ id: portalOrgs.id })
+            .from(portalOrgs)
+            .where(
+              and(
+                eq(portalOrgs.id, body.orgId),
+                eq(portalOrgs.workspaceId, workspaceId),
+                eq(portalOrgs.appId, appId),
+              ),
+            )
+            .limit(1);
+          if (!org) return reply.code(422).send({ error: "no such organisation in this app" });
+        }
+
+        // Who is already in — by the address they sign in with, or by
+        // another they have proved. Either would redeem the invitation, and
+        // neither ever will: `claim` answers somebody with access before it
+        // looks for one.
+        const holders = await controlDb
+          .select({ email: users.email })
+          .from(appGrants)
+          .innerJoin(users, eq(users.id, appGrants.userId))
+          .where(
+            and(
+              eq(appGrants.workspaceId, workspaceId),
+              eq(appGrants.appId, appId),
+              inArray(users.email, parsed.addresses),
+            ),
+          );
+        const holdersByOther = await controlDb
+          .select({ email: userEmails.email })
+          .from(appGrants)
+          .innerJoin(userEmails, eq(userEmails.userId, appGrants.userId))
+          .where(
+            and(
+              eq(appGrants.workspaceId, workspaceId),
+              eq(appGrants.appId, appId),
+              isNotNull(userEmails.verifiedAt),
+              inArray(userEmails.email, parsed.addresses),
+            ),
+          );
+        const pending = await controlDb
+          .select({ email: portalInvitations.email })
+          .from(portalInvitations)
+          .where(
+            and(
+              invitationsOf(workspaceId, appId),
+              inArray(portalInvitations.email, parsed.addresses),
+            ),
+          );
+        const outcome = sortInvites(parsed.addresses, {
+          pending: new Set(pending.map((row) => row.email)),
+          withAccess: new Set(
+            [...holders, ...holdersByOther].map((row) => normaliseAddress(row.email)),
+          ),
+        });
+
+        const created =
+          outcome.invited.length > 0
+            ? await controlDb
+                .insert(portalInvitations)
+                .values(
+                  outcome.invited.map((email) => ({
+                    workspaceId,
+                    appId,
+                    email,
+                    orgId: body.orgId ?? null,
+                    role: invitedRole(body.role),
+                    invitedBy: userId,
+                  })),
+                )
+                // Somebody else inviting the same address in the same
+                // second: theirs stands, and it is reported as already there.
+                .onConflictDoNothing()
+                .returning({ id: portalInvitations.id, email: portalInvitations.email })
+            : [];
+        const invited = created.map((row) => row.email);
+        const already = [
+          ...outcome.already,
+          ...outcome.invited.filter((email) => !invited.includes(email)),
+        ];
+        // Naming somebody again is how their place is changed before they
+        // arrive. Only what was said: a list pasted a second time with no
+        // organisation chosen does not take everybody out of theirs.
+        if (already.length > 0 && (body.orgId !== undefined || body.role !== undefined)) {
+          await controlDb
+            .update(portalInvitations)
+            .set({
+              ...(body.orgId !== undefined ? { orgId: body.orgId } : {}),
+              ...(body.role !== undefined ? { role: body.role } : {}),
+            })
+            .where(
+              and(invitationsOf(workspaceId, appId), inArray(portalInvitations.email, already)),
+            );
+        }
+        if (invited.length > 0) {
+          logAction({
+            userId,
+            workspaceId,
+            kind: "portal.invited",
+            detail: { appId, emails: invited, orgId: body.orgId ?? null, role: body.role },
+          });
+        }
+        const [inviter] = await controlDb
+          .select({ locale: users.locale })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        // Only the new ones are written to: somebody invited last week is
+        // not mailed again because their name was in this week's list.
+        void mailInvitations(workspaceId, appId, created, { locale: inviter?.locale }).catch(
+          (error) => console.error("[portal] invitation mail failed:", (error as Error).message),
+        );
+        return reply.code(invited.length > 0 ? 201 : 200).send({
+          invited,
+          already,
+          hasAccess: outcome.hasAccess,
+          invalid: parsed.invalid,
+          mailed: outOfBandSignup(),
+          address: await portalAddressOf(workspaceId, appId),
+        });
+      },
+    );
+
+    /** Take an invitation back. Nobody is told; the address is simply not let in. */
+    maker.delete(
+      "/workspaces/:workspaceId/applications/:appId/portal-invitations/:invitationId",
+      async (request, reply) => {
+        const { workspaceId, appId, invitationId } = request.params as {
+          workspaceId: string;
+          appId: string;
+          invitationId: string;
+        };
+        const gone = await controlDb
+          .delete(portalInvitations)
+          .where(and(invitationsOf(workspaceId, appId), eq(portalInvitations.id, invitationId)))
+          .returning({ id: portalInvitations.id, email: portalInvitations.email });
+        if (gone.length === 0) return reply.code(404).send({ error: "no such invitation" });
+        logAction({
+          userId: currentUserId(request),
+          workspaceId,
+          kind: "portal.invitationRevoked",
+          detail: { appId, invitationId, email: gone[0]?.email },
+        });
+        return reply.code(204).send();
+      },
+    );
+
+    /**
+     * Write to an invited address again. Refused where this deployment has
+     * no mail server, rather than answered as done: the maker has to be the
+     * one to tell them, and must know it.
+     */
+    maker.post(
+      "/workspaces/:workspaceId/applications/:appId/portal-invitations/:invitationId/send",
+      async (request, reply) => {
+        const { workspaceId, appId, invitationId } = request.params as {
+          workspaceId: string;
+          appId: string;
+          invitationId: string;
+        };
+        const [invitation] = await controlDb
+          .select({ id: portalInvitations.id, email: portalInvitations.email })
+          .from(portalInvitations)
+          .where(and(invitationsOf(workspaceId, appId), eq(portalInvitations.id, invitationId)))
+          .limit(1);
+        if (!invitation) return reply.code(404).send({ error: "no such invitation" });
+        if (!outOfBandSignup())
+          return reply.code(409).send({ error: "this server sends no email", noMail: true });
+        const { limited } = await rateLimit(
+          `portal-invite-resend:${invitation.id}`,
+          HOUR_MS,
+          INVITE_RESEND_PER_HOUR,
+        );
+        if (limited)
+          return reply
+            .code(429)
+            .send({ error: "this invitation was just sent — please try again later" });
+        const [inviter] = await controlDb
+          .select({ locale: users.locale })
+          .from(users)
+          .where(eq(users.id, currentUserId(request)))
+          .limit(1);
+        const sent = await mailInvitations(workspaceId, appId, [invitation], {
+          locale: inviter?.locale,
+        });
+        if (sent === 0)
+          return reply.code(503).send({ error: "the email could not be sent — try again later" });
+        return reply.code(202).send({ ok: true });
       },
     );
   });

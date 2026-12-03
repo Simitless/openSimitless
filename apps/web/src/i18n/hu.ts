@@ -1013,4 +1013,38 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "ezen keresztül: {domain}",
+
+  // Portal invitations (B147)
+  "portal.invitedAs":
+    "Ez a meghívó a(z) {email} címre szól. A belépéshez jelentkezzen be ezzel a címmel.",
+  "portal.noAccessUnconfirmed":
+    "Ezt a címet még nem erősítették meg. Ha meghívást kapott ide, előbb erősítse meg: ehhez elég a címre e-mailben küldött hivatkozással bejelentkezni.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Személyek meghívása",
+  "portalInvite.noPortal":
+    "Személyek meghívásához előbb jelenítsen meg egy táblát a portálon: a tábla beállításaiban jelölje be „a portálon látható” lehetőséget.",
+  "portalInvite.addressesLabel": "Meghívandó e-mail-címek",
+  "portalInvite.addressesPlaceholder":
+    "E-mail-címek — soronként egy, vagy vesszővel elválasztva, egyszerre legfeljebb {max}",
+  "portalInvite.orgLabel": "A meghívottak szervezete",
+  "portalInvite.noOrg": "nincs szervezet",
+  "portalInvite.roleLabel": "Szerepkör a szervezetben",
+  "portalInvite.roleAdmin": "a szervezet rendszergazdája",
+  "portalInvite.resultMailed":
+    "Meghívva: {count}. A portál címét mindegyiküknek elküldjük e-mailben.",
+  "portalInvite.resultNotMailed": "Meghívva: {count}. Nem ment ki e-mail.",
+  "portalInvite.resultAlready": "Már meghívva: {list}.",
+  "portalInvite.resultHasAccess": "Már van hozzáférése: {list}.",
+  "portalInvite.resultInvalid": "Nem e-mail-cím: {list}.",
+  "portalInvite.addressMail": "A meghívottak itt jelentkeznek be:",
+  "portalInvite.addressNoMail":
+    "Ez a kiszolgáló nem küld e-mailt. Kérje meg a meghívottakat, hogy a meghívott címmel jelentkezzenek be itt:",
+  "portalInvite.copied": "Másolva ✓",
+  "portalInvite.pendingTitle": "Meghívva, még nem jelentkezett be ({count})",
+  "portalInvite.emailedOn": "e-mail elküldve: {date}",
+  "portalInvite.notEmailed": "nem ment ki e-mail",
+  "portalInvite.send": "E-mail küldése",
+  "portalInvite.sendAgain": "Újraküldés",
+  "portalInvite.revokeConfirm": "Visszavonja {email} meghívóját?",
 };

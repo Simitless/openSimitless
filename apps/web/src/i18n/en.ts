@@ -1010,6 +1010,38 @@ export const en = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "via {domain}",
+
+  // Portal invitations (B147)
+  "portal.invitedAs": "This invitation is for {email}. Sign in with that address to get in.",
+  "portal.noAccessUnconfirmed":
+    "This address has not been confirmed yet. If you were invited here, confirm it first: signing in with a link sent to it by email does that.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Invite people",
+  "portalInvite.noPortal":
+    "To invite people, first show a table in the portal: in the table's settings, tick “visible in the portal”.",
+  "portalInvite.addressesLabel": "Email addresses to invite",
+  "portalInvite.addressesPlaceholder":
+    "Email addresses — one per line or separated by commas, up to {max} at a time",
+  "portalInvite.orgLabel": "Organisation for the people invited",
+  "portalInvite.noOrg": "no organisation",
+  "portalInvite.roleLabel": "Role in the organisation",
+  "portalInvite.roleAdmin": "organisation admin",
+  "portalInvite.resultMailed": "Invited: {count}. The portal's address is being emailed to each.",
+  "portalInvite.resultNotMailed": "Invited: {count}. No email was sent.",
+  "portalInvite.resultAlready": "Already invited: {list}.",
+  "portalInvite.resultHasAccess": "Already has access: {list}.",
+  "portalInvite.resultInvalid": "Not an email address: {list}.",
+  "portalInvite.addressMail": "Invited people sign in at:",
+  "portalInvite.addressNoMail":
+    "This server sends no email. Tell the people you invite to sign in, with the address you invited, at:",
+  "portalInvite.copied": "Copied ✓",
+  "portalInvite.pendingTitle": "Invited, not signed in yet ({count})",
+  "portalInvite.emailedOn": "emailed {date}",
+  "portalInvite.notEmailed": "not emailed",
+  "portalInvite.send": "Send email",
+  "portalInvite.sendAgain": "Send again",
+  "portalInvite.revokeConfirm": "Take back the invitation for {email}?",
 } as const;
 
 export type TranslationKey = keyof typeof en;

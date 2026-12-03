@@ -37,6 +37,7 @@ export const ID_PREFIXES = {
   orphanObject: "orp",
   appGrant: "grt",
   portalOrg: "porg",
+  portalInvitation: "pinv",
   invitation: "inv",
   notification: "ntf",
   userAction: "act",

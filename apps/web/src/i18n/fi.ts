@@ -1007,4 +1007,38 @@ export const fi: Partial<Record<TranslationKey, string>> = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "sivuston {domain} kautta",
+
+  // Portal invitations (B147)
+  "portal.invitedAs":
+    "Tämä kutsu on osoitteelle {email}. Kirjaudu sisään sillä osoitteella, niin pääset sisään.",
+  "portal.noAccessUnconfirmed":
+    "Tätä osoitetta ei ole vielä vahvistettu. Jos sinut on kutsuttu tänne, vahvista se ensin: riittää, että kirjaudut sisään siihen sähköpostitse lähetetyllä linkillä.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Kutsu henkilöitä",
+  "portalInvite.noPortal":
+    "Jos haluat kutsua henkilöitä, näytä ensin jokin taulu portaalissa: valitse taulun asetuksista ”näkyy portaalissa”.",
+  "portalInvite.addressesLabel": "Kutsuttavat sähköpostiosoitteet",
+  "portalInvite.addressesPlaceholder":
+    "Sähköpostiosoitteet — yksi riville tai pilkuilla erotettuina, enintään {max} kerralla",
+  "portalInvite.orgLabel": "Kutsuttavien organisaatio",
+  "portalInvite.noOrg": "ei organisaatiota",
+  "portalInvite.roleLabel": "Rooli organisaatiossa",
+  "portalInvite.roleAdmin": "organisaation ylläpitäjä",
+  "portalInvite.resultMailed":
+    "Kutsuttu: {count}. Portaalin osoite lähetetään kullekin sähköpostitse.",
+  "portalInvite.resultNotMailed": "Kutsuttu: {count}. Sähköpostia ei lähetetty.",
+  "portalInvite.resultAlready": "Jo kutsuttu: {list}.",
+  "portalInvite.resultHasAccess": "Pääsy on jo: {list}.",
+  "portalInvite.resultInvalid": "Ei ole sähköpostiosoite: {list}.",
+  "portalInvite.addressMail": "Kutsutut kirjautuvat sisään osoitteessa:",
+  "portalInvite.addressNoMail":
+    "Tämä palvelin ei lähetä sähköpostia. Pyydä kutsumiasi henkilöitä kirjautumaan sisään kutsumallasi osoitteella täällä:",
+  "portalInvite.copied": "Kopioitu ✓",
+  "portalInvite.pendingTitle": "Kutsuttu, ei vielä kirjautunut ({count})",
+  "portalInvite.emailedOn": "sähköposti lähetetty {date}",
+  "portalInvite.notEmailed": "sähköpostia ei lähetetty",
+  "portalInvite.send": "Lähetä sähköposti",
+  "portalInvite.sendAgain": "Lähetä uudelleen",
+  "portalInvite.revokeConfirm": "Perutaanko osoitteen {email} kutsu?",
 };

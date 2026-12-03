@@ -1005,4 +1005,38 @@ export const nb: Partial<Record<TranslationKey, string>> = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "via {domain}",
+
+  // Portal invitations (B147)
+  "portal.invitedAs":
+    "Denne invitasjonen gjelder {email}. Logg inn med den adressen for å komme inn.",
+  "portal.noAccessUnconfirmed":
+    "Denne adressen er ikke bekreftet ennå. Hvis du er invitert hit, bekreft den først: det holder å logge inn med en lenke som sendes til den på e-post.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Inviter personer",
+  "portalInvite.noPortal":
+    "For å invitere personer må du først vise en tabell i portalen: kryss av for «synlig i portalen» i tabellens innstillinger.",
+  "portalInvite.addressesLabel": "E-postadresser som skal inviteres",
+  "portalInvite.addressesPlaceholder":
+    "E-postadresser — én per linje eller atskilt med komma, opptil {max} om gangen",
+  "portalInvite.orgLabel": "Organisasjon for de inviterte",
+  "portalInvite.noOrg": "ingen organisasjon",
+  "portalInvite.roleLabel": "Rolle i organisasjonen",
+  "portalInvite.roleAdmin": "organisasjonens administrator",
+  "portalInvite.resultMailed":
+    "Invitert: {count}. Portalens adresse sendes til hver av dem på e-post.",
+  "portalInvite.resultNotMailed": "Invitert: {count}. Ingen e-post er sendt.",
+  "portalInvite.resultAlready": "Allerede invitert: {list}.",
+  "portalInvite.resultHasAccess": "Har allerede tilgang: {list}.",
+  "portalInvite.resultInvalid": "Ikke en e-postadresse: {list}.",
+  "portalInvite.addressMail": "Inviterte personer logger inn på:",
+  "portalInvite.addressNoMail":
+    "Denne serveren sender ikke e-post. Be dem du inviterer om å logge inn, med adressen du inviterte, på:",
+  "portalInvite.copied": "Kopiert ✓",
+  "portalInvite.pendingTitle": "Invitert, ikke logget inn ennå ({count})",
+  "portalInvite.emailedOn": "e-post sendt {date}",
+  "portalInvite.notEmailed": "ingen e-post sendt",
+  "portalInvite.send": "Send e-post",
+  "portalInvite.sendAgain": "Send på nytt",
+  "portalInvite.revokeConfirm": "Trekke tilbake invitasjonen til {email}?",
 };

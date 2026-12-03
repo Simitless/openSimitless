@@ -1036,4 +1036,38 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // B142 — which custom domain an audit entry was made through
   "audit.via": "tro {domain}",
+
+  // Portal invitations (B147)
+  "portal.invitedAs":
+    "Tha an cuireadh seo airson {email}. Clàraich a-steach leis an t-seòladh sin gus faighinn a-steach.",
+  "portal.noAccessUnconfirmed":
+    "Cha deach an seòladh seo a dhearbhadh fhathast. Ma fhuair thu cuireadh an seo, dearbh e an toiseach: nì clàradh a-steach le ceangal a thèid a chur thuige air post-d sin.",
+
+  // Inviting people into a portal — the maker's panel (B147)
+  "portalInvite.title": "Thoir cuireadh do dhaoine",
+  "portalInvite.noPortal":
+    "Gus cuireadh a thoirt do dhaoine, seall clàr sa phortal an toiseach: ann an roghainnean a' chlàir, cuir cromag ri ‘ri fhaicinn sa phortal’.",
+  "portalInvite.addressesLabel": "Seòlaidhean puist-d airson cuireadh",
+  "portalInvite.addressesPlaceholder":
+    "Seòlaidhean puist-d — aon air gach loidhne no air an sgaradh le cromagan, suas ri {max} aig an aon àm",
+  "portalInvite.orgLabel": "Buidheann airson nan daoine a gheibh cuireadh",
+  "portalInvite.noOrg": "gun bhuidheann",
+  "portalInvite.roleLabel": "Dreuchd sa bhuidheann",
+  "portalInvite.roleAdmin": "rianaire na buidhne",
+  "portalInvite.resultMailed":
+    "Fhuair cuireadh: {count}. Thathar a' cur seòladh a' phortail gu gach neach air post-d.",
+  "portalInvite.resultNotMailed": "Fhuair cuireadh: {count}. Cha deach post-d a chur.",
+  "portalInvite.resultAlready": "Fhuair cuireadh mu thràth: {list}.",
+  "portalInvite.resultHasAccess": "Tha inntrigeadh aca mu thràth: {list}.",
+  "portalInvite.resultInvalid": "Chan e seòladh puist-d a th' ann: {list}.",
+  "portalInvite.addressMail": "Bidh na daoine a fhuair cuireadh a' clàradh a-steach aig:",
+  "portalInvite.addressNoMail":
+    "Cha chuir am frithealaiche seo post-d. Innis do na daoine a gheibh cuireadh clàradh a-steach, leis an t-seòladh a fhuair an cuireadh, aig:",
+  "portalInvite.copied": "Chaidh lethbhreac a dhèanamh ✓",
+  "portalInvite.pendingTitle": "Fhuair cuireadh, gun chlàradh a-steach fhathast ({count})",
+  "portalInvite.emailedOn": "post-d air a chur {date}",
+  "portalInvite.notEmailed": "cha deach post-d a chur",
+  "portalInvite.send": "Cuir post-d",
+  "portalInvite.sendAgain": "Cuir a-rithist",
+  "portalInvite.revokeConfirm": "A bheil thu airson an cuireadh airson {email} a thoirt air ais?",
 };

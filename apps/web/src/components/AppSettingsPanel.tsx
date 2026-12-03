@@ -11,6 +11,7 @@ import { IconPicker, type IconValue } from "../icons";
 import { getLicence } from "../licences";
 import { clientRegistry } from "../plugins";
 import { LicencePicker } from "./LicenceControls";
+import PortalInvitations from "./PortalInvitations";
 import WhoIsWorkingPanel from "./WhoIsWorkingPanel";
 
 /** M44: choose the app's landing view (a pluggable AppView) + its config. */
@@ -1004,7 +1005,18 @@ function PortalSection({
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
   });
-  const portalUrl = `${window.location.origin}${toPublicPath(`/portal/${workspaceId}/${application.id}`)}`;
+  // B147 — where the portal is and who has been invited to it. Asked here as
+  // well as by the invitations below (one request; the key is shared) for
+  // the address: the server knows which of the workspace's domains is this
+  // portal's, and an address built from this page's own host is wrong for a
+  // maker reading it on the platform when their customers use a domain.
+  const invitations = useQuery({
+    queryKey: ["portal-invitations", workspaceId, application.id],
+    queryFn: () => api.portalInvitations(workspaceId, application.id),
+  });
+  const portalUrl =
+    invitations.data?.address ??
+    `${window.location.origin}${toPublicPath(`/portal/${workspaceId}/${application.id}`)}`;
   // Sign-up runs the secure "verify your email" flow only when the deployment
   // can send mail; otherwise it falls back to instant sign-up, which lets an
   // attacker probe which email addresses already have an account.
@@ -1055,13 +1067,33 @@ function PortalSection({
         </p>
       )}
       {save.isError && <p className="text-red-600">{save.error.message}</p>}
-      <PortalUsersList workspaceId={workspaceId} appId={application.id} />
+      <PortalInvitations workspaceId={workspaceId} appId={application.id} />
+      <PortalUsersList
+        workspaceId={workspaceId}
+        appId={application.id}
+        hasPortal={invitations.data?.portal === true}
+      />
     </div>
   );
 }
 
-/** Who signed up for this app's portal (admin+), with revoke. */
-function PortalUsersList({ workspaceId, appId }: { workspaceId: string; appId: string }) {
+/**
+ * Who has access to this app's portal (admin+), with revoke, and the
+ * organisations they are grouped in.
+ *
+ * `hasPortal` is what shows the organisations before anybody has arrived:
+ * since B147 people are invited *into* an organisation, so one has to be
+ * creatable while the list of people is still empty.
+ */
+function PortalUsersList({
+  workspaceId,
+  appId,
+  hasPortal,
+}: {
+  workspaceId: string;
+  appId: string;
+  hasPortal: boolean;
+}) {
   const queryClient = useQueryClient();
   const portalUsers = useQuery({
     queryKey: ["portal-users", workspaceId, appId],
@@ -1095,79 +1127,86 @@ function PortalUsersList({ workspaceId, appId }: { workspaceId: string; appId: s
     mutationFn: (name: string) => api.createPortalOrg(workspaceId, appId, name),
     onSuccess: refresh,
   });
-  if (!portalUsers.data || portalUsers.data.length === 0) return null;
+  const people = portalUsers.data ?? [];
+  if (people.length === 0 && !hasPortal) return null;
   return (
     <div className="mt-3">
-      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-        Portal users ({portalUsers.data.length})
-      </p>
-      <ul className="divide-y rounded-lg border text-xs">
-        {portalUsers.data.map((portalUser) => (
-          <li
-            key={portalUser.userId}
-            className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5"
-          >
-            <span>
-              {portalUser.name || portalUser.email}
-              <span className="ml-2 text-gray-500 dark:text-gray-400">{portalUser.email}</span>
-              {!portalUser.emailVerified && (
-                <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">
-                  unverified
-                </span>
-              )}
-            </span>
-            <span className="flex items-center gap-2">
-              {/* M48 — the group whose records this person shares, and what
+      {people.length > 0 && (
+        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          Portal users ({people.length})
+        </p>
+      )}
+      {people.length > 0 && (
+        <ul className="divide-y rounded-lg border text-xs">
+          {people.map((portalUser) => (
+            <li
+              key={portalUser.userId}
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5"
+            >
+              <span>
+                {portalUser.name || portalUser.email}
+                <span className="ml-2 text-gray-500 dark:text-gray-400">{portalUser.email}</span>
+                {!portalUser.emailVerified && (
+                  <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">
+                    unverified
+                  </span>
+                )}
+              </span>
+              <span className="flex items-center gap-2">
+                {/* M48 — the group whose records this person shares, and what
                 they may do in it. Both are the maker's call: an end-user
                 never chooses their own scope. */}
-              <select
-                className="rounded border px-1.5 py-0.5"
-                data-testid="portal-user-org"
-                value={portalUser.orgId ?? ""}
-                onChange={(event) =>
-                  setGrant.mutate({
-                    userId: portalUser.userId,
-                    patch: { orgId: event.target.value || null },
-                  })
-                }
-              >
-                <option value="">no organisation</option>
-                {(orgs.data ?? []).map((org) => (
-                  <option key={org.id} value={org.id}>
-                    {org.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                className="rounded border px-1.5 py-0.5"
-                data-testid="portal-user-role"
-                value={portalUser.role === "admin" ? "admin" : "member"}
-                onChange={(event) =>
-                  setGrant.mutate({
-                    userId: portalUser.userId,
-                    patch: { role: event.target.value as "admin" | "member" },
-                  })
-                }
-              >
-                <option value="member">member</option>
-                <option value="admin">org admin</option>
-              </select>
-              <button
-                type="button"
-                className="text-red-600 dark:text-red-400 hover:underline"
-                onClick={() => {
-                  if (window.confirm(`Revoke portal access for ${portalUser.email}?`))
-                    revoke.mutate(portalUser.userId);
-                }}
-              >
-                Revoke
-              </button>
-            </span>
-          </li>
-        ))}
-        {revoke.isError && <li className="px-3 py-1.5 text-red-600">{revoke.error.message}</li>}
-        {setGrant.isError && <li className="px-3 py-1.5 text-red-600">{setGrant.error.message}</li>}
-      </ul>
+                <select
+                  className="rounded border px-1.5 py-0.5"
+                  data-testid="portal-user-org"
+                  value={portalUser.orgId ?? ""}
+                  onChange={(event) =>
+                    setGrant.mutate({
+                      userId: portalUser.userId,
+                      patch: { orgId: event.target.value || null },
+                    })
+                  }
+                >
+                  <option value="">no organisation</option>
+                  {(orgs.data ?? []).map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="rounded border px-1.5 py-0.5"
+                  data-testid="portal-user-role"
+                  value={portalUser.role === "admin" ? "admin" : "member"}
+                  onChange={(event) =>
+                    setGrant.mutate({
+                      userId: portalUser.userId,
+                      patch: { role: event.target.value as "admin" | "member" },
+                    })
+                  }
+                >
+                  <option value="member">member</option>
+                  <option value="admin">org admin</option>
+                </select>
+                <button
+                  type="button"
+                  className="text-red-600 dark:text-red-400 hover:underline"
+                  onClick={() => {
+                    if (window.confirm(`Revoke portal access for ${portalUser.email}?`))
+                      revoke.mutate(portalUser.userId);
+                  }}
+                >
+                  Revoke
+                </button>
+              </span>
+            </li>
+          ))}
+          {revoke.isError && <li className="px-3 py-1.5 text-red-600">{revoke.error.message}</li>}
+          {setGrant.isError && (
+            <li className="px-3 py-1.5 text-red-600">{setGrant.error.message}</li>
+          )}
+        </ul>
+      )}
       <form
         className="mt-2 flex items-center gap-2 text-xs"
         onSubmit={(event) => {

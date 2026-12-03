@@ -12,7 +12,14 @@ import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
 import { LOCALES, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
-import { type Claim, portalView, shouldClaim } from "../portalAccess";
+import {
+  type CardMode,
+  type Claim,
+  invitedAddress,
+  openingMode,
+  portalView,
+  shouldClaim,
+} from "../portalAccess";
 import HandoverDoor, { useHostKind } from "../components/HandoverDoor";
 import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
@@ -110,19 +117,14 @@ function PortalAuth({
   const t = useT();
   const host = useHostKind();
   const elsewhere = host === "custom";
-  const [chosen, setMode] = useState<"signup" | "login" | "magic">(canSignUp ? "signup" : "login");
-  /**
-   * B135 — on a custom domain there is one way to use this card, the emailed
-   * link, whatever was chosen: no password is asked for on a hostname its
-   * tenant controls, and the server takes none there
-   * (`apps/server/src/auth/passwordHost.ts`). A new customer gets in the
-   * same way — the link's route makes the account where the app accepts
-   * sign-ups — so nothing is lost with the "create account" tab but the
-   * password.
-   */
-  const mode = elsewhere ? "magic" : chosen;
+  // B147 — read once: who this visit is for, if it came from an invitation.
+  const [invitedAs] = useState(() => invitedAddress(window.location.hash));
+  // Null until somebody chooses; until then the card opens on what suits
+  // whoever arrived (`openingMode`), which is not known before the portal's
+  // description has been read.
+  const [picked, setMode] = useState<CardMode | null>(null);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(invitedAs ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -133,6 +135,23 @@ function PortalAuth({
     queryKey: ["portal", workspaceId, appId, "meta"],
     queryFn: () => api.portalMeta(workspaceId, appId),
   });
+  const chosen =
+    picked ??
+    openingMode({
+      invited: invitedAs !== null,
+      canMail: signupMode.data?.magicLink ?? false,
+      canSignUp,
+    });
+  /**
+   * B135 — on a custom domain there is one way to use this card, the emailed
+   * link, whatever was chosen: no password is asked for on a hostname its
+   * tenant controls, and the server takes none there
+   * (`apps/server/src/auth/passwordHost.ts`). A new customer gets in the
+   * same way — the link's route makes the account where the app accepts
+   * sign-ups — so nothing is lost with the "create account" tab but the
+   * password.
+   */
+  const mode = elsewhere ? "magic" : chosen;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -207,8 +226,12 @@ function PortalAuth({
       <h1 className="mb-1 text-xl font-bold" data-testid="portal-app-name">
         {appName}
       </h1>
-      <p className="mb-4 text-sm text-gray-500">
-        {canSignUp ? t("portal.signInOrCreate") : t("portal.signInOnly")}
+      <p className="mb-4 text-sm text-gray-500" data-testid="portal-card-intro">
+        {invitedAs
+          ? t("portal.invitedAs", { email: invitedAs })
+          : canSignUp
+            ? t("portal.signInOrCreate")
+            : t("portal.signInOnly")}
       </p>
       {/* B135 — nothing to choose between on a custom domain: see `mode`. */}
       {!elsewhere && (
@@ -744,6 +767,18 @@ export default function PortalPage() {
           {t("portal.noAccessBody", { email: session.data?.user.email ?? "" })}
         </p>
         <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">{t("portal.noAccessHint")}</p>
+        {/* B147 — said to anybody whose address is unconfirmed, invited or
+            not: an invitation is given to a proved address only, and saying
+            so only to the invited would tell whoever signed up with
+            somebody's address that it is on the list. */}
+        {session.data?.user.emailVerified === false && (
+          <p
+            className="mb-5 text-sm text-gray-500 dark:text-gray-400"
+            data-testid="portal-unconfirmed"
+          >
+            {t("portal.noAccessUnconfirmed")}
+          </p>
+        )}
         <button
           className="w-full rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
           type="button"
