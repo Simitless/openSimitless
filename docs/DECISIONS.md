@@ -2328,6 +2328,57 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B149 — A step-up proof ends with the session it is about ✅ fixed (2026-12-03)
+
+_Issue 492. B149 because an open pull request held B148 when this was
+claimed._
+
+**Why.** `step_up_verifications` holds one row per session: that the
+session proved itself, and when (B57). It was keyed by the session's token
+and tied to nothing but the account. Signing out, a session expiring, one
+being revoked and a hand-over replacing one (B143) each delete the row in
+`sessions`, and each left the proof behind. Only erasing the account
+removed it.
+
+A leftover row could not be used: it is asked for by a live session's
+token, and a token is not issued twice. It was a session token with a time
+against it, kept for nothing, one more for every session that had ever
+proved itself.
+
+**What changes.** The row has a foreign key to its session
+(`sessions.token`, which is unique) and is deleted with it. Migration 0061
+first removes the rows whose session is already gone, then adds the
+constraint.
+
+- _Rejected: delete the proof wherever a session is ended._ Sessions are
+  ended in at least five places, two of them inside the auth library. The
+  sixth would be the one that forgot, and nothing would say so.
+- _Rejected: a nightly sweep._ It would be right eventually and wrong in
+  between, and it is more code than the constraint.
+
+**One new way to fail, handled.** A proof can no longer be written for a
+session that has gone, and that can happen in the ordinary run of things:
+checking a password takes a moment, and the same person can sign out in
+another tab while it is checked. The database's refusal is recognised by
+the constraint's name (`sessionGone.ts`) and answered 401, as any request
+without a session is. Anything else the database refuses is still an
+error.
+
+**Not in this.** Nothing here sweeps `sessions`. A session that expired
+and was never asked for again can still be a row there, and its proof now
+lasts exactly as long as that row and no longer. Whether expired sessions
+want sweeping is a separate question, not looked into here.
+
+**Tests.** Unit, `sessionGone.test.ts`: the refusal recognised through the
+query builder's wrapping, not confused with the account's foreign key or
+with another kind of failure, and the constraint's name held to the
+migration's. End to end, `step-up.spec.ts`: two sessions of one account
+both prove themselves; signing one out removes its proof and leaves the
+other fresh; deleting the other's session removes the last; and a row for
+a session that does not exist is refused. With the constraint dropped the
+test failed at the sign-out, one proof orphaned. The migration was applied
+by hand to a database holding an orphan and removed it.
+
 ## B147 — A maker lets a named person into a portal ✅ shipped (2026-12-03)
 
 _Issue 469, the design proposed when B138 shipped; built as proposed, with
