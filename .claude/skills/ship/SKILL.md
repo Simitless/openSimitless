@@ -5,19 +5,20 @@ description: Run the full pre-merge verification gate for the Simitless Platform
 
 # Shipping a change
 
-**CI is not running** (since 2026-11-19: the org is out of Actions credit, and
-every job dies in a second or two with no runner). Until it is back this
-sequence is not the first opinion but the only one, so it includes what CI
-used to do for it: the production build (step 2) and the four checks on the
-pull request itself (step 3c). `CLAUDE.md`, "The test gate", has the table and
-says how to tell when CI is back.
+CI runs on every pull request, takes up to an hour on one worker, and starts
+after the push. This local sequence is what tells you a change works *before*
+anybody is waiting on it, and the numbers it produces belong in the commit
+message and the PR body beside the green tick, not instead of it. After
+pushing, look at the PR's checks: CI is slower and holds more workspaces than
+a local run, its `localhost` is a different address, and it has caught what a
+local run did not.
 
-When CI does run, it runs on every pull request, takes up to an hour on one
-worker, and starts after the push. This local sequence is then what tells you
-a change works *before* anybody is waiting on it, and the numbers it produces
-belong in the commit message and the PR body beside the green tick, not
-instead of it. After pushing, look at the PR's checks: CI is slower and holds
-more workspaces than a local run, and has caught what a local run did not.
+**CI has stopped twice** (2026-08-07 for three months; 2026-11-19 to the
+end of that month), each time because the org was out of Actions credit: every job
+dies in a second or two with no runner. While that lasts this sequence is not
+the first opinion but the only one, so it includes what CI does for it: the
+production build (step 2) and the four checks on the pull request itself
+(step 3c). `CLAUDE.md`, "The test gate", has the table and the signature.
 
 Run the steps in order. Each one is cheap compared to the one after it, so a
 failure early saves the expensive step.
