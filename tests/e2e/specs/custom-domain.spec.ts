@@ -1022,12 +1022,13 @@ test("a session made on a custom domain reaches that domain's workspace and noth
   // throwaway makes the server re-read its list of them, as in B123's test.)
   //
   // Both of its requests are held to their answers because the sign-out
-  // below stands on them. It is the delete that drops the list, in the one
-  // server process this suite runs, so while that is a 204 the sign-out
-  // cannot be refused for a list that had gone stale. Unchecked, a delete
-  // turned away at the door would have left the next line to pass or fail
-  // by how long ago the list was last read, and to read as a regression in
-  // signing out.
+  // below stands on them. It is the delete that drops the list, and it goes
+  // to the same server process as the sign-out (:3001; the suite's second
+  // server keeps a list of its own and is not asked), so while that is a 204
+  // the sign-out cannot be refused for a list that had gone stale. Unchecked,
+  // a delete turned away at the door would have left the next line to pass
+  // or fail by how long ago the list was last read, and to read as a
+  // regression in signing out.
   const throwaway = await claim(api, workspaceId, named("throwaway"));
   expect(throwaway.status(), await throwaway.text()).toBe(201);
   const throwawayId = ((await throwaway.json()) as { id: string }).id;
