@@ -263,12 +263,14 @@ const INVITE_CALLS_PER_HOUR = 30;
 const INVITE_RESEND_PER_HOUR = 3;
 
 /**
- * Mail the invitations, one after another, after the request has answered.
+ * Mail the invitations, one after another.
  *
- * Not awaited by the route: two hundred messages through one SMTP
- * connection is a minute, and the maker's list should not wait on it. What
- * was mailed is read back from `last_sent_at`. A message that fails is
- * logged and the rest go on — one bad address must not cost the other 199.
+ * Not awaited by the route that invites a list: two hundred messages
+ * through one SMTP connection is a minute, and the maker's list should not
+ * wait on it. What was mailed is read back from `last_sent_at`. (Sending
+ * one again does wait, and answers with whether it left.) A message that
+ * fails is logged and the rest go on — one bad address must not cost the
+ * other 199. Returns how many were handed to the mailer.
  */
 async function mailInvitations(
   workspaceId: string,

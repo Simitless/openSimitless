@@ -2447,6 +2447,15 @@ invited person is not reminded. An organisation's own admin cannot invite
 into their organisation; only the workspace's admins can (`portal.manage`).
 The email is in English or French, as every templated message is.
 
+**A limit, on a portal that also takes sign-ups.** Somebody invited who
+creates an account with a password there, instead of following the emailed
+link, is let in by the sign-up rule before their address is proved: with no
+organisation, and with their invitation left in the list as not yet
+arrived. Nothing redeems it afterwards, because `claim` is asked only by
+somebody with no access. The maker sets the organisation in the list of
+portal users and revokes the leftover. The invitation's own link opens on
+the emailed-link form, which is the path that does not do this.
+
 **Proved by** `portal.spec.ts` › "a named person is let into a portal that
 takes no sign-ups, and nobody else is", "what an invitation is refused for,
 and what goes with a deleted app" and "the maker pastes a list, and the
