@@ -2244,3 +2244,75 @@ test("what is done through a custom domain is written down as done through it", 
   await onDomain.dispose();
   await carried.dispose();
 });
+
+/**
+ * B147 — an invitation to a portal with its own domain names that domain.
+ *
+ * The address in the email is where the customer signs in, and it is what
+ * the maker reads out over the phone where there is no mail server. For a
+ * portal on `clients.acme.com` the platform's address would work, and would
+ * be the one place in the whole exchange where the customer sees somebody
+ * else's name.
+ */
+test("an invitation names the portal's own domain, and the address invited gets its link there", async () => {
+  const { api, workspaceId } = await freshApp();
+  const portal = await createApp(api, workspaceId, "Client Area");
+  const table = await createTable(api, workspaceId, portal.id);
+  // A portal people are invited to: a table shown in it, and no sign-ups.
+  const shown = await api.patch(
+    `/api/workspaces/${workspaceId}/applications/${portal.id}/types/${table.id}`,
+    { data: { config: { portal: true } } },
+  );
+  expect(shown.ok(), await shown.text()).toBeTruthy();
+  const invitations = `/api/workspaces/${workspaceId}/applications/${portal.id}/portal-invitations`;
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const ada = `ada-${stamp}@example.test`;
+  const eve = `eve-${stamp}@example.test`;
+
+  // With no domain, the platform's address for it.
+  const before = await api.post(invitations, { data: { addresses: ada } });
+  expect(before.status(), await before.text()).toBe(201);
+  expect(((await before.json()) as { address: string }).address).toMatch(
+    new RegExp(`^http://localhost:5173/portal/[^/]+/${portal.slug}$`),
+  );
+
+  // A domain claimed and not yet proved is not an address to send anybody.
+  const claimed = await claim(api, workspaceId, OTHER_HOST, portal.id);
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  const pendingDomain = (await (await api.get(invitations)).json()) as { address: string };
+  expect(pendingDomain.address).toMatch(/^http:\/\/localhost:5173\/portal\//);
+
+  // Proved: the portal is at the domain, and that is the address given —
+  // whichever host the maker happens to be reading the panel on.
+  await verifiedInDb(((await claimed.json()) as { id: string }).id);
+  const listed = (await (await api.get(invitations)).json()) as { address: string };
+  expect(listed.address).toBe(`${OTHER_ORIGIN}/portal`);
+
+  // On that domain the way in is the emailed link (B135), and this portal
+  // takes no sign-ups: the link is sent to the address invited and to
+  // nobody else, and is good for the domain's workspace.
+  const onDomain = await pwRequest.newContext({ baseURL: `http://${OTHER_HOST}:3001` });
+  const ask = (email: string) =>
+    onDomain.post(`/api/portal/${workspaceId}/${portal.id}/magic-link`, { data: { email } });
+  expect((await ask(eve)).status()).toBe(202);
+  expect(await tokenFor(eve)).toBe("");
+  expect((await ask(ada)).status()).toBe(202);
+  const token = await tokenFor(ada);
+  expect(token.startsWith(`sd1.${workspaceId}.`), token).toBe(true);
+  const landed = await onDomain.get(
+    `/api/auth/magic-link/verify?token=${encodeURIComponent(token)}&callbackURL=%2Fportal`,
+    { maxRedirects: 0 },
+  );
+  expect(landed.status(), await landed.text()).toBe(302);
+  expect(landed.headers().location).toBe("/portal");
+  const access = await onDomain.post(`/api/portal/${workspaceId}/${portal.id}/claim`, {
+    headers: { origin: `http://${OTHER_HOST}` },
+  });
+  expect(access.status(), await access.text()).toBe(201);
+  expect((await onDomain.get(`/api/portal/${workspaceId}/${portal.id}/me`)).status()).toBe(200);
+  // Spent.
+  const after = (await (await api.get(invitations)).json()) as { invitations: unknown[] };
+  expect(after.invitations).toEqual([]);
+
+  await onDomain.dispose();
+});
