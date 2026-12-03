@@ -2379,6 +2379,70 @@ a session that does not exist is refused. With the constraint dropped the
 test failed at the sign-out, one proof orphaned. The migration was applied
 by hand to a database holding an orphan and removed it.
 
+## B148 — A deleted app takes its control-plane rows with it ✅ fixed (2026-12-03)
+
+_Issue 491, noted as "not fixed here" when B147 shipped. B148 because no
+open pull request held a number when this was claimed._
+
+**Why.** An app lives in its workspace's own database, so a control-plane
+table that names an app cannot have a foreign key to it. Nothing but
+`purgeApp` removes those rows when the app goes. It removed custom domains
+(B123) and portal invitations (B147) and nothing else, and four more tables
+kept their rows until the whole workspace was deleted:
+
+| Table | What stayed |
+| --- | --- |
+| `app_grants` | who had been let into the portal: account, role, organisation, language |
+| `portal_orgs` | the portal's organisations |
+| `prospects` | names, addresses and phone numbers the open page took from visitors |
+| `page_shares` | the public tokens of its pages |
+
+The first three are other people's details, kept for one purpose that has
+gone. The confirmation says "ALL of its data".
+
+**What changes.** `purgeApp` deletes all four, for that app in that
+workspace, after the app's own row.
+
+**Last, on purpose.** The two databases share no transaction, so the order
+decides what a purge that fails half-way leaves. Data plane first leaves
+rows about an app that is gone, which is what every deletion left before
+this. The other order would leave a live app whose customers had lost their
+access.
+
+**The marketplace's two tables stay**, each for its own reason:
+
+- `marketplace_listings`. A listing is a snapshot other workspaces install
+  from. On a commercial build a price row and every buyer's purchase point
+  at its id. Taking one down has a seller and buyers in it, and deleting a
+  working copy of the app is not that decision.
+- `marketplace_installs`. It says which listing an installed app came from.
+  It is read for a live app and for a listing published from one, and a
+  listing outlives its app, so this has to as well.
+
+**Open, and the owner's to decide.** A listing whose app has been deleted
+can only be unpublished through the API: the one screen with the button is
+the deleted app's settings. Either deleting the app should unpublish it and
+say so first, or a publisher needs somewhere else to manage it.
+
+**So that the next table is not found by reading.** `purge.test.ts` reads
+the control schema for every table with an `appId` and fails unless
+`purgeApp` deletes from it or the test lists it, with a reason, as
+outliving its app.
+
+- _Rejected: a column-level `ON DELETE CASCADE`._ There is nothing to
+  cascade from; the app's row is in another database.
+- _Rejected: a sweep that looks for rows whose app is gone._ It would need
+  every workspace's database to say which apps exist, and until it ran the
+  rows would still be there.
+
+**Tests.** `purge.test.ts` (the guard above, and that it is not satisfied
+by a table that is only named). End to end, `app-deletion.spec.ts`: one
+workspace, two apps each with a portal user in an organisation, a captured
+visitor and a published page; one app deleted; the four tables empty for it
+and unchanged for the other, the page's public address 404 for one and 200
+for the other, and the person's account untouched. Run against the purge
+as it was, it failed with all four rows still there.
+
 ## B147 — A maker lets a named person into a portal ✅ shipped (2026-12-03)
 
 _Issue 469, the design proposed when B138 shipped; built as proposed, with
