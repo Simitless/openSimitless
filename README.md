@@ -182,30 +182,27 @@ expects (`Executable doesn't exist at …`), point it at the installed one
 instead of downloading another: `PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome
 pnpm --filter @simitless/e2e e2e`.
 
-**CI is not running as of 2026-11-19**: the org is out of Actions credit for
-the month, and every job dies in a second or two with no runner and no log.
-Until it is back the local gate below is the gate, with the production build
-(`pnpm build`) and the four pull-request checks
-(`scripts/process-checks.sh "<title>"`) added to it; `CLAUDE.md` has the
-table. What follows describes CI as it is when it runs.
-
-**CI runs on every pull request and every push to `main`** (2026-11-13 to
-2026-11-19, and again when the credit is back): a `checks` job — format, lint, typecheck, unit tests, build — in
-about seven minutes, and an `e2e` job running this whole suite on one worker in
-about fifty-five; a `test` job is green when both are, and is the name the
+**CI runs on every pull request and every push to `main`**: a `checks` job —
+format, lint, typecheck, unit tests, build — in about seven minutes, and an
+`e2e` job running this whole suite on one worker in thirty to fifty-five; a
+`test` job is green when both are, and is the name the
 branch ruleset requires. Four more checks look at the pull request itself —
 title, commits, secrets, size (`.github/workflows/process.yml`; `CLAUDE.md`
 has the process they belong to). A red ❌ means something; read the job. The `e2e` log ends
 with the database container's own output, so the suite's result is above the
 bottom: search for `passed (`.
 
-Between 2026-08-07 and 2026-11-13 the org's Actions minutes were exhausted and
-**every** run failed after two or three seconds, on branches and on `main`
-alike, with no runner assigned and no logs. Older commits and comments were
-written in that period and say so. If a run ever dies in seconds again, with
-`main` failing the same way, check
+Twice the org's Actions minutes were exhausted — from 2026-08-07 to
+2026-11-13, and from 2026-11-19 to the end of that month — and **every** run
+failed after a second or two, on branches and on `main` alike, with no
+runner assigned and no logs. Older commits and comments were written in those
+periods and say so. If a run ever dies in seconds again, with `main` failing
+the same way, check
 [the run list](https://github.com/Simitless/Platform/actions) before looking
-for a code cause.
+for a code cause; while it lasts the local gate below is the gate, with the
+production build (`pnpm build`) and the four pull-request checks
+(`scripts/process-checks.sh "<title>"`) added to it. `CLAUDE.md` has the
+table.
 
 The **local full run is still the gate you can act on**: twelve minutes
 instead of fifty-five, before anybody is waiting: reset the database, run the
