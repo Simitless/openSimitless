@@ -198,6 +198,53 @@ export async function purgeApp(
   await db
     .delete(applications)
     .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)));
+
+  // B148 — what the control database held about this app and nothing else.
+  //
+  // Four more tables carry an `app_id` with no foreign key behind it, for
+  // the reason the two above have none: the app is in another database. Until
+  // this they were left where they were when the app went, and stayed until
+  // the whole workspace did:
+  //
+  // - who had been let into its portal, and with what role, organisation and
+  //   language (`app_grants`), and the organisations themselves
+  //   (`portal_orgs`);
+  // - the names, addresses and phone numbers its open page collected from
+  //   visitors (`prospects`);
+  // - the public tokens for its pages (`page_shares`), each an
+  //   address for a page that no longer exists.
+  //
+  // The first three are other people's details, kept for one purpose, and
+  // the purpose has gone. "Delete this app and ALL of its data" has to mean
+  // those too.
+  //
+  // Last, after the app's own row, on purpose. Nothing here is in one
+  // transaction with the data plane — two databases — so the order decides
+  // what a purge that fails half-way leaves. This way round it leaves rows
+  // about an app that is gone, which is what every deletion left before
+  // this. The other way round it would leave a live app whose customers had
+  // all lost their access.
+  //
+  // Grants before organisations: a grant points at its organisation, and
+  // deleting the organisation first would rewrite every grant (ON DELETE SET
+  // NULL) a moment before deleting it.
+  //
+  // `marketplace_listings` and `marketplace_installs` are deliberately not
+  // here; `purge.test.ts` holds the reason for each, and fails when a new
+  // table with an `app_id` is added and nobody has said which kind it is.
+  const { appGrants, pageShares, portalOrgs, prospects } = controlSchema;
+  await controlDb
+    .delete(appGrants)
+    .where(and(eq(appGrants.workspaceId, workspaceId), eq(appGrants.appId, appId)));
+  await controlDb
+    .delete(portalOrgs)
+    .where(and(eq(portalOrgs.workspaceId, workspaceId), eq(portalOrgs.appId, appId)));
+  await controlDb
+    .delete(prospects)
+    .where(and(eq(prospects.workspaceId, workspaceId), eq(prospects.appId, appId)));
+  await controlDb
+    .delete(pageShares)
+    .where(and(eq(pageShares.workspaceId, workspaceId), eq(pageShares.appId, appId)));
 }
 
 /** Delete a workspace: all data-plane rows, then the control row (cascades). */
