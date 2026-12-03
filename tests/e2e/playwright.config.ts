@@ -225,7 +225,22 @@ export default defineConfig({
       },
     },
     {
-      command: "pnpm --filter @simitless/web dev",
+      // On 127.0.0.1 by name, not on whatever `localhost` means here. The
+      // suite reaches this one server under two names: `localhost:5173` is
+      // the platform, and `127.0.0.1:5173` is a second host standing in for
+      // a custom domain (custom-domain.spec.ts). Left to itself Vite listens
+      // on the first address `localhost` resolves to, which is 127.0.0.1 in
+      // a sandbox with no IPv6 and `::1` on a GitHub runner — where the
+      // second name was refused, the first test to open it failed, and the
+      // eighteen behind it in that serial file never ran (2026-12-03, the
+      // first day those tests met CI).
+      //
+      // `localhost` still reaches it: a browser and Playwright's own client
+      // both try the other loopback address when one refuses. The reverse
+      // is not true, which is why it is this address that is named. `url`
+      // below stays `localhost` so that a machine where that fallback did
+      // not happen fails here, once, and not six hundred times.
+      command: "pnpm --filter @simitless/web dev --host 127.0.0.1",
       url: "http://localhost:5173",
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
