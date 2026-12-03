@@ -353,21 +353,21 @@ export default async function meRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: "that identity belongs to a different account" });
       }
 
-      await recordStepUp(userId, token);
-      logAction({
-        userId,
-        workspaceId: null,
-        kind: "auth.stepUp",
-        detail: { method: "sso" },
-      });
+      // B149 — the session can have ended while the person was at their
+      // identity provider. There is then nothing to mark as proved, and
+      // where they land will ask them to sign in.
+      if (await recordStepUp(userId, token)) {
+        logAction({
+          userId,
+          workspaceId: null,
+          kind: "auth.stepUp",
+          detail: { method: "sso" },
+        });
+      }
       return reply.redirect(`${env.WEB_URL}${state.returnTo}`);
     });
 
     /**
-     * B57 — offer the proof. A TOTP code where the account has one, the
-     * password otherwise; a recovery code is refused on purpose (see
-     * `verifyStepUp`).
-     */ /**
      * B57 — offer the proof. A TOTP code where the account has one, the
      * password otherwise; a recovery code is refused on purpose (see
      * `verifyStepUp`).
@@ -386,7 +386,12 @@ export default async function meRoutes(app: FastifyInstance) {
       const { password, code } = (request.body ?? {}) as { password?: string; code?: string };
       const result = await verifyStepUp(request, userId, { password, code });
       if (!result.ok) return reply.code(400).send({ error: result.reason });
-      await recordStepUp(userId, token);
+      // B149 — checking a password takes long enough for the same person to
+      // sign out in another tab. The proof was good and there is no session
+      // left for it to be about: the answer any request without one gets.
+      if (!(await recordStepUp(userId, token))) {
+        return reply.code(401).send({ error: "authentication required" });
+      }
       // Audited: a step-up is somebody asserting it is still them in front of
       // an action that hands over data, so it belongs in the account activity
       // log whether or not the export that follows ever happens. `method`,

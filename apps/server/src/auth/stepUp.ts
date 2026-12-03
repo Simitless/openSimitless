@@ -6,6 +6,7 @@ import { controlDb } from "../db/control";
 import { stepUpFresh, type StepUpMethod, stepUpMethods } from "../modules/stepUp";
 import { auth, OIDC_PROVIDER_ID } from "./auth";
 import { configuredOidcProvider } from "./oidcProvider";
+import { sessionIsGone } from "./sessionGone";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 /**
@@ -89,15 +90,27 @@ export async function stepUpStateFor(userId: string, sessionToken: string): Prom
   return { methods, fresh: stepUpFresh(row?.verifiedAt, new Date(), ttlMinutes), ttlMinutes };
 }
 
-/** Record a fresh proof for this session, replacing whatever it had. */
-export async function recordStepUp(userId: string, sessionToken: string): Promise<void> {
-  await controlDb
-    .insert(controlSchema.stepUpVerifications)
-    .values({ sessionToken, userId, verifiedAt: new Date() })
-    .onConflictDoUpdate({
-      target: controlSchema.stepUpVerifications.sessionToken,
-      set: { userId, verifiedAt: new Date() },
-    });
+/**
+ * Record a fresh proof for this session, replacing whatever it had.
+ *
+ * False when the session ended while the proof was being checked (B149):
+ * the row points at its session, and there is none to point at. The caller
+ * has nobody left to answer as.
+ */
+export async function recordStepUp(userId: string, sessionToken: string): Promise<boolean> {
+  try {
+    await controlDb
+      .insert(controlSchema.stepUpVerifications)
+      .values({ sessionToken, userId, verifiedAt: new Date() })
+      .onConflictDoUpdate({
+        target: controlSchema.stepUpVerifications.sessionToken,
+        set: { userId, verifiedAt: new Date() },
+      });
+    return true;
+  } catch (error) {
+    if (sessionIsGone(error)) return false;
+    throw error;
+  }
 }
 
 /**
