@@ -46,6 +46,32 @@ export const EMAIL_TEMPLATES: Record<
       }),
     },
   },
+  /**
+   * B147 — an address has been let into a portal.
+   *
+   * The link is the portal's own address and not a sign-in link
+   * (`invitationLink`): this is read hours or days after it is sent, and
+   * nothing in it is worth stealing. It names the address because the one
+   * thing the reader has to get right is which of theirs to sign in with —
+   * the invitation is that address's and no other's.
+   *
+   * It speaks for the workspace, not for the member who clicked: a customer
+   * knows the company they buy from and has usually never heard of whoever
+   * keeps its client list.
+   */
+  portalInvitation: {
+    category: "system",
+    render: {
+      en: ({ workspaceName = "", appName = "", url = "", email = "" }) => ({
+        subject: `You have access to ${appName}`,
+        body: `<p><strong>${escapeHtml(workspaceName)}</strong> has given you access to <strong>${escapeHtml(appName)}</strong>.</p><p><a href="${escapeHtml(url)}">Open ${escapeHtml(appName)}</a></p><p>Sign in there with this address, ${escapeHtml(email)}: it is the one that was invited, and no other will be let in.</p><p>If you were not expecting this, you can ignore this email. Nothing happens until somebody signs in with this address.</p>`,
+      }),
+      fr: ({ workspaceName = "", appName = "", url = "", email = "" }) => ({
+        subject: `Vous avez accès à ${appName}`,
+        body: `<p><strong>${escapeHtml(workspaceName)}</strong> vous a donné accès à <strong>${escapeHtml(appName)}</strong>.</p><p><a href="${escapeHtml(url)}">Ouvrir ${escapeHtml(appName)}</a></p><p>Connectez-vous avec cette adresse, ${escapeHtml(email)} : c'est elle qui a été invitée, et aucune autre ne sera admise.</p><p>Si vous n'attendiez pas ce message, ignorez-le. Rien ne se passe tant que personne ne se connecte avec cette adresse.</p>`,
+      }),
+    },
+  },
   passwordReset: {
     category: "system",
     render: {
