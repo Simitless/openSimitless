@@ -22,57 +22,15 @@ Adding a capability usually means adding a plugin, not editing the core.
 
 ## The test gate
 
-**CI is not running** (since 2026-11-19, 11:24 UTC). The org is out of Actions
-credit for the month. Every job ends a second or two after it starts, with no
-runner and no log, on pull requests and on `main` alike, and every check on
-every pull request is red. That is the account and not the code: do not look
-for the cause in the diff, do not re-run a job more than once to confirm it,
-and do not push anything to kick it.
+**CI runs on every pull request and on every push to `main`**: a `checks`
+job (format, lint, typecheck, unit tests, build; about seven minutes) and an
+`e2e` job (the whole Playwright suite on **one worker**, thirty to fifty-five
+minutes). A `test` job gathers the two into the one name the branch ruleset
+requires, and `process.yml` adds four checks on the pull request itself: its
+title, its commits, secrets, and its size. A red ✗ means something: read the
+job.
 
-**So the local gate is the gate**, by the owner's decision (2026-11-19), and
-it has to cover everything CI covered. That is more than the gate used to
-hold, because CI did part of it:
-
-| CI did | Here |
-| --- | --- |
-| `checks`: format, lint, typecheck, unit tests | `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm test` |
-| `checks`: build | `pnpm build` |
-| `e2e` | the full Playwright suite from a clean database |
-| `process / title`, `commits`, `secrets`, `size` | `scripts/process-checks.sh "<the pull request's title>"` |
-
-`/ship` runs all of it in order. A pull request is made ready when all of it
-passes, and says so in a comment: which checks were run here, with their
-results. The red marks stay on the pull request; nothing can clear them.
-
-What a local run does not reproduce is the thing CI was best at: one worker,
-a slow shared runner, and every workspace of the run in one database, some
-seven hundred by the end. For a change to the server, to anything read across
-workspaces, or to anything that could be slow per workspace, also run the
-suite that way before pushing:
-
-```sh
-cd tests/e2e && CI=true pnpm exec playwright test --workers=1
-```
-
-About twenty minutes here, from a clean database, against the usual twelve.
-`CI=true` also turns on the one retry CI had, so read the summary for `flaky`
-as well as `failed`.
-
-**When a run takes minutes again, CI is back**, and it is what it was from
-2026-11-13 to 2026-11-19: on every pull request and on every push to `main`, a
-`checks` job (format, lint, typecheck, unit tests, build; about seven minutes)
-and an `e2e` job (the whole Playwright suite on **one worker**, thirty to
-fifty-five minutes). A `test` job gathers the two into the one name the branch
-ruleset requires, and `process.yml` adds four checks on the pull request
-itself: its title, its commits, secrets, and its size. Then a red ✗ means
-something again, and this section wants its first three paragraphs taken out.
-
-This is the second time. The org's Actions minutes ran out on 2026-08-07, and
-for three months every run died in two or three seconds with no runner and no
-logs; old commits and comments were written then and say so. The signature is
-always the same — seconds, not minutes, and `main` failing the same way.
-
-Two things about reading a CI failure:
+Three things about reading a CI failure:
 
 - **The `e2e` job's log ends with the database container's own log.** The
   suite's result is above that, not at the bottom: search the log for
@@ -83,6 +41,52 @@ Two things about reading a CI failure:
   locally and times out there. That is how `/sitemap.xml` was found opening a
   connection per workspace (2026-11-16), and it was a fault in the product, not
   in the test.
+- **`localhost` is not the same address there.** A sandbox like this one has
+  no IPv6 at all, so `localhost` can only be `127.0.0.1`; on a runner it is
+  `::1` first. Anything that listens on "localhost" and is then reached as
+  `127.0.0.1` works here and is refused there. The suite does exactly that —
+  `127.0.0.1:5173` is its second host, standing in for a custom domain — and
+  on the first day those tests met a runner (2026-12-03) `e2e` failed on
+  `main`'s own tree with `ERR_CONNECTION_REFUSED`. `playwright.config.ts`
+  now names the address the web server listens on. A new server the suite
+  starts wants the same.
+
+To see the second of those in twenty minutes here rather than in fifty there
+— for a change to the server, to anything read across workspaces, or to
+anything that could be slow per workspace — run the suite CI's way before
+pushing, from a clean database:
+
+```sh
+cd tests/e2e && CI=true pnpm exec playwright test --workers=1
+```
+
+`CI=true` also turns on the one retry CI has, so read the summary for `flaky`
+as well as `failed`.
+
+**CI has stopped twice, and the signature is always the same**: every job
+ends a second or two after it starts, with no runner and no log, on pull
+requests and on `main` alike. The org's Actions minutes ran out on 2026-08-07
+for three months, and again from 2026-11-19 to the end of that month; old
+commits and comments were written then and say so. Seconds, not minutes, and
+`main` failing the same way, is the account and not the code: do not look for
+the cause in the diff, do not re-run a job more than once to confirm it, and
+do not push anything to kick it.
+
+While that lasts, the local gate is the gate, by the owner's decision
+(2026-11-19), and it has to cover everything CI covers:
+
+| CI does | Here |
+| --- | --- |
+| `checks`: format, lint, typecheck, unit tests | `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm test` |
+| `checks`: build | `pnpm build` |
+| `e2e` | the full Playwright suite from a clean database |
+| `process / title`, `commits`, `secrets`, `size` | `scripts/process-checks.sh "<the pull request's title>"` |
+
+A pull request is then made ready when all of it passes, and says so in a
+comment: which checks were run here, with their results. The red marks stay
+on the pull request; nothing can clear them. When a run takes minutes again,
+CI is back — and the first run after an outage is the first time everything
+written during it has met a runner, so expect it to find something.
 
 **A local full run is what you do before pushing**, with CI or without: it
 takes twelve minutes rather than fifty-five, and it is the only run you can
@@ -259,7 +263,7 @@ that ended up in no pull request at all.
 - **The draft becomes ready** when the five required checks pass:
   `process / title`, `process / commits`, `process / secrets`,
   `process / size`, and `test` — which is green exactly when `checks` and
-  `e2e` both are. While CI is not running ("The test gate", above), that
+  `e2e` both are. During an Actions outage ("The test gate", above), that
   means: when the same five have passed here, and a comment on the pull
   request says so.
 - **Never merge your own pull request.** Once review has started, add
