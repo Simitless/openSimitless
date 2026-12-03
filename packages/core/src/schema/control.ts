@@ -166,9 +166,17 @@ export const passkeys = pgTable("passkeys", {
  *
  * One row per session, overwritten on each proof. Nothing here is a
  * credential — it records only that a proof happened and when.
+ *
+ * B149 — and it ends with its session. The row points at the session it is
+ * about and goes when that row does, however the session ended: signing
+ * out, expiring, being revoked, being replaced by a hand-over. Until then
+ * only erasing the account removed one, and a proof about a session that no
+ * longer existed was kept for as long as the account was.
  */
 export const stepUpVerifications = pgTable("step_up_verifications", {
-  sessionToken: text("session_token").primaryKey(),
+  sessionToken: text("session_token")
+    .primaryKey()
+    .references(() => sessions.token, { onDelete: "cascade" }),
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
