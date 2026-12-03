@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dataSchema } from "@simitless/core";
+import { controlSchema, dataSchema } from "@simitless/core";
 
 /**
  * Purge coverage.
@@ -118,5 +118,83 @@ describe("purge covers every data-plane table", () => {
     const namedButNotDeleted = "const { configHistory } = dataSchema; await db.delete(wizards);";
     expect(deletesFrom(namedButNotDeleted, "configHistory")).toBe(false);
     expect(deletesFrom(namedButNotDeleted, "wizards")).toBe(true);
+  });
+});
+
+/**
+ * B148 — the same guard for the control plane, where it was missing.
+ *
+ * A control-plane table that names an app cannot have a foreign key to it:
+ * the app is in the workspace's own database. So nothing but `purgeApp`
+ * removes its rows when the app goes, and for a long time `purgeApp` knew of
+ * none of them. Domains were found first (B123), invitations were written
+ * with the delete (B147), and grants, organisations, prospects and page
+ * shares were found by reading the schema for the column (B148).
+ *
+ * This reads the schema for the column too, so the next table does not wait
+ * to be found. Every control-plane table with an `appId` is either deleted
+ * from in `purgeApp` or listed below with why it outlives its app.
+ */
+describe("purgeApp accounts for every control-plane table that names an app", () => {
+  const namesAnApp = Object.entries(controlSchema)
+    .filter(([, value]) => typeof value === "object" && value !== null && "appId" in value)
+    .map(([name]) => name);
+
+  /**
+   * Tables whose rows are meant to outlive the app they name. Keep this list
+   * justified, one comment per entry.
+   */
+  const outlivesItsApp = new Set([
+    // A listing is a snapshot other workspaces install from, and it is not
+    // only the app's: on a commercial build a price row and every buyer's
+    // purchase point at the listing's id (`marketplaceListing.ts`). Taking
+    // it down is a decision with a seller and buyers in it, and deleting a
+    // working copy of the app is not that decision. What is wrong today is
+    // that the only screen that can unpublish it is the deleted app's own
+    // settings; that is an open question for the owner, not a purge.
+    "marketplaceListings",
+    // "This copy was sold, not given" (migration 0053). It is read for a
+    // live app, and for a listing published from one (`withSource`,
+    // `marketplaceCommerce.ts`). A listing outlives its app, so the row that
+    // says where the listing's app came from has to as well.
+    "marketplaceInstalls",
+  ]);
+
+  const deletesFromControl = (body: string, table: string) =>
+    new RegExp(`\\.delete\\(\\s*(controlSchema\\.)?${table}\\s*\\)`).test(body);
+
+  it("finds the tables to check", () => {
+    // If the schema's export shape changes, fail rather than check nothing.
+    expect(namesAnApp).toEqual(
+      expect.arrayContaining(["appGrants", "customDomains", "portalInvitations"]),
+    );
+    for (const kept of outlivesItsApp) expect(namesAnApp).toContain(kept);
+  });
+
+  it.each(
+    Object.keys(controlSchema).filter(
+      (name) => namesAnApp.includes(name) && !outlivesItsApp.has(name),
+    ),
+  )("purgeApp deletes from %s", (table) => {
+    expect(
+      deletesFromControl(scopeBody("purgeApp"), table),
+      `purgeApp never deletes from ${table}: deleting an app would leave its rows in the ` +
+        "control database. Delete them there, or say in `outlivesItsApp` why they stay.",
+    ).toBe(true);
+  });
+
+  it("does not delete what is meant to stay", () => {
+    for (const kept of outlivesItsApp) {
+      expect(deletesFromControl(scopeBody("purgeApp"), kept), kept).toBe(false);
+    }
+  });
+
+  it("is not satisfied by a table that is only named", () => {
+    const named = "const { appGrants } = controlSchema; await controlDb.delete(prospects);";
+    expect(deletesFromControl(named, "appGrants")).toBe(false);
+    expect(deletesFromControl(named, "prospects")).toBe(true);
+    expect(
+      deletesFromControl("controlDb.delete(controlSchema.customDomains)", "customDomains"),
+    ).toBe(true);
   });
 });
