@@ -1,3 +1,4 @@
+import postgres from "postgres";
 import { expect, request as pwRequest, test } from "./fixtures";
 import { API_BASE, createApp, createField, createWorkspace, entryPath, freshApp } from "./helpers";
 
@@ -162,4 +163,87 @@ test("the prompt appears in the browser, and the download follows it", async ({ 
   await page.getByTestId("step-up-confirm").click();
   expect((await download).suggestedFilename()).toContain(".zip");
   await context.close();
+});
+
+/**
+ * B149 — a proof is about one session, and ends with it.
+ *
+ * The row was keyed by the session's token and tied to nothing but the
+ * account, so signing out left it behind, and so did every other way a
+ * session ends. Two sessions of one account, here, because the fault in the
+ * other direction would be worse: ending one session must not cost the
+ * other the proof it earned.
+ */
+test("a proof goes when its session does, and the account's other session keeps its own", async () => {
+  const CONTROL_DB =
+    process.env.CONTROL_DATABASE_URL ??
+    "postgres://simitless:simitless@localhost:5433/simitless_control";
+  const sql = postgres(CONTROL_DB, { onnotice: () => {} });
+  const { api: laptop, email, password } = await freshApp();
+  /** The account's proofs, and how many of them have no session left. */
+  const proofs = async () => {
+    const [row] = await sql<{ held: number; orphaned: number }[]>`
+      SELECT count(*)::int AS held,
+             count(*) FILTER (
+               WHERE NOT EXISTS (SELECT 1 FROM sessions WHERE sessions.token = proof.session_token)
+             )::int AS orphaned
+      FROM step_up_verifications AS proof
+      JOIN users ON users.id = proof.user_id
+      WHERE users.email = ${email}`;
+    return row;
+  };
+  const fresh = async (session: typeof laptop) =>
+    ((await (await session.get("/api/me/step-up")).json()) as { fresh: boolean }).fresh;
+  const prove = async (session: typeof laptop) => {
+    const proved = await session.post("/api/me/step-up", { data: { password }, headers: ORIGIN });
+    expect(proved.ok(), await proved.text()).toBeTruthy();
+  };
+
+  try {
+    // The same person, signed in a second time somewhere else.
+    const phone = await pwRequest.newContext({ baseURL: API_BASE });
+    const signedIn = await phone.post("/api/auth/sign-in/email", {
+      data: { email, password },
+      headers: ORIGIN,
+    });
+    expect(signedIn.ok(), await signedIn.text()).toBeTruthy();
+
+    await prove(laptop);
+    await prove(phone);
+    expect(await proofs()).toEqual({ held: 2, orphaned: 0 });
+
+    // 1. Signing out takes that session's proof, and only that one.
+    const out = await laptop.post("/api/auth/sign-out", { data: {}, headers: ORIGIN });
+    expect(out.ok(), await out.text()).toBeTruthy();
+    expect(await proofs()).toEqual({ held: 1, orphaned: 0 });
+    expect(await fresh(phone)).toBe(true);
+
+    // Proving again does not bring a second row for the one session.
+    await prove(phone);
+    expect(await proofs()).toEqual({ held: 1, orphaned: 0 });
+
+    // 2. A session that is ended from elsewhere — revoked, replaced by a
+    // hand-over, gone with its workspace — is a row deleted from `sessions`
+    // by something that knows nothing of proofs. Whatever does it, the
+    // proof goes in the same statement.
+    await sql`
+      DELETE FROM sessions
+      WHERE token IN (
+        SELECT proof.session_token FROM step_up_verifications AS proof
+        JOIN users ON users.id = proof.user_id WHERE users.email = ${email}
+      )`;
+    expect(await proofs()).toEqual({ held: 0, orphaned: 0 });
+    expect((await phone.get("/api/me/step-up")).status()).toBe(401);
+
+    // 3. And a proof cannot be written for a session that is not there:
+    // the database refuses the row the old table would have kept.
+    const [account] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`;
+    await expect(
+      sql`INSERT INTO step_up_verifications (session_token, user_id)
+          VALUES ('no-such-session', ${account?.id ?? ""})`,
+    ).rejects.toThrow(/step_up_verifications_session_token_fkey/);
+    await phone.dispose();
+  } finally {
+    await sql.end();
+  }
 });
