@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sayVia, viaDomain, withRequestFacts } from "./requestContext";
@@ -99,5 +99,56 @@ describe("the fact and the server it is a fact for", () => {
     const certify = read("modules/certify.ts");
     const chain = certify.slice(certify.indexOf("export function chainHashOf"));
     expect(chain.slice(0, chain.indexOf("\n}\n"))).not.toContain("viaDomain");
+  });
+});
+
+/**
+ * B142 left one thing out by name: work a request sets going that a queue
+ * does after the request has ended would be written down as done through no
+ * domain at all. Looked for, there is none. The server has no queue; both
+ * writers of the audit trail are called from routes and from the two hooks
+ * that run while somebody signs in, and from nowhere else; and what a request
+ * starts and does not wait for is still inside it (above), which is how an
+ * entry written after the reply has gone out is marked all the same.
+ *
+ * So nothing had to be carried anywhere, and this holds the finding instead
+ * of leaving it to be true by accident. The day a scheduler, a worker or
+ * anything else that is not a request writes an entry, it fails and whoever
+ * added the call has the question in front of them: a job that acts for no
+ * session is right to say none, and its file goes on the list below with the
+ * reason; a job doing a request's work later has to be given that request's
+ * domain by the server when the work is put aside, never by anything the
+ * request sent.
+ */
+describe("who writes the audit trail", () => {
+  const src = join(import.meta.dirname, "..");
+  const sources = (dir: string): string[] =>
+    readdirSync(join(src, dir), { withFileTypes: true }).flatMap((entry) => {
+      const path = dir ? `${dir}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) return sources(path);
+      return path.endsWith(".ts") && !path.endsWith(".test.ts") ? [path] : [];
+    });
+  const writes = /\b(recordEntryHistory|logAction)\(/;
+  const callers = sources("").filter(
+    (file) => file !== "modules/audit.ts" && writes.test(readFileSync(join(src, file), "utf8")),
+  );
+  // Not routes, and inside a request all the same: the auth library runs
+  // both while it answers a sign-in.
+  const signInHooks = ["auth/domainHandoverPlugin.ts", "auth/recordSignIn.ts"];
+
+  it("is a route or a sign-in hook, every time", () => {
+    // A search that found nothing would pass the next line for no reason.
+    expect(callers.length).toBeGreaterThan(10);
+    const outsideARequest = callers.filter(
+      (file) => !file.startsWith("routes/") && !signInHooks.includes(file),
+    );
+    expect(
+      outsideARequest,
+      "an audit entry written outside a request says it was made through no custom domain; see the note above this test",
+    ).toEqual([]);
+  });
+
+  it("has no hook on its list that stopped writing", () => {
+    for (const hook of signInHooks) expect(callers, hook).toContain(hook);
   });
 });
