@@ -145,18 +145,18 @@ describe("purgeApp accounts for every control-plane table that names an app", ()
    * justified, one comment per entry.
    */
   const outlivesItsApp = new Set([
-    // A listing is a snapshot other workspaces install from, and it is not
-    // only the app's: on a commercial build a price row and every buyer's
-    // purchase point at the listing's id (`marketplaceListing.ts`). Taking
-    // it down is a decision with a seller and buyers in it, and deleting a
-    // working copy of the app is not that decision. What is wrong today is
-    // that the only screen that can unpublish it is the deleted app's own
-    // settings; that is an open question for the owner, not a purge.
-    "marketplaceListings",
-    // "This copy was sold, not given" (migration 0053). It is read for a
-    // live app, and for a listing published from one (`withSource`,
-    // `marketplaceCommerce.ts`). A listing outlives its app, so the row that
-    // says where the listing's app came from has to as well.
+    // "This copy was sold, not given" (migration 0053): which listing an
+    // installed app came from, what it cost then, and who installed it. It
+    // is read for a live app and for a listing published from one
+    // (`withSource`, `marketplaceCommerce.ts`), and since B150 took the
+    // listing down with the app, nothing reads the row of an app that has
+    // been deleted. It stays all the same, as the record of an install that
+    // may have been paid for. B150 decided the listing and did not decide
+    // this; it is named in that record as left open.
+    //
+    // (`marketplaceListings` was here until B150, as a snapshot with a
+    // seller and buyers in it that a purge should not take down. It stayed
+    // up with nobody able to take it down, and the owner decided.)
     "marketplaceInstalls",
   ]);
 

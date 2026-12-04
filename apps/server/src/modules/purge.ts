@@ -6,6 +6,7 @@ import type { DataConnection } from "../db/routing";
 import { forgetSchemaEvents } from "./ai/schemaTelemetry";
 import { invalidateOriginCache } from "./domainOrigins";
 import { entryTableFor, forgetEntryTable } from "./entries/entryTable";
+import { listingOfAppWhere } from "./marketplaceListing";
 import { markOrphanPrefix, markOrphans } from "./orphanObjects";
 import { fileUrlsIn } from "./storageKeys";
 
@@ -43,7 +44,7 @@ export async function purgeApp(
   connection: DataConnection,
   workspaceId: string,
   appId: string,
-): Promise<void> {
+): Promise<{ unpublished: { listingId: string; title: string } | null }> {
   const { db, sql, schema } = connection;
   const {
     applications,
@@ -229,10 +230,10 @@ export async function purgeApp(
   // deleting the organisation first would rewrite every grant (ON DELETE SET
   // NULL) a moment before deleting it.
   //
-  // `marketplace_listings` and `marketplace_installs` are deliberately not
-  // here; `purge.test.ts` holds the reason for each, and fails when a new
-  // table with an `app_id` is added and nobody has said which kind it is.
-  const { appGrants, pageShares, portalOrgs, prospects } = controlSchema;
+  // `marketplace_installs` is deliberately not here; `purge.test.ts` holds
+  // the reason, and fails when a new table with an `app_id` is added and
+  // nobody has said which kind it is.
+  const { appGrants, marketplaceListings, pageShares, portalOrgs, prospects } = controlSchema;
   await controlDb
     .delete(appGrants)
     .where(and(eq(appGrants.workspaceId, workspaceId), eq(appGrants.appId, appId)));
@@ -245,6 +246,34 @@ export async function purgeApp(
   await controlDb
     .delete(pageShares)
     .where(and(eq(pageShares.workspaceId, workspaceId), eq(pageShares.appId, appId)));
+
+  // B150 — and its listing in the marketplace, if it was published.
+  //
+  // B148 left this where it was, for a reason that still reads well: a
+  // listing is a snapshot other workspaces install from, and taking it down
+  // is a decision with a seller and buyers in it. But leaving it was a
+  // decision too, and a worse one. The listing stayed up, installable, under
+  // the name of a maker who believed the app was gone; and the only screen
+  // that takes a listing down is the settings of the app it came from, so
+  // nobody could. The owner decided (2026-12-04): the app's deletion takes
+  // it down, and the question asked before deleting says so
+  // (`deleteAppQuestion`).
+  //
+  // The row is deleted, which is exactly what unpublishing does
+  // (`routes/marketplace.ts`), so this makes no situation that pressing
+  // Unpublish first would not have made. Apps other workspaces installed
+  // from it are their own copies and are not touched, nor is the row that
+  // says where each came from. A commercial build keeps its price and its
+  // purchases in tables of its own, keyed by the listing's id with no
+  // foreign key, and they stay as records of what was sold.
+  //
+  // Returned, not logged here: the activity entry belongs to the request
+  // that asked, and this module is called from one.
+  const [listing] = await controlDb
+    .delete(marketplaceListings)
+    .where(listingOfAppWhere(workspaceId, appId))
+    .returning({ listingId: marketplaceListings.id, title: marketplaceListings.title });
+  return { unpublished: listing ?? null };
 }
 
 /** Delete a workspace: all data-plane rows, then the control row (cascades). */
