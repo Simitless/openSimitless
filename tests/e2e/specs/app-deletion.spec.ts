@@ -161,3 +161,146 @@ test("a deleted app takes what the control database held about it, and nothing o
     (await visitor.api.post(`/api/portal/${workspaceId}/${kept}/claim`, { data: {} })).status(),
   ).toBe(200);
 });
+
+/**
+ * B150 — a deleted app is taken out of the marketplace, and the maker is
+ * told so before agreeing.
+ *
+ * Until this, the listing of a deleted app stayed up and installable, and
+ * the only screen that could take it down was the settings of the app that
+ * had just been deleted.
+ *
+ * Through the browser, because half of the decision is what the question
+ * says. Two published apps in one workspace, one deleted, and somebody
+ * else's copy installed from it beforehand: gone for the one, untouched for
+ * the other, and the copy still the buyer's.
+ */
+test("a deleted app is taken out of the marketplace, and says so first", async ({ browser }) => {
+  const { api, workspaceId, appId: kept } = await freshApp();
+  const doomed = await createApp(api, workspaceId);
+  await createTable(api, workspaceId, doomed.id);
+  const stamp = Date.now();
+  const titleOf = { doomed: `Client tracker ${stamp}`, kept: `Stock list ${stamp}` };
+
+  const publish = async (appId: string, title: string) => {
+    const app = `/api/workspaces/${workspaceId}/applications/${appId}`;
+    const published = await api.post(`${app}/marketplace/publish`, {
+      data: { title, description: "For the deletion test.", category: "other" },
+    });
+    expect(published.ok(), await published.text()).toBeTruthy();
+    const status = (await (await api.get(`${app}/marketplace/listing`)).json()) as { id: string };
+    return status.id;
+  };
+  const listingOfDoomed = await publish(doomed.id, titleOf.doomed);
+  const listingOfKept = await publish(kept, titleOf.kept);
+
+  // Somebody else installs it while it is there.
+  const buyer = await freshApp();
+  const installed = await buyer.api.post(
+    `/api/workspaces/${buyer.workspaceId}/marketplace/listings/${listingOfDoomed}/install`,
+    { data: {} },
+  );
+  expect(installed.ok(), await installed.text()).toBeTruthy();
+  const copy = (await installed.json()) as { id: string };
+
+  // The workspace's apps, by id. (There is no route for one app by its id:
+  // asking for one is a 404 whether it exists or not.)
+  const appsOf = async (who: Api, workspace: string) =>
+    (
+      (await (await who.get(`/api/workspaces/${workspace}/applications`)).json()) as {
+        id: string;
+      }[]
+    ).map((app) => app.id);
+  expect((await appsOf(api, workspaceId)).sort()).toEqual([kept, doomed.id].sort());
+
+  const anon = await pwRequest.newContext({ baseURL: API_BASE });
+  const inTheMarketplace = async (listingId: string) =>
+    (await anon.get(`/api/marketplace/listings/${listingId}`)).status();
+  expect(await inTheMarketplace(listingOfDoomed)).toBe(200);
+
+  // 1. The question names the listing, by the title other people see.
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  const asked: string[] = [];
+  let answer: "yes" | "no" = "no";
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void (answer === "yes" ? dialog.accept() : dialog.dismiss());
+  });
+  await page.goto(`/w/${workspaceId}/a/${doomed.id}`);
+  await page
+    .getByRole("navigation", { name: /data types/i })
+    .getByRole("button", { name: /Settings/ })
+    .click();
+  // The panel has read the listing: the question no longer has to hedge.
+  await expect(page.getByText(`Published as ${titleOf.doomed}`)).toBeVisible();
+  await page.getByRole("button", { name: "Delete this app" }).click();
+  expect(asked.at(-1)).toContain(`It is published in the marketplace as "${titleOf.doomed}"`);
+  expect(asked.at(-1)).toContain("taken down from there");
+  expect(asked.at(-1)).toContain("apps already installed from it are kept");
+  // Answered no: nothing has happened yet.
+  expect(await inTheMarketplace(listingOfDoomed)).toBe(200);
+
+  // 2. Answered yes: the app goes, and its listing with it.
+  answer = "yes";
+  // Waited for by its answer and not by the app having gone: the listing is
+  // deleted after the app's own row (the purge says why), so "the app is a
+  // 404" is true a moment before "the listing is".
+  const [deleted] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "DELETE" &&
+        response.url().endsWith(`/applications/${doomed.id}`),
+    ),
+    page.getByRole("button", { name: "Delete this app" }).click(),
+  ]);
+  expect(deleted.status()).toBe(204);
+  expect(await appsOf(api, workspaceId)).toEqual([kept]);
+  expect(await inTheMarketplace(listingOfDoomed)).toBe(404);
+  const browse = (await (await anon.get("/api/marketplace/listings?category=other")).json()) as {
+    listings: { id: string }[];
+  };
+  expect(browse.listings.map((listing) => listing.id)).not.toContain(listingOfDoomed);
+  // It cannot be installed any more…
+  const late = await freshApp();
+  expect(
+    (
+      await late.api.post(
+        `/api/workspaces/${late.workspaceId}/marketplace/listings/${listingOfDoomed}/install`,
+        { data: {} },
+      )
+    ).status(),
+  ).toBe(404);
+
+  // 3. …the other app's listing is where it was…
+  expect(await inTheMarketplace(listingOfKept)).toBe(200);
+
+  // 4. …and the copy somebody installed is theirs, with the note of where
+  // it came from.
+  expect(await appsOf(buyer.api, buyer.workspaceId)).toContain(copy.id);
+  expect(
+    (
+      await buyer.api.get(`/api/workspaces/${buyer.workspaceId}/applications/${copy.id}/types`)
+    ).ok(),
+  ).toBeTruthy();
+  const sql = postgres(CONTROL_DB, { onnotice: () => {} });
+  try {
+    const [came] = await sql<{ listing_id: string }[]>`
+      SELECT listing_id FROM marketplace_installs WHERE app_id = ${copy.id}`;
+    expect(came?.listing_id).toBe(listingOfDoomed);
+  } finally {
+    await sql.end();
+  }
+
+  // 5. Written down as the unpublish it was, beside the deletion.
+  const activity = (await (await api.get("/api/me/activity")).json()) as {
+    kind: string;
+    workspaceId: string | null;
+  }[];
+  const here = activity.filter((row) => row.workspaceId === workspaceId).map((row) => row.kind);
+  expect(here).toContain("app.deleted");
+  expect(here.filter((kind) => kind === "marketplace.unpublished")).toHaveLength(1);
+
+  await context.close();
+  await anon.dispose();
+});
