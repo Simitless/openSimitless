@@ -1020,13 +1020,26 @@ test("a session made on a custom domain reaches that domain's workspace and noth
   // (As a browser on that host would ask: the auth library wants an origin
   // on a request that carries a cookie, and trusts a verified domain's. The
   // throwaway makes the server re-read its list of them, as in B123's test.)
+  //
+  // Both of its requests are held to their answers because the sign-out
+  // below stands on them. It is the delete that drops the list, and it goes
+  // to the same server process as the sign-out (:3001; the suite's second
+  // server keeps a list of its own and is not asked), so while that is a 204
+  // the sign-out cannot be refused for a list that had gone stale. Unchecked,
+  // a delete turned away at the door would have left the next line to pass
+  // or fail by how long ago the list was last read, and to read as a
+  // regression in signing out.
   const throwaway = await claim(api, workspaceId, named("throwaway"));
-  await api.delete(
-    `/api/workspaces/${workspaceId}/domains/${((await throwaway.json()) as { id: string }).id}`,
+  expect(throwaway.status(), await throwaway.text()).toBe(201);
+  const throwawayId = ((await throwaway.json()) as { id: string }).id;
+  expect((await api.delete(`/api/workspaces/${workspaceId}/domains/${throwawayId}`)).status()).toBe(
+    204,
   );
+  // The origin is the one a browser on that page sends, port and all (B140).
+  // Without the port it is trusted too, but only outside production.
   const ended = await onDomain.post("/api/auth/sign-out", {
     data: {},
-    headers: { origin: `http://${OTHER_HOST}` },
+    headers: { origin: OTHER_ORIGIN },
   });
   expect(ended.ok(), `${ended.status()} ${await ended.text()}`).toBeTruthy();
   expect((await onDomain.get(`/api/workspaces/${workspaceId}/applications`)).status()).toBe(401);
