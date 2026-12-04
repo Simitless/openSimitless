@@ -2328,6 +2328,89 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B150 — A deleted app is taken out of the marketplace ✅ shipped (2026-12-04)
+
+_Issue 501. The question B148 left open, decided by the owner on
+2026-12-04. B150 because no open pull request held a number when this was
+claimed._
+
+**Why.** B148 made deleting an app delete what the control database held
+about it, and left the app's marketplace listing where it was: a listing is
+a snapshot other workspaces install from, and taking one down has a seller
+and buyers in it. Leaving it was a decision as well, and a worse one. The
+listing stayed in the marketplace, installable, under the name of a maker
+who had been told the app and all of its data were gone. And nobody could
+take it down: the one screen with the button is the settings of the app it
+was published from.
+
+**What changes.**
+
+- **Deleting an app deletes its listing.** `purgeApp` does it, with the
+  other control-plane rows and for the same reason they are last. It is the
+  same delete that Unpublish does, so it makes no situation that pressing
+  Unpublish first would not have made.
+- **The question says so before the maker agrees.** "It is published in
+  the marketplace as "Client tracker" and is taken down from there; apps
+  already installed from it are kept." By the listing's title, which is what
+  other people see and need not be the app's name. For an app that is not
+  published the question says nothing of the marketplace. When the listing
+  could not be read it says what is true either way, as it does for custom
+  domains (`deleteAppQuestion.ts`).
+- **It is written down as an unpublish.** The route logs
+  `marketplace.unpublished` beside `app.deleted`, so that "who took this out
+  of the marketplace" has one answer whichever way it happened. `purgeApp`
+  returns what it took down and the route does the logging: an activity
+  entry belongs to the request that asked.
+
+**What does not change.**
+
+- **Apps installed from the listing.** Each is a copy in its own workspace.
+  They stay, and so does the row that says which listing each came from.
+- **What a commercial build holds.** Its price and its buyers' purchases
+  are in tables of its own, keyed by the listing's id with no foreign key
+  to it. They stay as records of what was sold, as they do after an
+  Unpublish today.
+
+**Not in this, and named.**
+
+- **Somebody who has paid and not yet installed** can no longer install: the
+  listing is gone. That is also true after an Unpublish, and it is the
+  commercial build's to answer (a refund, or a grace period), since only it
+  knows a purchase exists.
+- **`marketplace_installs` for the deleted app itself.** An app that was
+  installed from somebody's listing, and is then deleted, leaves the row
+  that says where it came from and what it cost. Nothing reads it once the
+  app is gone. It is kept as the record of an install that may have been
+  paid for; whether it should go is not decided here.
+- **The confirmation is in English.** The app's settings panel is one of
+  the screens not yet through the dictionaries (B69), and the question is
+  built beside it in the same way. It moves when the panel does.
+
+**The alternatives.**
+
+- _Rejected: somewhere else to manage a listing whose app is gone._ It would
+  keep the listing installable after its maker deleted the app, and a
+  snapshot nobody can republish is a listing that can only go stale.
+- _Rejected: hiding the listing and keeping the row._ A second state, read
+  by every query that lists or installs, to preserve a row whose price and
+  purchases are already kept elsewhere under its id.
+- _Rejected: refusing to delete a published app until it is unpublished._
+  One more step to reach the same place, and a refusal on a button marked
+  "Delete this app".
+
+**Tests.** `deleteAppQuestion.test.ts`: nothing about the marketplace for an
+unpublished app; the listing's title and the kept copies for a published
+one, last before the final sentence in every form of the question; the
+hedged sentence when the listing was not read. `purge.test.ts`:
+`marketplaceListings` is off the list of tables that outlive their app, so
+the guard now requires the delete. End to end, `app-deletion.spec.ts`: two
+published apps in one workspace and a copy of one installed elsewhere; the
+question read in the browser and answered no, then yes; the listing 404 and
+out of the browse list, not installable, the other app's listing untouched,
+the installed copy and its provenance row still there, and one
+`marketplace.unpublished` entry beside `app.deleted`. Run against the purge
+as it was, it failed with the listing still served.
+
 ## B149 — A step-up proof ends with the session it is about ✅ fixed (2026-12-03)
 
 _Issue 492. B149 because an open pull request held B148 when this was
