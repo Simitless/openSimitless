@@ -12,9 +12,16 @@
  * says what is true whatever the list holds, and does not read as "there
  * are none": silence about a domain is the fault this is here to mend.
  */
-export function deleteAppQuestion(name: string, domains: readonly string[] | undefined): string {
+export function deleteAppQuestion(
+  name: string,
+  domains: readonly string[] | undefined,
+  listing: { title: string } | null | undefined,
+): string {
   const really = `Really delete "${name}" and ALL of its data?`;
-  const final = "This cannot be undone.";
+  // The marketplace sentence goes last before the final one, in every form
+  // of the question, so that it is never the middle of a list of domains.
+  const market = marketplaceSentence(listing);
+  const final = market ? `${market} This cannot be undone.` : "This cannot be undone.";
   if (domains === undefined)
     return `${really} Any custom domain that opens it is removed with it and will stop working. ${final}`;
   if (domains.length === 0) return `${really} ${final}`;
@@ -23,6 +30,25 @@ export function deleteAppQuestion(name: string, domains: readonly string[] | und
   // One to a line: a browser's own dialog keeps line breaks, and ten names
   // in a sentence are not read.
   return `${really} Its custom domains are removed with it and will stop working:\n\n${domains.join("\n")}\n\n${final}`;
+}
+
+/**
+ * B150 — what deleting the app does to its listing in the marketplace.
+ *
+ * Deleting an app takes its listing down. That is said here, before the
+ * maker agrees, under the title other people see it by, which need not be
+ * the app's name. The second half is there because the first reads as
+ * though it reaches the people who installed it, and it does not: their
+ * apps are copies.
+ *
+ * As with the domains: null is "not published" and says nothing; undefined
+ * is "could not be read" and says what is true either way.
+ */
+function marketplaceSentence(listing: { title: string } | null | undefined): string {
+  if (listing === null) return "";
+  if (listing === undefined)
+    return "If it is published in the marketplace, it is taken down from there too.";
+  return `It is published in the marketplace as "${listing.title}" and is taken down from there; apps already installed from it are kept.`;
 }
 
 /**

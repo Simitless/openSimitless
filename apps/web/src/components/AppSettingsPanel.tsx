@@ -1324,6 +1324,13 @@ export default function AppSettingsPanel({
     queryFn: () => api.domains(workspaceId, application.id),
     enabled: open,
   });
+  // B150 — and whether it is in the marketplace, which deleting it ends.
+  // The marketplace section's own key, so this is its answer too.
+  const listing = useQuery({
+    queryKey: ["marketplace-listing-status", workspaceId, application.id],
+    queryFn: () => api.marketplaceListingStatus(workspaceId, application.id),
+    enabled: open,
+  });
   // What this hostname opens, and where the platform is when it opens this
   // very app: the domain goes with the app, and the page cannot stay on it
   // (`addressAfterDelete`). Asked for before the button is pressed, because
@@ -1461,7 +1468,8 @@ export default function AppSettingsPanel({
           <div className="rounded-lg border border-red-200 p-3">
             <p className="mb-2 text-gray-500">
               Deleting this app permanently removes its tables, records, views, dashboards and
-              workflows, along with any custom domain that opens it.
+              workflows, along with any custom domain that opens it and its listing in the
+              marketplace.
             </p>
             <button
               className="rounded-lg border border-red-300 px-3 py-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
@@ -1475,6 +1483,12 @@ export default function AppSettingsPanel({
                       // Not `data ?? []`: a list that was not read is not an
                       // empty one, and the question says which it has.
                       domains.isSuccess ? domains.data.map((each) => each.domain) : undefined,
+                      // The same three answers: published, not, and not known.
+                      listing.isSuccess
+                        ? listing.data.published
+                          ? { title: listing.data.title }
+                          : null
+                        : undefined,
                     ),
                   )
                 )

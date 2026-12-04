@@ -372,7 +372,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (!existing) return reply.code(404).send({ error: "application not found" });
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "schema"))
         return reply.code(423).send({ error: "this app is locked — unlock it before deleting" });
-      await purgeApp(connection, workspaceId, appId);
+      const { unpublished } = await purgeApp(connection, workspaceId, appId);
       invalidateAppAccessCache(workspaceId, appId);
       logAction({
         userId: currentUserId(request),
@@ -380,6 +380,17 @@ export default async function applicationRoutes(app: FastifyInstance) {
         kind: "app.deleted",
         detail: { appId },
       });
+      // B150 — the listing went with the app. Written down as the unpublish
+      // it was, under the kind a maker pressing Unpublish leaves, so that
+      // "who took this out of the marketplace, and when" has one place to
+      // look whichever way it happened.
+      if (unpublished)
+        logAction({
+          userId: currentUserId(request),
+          workspaceId,
+          kind: "marketplace.unpublished",
+          detail: { appId, listingId: unpublished.listingId, with: "app.deleted" },
+        });
       bus.publish({ scope: "applications", action: "deleted", workspaceId, id: appId });
       return reply.code(204).send();
     },
