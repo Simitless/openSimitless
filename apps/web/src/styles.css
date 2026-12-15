@@ -1,12 +1,21 @@
 @import "tailwindcss";
 
 /*
- * Pro build only: also scan the sibling commercial packages so Tailwind emits
- * the utilities their components (branded landing, tariff simulator) use. This
- * is a build-time content glob, not a code import — it no-ops in the open build
- * where the Commercial repo isn't checked out beside the Platform.
+ * Pro build only: also scan the commercial packages so Tailwind emits the
+ * utilities their components (branded landing, tariff simulator) use. This is
+ * a build-time content glob, not a code import — it no-ops in the open build,
+ * where neither path exists.
+ *
+ * Two layouts. The first is Commercial cloned beside the Platform. The second
+ * is the Platform as a submodule of Commercial (`Commercial/Platform`), which
+ * is how Commercial builds now: from here its packages are four levels up.
+ * With only the first, the production CSS on simitless.com lacked every class
+ * only the landing used — its grids collapsed to one column and its buttons
+ * lost their padding — and nothing failed, because a missing utility is just
+ * an absent rule.
  */
 @source "../../../../Commercial/packages/*/src/**/*.{ts,tsx}";
+@source "../../../../packages/*/src/**/*.{ts,tsx}";
 
 /* Class-strategy dark mode: `dark:` utilities activate under html.dark. */
 @custom-variant dark (&:where(.dark, .dark *));
