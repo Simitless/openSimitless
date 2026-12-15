@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { authClient, useSession } from "../auth-client";
 import Wordmark from "../components/Wordmark";
+import { SIGN_IN_HREF } from "../frontDoor";
 import { useI18n } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { usePageMeta } from "../seo";
@@ -248,7 +249,9 @@ export default function WelcomePage() {
           <button
             type="button"
             className="rounded-lg px-3 py-1.5 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-            onClick={() => void navigate({ to: "/" })}
+            onClick={() =>
+              void (signedIn ? navigate({ to: "/" }) : navigate({ href: SIGN_IN_HREF }))
+            }
           >
             {signedIn ? "My workspaces" : "Sign in"}
           </button>

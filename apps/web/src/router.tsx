@@ -7,9 +7,9 @@ import {
   createRouter,
   Link,
   lazyRouteComponent,
+  Navigate,
   Outlet,
   useRouterState,
-  Navigate,
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import AuthForm from "./AuthForm";
@@ -20,15 +20,13 @@ import {
   hostHomePath,
   mayBeHostAddress,
   onAddressesLearned,
-  toInternalPath,
   publicRefs,
+  toInternalPath,
   toPublicPath,
 } from "./addresses";
 import { api, setReaderZone } from "./api";
 import { signOut, useSession } from "./auth-client";
 import AccountElsewhere from "./components/AccountElsewhere";
-import { type Confinement, confinementOf, isAccountPath } from "./confinement";
-import { homeFor, hostAnswerIsOld, primeHostScope, useHostTarget } from "./hostTarget";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FeedbackWidget from "./components/FeedbackWidget";
 import FilePreviewHost from "./components/FilePreview";
@@ -37,37 +35,40 @@ import NavDrawer from "./components/NavDrawer";
 import NotificationBell from "./components/NotificationBell";
 import SearchPalette from "./components/SearchPalette";
 import TermsBanner from "./components/TermsBanner";
+import { type Confinement, confinementOf, isAccountPath } from "./confinement";
 import { dateFormatOf, useAppliedDisplayPrefs } from "./displayPrefs";
+import { sendsVisitorToLanding } from "./frontDoor";
+import { homeFor, hostAnswerIsOld, primeHostScope, useHostTarget } from "./hostTarget";
 import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
 import AccountPage from "./pages/AccountPage";
 import AdminPage from "./pages/AdminPage";
 import AppPage from "./pages/AppPage";
+import ClaimPage from "./pages/ClaimPage";
 import CreateLinkPage from "./pages/CreateLinkPage";
 import EntryPage from "./pages/EntryPage";
+import HandoverPage from "./pages/HandoverPage";
+import HowWeComparePage from "./pages/HowWeComparePage";
 import InvitationsPage from "./pages/InvitationsPage";
-import ClaimPage from "./pages/ClaimPage";
 import InvitePage from "./pages/InvitePage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
-import HowWeComparePage from "./pages/HowWeComparePage";
-import SecurityPage from "./pages/SecurityPage";
-import YourDataPage from "./pages/YourDataPage";
 import MarketplaceListingPage from "./pages/MarketplaceListingPage";
 import MarketplacePage from "./pages/MarketplacePage";
 import NotFoundPage from "./pages/NotFoundPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import OpenAppPage from "./pages/OpenAppPage";
 import OpenLegalPage from "./pages/OpenLegalPage";
-import HandoverPage from "./pages/HandoverPage";
 import PortalPage from "./pages/PortalPage";
 import PublicPagePage from "./pages/PublicPagePage";
 import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import SecurityPage from "./pages/SecurityPage";
 import TemplateDemoPage from "./pages/TemplateDemoPage";
 import TemplatesPage from "./pages/TemplatesPage";
 import WelcomePage from "./pages/WelcomePage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspaceSettingsPage from "./pages/WorkspaceSettingsPage";
 import WorkspacesPage from "./pages/WorkspacesPage";
+import YourDataPage from "./pages/YourDataPage";
 import { clearServiceWorkerCaches } from "./registerServiceWorker";
 import { applyLocalePrefix } from "./seo";
 import { useTheme } from "./theme";
@@ -136,6 +137,9 @@ function AuthedShell() {
   // that page is the front door there. `/` itself still is wherever the
   // host's target was not known when the address was read.
   const atHostHome = pathname === hostHomePath();
+  // B152 — the whole search string, for frontDoor.ts: `?signin=1` and
+  // `?signup=1` are how an address asks for the form at `/`.
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   const atFrontDoor = pathname === "/" || atHostHome;
   // B121 — an address that could be a short one on a custom domain
   // (`crm.acme.com/t/customers`) and reached the router unlengthened: what
@@ -238,6 +242,19 @@ function AuthedShell() {
     if (home && !alreadyThere) return <Navigate {...home} replace />;
   }
   if (!session.data) {
+    // B152 — in a build with a branded landing, `/` is where strangers
+    // arrive, and the landing is what they came to read. The sign-in is one
+    // click from it (`?signin=1`). `replace`, as for the front door above.
+    if (
+      sendsVisitorToLanding({
+        pathname,
+        search: searchStr,
+        hasLanding: CommercialLanding !== null,
+        hostTarget: hostTarget.data ?? null,
+      })
+    ) {
+      return <Navigate to="/welcome" replace />;
+    }
     /**
      * An emailed invitation is the one signed-out arrival with something to
      * say before the sign-in form: which workspace, and as what. It renders
