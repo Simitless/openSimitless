@@ -82,9 +82,10 @@ While that lasts, the local gate is the gate, by the owner's decision
 | `e2e` | the full Playwright suite from a clean database |
 | `process / title`, `commits`, `secrets`, `size` | `scripts/process-checks.sh "<the pull request's title>"` |
 
-A pull request is then made ready when all of it passes, and says so in a
-comment: which checks were run here, with their results. The red marks stay
-on the pull request; nothing can clear them. When a run takes minutes again,
+A pull request finished during an outage says in a comment which of these
+were run here, with their results: that comment stands in for the marks CI
+cannot give it. The red marks stay on the pull request; nothing can clear
+them. When a run takes minutes again,
 CI is back — and the first run after an outage is the first time everything
 written during it has met a runner, so expect it to find something.
 
@@ -260,12 +261,17 @@ that ended up in no pull request at all.
   after it.
 - **One topic per pull request**, 2,000 changed lines at most (lockfiles
   excluded), or its "Why this size" section filled in.
-- **The draft becomes ready** when the five required checks pass:
-  `process / title`, `process / commits`, `process / secrets`,
-  `process / size`, and `test` — which is green exactly when `checks` and
-  `e2e` both are. During an Actions outage ("The test gate", above), that
-  means: when the same five have passed here, and a comment on the pull
-  request says so.
+- **A draft is claimed work in progress; ready means the work is done.**
+  Mark it ready when what its Claim set out to do is finished and the local
+  gate has been run, without waiting for CI: the five required checks
+  (`process / title`, `process / commits`, `process / secrets`,
+  `process / size`, and `test`, which is green exactly when `checks` and
+  `e2e` both are) report on the pull request themselves, and the ruleset
+  holds the merge until they are green. A pull request still waiting on
+  other work — a pin to move, another pull request to land first — stays a
+  draft. This said "ready when the checks pass" until 2026-12-15, which
+  held finished work in draft for the length of the e2e job and made the
+  board of claims stop telling the owner what was done.
 - **Never merge your own pull request.** Once review has started, add
   commits; do not rewrite what is there.
 - Every comment posted to GitHub ends with the Claude Code attribution footer.
