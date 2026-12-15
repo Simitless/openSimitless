@@ -5,6 +5,7 @@ import { api } from "../api";
 import { resetPassword } from "../auth-client";
 import { useHostKind } from "../components/HandoverDoor";
 import { hostOf } from "../confinement";
+import { SIGN_IN_HREF } from "../frontDoor";
 import { useT } from "../i18n";
 
 /** Landing page of the password-reset email (?token=… from Better Auth). */
@@ -81,7 +82,7 @@ export default function ResetPasswordPage() {
           <button
             className="rounded-lg bg-blue-600 px-4 py-2 text-white"
             type="button"
-            onClick={() => void navigate({ to: "/" })}
+            onClick={() => void navigate({ href: SIGN_IN_HREF })}
           >
             {t("auth.goToSignIn")}
           </button>

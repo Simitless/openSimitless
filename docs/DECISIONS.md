@@ -2328,6 +2328,48 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B152 — A visitor at / meets the landing, where the build has one ✅ shipped (2026-12-15)
+
+_Issue 506. Raised by the owner on 2026-12-15, the day simitless.com went
+live: people arriving on the page see a login. B152 because #505 held
+B151 when this was claimed._
+
+**Why.** `/` with no session was the sign-in form in every build. That
+suits the open build, whose deployment is somebody's internal tool and
+whose visitors nearly all have accounts. A build with a branded landing
+(M47) is a product with a public front: `/` is where a typed address, a
+search result or an old link arrives, and the first thing a stranger met
+there was a box asking for a password, with the page that says what the
+product is one click away and unannounced.
+
+**What changes.**
+
+- **In a build with a landing, a signed-out visitor at `/` goes to
+  `/welcome`.** `replace`, like the custom-domain front door, so Back does
+  not bounce between the two. The decision is `sendsVisitorToLanding` in
+  `frontDoor.ts`, a pure function the router calls.
+- **The form is one parameter away.** `?signin=1` opens it, as `?signup=1`
+  already did for the landing's "Start free". `SIGN_IN_HREF` is the one
+  address every "Sign in" link uses: the public pages' header, the
+  reset-password page's "go to sign in", the open-app page's "sign in to
+  request access", and the open build's own welcome page.
+
+**What does not change.**
+
+- **The open build.** No landing, so `/` is the form, as before; the new
+  links carry a parameter that changes nothing there.
+- **A custom domain.** B109's front door decides first, and the landing is
+  the platform host's alone (`hostTarget` must be empty).
+- **Anybody signed in**, and the pages with something to say to a
+  signed-out visitor before the form: an invitation, a claim, a hand-over.
+- **Where sign-in, single sign-on and social providers return.** They come
+  back to `/` signed in, so they reach the workspaces.
+
+**Rejected.** A setting for it: the only builds that have a landing are the
+ones that want strangers to read it, so the landing's presence is the
+answer. Server-side redirect in the proxy: `/` serves the SPA to everybody,
+and only the browser knows whether there is a session.
+
 ## B150 — A deleted app is taken out of the marketplace ✅ shipped (2026-12-04)
 
 _Issue 501. The question B148 left open, decided by the owner on

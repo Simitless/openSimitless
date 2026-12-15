@@ -1,17 +1,18 @@
-import { appColorsCss } from "../appColors";
-import { shownFields } from "../shownFields";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { api, type AppConfig, type CollectField, OBJECT_KIND, type TypeNode } from "../api";
+import { type AppConfig, api, type CollectField, OBJECT_KIND, type TypeNode } from "../api";
+import { appColorsCss } from "../appColors";
+import { authClient, useSession } from "../auth-client";
 import NewEntryForm from "../components/NewEntryForm";
 import PublishedPageBody from "../components/PublishedPageBody";
-import { authClient, useSession } from "../auth-client";
 import { effectiveContentLang } from "../contentLang";
+import { buildCellContext } from "../fieldContext";
+import { SIGN_IN_HREF } from "../frontDoor";
 import { LOCALES, useI18n, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
-import { buildCellContext } from "../fieldContext";
 import { usePageMeta } from "../seo";
+import { shownFields } from "../shownFields";
 
 /**
  * Public app page (legacy open apps): read-only tables behind an optional
@@ -312,7 +313,7 @@ export default function OpenAppPage() {
             )}
           </span>
         ) : (
-          <a className="text-sm text-blue-600 hover:underline" href="/">
+          <a className="text-sm text-blue-600 hover:underline" href={SIGN_IN_HREF}>
             {t("openApp.signInToRequest")}
           </a>
         )}

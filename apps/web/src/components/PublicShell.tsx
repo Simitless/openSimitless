@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useSession } from "../auth-client";
+import { SIGN_IN_HREF } from "../frontDoor";
 import Wordmark from "./Wordmark";
 
 /**
@@ -36,7 +37,9 @@ export default function PublicShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="rounded-lg bg-blue-600 px-3 py-1.5 text-white hover:bg-blue-700"
-            onClick={() => void navigate({ to: "/" })}
+            onClick={() =>
+              void (signedIn ? navigate({ to: "/" }) : navigate({ href: SIGN_IN_HREF }))
+            }
           >
             {signedIn ? "My workspaces" : "Sign in"}
           </button>
