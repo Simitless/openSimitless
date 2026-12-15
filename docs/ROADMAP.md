@@ -59,6 +59,7 @@ Rules of maintenance:
 | — | Legacy-review backlog B13–B28 | ✅ | [DECISIONS.md](DECISIONS.md) — all closed; sourced from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 | B63 | **The first five minutes of self-hosting** (one command, an upgrade, a backup drill) | ✅ | [DECISIONS.md](DECISIONS.md) — the prod compose stack was runnable and asked for three invented secrets before it would start. `scripts/self-host.sh` generates them in POSIX sh, because a self-hoster's first command should need Docker and nothing else; never overwriting an existing value is a correctness property, not politeness. A published image is what is left |
 | B152 | **A visitor at / meets the landing, where the build has one** | ✅ | [DECISIONS.md](DECISIONS.md) — in a build with a branded landing, `/` without a session sent a stranger to the sign-in form before saying what the product was. It now goes to `/welcome`, and `?signin=1` opens the form from every "Sign in" link. The open build, custom domains and signed-in people keep their `/` |
+| B151 | **An update check, off until the operator turns it on** | ⬜ | section below — `/admin` says when a newer release exists, from one request a day to simitless.org that carries the running version and nothing else. The project counts the instances that ask, per day and per version. Nothing is sent by default and nothing asks at install, so B74's promise holds for every instance that leaves it off. Releases come first: there are none yet |
 | B150 | **A deleted app is taken out of the marketplace** | ✅ | [DECISIONS.md](DECISIONS.md) — B148 left a deleted app's listing published, installable, and with no screen that could take it down. Deleting the app now deletes the listing, as Unpublish does, and the question asked first names the listing and says installed copies are kept. Logged as `marketplace.unpublished` beside `app.deleted`. Installed copies, their provenance rows and a commercial build's price and purchase records are untouched |
 | B149 | **A step-up proof ends with the session it is about** | ✅ | [DECISIONS.md](DECISIONS.md) — the record that a session had proved itself (B57) stayed after the session ended: signing out, expiring, being revoked or replaced each left it, and only erasing the account removed it. The row now has a foreign key to its session and goes with it; the migration removes the leftovers first. A proof for a session that ended while the password was being checked is answered 401 and not recorded as a fault |
 | B148 | **A deleted app takes its control-plane rows with it** | ✅ | [DECISIONS.md](DECISIONS.md) — deleting an app left its portal users' access, its portal organisations, the visitors' details its open page had collected and its pages' public tokens in the control database until the whole workspace went. `purgeApp` now deletes them, last, so a purge that fails half-way cannot leave a live app with no users. Marketplace listings and install records stay on purpose; a listing whose app is gone can only be unpublished through the API, which is the owner's to decide. A test reads the schema for every table that names an app and fails on one the purge has not been told about |
@@ -155,6 +156,94 @@ Rules of maintenance:
 | B38 | **Guest hand-over link** (an agent builds, the person claims) | ✅ | [DECISIONS.md](DECISIONS.md) — a one-time link that moves a guest account's workspaces onto a real account, deliberately NOT a sign-in link |
 | B37 | **Building apps from somebody else's LLM** (agent skill + MCP) | ✅ P1 | [DECISIONS.md](DECISIONS.md) — a distributable `build-with-simitless` skill whose description does the persuading, walked end to end by a spec; found and fixed two live bugs in the path (MCP ids, the AI prompt's select config) |
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | [DECISIONS.md](DECISIONS.md) — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
+
+---
+
+## B151 — An update check, off until the operator turns it on
+
+_Issue 504. Decided by the owner on 2026-12-15; nothing is built yet. B151
+because no open pull request held a number when this was claimed._
+
+**What it is for.** An operator learns that a newer release exists, and
+above all a security release, from the `/admin` screen they already read.
+The project learns, as a side effect, roughly how many instances run which
+version: it counts the checks, and only instances whose operator turned the
+check on make any.
+
+**The promise it changes, and the part it keeps.** B74's notice says
+"Nothing in this platform reports back to us, and there is no switch for
+that because there is nothing to switch off." After B151 there is a switch,
+and it is off. The owner's terms: nothing automatic. No instance sends
+anything until its operator sets the switch, and `self-host.sh` asks no
+question about it at install. The notice lists the setting with the others
+that are off until configured, and says in its last paragraph what the
+check carries and what the project counts:
+
+> There is no usage telemetry, no analytics and no licence check. The one
+> thing that can reach this project is the update check (UPDATE_CHECK), and
+> it is off. Turned on, it asks simitless.org once a day whether a newer
+> release exists, sending the version you run; we count how many instances
+> asked, per day and per version.
+
+`/your-data` is about the browser, and the check runs on the server, so
+that page's promise is untouched.
+
+**What is sent.** One `GET` a day at a random minute, to `UPDATE_CHECK_URL`
+(by default a `latest.json` published on simitless.org), with
+`User-Agent: Simitless/<version>`. That is all: no instance id, no hostname,
+no counts of workspaces or users, no cookie. A failed or slow check is
+silent and tries again the next day. The answer is the latest version, its
+date, whether it is a security release, and the address of its notes.
+
+**What is kept on simitless.org.** For each day and each version, the
+number of distinct instances that asked. Distinct means distinct requesting
+addresses, told apart by a hash with a salt that changes every day and is
+then thrown away, so no address can be recovered and no instance can be
+followed from one day to the next. The access lines themselves go once the
+day is counted. Instances behind one address count once and an instance
+whose address changes during a day counts twice: the figure is an
+approximation, and that is accepted.
+
+**What it needs first: releases.** The server reports `0.1.0`, as it has
+since the start, and the repository has no tags and no releases, so there
+is nothing yet to compare with. Before the check: version numbers that
+move with each release, a tag and release notes for each, and `latest.json`
+published with every release. The check compares `SERVER_VERSION` with the
+published version as semver.
+
+**Where it shows.** `/admin`, beside the other settings it reports: the
+running version, and the newer one with its notes when there is one,
+marked when it is a security release. With the check off, `/admin` shows
+it as off and names the setting, as it does for the other decisions an
+operator has not made.
+
+**Settings.** `UPDATE_CHECK`, off by default and parsed as strictly as
+`SCHEMA_TELEMETRY` (anything other than a boolean stops the server at
+boot), and `UPDATE_CHECK_URL`, so a fork can point at its own releases.
+Both go in `.env.example`, which `config.test.ts` and the self-host notice
+test already hold complete.
+
+**How it is held to that.** A test starts the server with the check off and
+fails on any outgoing request or timer the check would make; the notice
+test keeps the setting's name true.
+
+**Rejected.**
+
+- **Asking in `self-host.sh`.** The owner wants nothing automatic, and a
+  question at install counts installs, which say little about instances
+  still running.
+- **An instance id in the request.** It would let the count follow one
+  instance across days, and the question asked (how many, which versions)
+  does not need it.
+- **On by default with a way out.** That breaks B74's promise for everyone
+  who does not read the notice.
+- **Umami.** It counts page views in a browser; an event counter bent out of
+  it adds a dependency and answers no better.
+
+**Open.** Where the counting runs on simitless.org (today the name
+redirects to GitHub; a small site on the project's server with a daily
+count from its access log is the likely shape), and whether the daily
+figures are published.
 
 ---
 
