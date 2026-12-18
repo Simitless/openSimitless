@@ -124,7 +124,7 @@ export default function YourDataPage() {
         The operational detail — the routing table, the backup drill, the upgrade path — is in{" "}
         <a
           className="underline"
-          href="https://github.com/Simitless/Platform/blob/main/docs/SELF-HOSTING.md"
+          href="https://github.com/Simitless/openSimitless/blob/main/docs/SELF-HOSTING.md"
           target="_blank"
           rel="noreferrer"
         >

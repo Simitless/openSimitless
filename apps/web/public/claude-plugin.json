@@ -10,7 +10,7 @@
       "name": "simitless",
       "source": {
         "source": "git-subdir",
-        "url": "https://github.com/Simitless/Platform.git",
+        "url": "https://github.com/Simitless/openSimitless.git",
         "path": "marketplace/plugins/simitless"
       },
       "description": "Judgement about when an app beats a codebase, plus the tools to build one: the build-with-simitless skill and an MCP server for a Simitless instance.",

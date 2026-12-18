@@ -164,7 +164,7 @@ export default function SecurityPage() {
         address is in the repository's{" "}
         <a
           className="underline"
-          href="https://github.com/Simitless/Platform"
+          href="https://github.com/Simitless/openSimitless"
           target="_blank"
           rel="noreferrer"
         >
