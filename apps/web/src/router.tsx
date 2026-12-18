@@ -1,4 +1,4 @@
-import { CommercialLanding } from "@commercial";
+import { CommercialLanding, CommercialWordmark } from "@commercial";
 import { DateFormatProvider } from "@simitless/plugin-sdk/client";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -476,8 +476,12 @@ function Shell({
                 {t("shell.signOut")}
               </button>
             </NavDrawer>
+            {/* Plain text in the open build, as it always was; a pro build's
+              registered logo when it has one. Until this read the hook, the
+              signed-in header was the one place simitless.com still said
+              "Simitless" in the default font. */}
             <Link to="/" className="text-xl font-bold">
-              Simitless
+              {CommercialWordmark ? <CommercialWordmark size={36} /> : "Simitless"}
             </Link>
           </span>
           <div className="flex flex-wrap items-baseline gap-3 text-sm">

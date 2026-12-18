@@ -25,3 +25,13 @@ export const CommercialLanding: (() => ReactNode) | null = null;
  */
 export const CommercialWorkspaceSettings: ((props: { workspaceId: string }) => ReactNode) | null =
   null;
+
+/**
+ * The brand's mark and name, wherever the app shows its own: the header of
+ * every signed-in page and the public pages' chrome. The open build shows a
+ * deliberately generic placeholder (`components/Wordmark.tsx`) because a
+ * registered logo has no place in an AGPL repo; a pro build supplies the real
+ * one here. `size` is the height in pixels the caller has room for — a
+ * wordmark is wider than it is tall, so width is the component's to choose.
+ */
+export const CommercialWordmark: ((props: { size?: number }) => ReactNode) | null = null;
