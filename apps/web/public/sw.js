@@ -78,7 +78,35 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (isImmutableAsset(url) || isShellFile(url)) {
+  // The manifest and icons keep their names when their content changes — a
+  // pro build replaces the open icons under the same paths, and a self-hoster
+  // swaps in their own — so cache-first would show a visitor the first icon
+  // their worker ever saw, for good. That is what kept simitless.com's tabs on
+  // the open placeholder after its own favicon shipped. Serve the cached copy
+  // (it is what makes the installed app open offline) and refresh it behind
+  // the response, so the next load has the current one.
+  if (isShellFile(url)) {
+    event.respondWith(
+      caches.open(CACHE).then((cache) =>
+        cache.match(request).then((cached) => {
+          const refreshed = fetch(request)
+            .then((response) => {
+              if (response.ok) void cache.put(request, response.clone());
+              return response;
+            })
+            .catch(() => cached);
+          if (cached) {
+            event.waitUntil(refreshed);
+            return cached;
+          }
+          return refreshed;
+        }),
+      ),
+    );
+    return;
+  }
+
+  if (isImmutableAsset(url)) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
