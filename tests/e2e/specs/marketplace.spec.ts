@@ -94,3 +94,24 @@ test("a workspace outsider cannot publish someone else's app", async () => {
   );
   expect(attempt.status(), await attempt.text()).toBe(403);
 });
+
+test("the marketplace shows the template catalogue, and its search covers it", async ({ page }) => {
+  // Signed out: the marketplace is a public page, and a visitor arriving
+  // before anything is published must still find ready-made apps there.
+  await page.goto("/marketplace");
+  const templates = page.getByRole("region", { name: "Templates by Simitless" });
+  await expect(templates).toBeVisible();
+  const cards = templates.getByRole("link");
+  await expect(cards.first()).toHaveAttribute("href", /^\/templates\/[\w-]+$/);
+  const total = await cards.count();
+  expect(total).toBeGreaterThan(10);
+
+  await page.getByPlaceholder("Search the marketplace…").fill("crm");
+  await expect(cards).not.toHaveCount(total);
+  await expect(cards.first()).toContainText(/crm/i);
+
+  // A category is a listing's; templates have none, so choosing one hides them.
+  await page.getByPlaceholder("Search the marketplace…").fill("");
+  await page.getByRole("button", { name: "sales", exact: true }).click();
+  await expect(templates).toBeHidden();
+});
