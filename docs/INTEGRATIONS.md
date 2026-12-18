@@ -102,7 +102,7 @@ it in a single `import` call. It works over plain `curl` when no MCP server is
 configured, so it costs a token and nothing else to try.
 
 Claude Code gets both in one step, which is the point of the plugin: `/plugin
-marketplace add Simitless/Platform` then `/plugin install
+marketplace add Simitless/openSimitless` then `/plugin install
 simitless@simitless` installs the skill *and* registers the MCP server above,
 prompting for the URL and token rather than asking anybody to edit a config
 file. [marketplace/README.md](../marketplace/README.md) is the layout.

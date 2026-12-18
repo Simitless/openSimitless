@@ -198,7 +198,7 @@ failed after a second or two, on branches and on `main` alike, with no
 runner assigned and no logs. Older commits and comments were written in those
 periods and say so. If a run ever dies in seconds again, with `main` failing
 the same way, check
-[the run list](https://github.com/Simitless/Platform/actions) before looking
+[the run list](https://github.com/Simitless/openSimitless/actions) before looking
 for a code cause; while it lasts the local gate below is the gate, with the
 production build (`pnpm build`) and the four pull-request checks
 (`scripts/process-checks.sh "<title>"`) added to it. `CLAUDE.md` has the
@@ -311,7 +311,7 @@ For Claude Code it ships as a plugin, with `packages/mcp-server` wired up beside
 it so the tools arrive with the judgement:
 
 ```sh
-/plugin marketplace add Simitless/Platform
+/plugin marketplace add Simitless/openSimitless
 /plugin install simitless@simitless
 ```
 
