@@ -286,7 +286,7 @@ export default function WelcomePage() {
             </button>
             <a
               className="rounded-lg border px-6 py-3 hover:bg-gray-50 dark:hover:bg-gray-800"
-              href="https://github.com/Simitless/Platform"
+              href="https://github.com/Simitless/openSimitless"
               target="_blank"
               rel="noreferrer"
             >

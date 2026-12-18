@@ -5,7 +5,7 @@
 where Claude Code looks when somebody adds a git repository as a marketplace:
 
 ```sh
-/plugin marketplace add Simitless/Platform
+/plugin marketplace add Simitless/openSimitless
 /plugin install simitless@simitless
 ```
 

@@ -68,7 +68,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Simitless/Platform.git",
+    "url": "git+https://github.com/Simitless/openSimitless.git",
     "directory": "packages/plugin-sdk"
   }
 }
