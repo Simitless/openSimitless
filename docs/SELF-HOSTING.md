@@ -15,7 +15,7 @@ rehearsed before you need them.
 ## 1. The first five minutes
 
 ```sh
-git clone https://github.com/Simitless/Platform.git simitless
+git clone https://github.com/Simitless/openSimitless.git simitless
 cd simitless
 ./scripts/self-host.sh --domain apps.example.com --admin you@example.com
 ```

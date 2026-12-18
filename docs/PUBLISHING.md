@@ -158,7 +158,7 @@ Check before pressing it:
   that back to `cell.ts`, so one spelling serves the repo and Node both.
 - **The README renders, and every link in it resolves for a logged-out
   reader.** It is the package's whole landing page, and **this repository is
-  private** — a `github.com/Simitless/Platform/...` link shows a 404 to
+  private** — a `github.com/Simitless/openSimitless/...` link shows a 404 to
   everybody who is not a member, which reads as an abandoned project rather
   than a closed one. Both package READMEs say where the source is in prose
   instead. Revisit them the day the repository opens.
@@ -187,7 +187,7 @@ before the second publish, not after.
 
 **This repository is the marketplace.** `.claude-plugin/marketplace.json` at
 the root is the catalogue Claude Code fetches when somebody runs `/plugin
-marketplace add Simitless/Platform`, and it points at
+marketplace add Simitless/openSimitless`, and it points at
 `marketplace/plugins/simitless`. There is nothing to build and nothing to copy;
 publishing is this repository becoming public.
 
@@ -262,7 +262,7 @@ Two dependencies, and they run the other way from how they were built:
    one — a broken server in a fresh install is a worse first impression than a
    missing one.
 2. **This repository being public.** Everything else is already in place, so
-   the day it opens, `/plugin marketplace add Simitless/Platform` works with no
+   the day it opens, `/plugin marketplace add Simitless/openSimitless` works with no
    further step.
 
 ---
