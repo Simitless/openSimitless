@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { api } from "../api";
 import PublicShell from "../components/PublicShell";
+import TemplateCard from "../components/TemplateCard";
 import { useI18n } from "../i18n";
 import { usePageMeta } from "../seo";
 
@@ -23,6 +24,15 @@ const CATEGORIES = [
  * payments) and reachable without an account, same posture as the M21
  * template catalogue — the difference is what's listed here comes from real
  * workspaces, not a developer-curated set.
+ *
+ * The curated set is shown here too, under the workspaces' listings: the
+ * legacy marketplace was where a visitor found ready-made apps, and a
+ * marketplace with nothing published yet — simitless.com's, at launch — read
+ * as an empty shop while 68 templates sat one page away. Shown from the
+ * catalogue itself rather than published as listings from an official
+ * workspace, so there is one copy of each template, it updates with the
+ * release, and every self-hosted instance has it too. Templates carry no
+ * category, so a category filter hides them; the search covers both.
  */
 export default function MarketplacePage() {
   const { language } = useI18n();
@@ -34,6 +44,18 @@ export default function MarketplacePage() {
       api.marketplaceListings({ q: query || undefined, category: category || undefined }),
   });
   const list = listings.data?.listings ?? [];
+  const templates = useQuery({ queryKey: ["templates"], queryFn: api.templates });
+  const matchingTemplates = useMemo(() => {
+    if (category) return [];
+    const needle = query.trim().toLowerCase();
+    const all = templates.data ?? [];
+    if (!needle) return all;
+    return all.filter(
+      (template) =>
+        template.name.toLowerCase().includes(needle) ||
+        template.description.toLowerCase().includes(needle),
+    );
+  }, [templates.data, query, category]);
 
   usePageMeta(
     "App marketplace — Simitless",
@@ -46,8 +68,8 @@ export default function MarketplacePage() {
       <section className="py-10 text-center">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Marketplace</h1>
         <p className="mx-auto mt-3 max-w-2xl text-gray-500 dark:text-gray-400">
-          {listings.data ? `${listings.data.total} apps` : "Apps"} published by other workspaces —
-          install a real, independent copy into yours.
+          Apps published by other workspaces and ready-made templates — install a real, independent
+          copy into your own workspace.
         </p>
         <input
           className="mx-auto mt-6 block w-full max-w-md rounded-lg border px-4 py-2"
@@ -91,35 +113,54 @@ export default function MarketplacePage() {
         <p className="pb-16 text-center text-red-600">{listings.error.message}</p>
       )}
 
-      <section className="grid gap-4 pb-16 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map((listing) => (
-          <Link
-            key={listing.id}
-            to="/marketplace/$id"
-            params={{ id: listing.id }}
-            className="rounded-xl border p-4 hover:border-blue-300 hover:shadow-sm"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">{listing.title}</h2>
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-800">
-                {listing.category}
-              </span>
-            </div>
-            {listing.description && (
-              <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
-                {listing.description}
+      {list.length > 0 && (
+        <section className="grid gap-4 pb-10 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((listing) => (
+            <Link
+              key={listing.id}
+              to="/marketplace/$id"
+              params={{ id: listing.id }}
+              className="rounded-xl border p-4 hover:border-blue-300 hover:shadow-sm"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold">{listing.title}</h2>
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-800">
+                  {listing.category}
+                </span>
+              </div>
+              {listing.description && (
+                <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
+                  {listing.description}
+                </p>
+              )}
+              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                {listing.installCount} install{listing.installCount === 1 ? "" : "s"}
               </p>
-            )}
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              {listing.installCount} install{listing.installCount === 1 ? "" : "s"}
-            </p>
-          </Link>
-        ))}
-      </section>
-      {!listings.isLoading && list.length === 0 && (
-        <p className="pb-16 text-center text-gray-500 dark:text-gray-400">
-          {query || category ? "No app matches that search." : "Nothing published yet."}
+            </Link>
+          ))}
+        </section>
+      )}
+      {!listings.isLoading && list.length === 0 && (query || category) && (
+        <p className="pb-10 text-center text-gray-500 dark:text-gray-400">
+          No published app matches that search.
         </p>
+      )}
+
+      {matchingTemplates.length > 0 && (
+        <section aria-labelledby="marketplace-templates" className="pb-16">
+          <h2 id="marketplace-templates" className="text-xl font-semibold">
+            Templates by Simitless
+          </h2>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            {matchingTemplates.length} ready-made apps from the open catalogue — open one to see
+            what is inside, then make it yours.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {matchingTemplates.map((template) => (
+              <TemplateCard key={template.slug} template={template} />
+            ))}
+          </div>
+        </section>
       )}
     </PublicShell>
   );
