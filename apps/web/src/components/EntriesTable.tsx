@@ -931,7 +931,25 @@ export default function EntriesTable({
   );
   const [search, setSearch] = useState(fromAddress.q ?? "");
   const [query, setQuery] = useState(fromAddress.q ?? "");
-  const [adding, setAdding] = useState(false);
+  // #523 — `?new=1` arrives with the form open: the sun view's "New record"
+  // is a link, and a link has to work in a new tab too.
+  const [adding, setAdding] = useState(
+    () => addressed && new URLSearchParams(window.location.search).get("new") === "1",
+  );
+  // Once the form closes, saved or not, the address stops asking for it, or a
+  // reload or a copied link would open it again.
+  useEffect(() => {
+    if (adding || !addressed) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("new")) return;
+    params.delete("new");
+    const rest = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash,
+    );
+  }, [adding, addressed]);
   // Who a "whoever makes the record" default names (NewEntryForm).
   const session = useSession();
   const [editingId, setEditingId] = useState<string | null>(null);
