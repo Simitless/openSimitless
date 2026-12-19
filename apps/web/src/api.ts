@@ -1065,7 +1065,16 @@ export interface PortalInviteResult {
 }
 
 export const api = {
-  health: () => request<{ ok: boolean }>("/api/health"),
+  health: () =>
+    request<{
+      ok: boolean;
+      version?: string;
+      /** #525 — the deployment's own name for this build, if it set one. */
+      release?: string | null;
+      sha?: string | null;
+      /** #525 — when it was built, or else when the server started. */
+      builtAt?: string;
+    }>("/api/health"),
   fieldTypes: () => request<FieldTypeMeta[]>("/api/meta/field-types"),
 
   // The four lists below also teach `addresses.ts` what things are called,

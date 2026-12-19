@@ -7,18 +7,26 @@ import { env } from "../config";
 import { htmlPage } from "../modules/html";
 import { checkReadiness } from "../modules/lifecycle";
 import { buildOpenApiDocument } from "../modules/openapi";
-import { SERVER_VERSION } from "../modules/version";
+import { buildInfo, SERVER_VERSION } from "../modules/version";
 import { registry } from "../plugins";
 
 export default async function metaRoutes(app: FastifyInstance) {
   // Liveness: touches nothing, so a database blip never gets every instance
   // restarted at once. Readiness is `/ready` below — see modules/lifecycle.ts.
+  // Deploy identification (legacy lastDeployedDate): the app's "Last update"
+  // line reads it from here (#525). Nothing in it is more than a deployment
+  // already says by answering, and a monitor wants it without signing in.
   app.get("/health", async () => ({
     ok: true,
     service: "simitless-server",
-    // Deploy identification (legacy lastDeployedDate).
-    version: SERVER_VERSION,
-    sha: process.env.GIT_SHA ?? null,
+    // Named one by one rather than handing over process.env: what the stamp
+    // reads is then visible here, and to config.test.ts, which keeps
+    // .env.example honest.
+    ...buildInfo({
+      BUILD_DATE: process.env.BUILD_DATE,
+      BUILD_VERSION: process.env.BUILD_VERSION,
+      GIT_SHA: process.env.GIT_SHA,
+    }),
   }));
 
   /** Readiness: control database (and Redis) reachable, and not shutting down. */

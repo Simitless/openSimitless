@@ -1042,6 +1042,10 @@ export const en = {
   "portalInvite.send": "Send email",
   "portalInvite.sendAgain": "Send again",
   "portalInvite.revokeConfirm": "Take back the invitation for {email}?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Last update {date}",
+  "stamp.title": "Deployed {datetime}",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -1047,4 +1047,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "portalInvite.send": "E-mail küldése",
   "portalInvite.sendAgain": "Újraküldés",
   "portalInvite.revokeConfirm": "Visszavonja {email} meghívóját?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Utolsó frissítés: {date}",
+  "stamp.title": "Telepítve: {datetime}",
 };

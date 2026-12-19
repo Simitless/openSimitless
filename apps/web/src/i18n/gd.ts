@@ -1070,4 +1070,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "portalInvite.send": "Cuir post-d",
   "portalInvite.sendAgain": "Cuir a-rithist",
   "portalInvite.revokeConfirm": "A bheil thu airson an cuireadh airson {email} a thoirt air ais?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Ùrachadh mu dheireadh {date}",
+  "stamp.title": "Air a chur an sàs {datetime}",
 };

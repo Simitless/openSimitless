@@ -1039,4 +1039,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "portalInvite.send": "Skicka e-post",
   "portalInvite.sendAgain": "Skicka igen",
   "portalInvite.revokeConfirm": "Ta tillbaka inbjudan för {email}?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Senast uppdaterad {date}",
+  "stamp.title": "Driftsatt {datetime}",
 };

@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useSession } from "../auth-client";
 import { SIGN_IN_HREF } from "../frontDoor";
+import BuildStamp from "./BuildStamp";
 import Wordmark from "./Wordmark";
 
 /**
@@ -51,6 +52,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
           <Wordmark size={20} />
         </Link>{" "}
         · Open-source no-code data platform (AGPL-3.0).
+        <BuildStamp className="mt-2" />
       </footer>
     </div>
   );
