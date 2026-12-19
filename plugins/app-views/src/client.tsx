@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { useState } from "react";
 import {
   defineClientPlugin,
   type AppTableSummary,
@@ -6,8 +6,9 @@ import {
   type AppViewContext,
   type AppViewPlugin,
   type AppViewProps,
-  type PlaceLink,
 } from "@simitless/plugin-sdk/client";
+import { Place } from "./place";
+import { SunScene } from "./sun";
 
 /**
  * App main views (legacy AppViewsConfig): pluggable renderings of an app's
@@ -17,38 +18,6 @@ import {
  */
 
 // ---- shared helpers --------------------------------------------------------
-
-/**
- * A control that goes to a place: a table, the dashboards, the workflows.
- *
- * A link wherever the host gives an address (B103), so it can be opened in a
- * new tab, copied and bookmarked, and so a screen reader calls it what it is.
- * A button calling the host's function where it does not, which is how every
- * one of these was drawn before and is all an older host can offer.
- */
-function Place({
-  link,
-  onOpen,
-  className,
-  style,
-  children,
-}: {
-  link: PlaceLink | undefined;
-  onOpen: () => void;
-  className: string;
-  style?: CSSProperties;
-  children: ReactNode;
-}) {
-  return link ? (
-    <a {...link} className={className} style={style}>
-      {children}
-    </a>
-  ) : (
-    <button type="button" onClick={onOpen} className={className} style={style}>
-      {children}
-    </button>
-  );
-}
 
 function TableCard({ table, context }: { table: AppTableSummary; context: AppViewContext }) {
   return (
@@ -199,37 +168,23 @@ function ListsView({ context }: AppViewProps) {
   );
 }
 
-// ---- 2. sun (radial) -------------------------------------------------------
+// ---- 2. sun (the legacy scene; sun.tsx) -----------------------------------
 
-function SunView({ context }: AppViewProps) {
-  const tables = context.tables;
-  const radius = 150;
+/**
+ * The scene needs a wide screen; on a narrow one legacy showed the mobile
+ * tiles instead, and so does this. Both are drawn and CSS picks one, so the
+ * choice follows a resize or a turned phone without any script.
+ */
+function SunView({ config, context }: AppViewProps) {
   return (
-    <div className="flex justify-center py-8">
-      <div className="relative" style={{ width: radius * 2 + 160, height: radius * 2 + 40 }}>
-        <div className="absolute left-1/2 top-1/2 flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-2 bg-white text-center shadow dark:bg-gray-900">
-          <span className="text-2xl">{context.appIcon || "☀️"}</span>
-          <span className="px-1 text-xs font-medium">{context.appName}</span>
-        </div>
-        {tables.map((table, index) => {
-          const angle = (index / Math.max(tables.length, 1)) * 2 * Math.PI - Math.PI / 2;
-          const x = Math.cos(angle) * radius;
-          const y = Math.sin(angle) * radius;
-          return (
-            <Place
-              key={table.id}
-              link={context.tableLink?.(table.id)}
-              onOpen={() => context.openTable(table.id)}
-              className="absolute flex w-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 rounded-lg border bg-white p-2 text-center text-sm shadow-sm hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800"
-              style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)` }}
-            >
-              <span className="text-lg">{table.icon || "🗂"}</span>
-              <span className="truncate">{table.name}</span>
-            </Place>
-          );
-        })}
+    <>
+      <div className="lg:hidden">
+        <MobileView config={config} context={context} />
       </div>
-    </div>
+      <div className="hidden lg:block">
+        <SunScene context={context} />
+      </div>
+    </>
   );
 }
 
