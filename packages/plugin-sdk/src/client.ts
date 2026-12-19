@@ -493,6 +493,22 @@ export interface AppViewContext {
   tableLink?: (typeId: string) => PlaceLink;
   dashboardsLink?: PlaceLink;
   workflowsLink?: PlaceLink;
+  /**
+   * How many records of a table this person can see — the number the table's
+   * own paginator would show, with the same cap: past it, `exact` is false and
+   * `count` is where counting stopped. Rejects when the host cannot say.
+   *
+   * A function rather than a number on each table, so a view pays only for
+   * the tables it draws: the sun view shows three at a time. Optional, like
+   * the links above, for a host that predates it (#523).
+   */
+  countRecords?: (typeId: string) => Promise<{ count: number; exact: boolean }>;
+  /**
+   * A link that opens the table with its new-record form already open.
+   * Absent for a table this person may not add records to, so a view draws
+   * the control only when it would work.
+   */
+  newRecordLink?: (typeId: string) => PlaceLink | undefined;
   /** Render a table's data area inline (data / composite views). */
   renderTable: (typeId: string) => ReactNode;
   /** Render a dashboard inline (dash view). */

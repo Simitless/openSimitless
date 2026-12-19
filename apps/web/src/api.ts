@@ -1863,7 +1863,7 @@ export const api = {
     }
     if (parentId) params.set("parentId", parentId);
     if (limit) params.set("limit", String(limit));
-    return request<{ ids: string[]; total: number }>(
+    return request<{ ids: string[]; total: number; totalIsExact?: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
     );
   },

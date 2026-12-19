@@ -205,10 +205,12 @@ test("what opens a place from the app's front page is a link to it", async ({ br
     });
     expect(set.ok(), await set.text()).toBeTruthy();
     await page.goto(home);
-    await expect(front.getByRole("link", { name: /Home Visits/ }), kind).toHaveAttribute(
-      "href",
-      `${home}/t/home-visits`,
-    );
+    // The table's own link, not the sun view's "New record in Home Visits"
+    // beside it (#523), which goes to the same table with `?new=1`.
+    await expect(
+      front.getByRole("link", { name: /^(?!New record).*Home Visits/ }),
+      kind,
+    ).toHaveAttribute("href", `${home}/t/home-visits`);
   }
 
   await context.close();
