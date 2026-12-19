@@ -17,6 +17,15 @@
 @source "../../../../Commercial/packages/*/src/**/*.{ts,tsx}";
 @source "../../../../packages/*/src/**/*.{ts,tsx}";
 
+/*
+ * The plugins, in both builds. Tailwind detects sources from apps/web, and
+ * plugins/ is outside it: a class used only in a plugin was never emitted,
+ * which nobody saw while each plugin's classes happened to be used in the app
+ * too. The sun view's gradients, arrow strokes and book title were the first
+ * to be only there (#521), and drew as nothing.
+ */
+@source "../../../plugins/*/src/**/*.{ts,tsx}";
+
 /* Class-strategy dark mode: `dark:` utilities activate under html.dark. */
 @custom-variant dark (&:where(.dark, .dark *));
 
