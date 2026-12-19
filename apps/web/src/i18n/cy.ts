@@ -1048,4 +1048,8 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "portalInvite.send": "Anfon e-bost",
   "portalInvite.sendAgain": "Anfon eto",
   "portalInvite.revokeConfirm": "Tynnu'r gwahoddiad ar gyfer {email} yn ôl?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Diweddarwyd ddiwethaf {date}",
+  "stamp.title": "Gosodwyd {datetime}",
 };

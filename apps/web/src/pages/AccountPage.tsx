@@ -25,6 +25,7 @@ import {
 } from "../displayPrefs";
 import { useT } from "../i18n";
 import { imageToAvatarDataUri } from "../imageTools";
+import BuildStamp from "../components/BuildStamp";
 import { deviceLabel } from "../userAgent";
 
 interface ApiToken {
@@ -1393,6 +1394,8 @@ export default function AccountPage() {
         </form>
         {deleteError && <p className="mt-2 text-sm text-red-600">{deleteError}</p>}
       </section>
+      {/* Where legacy's account drawer said it: the last thing on the page. */}
+      <BuildStamp className="mt-10 text-center" />
     </div>
   );
 }

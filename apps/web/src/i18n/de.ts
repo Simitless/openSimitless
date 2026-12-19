@@ -1061,4 +1061,8 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "portalInvite.send": "E-Mail senden",
   "portalInvite.sendAgain": "Erneut senden",
   "portalInvite.revokeConfirm": "Die Einladung für {email} zurücknehmen?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Letzte Aktualisierung am {date}",
+  "stamp.title": "Bereitgestellt am {datetime}",
 };

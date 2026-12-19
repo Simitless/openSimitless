@@ -1035,4 +1035,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "portalInvite.send": "Send email",
   "portalInvite.sendAgain": "Send again",
   "portalInvite.revokeConfirm": "Tak back the invite for {email}?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Last updatit {date}",
+  "stamp.title": "Pit oot {datetime}",
 };

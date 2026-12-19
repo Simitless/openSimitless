@@ -1041,4 +1041,8 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "portalInvite.send": "Lähetä sähköposti",
   "portalInvite.sendAgain": "Lähetä uudelleen",
   "portalInvite.revokeConfirm": "Perutaanko osoitteen {email} kutsu?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Päivitetty viimeksi {date}",
+  "stamp.title": "Otettu käyttöön {datetime}",
 };

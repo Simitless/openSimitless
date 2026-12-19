@@ -1071,4 +1071,8 @@ export const fr: Record<TranslationKey, string> = {
   "portalInvite.send": "Envoyer l’e-mail",
   "portalInvite.sendAgain": "Renvoyer",
   "portalInvite.revokeConfirm": "Retirer l’invitation de {email} ?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Dernière mise à jour le {date}",
+  "stamp.title": "Déployée le {datetime}",
 };

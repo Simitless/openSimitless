@@ -1046,4 +1046,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "portalInvite.send": "Enviar correo",
   "portalInvite.sendAgain": "Enviar de nuevo",
   "portalInvite.revokeConfirm": "¿Retirar la invitación de {email}?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Última actualización: {date}",
+  "stamp.title": "Desplegada el {datetime}",
 };

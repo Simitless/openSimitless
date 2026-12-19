@@ -1039,4 +1039,8 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "portalInvite.send": "Send e-post",
   "portalInvite.sendAgain": "Send på nytt",
   "portalInvite.revokeConfirm": "Trekke tilbake invitasjonen til {email}?",
+
+  // The deployment's build stamp (#525)
+  "stamp.lastUpdate": "Sist oppdatert {date}",
+  "stamp.title": "Tatt i bruk {datetime}",
 };
