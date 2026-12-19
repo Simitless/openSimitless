@@ -86,6 +86,8 @@ function CardPile({
 }) {
   const sheet =
     "absolute inset-0 rounded-sm border border-gray-300 bg-[#fff] dark:border-gray-600 dark:bg-gray-800";
+  const count = useRecordCount(context, table.id);
+  const newRecord = context.newRecordLink?.(table.id);
   return (
     <div
       className="absolute"
@@ -94,18 +96,71 @@ function CardPile({
     >
       <div className={sheet} style={{ transform: "rotate(-3deg) translateY(5px)" }} />
       <div className={sheet} style={{ transform: "rotate(6deg) translateY(3px)" }} />
-      <Place
-        link={context.tableLink?.(table.id)}
-        onOpen={() => context.openTable(table.id)}
-        className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-sm border border-gray-300 bg-[#fff] p-3 text-center text-[#111827] shadow-sm transition-[transform,box-shadow] hover:-translate-y-1 hover:shadow-md dark:border-gray-600 dark:bg-gray-900 dark:text-[#f3f4f6]"
-      >
-        <span className="text-4xl" aria-hidden="true">
-          {table.icon || "🗂"}
-        </span>
-        <span className="line-clamp-2 text-base font-semibold">{table.name}</span>
-      </Place>
+      {/* The top card: the table's link above, its record line below. Two
+          links side by side rather than one inside the other, which HTML
+          does not allow and a screen reader cannot tell apart. */}
+      <div className="absolute inset-0 flex flex-col rounded-sm border border-gray-300 bg-[#fff] text-center text-[#111827] shadow-sm transition-[transform,box-shadow] hover:-translate-y-1 hover:shadow-md dark:border-gray-600 dark:bg-gray-900 dark:text-[#f3f4f6]">
+        <Place
+          link={context.tableLink?.(table.id)}
+          onOpen={() => context.openTable(table.id)}
+          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 px-3 pt-3"
+        >
+          <span className="text-4xl" aria-hidden="true">
+            {table.icon || "🗂"}
+          </span>
+          <span className="line-clamp-2 text-base font-semibold">{table.name}</span>
+        </Place>
+        <div className="flex items-center justify-between gap-1 px-2 pb-2 text-xs">
+          <span className="text-gray-600 dark:text-gray-300" data-testid="sun-pile-count">
+            {count}
+          </span>
+          {newRecord && (
+            <a
+              {...newRecord}
+              className="rounded border border-green-600 px-1.5 py-0.5 font-medium text-green-700 hover:bg-green-50 dark:border-green-500 dark:text-green-300 dark:hover:bg-green-950"
+              aria-label={`New record in ${table.name}`}
+              title={`New record in ${table.name}`}
+            >
+              + New
+            </a>
+          )}
+        </div>
+      </div>
     </div>
   );
+}
+
+/**
+ * "12 records", or "5,000+ records" past the host's cap; nothing while it is
+ * asked, or when the host cannot say (an older host has no countRecords).
+ * Legacy printed the count on each pile; it is asked here only for the piles
+ * on screen, which is why the host gives a function and not a number.
+ */
+function useRecordCount(context: AppViewContext, typeId: string): string {
+  const [text, setText] = useState("");
+  // The latest function, without asking again each time the host re-renders
+  // and hands over a new one: a count is asked once per table on screen.
+  const ask = useRef(context.countRecords);
+  ask.current = context.countRecords;
+  useEffect(() => {
+    const countRecords = ask.current;
+    if (!countRecords) return;
+    let live = true;
+    countRecords(typeId).then(
+      ({ count, exact }) => {
+        if (!live) return;
+        const number = `${count.toLocaleString()}${exact ? "" : "+"}`;
+        setText(count === 1 && exact ? "1 record" : `${number} records`);
+      },
+      () => {
+        if (live) setText("");
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [typeId]);
+  return text;
 }
 
 /** The app's book: a closed hardback, its title on the cover. */

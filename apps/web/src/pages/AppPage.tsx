@@ -124,7 +124,13 @@ export default function AppPage() {
   // itself rather than as a `setDrawer` afterwards, because `setDrawer` writes
   // to the address of the page being *left* and the navigation then replaces
   // that address — the drawer would open and close in one frame.
-  const setSelectedTableId = (typeId: string | null, panel?: DrawerSurface) => {
+  const setSelectedTableId = (
+    typeId: string | null,
+    panel?: DrawerSurface,
+    // `?new=1` opens the table's new-record form on arrival (#523), read by
+    // EntriesTable when it mounts, so the same address works in a new tab.
+    newRecord = false,
+  ) => {
     // `?ppv=` — the saved view a link names (B17) — rides along. On the app's
     // front page the tables are drawn inline with that view applied, and
     // opening one of them properly must not quietly drop it. A view that
@@ -136,7 +142,13 @@ export default function AppPage() {
     // keep it in its address for somebody to copy.
     const betweenTables = selectedTableId !== null && typeId !== null && typeId !== selectedTableId;
     const view = betweenTables ? null : new URLSearchParams(window.location.search).get("ppv");
-    const search = { ...(view ? { ppv: view } : {}), ...(panel ? { edit: panel } : {}) };
+    const search = {
+      ...(view ? { ppv: view } : {}),
+      ...(panel ? { edit: panel } : {}),
+      // A number, not "1": the router writes search values as JSON, and the
+      // string came out as `new=%221%22`, which the table did not recognise.
+      ...(newRecord ? { new: 1 } : {}),
+    };
     if (typeId === null) {
       void navigate({ to: "/w/$workspaceId/a/$appId", params: { workspaceId, appId }, search });
     } else {
@@ -262,6 +274,36 @@ export default function AppPage() {
     tableLink: (typeId) => placeLink(typeId),
     dashboardsLink,
     workflowsLink,
+    // #523 — the count is the bounded one the table's paginator shows, asked
+    // with a page of one id: the same access rules, and no rows shipped.
+    countRecords: (typeId) =>
+      api
+        .entryIds(
+          workspaceId,
+          appId,
+          typeId,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          1,
+        )
+        .then((result) => ({ count: result.total, exact: result.totalIsExact !== false })),
+    // Offered only where it would work; the server still decides each save.
+    newRecordLink: (typeId) =>
+      access.can("data.create", { appId, typeId })
+        ? {
+            ...linkTo(`/w/${workspaceId}/a/${appId}/t/${typeId}`, () => {
+              setSelectedTableId(typeId, undefined, true);
+              setNavOpen(false);
+            }),
+            // After the path is made readable, not before: toPublicPath reads
+            // a path, and given the query too it encoded the `?` and left the
+            // table's id unreadable.
+            href: `${toPublicPath(`/w/${workspaceId}/a/${appId}/t/${typeId}`)}?new=1`,
+          }
+        : undefined,
     renderTable: renderTableArea,
     renderDashboard: (dashboardId) => (
       <Suspense fallback={<p className="text-gray-500 dark:text-gray-400">{t("shell.loading")}</p>}>
