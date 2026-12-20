@@ -750,12 +750,17 @@ export default async function typeRoutes(app: FastifyInstance) {
             .update(table)
             .set({ data: toStorage(parentFields, next), updatedAt: new Date() })
             .where(and(eq(table.workspaceId, workspaceId), eq(table.id, row.id)));
+          // As for every other "updated" row: the record as it was BEFORE.
+          // This stored the converted record, so restoring the row gave back
+          // what the conversion had made and the original value was gone,
+          // the opposite of what the orphan marking above is waiting for
+          // (B154).
           recordEntryHistory(db, {
             workspaceId,
             entryId: row.id,
             typeId: field.parentId,
             action: "updated",
-            data: toStorage(parentFields, next),
+            data: row.data,
             changedBy: currentUserId(request),
           });
         }
