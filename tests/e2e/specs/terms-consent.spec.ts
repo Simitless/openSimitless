@@ -96,6 +96,10 @@ test("built-in /terms and /privacy pages render without a session", async ({ bro
   await expect(page.getByRole("heading", { name: /terms of service/i })).toBeVisible();
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: /privacy policy/i })).toBeVisible();
+  // The open build counts nothing, so it has no counting to disclose: the
+  // paragraph is the hosted build's (commercial.ts, CommercialVisitCounting).
+  await expect(page.getByText(/Any additional analytics an operator adds/)).toBeVisible();
+  await expect(page.getByTestId("visit-counting")).toHaveCount(0);
 
   // And the public metadata the signup form builds its links from.
   const meta = await page.request.get("/api/meta/terms");

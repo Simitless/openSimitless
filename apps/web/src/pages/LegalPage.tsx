@@ -1,3 +1,4 @@
+import { CommercialVisitCounting } from "@commercial";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../api";
@@ -120,6 +121,14 @@ function LegalPage({ kind }: { kind: "terms" | "privacy" }) {
               The service sets the cookies required to keep you signed in. Any additional analytics
               an operator adds are theirs to disclose here or in their own policy.
             </p>
+            {/* The operator's own disclosure, when the build carries one
+                (commercial.ts, CommercialVisitCounting): this is the place
+                the sentence above sends a reader to. */}
+            {CommercialVisitCounting && (
+              <p className="mt-2" data-testid="visit-counting">
+                {CommercialVisitCounting.title}. {CommercialVisitCounting.body}
+              </p>
+            )}
           </section>
           <section>
             <h2 className="mb-1 font-semibold text-gray-900">4. Retention and deletion</h2>

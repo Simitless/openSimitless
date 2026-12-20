@@ -35,3 +35,15 @@ export const CommercialWorkspaceSettings: ((props: { workspaceId: string }) => R
  * wordmark is wider than it is tall, so width is the component's to choose.
  */
 export const CommercialWordmark: ((props: { size?: number }) => ReactNode) | null = null;
+
+/**
+ * What a deployment counts about its visitors, said where the platform
+ * promises it counts nothing: `/your-data` ("No analytics") and the default
+ * privacy policy's Cookies section. The open build counts nothing, so its
+ * sentence stays as strong as it is true. The hosted build counts visits to
+ * its own landing page, and a promise that is false on one deployment would
+ * make a careful reader discount every other claim on the page. `title` and
+ * `body` read as one of /your-data's "Where the seams are" cards: what is
+ * counted, by what, and where it goes.
+ */
+export const CommercialVisitCounting: { title: string; body: string } | null = null;
