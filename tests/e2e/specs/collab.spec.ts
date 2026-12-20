@@ -222,6 +222,22 @@ test("one person's typing is saved once, and read back once by each browser", as
   await other.waitForLoadState("networkidle");
   const ownerSaw = watchRecord(owner, entryId);
   const otherSaw = watchRecord(other, entryId);
+  // #527: once, in a full run, the owner's form left edit mode while this
+  // save was pending, and the page showed the record as it was before the
+  // typing. Nothing in the form closes it but Done, so the page was either
+  // reloaded or remounted from above. Neither showed itself in sixty-four
+  // runs made to provoke it, so the test now says which it was, if it
+  // happens again: a navigation of the main frame is a reload, and none
+  // means something above the form replaced it.
+  const ownerNavigated: string[] = [];
+  const ownerErrors: string[] = [];
+  owner.on("framenavigated", (frame) => {
+    if (frame === owner.mainFrame()) ownerNavigated.push(frame.url());
+  });
+  owner.on("console", (message) => {
+    if (message.type() === "error") ownerErrors.push(message.text());
+  });
+  owner.on("pageerror", (error) => ownerErrors.push(error.message));
 
   await owner.locator(".ProseMirror").first().click();
   await owner.keyboard.press("End");
@@ -229,7 +245,17 @@ test("one person's typing is saved once, and read back once by each browser", as
   await expect(other.locator(".ProseMirror").first()).toContainText("from the owner", {
     timeout: 20_000,
   });
-  await expect(owner.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
+  try {
+    await expect(owner.getByTestId("autosave-status")).toHaveAttribute("data-state", "saved");
+  } catch (failure) {
+    const why = [
+      `owner's page navigated ${ownerNavigated.length} time(s) since editing began`,
+      ...ownerNavigated.map((url) => `  to ${url}`),
+      `owner's console and page errors: ${ownerErrors.length}`,
+      ...ownerErrors.map((text) => `  ${text}`),
+    ].join("\n");
+    throw new Error(`${(failure as Error).message}\n\n#527 diagnosis:\n${why}`);
+  }
   // Long enough for a second save or a late read to have shown itself.
   await owner.waitForTimeout(2500);
 

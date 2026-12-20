@@ -102,6 +102,22 @@ jobs:
       - run: pnpm --filter @simitless/e2e run e2e
         env:
           CI: 'true'
+      # playwright.config.ts keeps a trace of every failed attempt, and until
+      # this step nothing took it off the runner: a failure here could be read
+      # only from the log, and #527 (a form that left edit mode once in a
+      # full run, and never again in sixty-four runs made to provoke it) is
+      # exactly the kind a log cannot explain. `always()` rather than
+      # `failure()` so that a test which failed and then passed on CI's one
+      # retry, which leaves the job green, still leaves its trace. A clean run
+      # has nothing in test-results, and then there is nothing to upload.
+      - name: Keep the traces of failed attempts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-traces
+          path: tests/e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The one check branch protection asks for by name. `checks` and `e2e` stay
   # two jobs, because one is seven minutes and says most of what there is to
