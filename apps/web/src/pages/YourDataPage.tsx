@@ -1,3 +1,4 @@
+import { CommercialVisitCounting } from "@commercial";
 import { Link } from "@tanstack/react-router";
 import { useI18n } from "../i18n";
 import { usePageMeta } from "../seo";
@@ -17,12 +18,12 @@ import { usePageMeta } from "../seo";
  * every vendor writes and none of them mean the same thing by.
  */
 
-interface Promise_ {
+export interface Promise_ {
   title: string;
   body: string;
 }
 
-const CONTINUITY: Promise_[] = [
+export const CONTINUITY: Promise_[] = [
   {
     title: "Your own Postgres, per workspace",
     body: "A workspace can be pointed at a database you host — a row in the routing table, not a separate deployment. The rest of the platform keeps working, because every read already resolves through that table.",
@@ -41,7 +42,7 @@ const CONTINUITY: Promise_[] = [
   },
   {
     title: "Your browser talks to one host: this one",
-    body: "No analytics, no font CDN, no avatar service. That last one was here until we counted what it cost: an avatar renders for every colleague on a screen, so a browser was sending a third party a hash of a dozen addresses that were not its owner's to give. A test now fails the build if a new host appears in the client.",
+    body: "{analytics}, no font CDN, no avatar service. That last one was here until we counted what it cost: an avatar renders for every colleague on a screen, so a browser was sending a third party a hash of a dozen addresses that were not its owner's to give. A test now fails the build if a new host appears in the client.",
   },
   {
     title: "AGPL, so the exit is not ours to withdraw",
@@ -67,6 +68,21 @@ const LIMITS: Promise_[] = [
     body: 'Every piece is here and documented, and nothing is locked. There is no single "export everything and close my account" button that does the whole sequence for you.',
   },
 ];
+
+/**
+ * "No analytics" is true of the platform and of every deployment that adds
+ * none. One that counts visits says where (commercial.ts,
+ * CommercialVisitCounting): the claim narrows to the app, and the counting
+ * joins the seams below, rather than the page keeping a sentence that is
+ * false where it is read.
+ */
+export function withCounting(items: Promise_[], counting: Promise_ | null): Promise_[] {
+  const analytics = counting ? "No analytics inside the app" : "No analytics";
+  return items.map((item) => ({ ...item, body: item.body.replace("{analytics}", analytics) }));
+}
+
+const continuity = withCounting(CONTINUITY, CommercialVisitCounting);
+const limits = CommercialVisitCounting ? [CommercialVisitCounting, ...LIMITS] : LIMITS;
 
 function PromiseList({ items }: { items: Promise_[] }) {
   return (
@@ -106,7 +122,7 @@ export default function YourDataPage() {
       <h2 className="mb-3 font-semibold text-gray-500 text-sm uppercase tracking-wide">
         What makes it true
       </h2>
-      <PromiseList items={CONTINUITY} />
+      <PromiseList items={continuity} />
 
       <h2 className="mb-3 font-semibold text-gray-500 text-sm uppercase tracking-wide">
         Where the seams are
@@ -118,7 +134,7 @@ export default function YourDataPage() {
         button", and a prospect who finds them out later would be right to
         wonder what else was omitted.
       */}
-      <PromiseList items={LIMITS} />
+      <PromiseList items={limits} />
 
       <p className="text-gray-500 text-sm">
         The operational detail — the routing table, the backup drill, the upgrade path — is in{" "}
