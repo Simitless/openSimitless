@@ -15,6 +15,7 @@ import type { DataConnection, DataDb } from "../../db/routing";
 import { registry } from "../../plugins";
 import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
+import { recordAutomationHistory } from "../audit";
 import { aggregateRuleErrors } from "../entries/childAggregates";
 import { periodLockErrors } from "../entries/periodLock";
 import { addChildRefusal, writeRulesOf } from "../entries/constraints";
@@ -177,6 +178,8 @@ function actionContext(
   context: WorkflowContext,
   connection: DataConnection,
   workflowNameForLog: string,
+  /** B153 — who a record's history says made this run's changes. */
+  workflowId: string,
   /** How a placeholder inside text is written (#403). */
   text: PlaceholderText,
 ): WorkflowActionContext {
@@ -320,6 +323,17 @@ function actionContext(
           data: toStorage(fields, prepared),
         })
         .returning({ id: table.id });
+      // B153 — the change is the automation's, and the trail says so, as it
+      // does for a member's create (routes/entries.ts): the new values.
+      if (created?.id)
+        recordAutomationHistory(db, {
+          workspaceId: context.workspaceId,
+          entryId: created.id,
+          typeId,
+          action: "created",
+          data: toStorage(fields, prepared),
+          workflowId,
+        });
       // M60 P2: a workflow writing a body writes whatever references are in
       // it. Indexed here rather than at each action because this is the one
       // place every action's write goes through.
@@ -356,6 +370,19 @@ function actionContext(
       )
       .returning({ id: table.id });
     if (landed.length === 0) return CHANGED_MEANWHILE;
+    // B153 — as for a member's edit: the record as it was before, so that
+    // restoring this row undoes what the automation did. Written once the
+    // write has landed, so a retry of a write that lost the race does not
+    // leave a row for a change that never happened.
+    if (existingRow)
+      recordAutomationHistory(db, {
+        workspaceId: context.workspaceId,
+        entryId: context.entryId as string,
+        typeId,
+        action: "updated",
+        data: existingRow.data,
+        workflowId,
+      });
     await indexLinks(
       db,
       {
@@ -473,7 +500,7 @@ async function runAction(
   action: WorkflowRow["actions"][number],
   context: WorkflowContext,
   connection: DataConnection,
-  workflowNameForLog: string,
+  workflow: Pick<WorkflowRow, "id" | "name">,
   scope: () => Promise<{ fields: FieldRow[]; zone: string }>,
 ): Promise<WorkflowStepResult> {
   const plugin = registry.getWorkflowAction(action.kind);
@@ -486,7 +513,10 @@ async function runAction(
   const text = JSON.stringify(action.config ?? {}).includes("{{")
     ? await scope().then(({ fields, zone }) => fieldTextRenderer(fields, registry, zone))
     : plainText;
-  return plugin.run(action.config, actionContext(context, connection, workflowNameForLog, text));
+  return plugin.run(
+    action.config,
+    actionContext(context, connection, workflow.name, workflow.id, text),
+  );
 }
 
 /**
@@ -536,7 +566,7 @@ export async function runWorkflow(
           );
         if (!verdict.run) continue;
       }
-      const outcome = await runAction(action, context, connection, workflow.name, scope);
+      const outcome = await runAction(action, context, connection, workflow, scope);
       // A step asking to end the run is a decision, not a failure: nothing is
       // logged as an error and nothing after it runs.
       if (outcome?.stop) return;

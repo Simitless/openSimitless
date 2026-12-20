@@ -279,6 +279,12 @@ export const entryHistoryItemSchema = z.object({
   changedAt: z.iso.datetime(),
   changedByLabel: z.string(),
   /**
+   * B153 — whether a person, an automation or nobody made the change. For an
+   * automation `changedByLabel` is the workflow's name, or empty once it has
+   * been deleted.
+   */
+  changedByKind: z.enum(["person", "automation", "system"]),
+  /**
    * B142 — the custom domain the session that made the change was made on;
    * null for a change made on the platform's own host, or by no session.
    */

@@ -1052,4 +1052,8 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   // The deployment's build stamp (#525)
   "stamp.lastUpdate": "Diweddarwyd ddiwethaf {date}",
   "stamp.title": "Gosodwyd {datetime}",
+
+  // B153 — a record's history names the automation that changed it
+  "history.byAutomation": "awtomatiaeth “{name}”",
+  "history.byDeletedAutomation": "awtomatiaeth a ddilëwyd",
 };

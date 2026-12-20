@@ -31,6 +31,7 @@ import {
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
+import { automationAuthors, historyAuthor } from "../modules/historyAuthor";
 import {
   hiddenFieldIds,
   lockedFieldErrors,
@@ -1085,21 +1086,45 @@ export default async function entryRoutes(app: FastifyInstance) {
         )
         .orderBy(desc(dataSchema.entriesHistory.changedAt))
         .limit(50);
-      const users = await labelUsers([
-        ...new Set(rows.map((row) => row.changedBy).filter((id): id is string => id !== null)),
+      const authors = rows.map((row) => row.changedBy);
+      const automationIds = automationAuthors(authors);
+      const [users, automations] = await Promise.all([
+        labelUsers([
+          ...new Set(
+            authors.filter((id): id is string => id !== null && !automationIds.includes(id)),
+          ),
+        ]),
+        // B153 — an automation's rows carry its workflow id, named here from
+        // the same workspace's workflows.
+        automationIds.length === 0
+          ? Promise.resolve({} as Record<string, string>)
+          : db
+              .select({ id: dataSchema.workflows.id, name: dataSchema.workflows.name })
+              .from(dataSchema.workflows)
+              .where(
+                and(
+                  eq(dataSchema.workflows.workspaceId, workspaceId),
+                  inArray(dataSchema.workflows.id, automationIds),
+                ),
+              )
+              .then((found) => Object.fromEntries(found.map((row) => [row.id, row.name]))),
       ]);
       const typeId = rows[0]?.typeId;
       const fields = typeId ? await fieldsOfType(db, workspaceId, typeId) : [];
       const role = currentRole(request);
-      return rows.map((row) => ({
-        id: row.id,
-        action: row.action,
-        changedAt: row.changedAt,
-        changedByLabel: row.changedBy ? (users[row.changedBy] ?? "?") : "system",
-        // B142: the custom domain the change was made through, if any.
-        viaDomain: row.viaDomain,
-        data: scrubEntryData(fields, fromStorage(fields, row.data), role),
-      }));
+      return rows.map((row) => {
+        const author = historyAuthor(row.changedBy, users, automations);
+        return {
+          id: row.id,
+          action: row.action,
+          changedAt: row.changedAt,
+          changedByLabel: author.label,
+          changedByKind: author.kind,
+          // B142: the custom domain the change was made through, if any.
+          viaDomain: row.viaDomain,
+          data: scrubEntryData(fields, fromStorage(fields, row.data), role),
+        };
+      });
     },
   );
 

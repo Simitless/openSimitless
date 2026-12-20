@@ -2328,6 +2328,58 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B153 — A record's history keeps the changes automations make ✅ shipped (2026-12-20)
+
+_Issue 502, its first part. The other writers that change records without
+history (connector sync, enrichment, inbound webhooks, imports, portal
+submissions, create-links, backup restore, config rollback) are left for
+later pull requests, each decided on its own._
+
+**Why.** A record's history is meant to hold every change to it. An
+automation's create and update wrote the record and nothing else, so the
+drawer showed a value changing with no entry in between, a restore could
+reach only people's versions, and the hash chain (M41) gave no sign that
+anything was missing, because it covers only what was written.
+
+The legacy platform never had this gap, because its workflows never edited
+a record unattended. Its "edit" step (`workflows/workflowConfig.js`) has no
+action: it is a form a person fills in, written through the same methods
+as any edit (`data/input/server/methodsData.js`), and those kept the
+previous values with the person as `by`. Its "create" step called
+`insertNewData`, which kept no history for anybody's create. Automations
+here update records on their own, so the trail has to say so itself.
+
+**What changes.**
+
+- **The engine writes history** when an automation creates or updates a
+  record, in the same shape a person's write has: a create keeps the new
+  values, an update keeps the record as it was before, so that restoring
+  the row undoes the automation. The update's row is written only once the
+  versioned write has landed: a retry after losing a race leaves no row for
+  a change that never happened.
+- **The author is the workflow, by its id.** `changed_by` held an account;
+  it now holds `wfl_…` for an automation's change. Ids are typed
+  (docs/IDS.md), so the prefix says what the author is, and no column or
+  migration was needed. The history route answers `changedByKind`
+  (`person`, `automation` or `system`), with the workflow's name as the
+  label. The drawer shows "workflow “name”", or "a deleted workflow" once
+  it is gone.
+- **No custom domain.** `recordAutomationHistory` writes `via_domain` as
+  none instead of reading the request's (B142). An automation acts for no
+  session: a scheduled run has none, and a run set off by a member's edit
+  is the workspace's rule acting. That edit is its own row, with its own
+  domain. The guard test from #493 now lists the engine among writers that
+  act for no session, with this reason, and fails if a writer on that list
+  starts reading the request's domain.
+
+**Rejected.**
+- Attributing the change to the member whose edit triggered the run: a
+  scheduled run has no such member, and history would say a person set a
+  value they never typed. (Legacy's attribution to a person was right for
+  legacy, where a person did type it.)
+- A separate `changed_by_workflow` column: it means a migration of every
+  workspace schema to say what the id's prefix already says.
+
 ## B152 — A visitor at / meets the landing, where the build has one ✅ shipped (2026-12-15)
 
 _Issue 506. Raised by the owner on 2026-12-15, the day simitless.com went

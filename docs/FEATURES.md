@@ -274,14 +274,16 @@ invitation notices. Live #8 · Unit `notify.test.ts`.
 
 ## 15. History & audit (M17, M41)
 
-`entries_history` (hash-chained, BEFORE-snapshots), `user_actions`,
+`entries_history` (hash-chained, BEFORE-snapshots; an automation's changes
+are in it under the workflow's name, B153), `user_actions`,
 `webhooks_log`, `email_log`, `error_log`, and **`config_history`** — the
 version trail of an app's whole configuration, de-duplicated by digest, with
 restore (ids preserved; a restore is itself a version). **App locking &
 certification** (M41): freeze the configuration, SHA-256 attestation, live
 intact/tampered status, and a one-file audit bundle carrying both chains.
-Live #21 · Unit `configHistory.test.ts`, `certify.test.ts` · e2e
-`config-history.spec.ts`.
+Live #21 · Unit `configHistory.test.ts`, `certify.test.ts`,
+`historyAuthor.test.ts` · e2e `config-history.spec.ts`,
+`automation-history.spec.ts`.
 
 ## 16. Polish (M19, M29) — i18n in **12 locales** (en, fr, de, es, pt, sco, gd,
 cy, hu, sv, nb, fi; ~587 typed keys). **Every screen a visitor sees** is

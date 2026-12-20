@@ -1043,4 +1043,8 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   // The deployment's build stamp (#525)
   "stamp.lastUpdate": "Sist oppdatert {date}",
   "stamp.title": "Tatt i bruk {datetime}",
+
+  // B153 — a record's history names the automation that changed it
+  "history.byAutomation": "automatisering «{name}»",
+  "history.byDeletedAutomation": "en slettet automatisering",
 };

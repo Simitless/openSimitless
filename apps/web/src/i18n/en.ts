@@ -1046,6 +1046,10 @@ export const en = {
   // The deployment's build stamp (#525)
   "stamp.lastUpdate": "Last update {date}",
   "stamp.title": "Deployed {datetime}",
+
+  // B153 — a record's history names the automation that changed it
+  "history.byAutomation": "workflow “{name}”",
+  "history.byDeletedAutomation": "a deleted workflow",
 } as const;
 
 export type TranslationKey = keyof typeof en;

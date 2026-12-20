@@ -1050,4 +1050,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   // The deployment's build stamp (#525)
   "stamp.lastUpdate": "Última actualización: {date}",
   "stamp.title": "Desplegada el {datetime}",
+
+  // B153 — a record's history names the automation that changed it
+  "history.byAutomation": "automatización «{name}»",
+  "history.byDeletedAutomation": "una automatización eliminada",
 };
