@@ -1055,4 +1055,10 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // B153 — a record's history names the automation that changed it
   "history.byAutomation": "„{name}” automatizálás",
   "history.byDeletedAutomation": "egy törölt automatizálás",
+
+  // B154 — a record's history names the connector, webhook or public link that changed it
+  "history.byConnector": "„{name}” adatcsatlakozó",
+  "history.byDeletedConnector": "egy törölt adatcsatlakozó",
+  "history.byWebhook": "bejövő webhook",
+  "history.byForm": "nyilvános létrehozási hivatkozás",
 };

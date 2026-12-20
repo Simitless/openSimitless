@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { registry } from "../../plugins";
 import { NO_RULES } from "../entries/constraints";
 import type { FieldRow } from "../entries/validate";
-import { _internal } from "./sync";
+import type { StoredData } from "@simitless/core";
+import { _internal, sameStoredData } from "./sync";
 
 const { planSyncRows } = _internal;
 
@@ -10,8 +11,9 @@ const { planSyncRows } = _internal;
 const rules = NO_RULES;
 
 /**
- * `syncConnector` needs a database and a plugin's real network fetch, so it
- * is proven end-to-end (`tests/e2e/specs/connectors.spec.ts`), not here. This
+ * `syncConnector` needs a database and a plugin's fetch, so it is proven
+ * end-to-end (`tests/e2e/specs/connectors.spec.ts`) and, for what it leaves in
+ * a record's history, against Postgres (`sync.db.test.ts`), not here. This
  * covers the part that decides WHAT to write — mapping, upsert-by-key,
  * validation — pure enough to run everywhere, including CI's `checks` job,
  * which has no Postgres.
@@ -117,5 +119,23 @@ describe("planSyncRows", () => {
     const many = Array.from({ length: 2500 }, (_, index) => ({ name: `Row ${index}` }));
     const { plan } = planSyncRows(many, [fields[1]!], registry, null, new Map(), rules);
     expect(plan).toHaveLength(2000);
+  });
+});
+
+describe("whether a resent record changed anything (B154)", () => {
+  const stored = (value: Record<string, unknown>) => value as unknown as StoredData;
+
+  it("is unchanged when the same values come back in another order", () => {
+    expect(sameStoredData(stored({ a: "Acme", b: 3 }), stored({ b: 3, a: "Acme" }))).toBe(true);
+  });
+
+  it("is changed when one value moved, however deep", () => {
+    expect(sameStoredData(stored({ a: { city: "Lyon" } }), stored({ a: { city: "Nantes" } }))).toBe(
+      false,
+    );
+  });
+
+  it("is changed when a value appears or goes", () => {
+    expect(sameStoredData(stored({ a: "Acme" }), stored({ a: "Acme", b: null }))).toBe(false);
   });
 });

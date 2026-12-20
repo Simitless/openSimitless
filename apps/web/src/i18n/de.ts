@@ -1069,4 +1069,10 @@ export const de: Partial<Record<TranslationKey, string>> = {
   // B153 — a record's history names the automation that changed it
   "history.byAutomation": "Automatisierung „{name}“",
   "history.byDeletedAutomation": "eine gelöschte Automatisierung",
+
+  // B154 — a record's history names the connector, webhook or public link that changed it
+  "history.byConnector": "Datenkonnektor „{name}“",
+  "history.byDeletedConnector": "ein gelöschter Datenkonnektor",
+  "history.byWebhook": "eingehender Webhook",
+  "history.byForm": "öffentlicher Erfassungslink",
 };

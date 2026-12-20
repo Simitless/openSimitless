@@ -28,6 +28,7 @@ import { batchAggregateErrors } from "../modules/entries/childAggregates";
 import { periodImportRefusal } from "../modules/entries/periodLock";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
+import { logAction } from "../modules/audit";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { entryReadAccess } from "../modules/entries/read";
 import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -599,6 +600,16 @@ export default async function ioRoutes(app: FastifyInstance) {
           workspaceId,
           appId,
           typeId: body.typeId,
+        });
+        // B154 — an import keeps no history row per record: it only creates,
+        // each record already says who made it and when, and a row each
+        // would double the write of a ten-thousand-row file. What it owes the
+        // trail is that it happened, by whom, and how much: here, once.
+        logAction({
+          userId,
+          workspaceId,
+          kind: "entries.imported",
+          detail: { appId, typeId: body.typeId, imported, failed: rowErrors.length },
         });
       }
 

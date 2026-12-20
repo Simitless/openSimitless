@@ -1050,6 +1050,12 @@ export const en = {
   // B153 — a record's history names the automation that changed it
   "history.byAutomation": "workflow “{name}”",
   "history.byDeletedAutomation": "a deleted workflow",
+
+  // B154 — a record's history names the connector, webhook or public link that changed it
+  "history.byConnector": "connector “{name}”",
+  "history.byDeletedConnector": "a deleted connector",
+  "history.byWebhook": "inbound webhook",
+  "history.byForm": "public create link",
 } as const;
 
 export type TranslationKey = keyof typeof en;

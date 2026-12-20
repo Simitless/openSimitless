@@ -72,7 +72,7 @@ test("an automation's change is in the record's history, under its name, and can
   const page = await context.newPage();
   await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`);
   await page.getByRole("button", { name: /History/ }).click();
-  await expect(page.getByTestId("history-automation")).toHaveText("workflow “Mark seen”");
+  await expect(page.getByTestId("history-source")).toHaveText("workflow “Mark seen”");
   await context.close();
 
   // Restoring that row undoes what the automation did.

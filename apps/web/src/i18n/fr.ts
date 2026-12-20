@@ -1079,4 +1079,10 @@ export const fr: Record<TranslationKey, string> = {
   // B153 — a record's history names the automation that changed it
   "history.byAutomation": "automatisation « {name} »",
   "history.byDeletedAutomation": "une automatisation supprimée",
+
+  // B154 — a record's history names the connector, webhook or public link that changed it
+  "history.byConnector": "connecteur « {name} »",
+  "history.byDeletedConnector": "un connecteur supprimé",
+  "history.byWebhook": "webhook entrant",
+  "history.byForm": "lien public de création",
 };
