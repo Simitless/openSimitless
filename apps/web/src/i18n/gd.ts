@@ -1074,4 +1074,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   // The deployment's build stamp (#525)
   "stamp.lastUpdate": "Ùrachadh mu dheireadh {date}",
   "stamp.title": "Air a chur an sàs {datetime}",
+
+  // B153 — a record's history names the automation that changed it
+  "history.byAutomation": "fèin-obrachadh “{name}”",
+  "history.byDeletedAutomation": "fèin-obrachadh a chaidh a sguabadh às",
 };

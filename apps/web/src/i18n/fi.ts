@@ -1045,4 +1045,8 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // The deployment's build stamp (#525)
   "stamp.lastUpdate": "Päivitetty viimeksi {date}",
   "stamp.title": "Otettu käyttöön {datetime}",
+
+  // B153 — a record's history names the automation that changed it
+  "history.byAutomation": "automaatio ”{name}”",
+  "history.byDeletedAutomation": "poistettu automaatio",
 };

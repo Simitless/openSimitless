@@ -144,7 +144,18 @@ function HistorySection({
               <span>
                 <span className="font-medium">{event.action}</span>
                 <span className="ml-2 text-gray-500 dark:text-gray-400">
-                  {new Date(event.changedAt).toLocaleString()} · {event.changedByLabel}
+                  {new Date(event.changedAt).toLocaleString()} ·{" "}
+                  {/* B153 — an automation is not a person, and its row says
+                      which one; a deleted one still says it was one. */}
+                  {event.changedByKind === "automation" ? (
+                    <span data-testid="history-automation">
+                      {event.changedByLabel
+                        ? t("history.byAutomation", { name: event.changedByLabel })
+                        : t("history.byDeletedAutomation")}
+                    </span>
+                  ) : (
+                    event.changedByLabel
+                  )}
                   {/* B142 — which of the workspace's own domains it came
                       through, when it did not come through the platform. */}
                   {event.viaDomain && (

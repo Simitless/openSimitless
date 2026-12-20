@@ -128,19 +128,27 @@ describe("who writes the audit trail", () => {
       if (entry.isDirectory()) return sources(path);
       return path.endsWith(".ts") && !path.endsWith(".test.ts") ? [path] : [];
     });
-  const writes = /\b(recordEntryHistory|logAction)\(/;
+  const writes = /\b(recordEntryHistory|recordAutomationHistory|logAction)\(/;
   const callers = sources("").filter(
     (file) => file !== "modules/audit.ts" && writes.test(readFileSync(join(src, file), "utf8")),
   );
   // Not routes, and inside a request all the same: the auth library runs
   // both while it answers a sign-in.
   const signInHooks = ["auth/domainHandoverPlugin.ts", "auth/recordSignIn.ts"];
+  // B153 — writers that act for no session, each with its reason. They
+  // write through `recordAutomationHistory`, which says "no custom domain"
+  // itself rather than reading the request's: none of them is a request's.
+  const actForNoSession: Record<string, string> = {
+    "modules/workflows/engine.ts":
+      "an automation's change is the workspace's rule acting, on a schedule or after somebody's edit; that edit is its own row, with its own domain",
+  };
 
   it("is a route or a sign-in hook, every time", () => {
     // A search that found nothing would pass the next line for no reason.
     expect(callers.length).toBeGreaterThan(10);
     const outsideARequest = callers.filter(
-      (file) => !file.startsWith("routes/") && !signInHooks.includes(file),
+      (file) =>
+        !file.startsWith("routes/") && !signInHooks.includes(file) && !(file in actForNoSession),
     );
     expect(
       outsideARequest,
@@ -150,5 +158,13 @@ describe("who writes the audit trail", () => {
 
   it("has no hook on its list that stopped writing", () => {
     for (const hook of signInHooks) expect(callers, hook).toContain(hook);
+  });
+
+  it("has no writer on the no-session list that reads the request's domain", () => {
+    for (const file of Object.keys(actForNoSession)) {
+      const source = readFileSync(join(src, file), "utf8");
+      expect(callers, file).toContain(file);
+      expect(source, file).not.toMatch(/\b(recordEntryHistory|logAction)\(/);
+    }
   });
 });

@@ -1039,4 +1039,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // The deployment's build stamp (#525)
   "stamp.lastUpdate": "Last updatit {date}",
   "stamp.title": "Pit oot {datetime}",
+
+  // B153 — a record's history names the automation that changed it
+  "history.byAutomation": "workflow “{name}”",
+  "history.byDeletedAutomation": "a workflow that's been deleted",
 };

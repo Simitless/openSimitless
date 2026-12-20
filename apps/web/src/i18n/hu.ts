@@ -1051,4 +1051,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // The deployment's build stamp (#525)
   "stamp.lastUpdate": "Utolsó frissítés: {date}",
   "stamp.title": "Telepítve: {datetime}",
+
+  // B153 — a record's history names the automation that changed it
+  "history.byAutomation": "„{name}” automatizálás",
+  "history.byDeletedAutomation": "egy törölt automatizálás",
 };

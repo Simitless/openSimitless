@@ -1075,4 +1075,8 @@ export const fr: Record<TranslationKey, string> = {
   // The deployment's build stamp (#525)
   "stamp.lastUpdate": "Dernière mise à jour le {date}",
   "stamp.title": "Déployée le {datetime}",
+
+  // B153 — a record's history names the automation that changed it
+  "history.byAutomation": "automatisation « {name} »",
+  "history.byDeletedAutomation": "une automatisation supprimée",
 };

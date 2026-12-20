@@ -14,6 +14,22 @@ import { viaDomain } from "./requestContext";
 const { entriesHistory } = dataSchema;
 const { userActions } = controlSchema;
 
+/** What a history row says, whoever wrote it. */
+interface EntryHistoryInput {
+  workspaceId: string;
+  entryId: string;
+  typeId: string;
+  action: "created" | "updated" | "deleted" | "restored";
+  /**
+   * The record's values in their STORED form (keyed by storage key), not
+   * translated. History is an internal audit trail always read back with the
+   * type in hand, and a bulk delete spans several types at once — translating
+   * here would mean a field lookup per row on exactly the path that least
+   * wants one. The rollback route translates when it reads.
+   */
+  data: StoredData;
+}
+
 /**
  * Record an entry-data snapshot (legacy *_history). Never throws.
  * M41: every row is hash-chained per workspace (chain_hash =
@@ -23,25 +39,37 @@ const { userActions } = controlSchema;
  */
 export function recordEntryHistory(
   db: DataDb,
-  input: {
-    workspaceId: string;
-    entryId: string;
-    typeId: string;
-    action: "created" | "updated" | "deleted" | "restored";
-    /**
-     * The record's values in their STORED form (keyed by storage key), not
-     * translated. History is an internal audit trail always read back with the
-     * type in hand, and a bulk delete spans several types at once — translating
-     * here would mean a field lookup per row on exactly the path that least
-     * wants one. The rollback route translates when it reads.
-     */
-    data: StoredData;
-    changedBy: string | null;
-  },
+  input: EntryHistoryInput & { changedBy: string | null },
 ): void {
   // B142 — read now, in the request's own turn: by the time the write below
   // runs the request may be over.
-  const via = viaDomain();
+  writeEntryHistory(db, input, viaDomain());
+}
+
+/**
+ * B153 — a change an automation made, in the same trail as everybody
+ * else's. The author is the workflow's own id: ids are typed (docs/IDS.md),
+ * so `wfl_…` in `changed_by` says what it is without a column to say so,
+ * and the history route names it.
+ *
+ * Through no custom domain, always. An automation acts for no session:
+ * a scheduled run has none, and a run that a member's edit set off is the
+ * workspace's rule acting, not that member. Their own edit is the row
+ * just before, and it carries their domain.
+ */
+export function recordAutomationHistory(
+  db: DataDb,
+  input: EntryHistoryInput & { workflowId: string },
+): void {
+  const { workflowId, ...row } = input;
+  writeEntryHistory(db, { ...row, changedBy: workflowId }, null);
+}
+
+function writeEntryHistory(
+  db: DataDb,
+  input: EntryHistoryInput & { changedBy: string | null },
+  via: string | null,
+): void {
   void (async () => {
     const [previous] = await db
       .select({ chainHash: entriesHistory.chainHash })
