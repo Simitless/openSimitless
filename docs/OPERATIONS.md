@@ -668,6 +668,35 @@ For production, prefer **vLLM** (or HF TGI) on a GPU host — same
   (helpful for GDPR/residency) but is *not* the same as never leaving your
   infrastructure. Self-host the weights when strict sovereignty is the goal.
 
+### Update check (B151)
+
+Off by default. With `UPDATE_CHECK=true`, each server fetches
+`UPDATE_CHECK_URL` (default `https://simitless.org/latest.json`) a minute
+after it starts and then once a day at a random time, and `/admin` shows the
+running version beside the latest release: its date, whether it or a release
+since yours fixed a security issue, and a link to its notes. Off, `/admin`
+shows the running version, says the check is off, and links the releases
+page; nothing is scheduled and nothing is sent.
+
+**What is sent.** One `GET`, with `User-Agent: Simitless/<version>`. No
+instance id, no hostname, no counts, no cookie. Like any request, it shows
+the server's address to the host it reaches.
+
+**What simitless.org keeps.** For each day and each version, the number of
+distinct addresses that asked, decided by a hash whose salt changes daily and
+is deleted with that day's hashes. No address is stored. Instances behind one
+address count once, and an instance whose address changes during a day counts
+twice: the figure is an approximation.
+
+**The answer** is JSON: `{version, date, security, lastSecurity, notes}`.
+A fork that publishes its own releases can serve the same shape, even as a
+static file, and point `UPDATE_CHECK_URL` at it. An answer that does not
+parse, or a notes link that is not http(s), is shown as a failed check and
+never trusted. A failed check is retried the next day.
+
+Each server checks for itself and keeps its answer in memory. Behind a load
+balancer, two servers count as one instance if they share an address.
+
 ### Schema telemetry (M37 phase 0)
 
 **Off by default, and it needs two gates open**: `SCHEMA_TELEMETRY` on the

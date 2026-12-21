@@ -172,6 +172,30 @@ than a packaging step. Not urgent, and not accidental.
 Field/view plugins are MIT and could publish, but they are only useful inside a
 deployment that loads them, so there is no audience yet.
 
+### Releases of the platform (B151)
+
+A release is a version in every `package.json`, a `vX.Y.Z` tag on `main`, and
+a GitHub release with its notes. `scripts/release.sh` does the first two in
+two steps, because `main` takes changes only through pull requests:
+
+```sh
+scripts/release.sh prepare 0.2.0     # a chore/release-0.2.0 branch with every package bumped
+# push it, open the pull request, let it merge
+scripts/release.sh tag 0.2.0         # tag main and push the tag
+scripts/release.sh tag 0.2.0 --security   # the same, marked as fixing a security issue
+```
+
+The tag starts `.github/workflows/release.yml`, which refuses a tag that
+disagrees with `apps/server/package.json` and publishes the GitHub release.
+A `--security` tag puts `[security]` in its title, which is what
+`simitless.org/latest.json` reads, so the update check of every instance
+behind it marks the upgrade. Nothing else is published by hand. The first
+release is `v0.1.0`: the version every instance already reports, so it needs
+only `tag`.
+
+Run the gate on the commit you tag; the release's notes are generated from
+the pull requests merged since the previous tag.
+
 ### Versioning
 
 Everything moves together at one version today, which is honest for a

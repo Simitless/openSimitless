@@ -1,0 +1,45 @@
+name: Release
+
+# B151 — a pushed `v1.2.3` tag becomes a GitHub release, which is what
+# simitless.org/latest.json reads and the update check compares against.
+# `scripts/release.sh tag` makes the tag; nothing here builds or deploys.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag against the version it names
+        # A tag that disagrees with package.json would publish a release the
+        # server never reports, and every instance on it would be told to
+        # upgrade to itself.
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version=$(node -p 'require("./apps/server/package.json").version')
+          if [ "$tag" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, but apps/server/package.json says $version"
+            exit 1
+          fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The tag's annotation carries `[security]` when release.sh was given
+        # --security. It goes into the title because the title is what
+        # latest.json reads, and a person scanning the releases page sees it
+        # in the same place.
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          title="$GITHUB_REF_NAME"
+          if git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | grep -q '\[security\]'; then
+            title="$GITHUB_REF_NAME [security]"
+          fi
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --title "$title" --generate-notes --verify-tag $prerelease
