@@ -2,7 +2,7 @@ import { controlSchema, dataSchema, isEntryHoldingKind } from "@simitless/core";
 import { and, eq, inArray } from "drizzle-orm";
 import { controlDb } from "../db/control";
 import { dropWorkspaceSchema } from "../db/provision";
-import type { DataConnection } from "../db/routing";
+import type { DataConnection, DataDb } from "../db/routing";
 import { forgetSchemaEvents } from "./ai/schemaTelemetry";
 import { invalidateOriginCache } from "./domainOrigins";
 import { entryTableFor, forgetEntryTable } from "./entries/entryTable";
@@ -300,4 +300,48 @@ export async function purgeWorkspace(workspaceId: string): Promise<void> {
   await controlDb
     .delete(controlSchema.workspaces)
     .where(eq(controlSchema.workspaces.id, workspaceId));
+}
+
+/** Ids per statement: a long `IN` list is one parameter each, and Postgres takes 65,535. */
+const HISTORY_PURGE_BATCH = 1000;
+
+/**
+ * Delete every history row of the given records and mark the files those rows
+ * held for the orphan sweep (B155).
+ *
+ * For an erasure under GDPR art. 17: each update to a record left a snapshot
+ * of it as it was before, so deleting the record alone leaves copies of what
+ * the person asked to have removed, readable by any member who knows the
+ * record's id.
+ *
+ * The rows are deleted, not blanked into tombstones. Deleting an app already
+ * takes its rows out of the middle of the workspace's chain (`purgeApp`
+ * above), so the chain is evidence by its head and count, which the audit
+ * bundle reports, and not by recomputing every link. A tombstone would also
+ * keep the record's id and the times it changed, which is still something
+ * about the person. What the chain loses is said once, in the erasure's
+ * activity entry, as a number of rows.
+ */
+export async function purgeEntryHistory(
+  db: DataDb,
+  workspaceId: string,
+  entryIds: string[],
+): Promise<number> {
+  const { entriesHistory } = dataSchema;
+  let removed = 0;
+  for (let start = 0; start < entryIds.length; start += HISTORY_PURGE_BATCH) {
+    const batch = entryIds.slice(start, start + HISTORY_PURGE_BATCH);
+    const gone = await db
+      .delete(entriesHistory)
+      .where(
+        and(eq(entriesHistory.workspaceId, workspaceId), inArray(entriesHistory.entryId, batch)),
+      )
+      .returning({ data: entriesHistory.data });
+    removed += gone.length;
+    // A snapshot can name a file the record no longer held: one replaced
+    // since. Marked rather than deleted, so the sweep re-checks it against
+    // every live reference after the grace period.
+    for (const row of gone) markOrphans(workspaceId, fileUrlsIn(row.data));
+  }
+  return removed;
 }

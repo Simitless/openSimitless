@@ -30,6 +30,8 @@ import {
 import { entryQuotaError } from "../modules/quota";
 import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
 import { registry } from "../plugins";
+import { recordUnattendedHistory } from "../modules/audit";
+import { HISTORY_SOURCES } from "../modules/historyAuthor";
 import { bus } from "../realtime";
 
 const { types, webhooksLog } = dataSchema;
@@ -378,6 +380,17 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
             .code(409)
             .send({ error: "this record kept changing while it was being saved — try again" });
         }
+        // B154 — as for anybody's edit: the record as it was before. The
+        // author is the webhook as a kind of source: it has no row of its
+        // own, and the delivery acts for no session.
+        recordUnattendedHistory(db, {
+          workspaceId,
+          entryId: existing.id,
+          typeId: table.id,
+          action: "updated",
+          data: existing.data,
+          by: HISTORY_SOURCES.inboundWebhook,
+        });
         log(200);
         bus.publish({
           scope: "entries",
@@ -399,6 +412,15 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
           createdBy: null,
         })
         .returning({ id: entryTable.id });
+      if (created)
+        recordUnattendedHistory(db, {
+          workspaceId,
+          entryId: created.id,
+          typeId: table.id,
+          action: "created",
+          data: toStorage(fields, data),
+          by: HISTORY_SOURCES.inboundWebhook,
+        });
       log(201);
       bus.publish({
         scope: "entries",

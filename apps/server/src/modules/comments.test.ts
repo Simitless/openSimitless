@@ -17,10 +17,14 @@ import { describe, expect, it } from "vitest";
 const here = dirname(fileURLToPath(import.meta.url));
 const source = (path: string) => readFileSync(join(here, path), "utf8");
 
-/** Both entry-delete paths: the single record (with its cascade) and the bulk. */
+/**
+ * Every entry-delete path: the single record (with its cascade), the bulk,
+ * and a portal user's erasure when the maker chose deletion (B155).
+ */
 const deletePaths = {
   "routes/entries.ts": source("../routes/entries.ts"),
   "routes/collab.ts": source("../routes/collab.ts"),
+  "routes/portal.ts": source("../routes/portal.ts"),
 };
 
 describe("a deleted record takes its metadata with it", () => {

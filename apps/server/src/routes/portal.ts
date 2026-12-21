@@ -21,7 +21,7 @@ import { normaliseDomain } from "../modules/domains";
 import { appsOriginOf, hostSiteOf, publicPathOn, siteNames } from "../modules/hostSite";
 import { resolvePublicAddress } from "../modules/publicAddress";
 import { scopeForHost } from "../modules/sessionScope";
-import { logAction } from "../modules/audit";
+import { logAction, recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { sendTemplated } from "../modules/emailTemplates";
 import { readOnlyFieldErrors } from "../modules/entries/acl";
@@ -55,6 +55,11 @@ import {
 } from "../modules/portalInvitations";
 import { endUserRoleOf, ownerIdsForScope } from "../modules/portalOrgs";
 import { erasureModeOf } from "../modules/portalPrivacy";
+import { forgetComments } from "../modules/comments";
+import { forgetEntryLinks } from "../modules/entryLinks";
+import { markOrphans } from "../modules/orphanObjects";
+import { purgeEntryHistory } from "../modules/purge";
+import { fileUrlsIn } from "../modules/storageKeys";
 import { loadPublicPage, pageTitles, pageTypeIdOf } from "../modules/publicPage";
 import { HOUR_MS, rateLimit } from "../modules/rateLimit";
 import { registry } from "../plugins";
@@ -1144,6 +1149,7 @@ export default async function portalRoutes(app: FastifyInstance) {
       const mode = erasureModeOf(application?.config);
 
       let records = 0;
+      let historyRows = 0;
       for (const { table } of await portalTablesOf(db, workspaceId, appId)) {
         const entryTable = entryTableFor(table.id);
         const scope = and(
@@ -1151,15 +1157,29 @@ export default async function portalRoutes(app: FastifyInstance) {
           eq(entryTable.appId, appId),
           eq(entryTable.createdBy, userId),
         );
-        const touched =
-          mode === "delete"
-            ? await db.delete(entryTable).where(scope).returning({ id: entryTable.id })
-            : await db
-                .update(entryTable)
-                .set({ createdBy: null })
-                .where(scope)
-                .returning({ id: entryTable.id });
-        records += touched.length;
+        if (mode === "delete") {
+          const gone = await db
+            .delete(entryTable)
+            .where(scope)
+            .returning({ id: entryTable.id, data: entryTable.data });
+          records += gone.length;
+          // B155 — what hangs off the records goes with them, as for any
+          // deleted record (its thread, its links, its files), and so does
+          // their history, which a member's delete keeps: what the person
+          // asked to have removed is in every one of them.
+          const goneIds = gone.map((row) => row.id);
+          for (const row of gone) markOrphans(workspaceId, fileUrlsIn(row.data));
+          await forgetEntryLinks(db, workspaceId, goneIds);
+          await forgetComments(db, workspaceId, goneIds);
+          historyRows += await purgeEntryHistory(db, workspaceId, goneIds);
+        } else {
+          const touched = await db
+            .update(entryTable)
+            .set({ createdBy: null })
+            .where(scope)
+            .returning({ id: entryTable.id });
+          records += touched.length;
+        }
       }
 
       await controlDb
@@ -1175,7 +1195,9 @@ export default async function portalRoutes(app: FastifyInstance) {
         userId,
         workspaceId,
         kind: "portal.erased",
-        detail: { appId, mode, records },
+        // How many rows left the workspace's history chain, so that its
+        // count stays accounted for (B155).
+        detail: { appId, mode, records, historyRows },
       });
       bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
 
@@ -1347,6 +1369,17 @@ export default async function portalRoutes(app: FastifyInstance) {
           })
           .returning();
         if (!entry) throw new Error("insert returned no row");
+        // B154 — the customer is a signed-in person, so this is the same row
+        // a member's create writes, under the customer's account and the
+        // domain they came in on.
+        recordEntryHistory(db, {
+          workspaceId,
+          entryId: entry.id,
+          typeId: body.typeId,
+          action: "created",
+          data: entry.data,
+          changedBy: currentUserId(request),
+        });
         bus.publish({
           scope: "entries",
           action: "created",
@@ -1467,6 +1500,17 @@ export default async function portalRoutes(app: FastifyInstance) {
             .code(409)
             .send({ error: "this record kept changing while it was being saved — try again" });
         }
+        // B154 — as for a member's edit: the record before the change, and
+        // only once the versioned write has landed, so a retried attempt
+        // leaves no row for a change that never happened.
+        recordEntryHistory(db, {
+          workspaceId,
+          entryId,
+          typeId,
+          action: "updated",
+          data: existing.data,
+          changedBy: currentUserId(request),
+        });
         bus.publish({
           scope: "entries",
           action: "updated",

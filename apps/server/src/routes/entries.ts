@@ -31,7 +31,12 @@ import {
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
-import { automationAuthors, historyAuthor } from "../modules/historyAuthor";
+import {
+  automationAuthors,
+  connectorAuthors,
+  historyAuthor,
+  isPersonAuthor,
+} from "../modules/historyAuthor";
 import {
   hiddenFieldIds,
   lockedFieldErrors,
@@ -1088,12 +1093,9 @@ export default async function entryRoutes(app: FastifyInstance) {
         .limit(50);
       const authors = rows.map((row) => row.changedBy);
       const automationIds = automationAuthors(authors);
-      const [users, automations] = await Promise.all([
-        labelUsers([
-          ...new Set(
-            authors.filter((id): id is string => id !== null && !automationIds.includes(id)),
-          ),
-        ]),
+      const connectorIds = connectorAuthors(authors);
+      const [users, automations, connectors] = await Promise.all([
+        labelUsers([...new Set(authors.filter(isPersonAuthor))]),
         // B153 — an automation's rows carry its workflow id, named here from
         // the same workspace's workflows.
         automationIds.length === 0
@@ -1108,12 +1110,30 @@ export default async function entryRoutes(app: FastifyInstance) {
                 ),
               )
               .then((found) => Object.fromEntries(found.map((row) => [row.id, row.name]))),
+        // B154 — a connector has no name of its own; its source's label is
+        // what the connector list shows, so it is what its rows say.
+        connectorIds.length === 0
+          ? Promise.resolve({} as Record<string, string>)
+          : db
+              .select({ id: dataSchema.connectors.id, kind: dataSchema.connectors.kind })
+              .from(dataSchema.connectors)
+              .where(
+                and(
+                  eq(dataSchema.connectors.workspaceId, workspaceId),
+                  inArray(dataSchema.connectors.id, connectorIds),
+                ),
+              )
+              .then((found) =>
+                Object.fromEntries(
+                  found.map((row) => [row.id, registry.getConnector(row.kind)?.label ?? row.kind]),
+                ),
+              ),
       ]);
       const typeId = rows[0]?.typeId;
       const fields = typeId ? await fieldsOfType(db, workspaceId, typeId) : [];
       const role = currentRole(request);
       return rows.map((row) => {
-        const author = historyAuthor(row.changedBy, users, automations);
+        const author = historyAuthor(row.changedBy, users, automations, connectors);
         return {
           id: row.id,
           action: row.action,

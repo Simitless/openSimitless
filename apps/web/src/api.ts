@@ -2571,8 +2571,8 @@ export const api = {
         action: string;
         changedAt: string;
         changedByLabel: string;
-        /** B153: an automation's change is labelled with its workflow's name. */
-        changedByKind: "person" | "automation" | "system";
+        /** B153, B154: who made it, when not a person: the label is then its name, if it has one. */
+        changedByKind: "person" | "automation" | "connector" | "webhook" | "form" | "system";
         /** B142: the custom domain the change was made through, if any. */
         viaDomain: string | null;
         data: Record<string, unknown>;

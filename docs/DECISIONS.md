@@ -2392,6 +2392,125 @@ OPERATIONS.md says when to move to a wildcard certificate and why the Public
 Suffix List matters (Simitless/Commercial#11). The web app's redirect is
 unit tested; the end-to-end spec drives the server with `Host` headers,
 because the sandbox has no DNS for the apps domain.
+## B154 — Every other writer of records, each decided ✅ shipped (2026-12-20)
+
+_Issue 502, its second and last part. B153 did automations; this goes
+through every other place that writes a record without a person in the app
+doing it, and either makes it write history or says why it does not._
+
+**Why.** The history is only as good as its gaps are known. The audit found
+eight writers outside the app's own edit routes. Some changed records with no
+row at all; one wrote a row with the wrong half of the snapshot.
+
+**What writes history now.**
+
+| Writer | Author (`changed_by`) | What is kept |
+| --- | --- | --- |
+| Connector sync | the connector, `con_…`, labelled with the connector's kind | a create's values; an update's values before, **only when a value moved** |
+| Inbound webhook | `source:inbound-webhook` | a create's values; an update's values before |
+| Public create link | `source:create-link` | the create's values |
+| Portal create and edit | the customer's account | as for a member's create and edit, with the domain they came in on |
+
+- **Unattended writers use `recordUnattendedHistory`**, which is B153's
+  `recordAutomationHistory` renamed now that it has four callers: it takes
+  the author and writes no custom domain, since none of them acts for a
+  session. The portal acts for a signed-in customer and uses the ordinary
+  writer.
+- **Fixed tags for sources with no row of their own.** A webhook delivery
+  and an anonymous form submission have no account, workflow or connector to
+  name. `source:…` cannot be mistaken for a typed id (docs/IDS.md), and the
+  history route answers `changedByKind` `webhook` or `form`. The drawer says
+  "Inbound webhook" or "public create link".
+- **A resend is not a change.** A source sends every record on every sync,
+  and a row per unchanged resend would bury the changes under the ones that
+  did not happen. The stored values are compared before and after,
+  key-order-blind.
+- **Kind conversion stored the wrong snapshot.** Its "updated" row held the
+  converted record, so restoring it gave back what the conversion made and
+  the value it dropped was gone for good. It now holds the record before,
+  like every other "updated" row.
+
+**What writes none, and why.**
+
+- **Enrichment** fills a derived value from a provider, as a calculation
+  does from other fields. Recomputing calculations writes no history
+  either, and both would add a row per record per run.
+- **CSV import** only creates, and each record already says who made it and
+  when. A row each would double the size of a large import. It now writes
+  one `entries.imported` activity entry with the counts instead, which it
+  did not before.
+- **Legacy import, backup restore and configuration rollback** replace a
+  workspace or a table wholesale. Each already writes its own activity
+  entry (`app.imported`, `backup.restored`, the configuration history), and
+  a rollback drops tables the way deleting a type does.
+- **Portal erasure** deletes or detaches a customer's records on request. In
+  delete mode, writing a copy into history would keep exactly what the
+  customer asked to have removed; detaching changes no values. That older
+  history rows still hold copies is its own problem, filed as issue 533.
+
+**Legacy.** History was written for value updates only, through
+`data/input/server/methodsData.js`, with the person as `by`. Creates kept
+none, and neither did the CSV import (`importData.js` calls
+`insertNewData`). Legacy had no inbound webhooks or connectors, so there was
+nothing to port for them.
+
+**Rejected.**
+- A row for every resent record: the reason the comparison exists.
+- Naming the webhook or the create link by its secret: the secret is the
+  credential, and the history is readable by every member.
+- History rows for enrichment, to make "every change" literally true: a
+  derived value is recomputed from what is already in the trail.
+## B155 — An erasure that deletes records deletes their history too ✅ shipped (2026-12-21)
+
+_Issue 533, found while deciding the writers of issue 502 (B154)._
+
+**Why.** A portal user can end their relationship with an app (M48, GDPR
+art. 17). Where the maker chose `portalErasure: "delete"`, the records the
+person created were deleted, but their rows in `entries_history` were not.
+Every edit to one of those records had kept the record as it was before. So
+the history still held copies of what the person asked to have removed, and
+any member who knew a record's id could read them. The records' comments,
+links and files stayed too: the erasure deleted the rows and nothing that
+hangs off them, unlike a member's delete.
+
+**What changes.** In delete mode the erasure now also:
+
+- **forgets their comments and links**, as a member's delete does;
+- **deletes the history rows of the records it deletes**, and only those.
+  The rest of the workspace's history is untouched (`purgeEntryHistory`,
+  `modules/purge.ts`);
+- **marks the files** held by the deleted records and by their history
+  snapshots for the orphan sweep, which deletes them after the grace period
+  unless something else still points at them;
+- **records how many history rows went** in the erasure's activity entry
+  (`portal.erased`, `historyRows`).
+
+Detach mode is unchanged. The maker keeps the record, and its history, by
+design: the person's link to it is what is severed.
+
+**The hash chain.** The history chain (M41) runs across the whole workspace,
+so deleting rows from its middle means its links can no longer be recomputed
+end to end. That was already so: deleting an app deletes its tables' history
+rows (`purgeApp`). Nothing in the platform recomputes the links; the audit
+bundle gives the chain's head and its row count. So the chain is evidence
+that the trail was not rewritten since that head, not proof that no row ever
+left it. The rows an erasure removes are counted in the activity log, which
+keeps that count explainable.
+
+**Rejected.**
+- **Tombstones in place of the rows** (data emptied, hash kept, a flag set):
+  this keeps every link recomputable. But a tombstone still holds the
+  record's id, its table and every moment it changed, which is still
+  something about the person. And the chain is already not recomputable
+  after an app deletion, so tombstones would buy consistency for one
+  deletion and not the other.
+- **Leaving the history and documenting it**: the erasure would not be one.
+
+**Not covered.** Backups taken before the erasure still hold the records
+until they rotate out. A member's own delete keeps the deleted record's
+history: that is the audit trail of the maker's own data, and erasure is the
+person's right, not the maker's. Personal data the maker modelled inside other
+records is the maker's to remove, as the erasure's own response already says.
 ## B151 — An update check, off until the operator turns it on ✅ shipped (2026-12-21)
 
 _Issue 504. Decided by the owner on 2026-12-15, when #505 held the number;

@@ -105,6 +105,24 @@ function BackgroundTrackButton({
 }
 
 /** Audit trail with one-click restore of any snapshot. */
+/** Who an unattended change was by, in the reader's language (B153, B154). */
+function authorOf(
+  event: { changedByKind: string; changedByLabel: string },
+  t: ReturnType<typeof useT>,
+): string {
+  const name = event.changedByLabel;
+  switch (event.changedByKind) {
+    case "automation":
+      return name ? t("history.byAutomation", { name }) : t("history.byDeletedAutomation");
+    case "connector":
+      return name ? t("history.byConnector", { name }) : t("history.byDeletedConnector");
+    case "webhook":
+      return t("history.byWebhook");
+    default:
+      return t("history.byForm");
+  }
+}
+
 function HistorySection({
   workspaceId,
   appId,
@@ -145,16 +163,13 @@ function HistorySection({
                 <span className="font-medium">{event.action}</span>
                 <span className="ml-2 text-gray-500 dark:text-gray-400">
                   {new Date(event.changedAt).toLocaleString()} ·{" "}
-                  {/* B153 — an automation is not a person, and its row says
-                      which one; a deleted one still says it was one. */}
-                  {event.changedByKind === "automation" ? (
-                    <span data-testid="history-automation">
-                      {event.changedByLabel
-                        ? t("history.byAutomation", { name: event.changedByLabel })
-                        : t("history.byDeletedAutomation")}
-                    </span>
-                  ) : (
+                  {/* B153, B154 — an automation, a connector, a webhook or a
+                      public form is not a person, and its row says which;
+                      a deleted one still says what it was. */}
+                  {event.changedByKind === "person" || event.changedByKind === "system" ? (
                     event.changedByLabel
+                  ) : (
+                    <span data-testid="history-source">{authorOf(event, t)}</span>
                   )}
                   {/* B142 — which of the workspace's own domains it came
                       through, when it did not come through the platform. */}
