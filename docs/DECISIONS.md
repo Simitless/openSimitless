@@ -2328,6 +2328,136 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B151 — An update check, off until the operator turns it on ✅ shipped (2026-12-21)
+
+_Issue 504. Decided by the owner on 2026-12-15, when #505 held the number;
+built on 2026-12-21. Everything from "What it is for" to "Rejected" is the
+plan as the owner decided it, kept as written; what the build added or
+settled follows it._
+
+**What it is for.** An operator learns that a newer release exists, and
+above all a security release, from the `/admin` screen they already read.
+The project learns, as a side effect, roughly how many instances run which
+version: it counts the checks, and only instances whose operator turned the
+check on make any.
+
+**The promise it changes, and the part it keeps.** B74's notice says
+"Nothing in this platform reports back to us, and there is no switch for
+that because there is nothing to switch off." After B151 there is a switch,
+and it is off. The owner's terms: nothing automatic. No instance sends
+anything until its operator sets the switch, and `self-host.sh` asks no
+question about it at install. The notice lists the setting with the others
+that are off until configured, and says in its last paragraph what the
+check carries and what the project counts:
+
+> There is no usage telemetry, no analytics and no licence check. The one
+> thing that can reach this project is the update check (UPDATE_CHECK), and
+> it is off. Turned on, it asks simitless.org once a day whether a newer
+> release exists, sending the version you run; we count how many instances
+> asked, per day and per version.
+
+`/your-data` is about the browser, and the check runs on the server, so
+that page's promise is untouched.
+
+**What is sent.** One `GET` a day at a random minute, to `UPDATE_CHECK_URL`
+(by default a `latest.json` published on simitless.org), with
+`User-Agent: Simitless/<version>`. That is all: no instance id, no hostname,
+no counts of workspaces or users, no cookie. A failed or slow check is
+silent and tries again the next day. The answer is the latest version, its
+date, whether it is a security release, and the address of its notes.
+
+**What is kept on simitless.org.** For each day and each version, the
+number of distinct instances that asked. Distinct means distinct requesting
+addresses, told apart by a hash with a salt that changes every day and is
+then thrown away, so no address can be recovered and no instance can be
+followed from one day to the next. The access lines themselves go once the
+day is counted. Instances behind one address count once and an instance
+whose address changes during a day counts twice: the figure is an
+approximation, and that is accepted.
+
+**What it needs first: releases.** The server reports `0.1.0`, as it has
+since the start, and the repository has no tags and no releases, so there
+is nothing yet to compare with. Before the check: version numbers that
+move with each release, a tag and release notes for each, and `latest.json`
+published with every release. The check compares `SERVER_VERSION` with the
+published version as semver.
+
+**Where it shows.** `/admin`, beside the other settings it reports: the
+running version, and the newer one with its notes when there is one,
+marked when it is a security release. With the check off, `/admin` shows
+it as off and names the setting, as it does for the other decisions an
+operator has not made.
+
+**Settings.** `UPDATE_CHECK`, off by default and parsed as strictly as
+`SCHEMA_TELEMETRY` (anything other than a boolean stops the server at
+boot), and `UPDATE_CHECK_URL`, so a fork can point at its own releases.
+Both go in `.env.example`, which `config.test.ts` and the self-host notice
+test already hold complete.
+
+**How it is held to that.** A test starts the server with the check off and
+fails on any outgoing request or timer the check would make; the notice
+test keeps the setting's name true.
+
+**Rejected.**
+
+- **Asking in `self-host.sh`.** The owner wants nothing automatic, and a
+  question at install counts installs, which say little about instances
+  still running.
+- **An instance id in the request.** It would let the count follow one
+  instance across days, and the question asked (how many, which versions)
+  does not need it.
+- **On by default with a way out.** That breaks B74's promise for everyone
+  who does not read the notice.
+- **Umami.** It counts page views in a browser; an event counter bent out of
+  it adds a dependency and answers no better.
+
+**What the build settled.**
+
+- **Releases.** `scripts/release.sh prepare X.Y.Z` bumps every
+  `package.json` on a release branch, for a pull request;
+  `scripts/release.sh tag X.Y.Z [--security]` tags `main` once it has
+  merged, and `.github/workflows/release.yml` turns the tag into a GitHub
+  release, refusing one that disagrees with `apps/server/package.json`. A
+  security release carries `[security]` in its title. The first release is
+  `v0.1.0`, the version every instance already reports. PUBLISHING.md has
+  the steps.
+- **`latest.json` is a script behind a file's name.** On simitless.org,
+  `.htaccess` hands `/latest.json` to `latest.php`, which reads the
+  project's GitHub releases (cached an hour) and counts the instances that
+  ask. That answers this record's one open question: the count is kept by
+  the script, not read from an access log, so there are no access lines of
+  ours to delete. The host's own log is the hosting company's, and the
+  site's README says how to stop it being archived. The daily figures are
+  not published; that stays the owner's call.
+- **`lastSecurity`.** The answer also names the newest release that fixed a
+  security issue, so an instance two releases behind is told it is missing
+  a fix even when the latest release is not itself a security one. Without
+  it, "whether it is a security release" would only be true of whichever
+  release happened to be last.
+- **Distinct per address and version.** The daily hash covers the version
+  as well as the address, so two instances behind one address on different
+  versions count as two; the count is per version, and counting one of
+  them under the other's version would be wrong.
+- **The highest version, not the newest date.** A patch to an older line
+  published after a newer release is not offered as the latest.
+- **Every server checks for itself**, a minute after boot and then daily at
+  a minute picked at boot, and keeps its answer in memory. No lock and no
+  table: a shared answer would need both, and the count is of addresses, so
+  a deployment behind one address is one instance either way.
+- **An answer is not trusted.** One that does not parse, or a notes link
+  that is not http(s), shows as a failed check; the link is rendered in
+  `/admin`, where a `javascript:` address would run with an admin's
+  session.
+- **`/admin` never asks on the spot.** Opening the page must not be what
+  makes the server contact anybody; it reads the last answer.
+
+**Not done.** A readiness item for the check: the readiness screen's
+`decide` items are the decisions that block a launch, and this one does
+not, so it lives in its own "Version" section instead. The tests the plan
+asked for are unit tests (`updateCheck.test.ts`): with the check off, no
+fetch is made and no timer is set across three simulated days. A server
+booted with it off is not inspected for outgoing requests end to end.
+
 ## B153 — A record's history keeps the changes automations make ✅ shipped (2026-12-20)
 
 _Issue 502, its first part. The other writers that change records without

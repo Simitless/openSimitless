@@ -104,6 +104,17 @@ git pull
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
+**Knowing there is something to upgrade to.** Releases are tagged `vX.Y.Z`
+and published, with their notes, at
+<https://github.com/Simitless/openSimitless/releases>; one marked
+`[security]` fixes a security issue. To pull a release rather than whatever
+is on `main`, `git checkout vX.Y.Z` before the second command. If you would
+rather `/admin` told you, set `UPDATE_CHECK=true`: once a day the server asks
+simitless.org for the latest release, sending the version you run and
+nothing else, and the project counts how many instances asked, per day and
+per version (B151, and [OPERATIONS.md](OPERATIONS.md) §Update check). It is
+off unless you set it.
+
 That is the procedure, and the migrations are part of it — but not part of the
 server's boot, and the difference matters if you ever start containers by
 hand. Two kinds run:

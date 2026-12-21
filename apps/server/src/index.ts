@@ -9,6 +9,7 @@ import { logReadiness } from "./modules/readinessNow";
 import { startBackups, stopBackups } from "./modules/backups";
 import { startConnectorScheduler, stopConnectorScheduler } from "./modules/connectors/scheduler";
 import { startDomainRecheck, stopDomainRecheck } from "./modules/domains";
+import { startUpdateCheck, stopUpdateCheck } from "./modules/updateCheck";
 import { startDormancy, stopDormancy } from "./modules/dormancy";
 import { startEgressFlush, stopEgressFlush } from "./modules/egress";
 import { startEventFanout, stopEventFanout } from "./modules/eventFanout";
@@ -65,6 +66,8 @@ async function main() {
   startDormancy();
   startBackups();
   startDomainRecheck();
+  // B151 — returns at once, having scheduled nothing, unless UPDATE_CHECK is on.
+  startUpdateCheck();
   startReaper();
   startEgressFlush();
   // B45 — with Redis configured, realtime events reach every instance's
@@ -92,6 +95,7 @@ async function main() {
     stopDormancy();
     stopBackups();
     stopDomainRecheck();
+    stopUpdateCheck();
     stopReaper();
     await stopEventFanout();
     await closeReadiness();

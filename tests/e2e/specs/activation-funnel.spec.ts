@@ -189,3 +189,31 @@ test("readiness is platform-admin only", async () => {
   const person = await signUp();
   expect((await person.api.get("/api/admin/readiness")).status()).toBe(403);
 });
+
+/**
+ * B151 — the update check is off unless the operator turns it on, and the
+ * admin screen says so rather than showing nothing. The suite's server sets
+ * no UPDATE_CHECK, so this is the shipped default, read where an operator
+ * reads it.
+ */
+test("the version section says the update check is off, and names the setting", async ({
+  browser,
+}) => {
+  const admin = await signInAsPlatformAdmin();
+  const response = await admin.get("/api/admin/update");
+  expect(response.status(), await response.text()).toBe(200);
+  const report = (await response.json()) as { running: string; status: string };
+  expect(report.status).toBe("off");
+  expect(report.running).toMatch(/^\d+\.\d+\.\d+/);
+
+  const context = await browser.newContext({ storageState: await admin.storageState() });
+  const page = await context.newPage();
+  await page.goto("/admin");
+  const section = page.getByTestId("update-check");
+  await expect(section).toContainText(`Running ${report.running}`);
+  await expect(section).toContainText("UPDATE_CHECK=true");
+  await context.close();
+
+  const person = await signUp();
+  expect((await person.api.get("/api/admin/update")).status()).toBe(403);
+});

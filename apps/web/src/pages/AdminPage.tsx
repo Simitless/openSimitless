@@ -968,6 +968,100 @@ function ReadinessSection() {
   );
 }
 
+/** `GET /api/admin/update` — see `modules/updateCheck.ts` (B151). */
+type UpdateReport = { running: string } & (
+  | { status: "off" | "pending" }
+  | { status: "current"; latest: string; checkedAt: string }
+  | {
+      status: "behind";
+      latest: string;
+      date: string | null;
+      security: boolean;
+      notes: string | null;
+      checkedAt: string;
+    }
+  | { status: "failed"; error: string; checkedAt: string }
+);
+
+/**
+ * B151 — the running version, and whether a newer one exists.
+ *
+ * Always shown, the "off" state included: an operator who has not turned the
+ * check on should still see which version this is and where releases are
+ * announced, rather than meet a section that appears only once they have
+ * agreed to it.
+ */
+function UpdateSection() {
+  const update = useQuery({
+    queryKey: ["admin", "update"],
+    queryFn: () => fetchJson<UpdateReport>("/api/admin/update"),
+    retry: false,
+  });
+  const report = update.data;
+  if (!report) return null;
+  const releases = "https://github.com/Simitless/openSimitless/releases";
+
+  return (
+    <section className="mb-8" data-testid="update-check">
+      <h3 className="mb-2 font-semibold text-gray-500 text-sm uppercase tracking-wide">Version</h3>
+      <div className="rounded-lg border p-3 text-sm">
+        <p className="font-medium">
+          Running {report.running}
+          {report.status === "behind" && (
+            <span
+              className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 font-normal text-amber-800 text-xs dark:bg-amber-950 dark:text-amber-200"
+              data-testid="update-available"
+            >
+              {report.latest} is available
+              {report.date ? ` (${report.date})` : ""}
+            </span>
+          )}
+          {report.status === "behind" && report.security && (
+            <span
+              className="ml-2 rounded-full bg-red-100 px-2 py-0.5 font-normal text-red-800 text-xs dark:bg-red-950 dark:text-red-200"
+              data-testid="update-security"
+            >
+              fixes a security issue
+            </span>
+          )}
+        </p>
+        <p className="mt-0.5 text-gray-500">
+          {report.status === "off" &&
+            "The update check is off, so this server contacts nobody about it. UPDATE_CHECK=true asks simitless.org once a day, sending the running version and nothing else (docs/OPERATIONS.md)."}
+          {report.status === "pending" &&
+            "The update check is on; the first answer arrives a minute after the server starts."}
+          {report.status === "current" &&
+            `Up to date (checked ${new Date(report.checkedAt).toLocaleString()}).`}
+          {report.status === "behind" && (
+            <>
+              A newer release exists.{" "}
+              <a
+                className="text-blue-600 hover:underline"
+                href={report.notes ?? releases}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Read its notes
+              </a>{" "}
+              before upgrading (docs/SELF-HOSTING.md).
+            </>
+          )}
+          {report.status === "failed" &&
+            `The last check failed (${report.error}, ${new Date(report.checkedAt).toLocaleString()}). It tries again tomorrow.`}
+        </p>
+        {report.status !== "behind" && (
+          <p className="mt-1 text-gray-500 dark:text-gray-400 text-xs">
+            Releases:{" "}
+            <a className="hover:underline" href={releases} rel="noreferrer" target="_blank">
+              {releases.replace("https://", "")}
+            </a>
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /**
  * The activation funnel (LAUNCH.md §3): of the people who signed up, how many
  * built something, and how many came back.
@@ -1201,6 +1295,8 @@ export default function AdminPage() {
       </div>
 
       <ReadinessSection />
+
+      <UpdateSection />
 
       <ActivationSection />
 
