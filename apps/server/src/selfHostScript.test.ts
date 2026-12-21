@@ -150,6 +150,8 @@ describe("the self-host bootstrap", () => {
     expect(output).toMatch(/MAP_TILE_URL/);
     expect(output).toMatch(/GEOCODER_URL/);
     expect(output).toMatch(/no usage telemetry, no analytics and no licence check/i);
+    // B151 — the one request that would go to us is named, and named as off.
+    expect(output).toMatch(/update check \(UPDATE_CHECK\), and\s+it is off/);
 
     // Checked against `.env.example` rather than `config.ts`, because that is
     // the file that covers ALL of them — `POSTGRES_PASSWORD` belongs to the

@@ -157,13 +157,16 @@ self-host: what leaves this machine
   chose: email (SMTP_URL), AI (AI_PROVIDER and a key), object storage (S3_*),
   IP geolocation (GEOIP_PROVIDER — "maxmind" reads a local file and makes no
   network call at all), traces (OTEL_EXPORTER_OTLP_ENDPOINT), the plugin
-  catalogue (PLUGIN_CATALOGUE_URL), and any connector a workspace sets up.
+  catalogue (PLUGIN_CATALOGUE_URL), the update check (UPDATE_CHECK), and any
+  connector a workspace sets up.
 
-  There is no usage telemetry, no analytics and no licence check. Nothing in
-  this platform reports back to us, and there is no switch for that because
-  there is nothing to switch off. SCHEMA_TELEMETRY is off by default and, when
-  on, records into YOUR database for YOUR /admin screens — it is not a channel
-  to anywhere.
+  There is no usage telemetry, no analytics and no licence check. The one
+  thing that can reach this project is the update check (UPDATE_CHECK), and
+  it is off. Turned on, it asks simitless.org once a day whether a newer
+  release exists, sending the version you run; we count how many instances
+  asked, per day and per version. SCHEMA_TELEMETRY is off by default and,
+  when on, records into YOUR database for YOUR /admin screens — it is not a
+  channel to anywhere.
 
   /admin reports each of these back to you, and says which are still a
   decision nobody has made. Full detail: docs/OPERATIONS.md.
