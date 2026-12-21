@@ -2328,6 +2328,57 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B155 — An erasure that deletes records deletes their history too ✅ shipped (2026-12-21)
+
+_Issue 533, found while deciding the writers of issue 502 (B154)._
+
+**Why.** A portal user can end their relationship with an app (M48, GDPR
+art. 17). Where the maker chose `portalErasure: "delete"`, the records the
+person created were deleted, but their rows in `entries_history` were not.
+Every edit to one of those records had kept the record as it was before. So
+the history still held copies of what the person asked to have removed, and
+any member who knew a record's id could read them. The records' comments,
+links and files stayed too: the erasure deleted the rows and nothing that
+hangs off them, unlike a member's delete.
+
+**What changes.** In delete mode the erasure now also:
+
+- **forgets their comments and links**, as a member's delete does;
+- **deletes the history rows of the records it deletes**, and only those.
+  The rest of the workspace's history is untouched (`purgeEntryHistory`,
+  `modules/purge.ts`);
+- **marks the files** held by the deleted records and by their history
+  snapshots for the orphan sweep, which deletes them after the grace period
+  unless something else still points at them;
+- **records how many history rows went** in the erasure's activity entry
+  (`portal.erased`, `historyRows`).
+
+Detach mode is unchanged. The maker keeps the record, and its history, by
+design: the person's link to it is what is severed.
+
+**The hash chain.** The history chain (M41) runs across the whole workspace,
+so deleting rows from its middle means its links can no longer be recomputed
+end to end. That was already so: deleting an app deletes its tables' history
+rows (`purgeApp`). Nothing in the platform recomputes the links; the audit
+bundle gives the chain's head and its row count. So the chain is evidence
+that the trail was not rewritten since that head, not proof that no row ever
+left it. The rows an erasure removes are counted in the activity log, which
+keeps that count explainable.
+
+**Rejected.**
+- **Tombstones in place of the rows** (data emptied, hash kept, a flag set):
+  this keeps every link recomputable. But a tombstone still holds the
+  record's id, its table and every moment it changed, which is still
+  something about the person. And the chain is already not recomputable
+  after an app deletion, so tombstones would buy consistency for one
+  deletion and not the other.
+- **Leaving the history and documenting it**: the erasure would not be one.
+
+**Not covered.** Backups taken before the erasure still hold the records
+until they rotate out. A member's own delete keeps the deleted record's
+history: that is the audit trail of the maker's own data, and erasure is the
+person's right, not the maker's. Personal data the maker modelled inside other
+records is the maker's to remove, as the erasure's own response already says.
 ## B151 — An update check, off until the operator turns it on ✅ shipped (2026-12-21)
 
 _Issue 504. Decided by the owner on 2026-12-15, when #505 held the number;
