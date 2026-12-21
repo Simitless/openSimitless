@@ -86,3 +86,50 @@ export async function takenAppSlugs(
     .where(eq(applications.workspaceId, workspaceId));
   return new Set(rows.flatMap((row) => [row.slug, ...pastSlugsOf(row.pastSlugs)]));
 }
+
+/**
+ * B156 — workspace slugs that are not given out, because a workspace's slug
+ * is also a host name on the apps domain (`<slug>.<PUBLIC_APPS_DOMAIN>`):
+ * these are the names an operator puts DNS records, mail or their own
+ * services under. A workspace called "Mail" would otherwise answer for
+ * `mail.apps.example.net`, and a certificate issued for it.
+ *
+ * Reserved whether or not the apps domain is configured: a deployment may
+ * turn it on later, and a slug cannot then be taken back from a workspace
+ * whose links already use it. Workspaces that hold one from before keep it,
+ * and are not resolved on the apps domain under it (`appsDomainLabel`).
+ */
+export const RESERVED_WORKSPACE_SLUGS: ReadonlySet<string> = new Set([
+  "admin",
+  "api",
+  "app",
+  "apps",
+  "assets",
+  "auth",
+  "autoconfig",
+  "autodiscover",
+  "cdn",
+  "dev",
+  "dns",
+  "docs",
+  "domains",
+  "ftp",
+  "help",
+  "imap",
+  "mail",
+  "mx",
+  "ns",
+  "ns1",
+  "ns2",
+  "pop",
+  "pop3",
+  "portal",
+  "smtp",
+  "staging",
+  "static",
+  "status",
+  "support",
+  "test",
+  "webmail",
+  "www",
+]);

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  movedPublicAddress,
   addressSlug,
   canonicalAddress,
   firstUnresolvedRef,
@@ -509,5 +510,32 @@ describe("on a custom domain", () => {
       const roots = paths.map((path) => path.split("/").filter(Boolean)[0]).filter(Boolean);
       expect(roots.filter((root) => taken.has(root!))).toEqual([]);
     });
+  });
+});
+
+describe("B156 — a public page asked for on the platform's host moves to the apps domain", () => {
+  const found = {
+    workspaceId: "ws_01m7bhnnnmer79r6m8pt8crgv7",
+    workspaceSlug: "acme",
+    appId: "app_01m7bhpg2zfevr9nq74gs0xe4s",
+    appSlug: "crm",
+    appsOrigin: "https://acme.apps.example.net",
+  };
+
+  it("goes to the short address there, keeping what follows the app", () => {
+    expect(movedPublicAddress("/open/acme/crm", found, "https://simitless.example")).toBe(
+      "https://acme.apps.example.net/open/crm",
+    );
+    expect(
+      movedPublicAddress("/portal/old-acme/old-crm/records", found, "https://simitless.example"),
+    ).toBe("https://acme.apps.example.net/portal/crm/records");
+  });
+
+  it("stays where there is no apps domain, or where it already is", () => {
+    expect(
+      movedPublicAddress("/open/acme/crm", { ...found, appsOrigin: null }, "https://x.example"),
+    ).toBeNull();
+    expect(movedPublicAddress("/open/acme/crm", found, "https://acme.apps.example.net")).toBeNull();
+    expect(movedPublicAddress("/w/acme/a/crm", found, "https://simitless.example")).toBeNull();
   });
 });

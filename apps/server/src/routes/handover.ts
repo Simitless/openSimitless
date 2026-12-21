@@ -22,6 +22,7 @@ import { stepUpStateFor } from "../auth/stepUp";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { normaliseDomain } from "../modules/domains";
+import { siteOfDomain } from "../modules/hostSite";
 import { HOUR_MS, rateLimit } from "../modules/rateLimit";
 
 /**
@@ -35,7 +36,7 @@ import { HOUR_MS, rateLimit } from "../modules/rateLimit";
  * hand-over starts from the whole account or it does not start.
  */
 
-const { appGrants, customDomains, users, verifications, workspaceMembers } = controlSchema;
+const { appGrants, users, verifications, workspaceMembers } = controlSchema;
 
 const handoverSchema = z.object({
   /** The custom domain that asked, as its `begin` route named it. */
@@ -92,21 +93,13 @@ export default async function handoverRoutes(app: FastifyInstance) {
         if (limited) return reply.code(429).send({ error: "too many sign-ins, try again later" });
 
         const domain = normaliseDomain(body.domain);
-        const [site] = domain
-          ? await controlDb
-              .select({
-                workspaceId: customDomains.workspaceId,
-                appId: customDomains.appId,
-                verifiedAt: customDomains.verifiedAt,
-              })
-              .from(customDomains)
-              .where(eq(customDomains.domain, domain))
-              .limit(1)
-          : [];
+        // A verified custom domain, or a workspace's host on the apps
+        // domain (B156): `siteOfDomain` is the one answer to both.
+        const site = domain ? await siteOfDomain(domain) : null;
         // One answer for "never heard of it" and "claimed but not proved":
         // which names somebody has typed into a settings page is not this
         // route's to tell.
-        if (!domain || !site?.verifiedAt)
+        if (!domain || !site)
           return reply.code(404).send({ error: "this site does not serve that domain" });
 
         // B136 — a proof that is to be handed over has to exist. Checked on

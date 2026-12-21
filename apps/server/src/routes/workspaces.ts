@@ -25,7 +25,14 @@ import { purgeWorkspace } from "../modules/purge";
 import { workspaceQuotaError } from "../modules/quota";
 import { invalidateZoneCache, zoneOfHeader } from "../modules/requestZone";
 import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
-import { firstFreeSlug, nextPastSlugs, pastSlugsOf, slugBase } from "../modules/slugs";
+import { appsOriginOf } from "../modules/hostSite";
+import {
+  firstFreeSlug,
+  nextPastSlugs,
+  pastSlugsOf,
+  RESERVED_WORKSPACE_SLUGS,
+  slugBase,
+} from "../modules/slugs";
 import { storageQuotaMbFor, usageOf } from "../modules/storageUsage";
 import { bus } from "../realtime";
 
@@ -109,7 +116,11 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       const scope = heldToWorkspace(request);
       return rows
         .filter((row) => !scope || row.workspace.id === scope)
-        .map((row) => ({ ...row.workspace, role: row.role }));
+        .map((row) => ({
+          ...row.workspace,
+          role: row.role,
+          appsOrigin: appsOriginOf(row.workspace.slug),
+        }));
     },
   );
 
@@ -124,7 +135,7 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         .where(eq(workspaces.id, workspaceId))
         .limit(1);
       if (!workspace) return reply.code(404).send({ error: "workspace not found" });
-      return workspace;
+      return { ...workspace, appsOrigin: appsOriginOf(workspace.slug) };
     },
   );
 
@@ -231,9 +242,14 @@ export default async function workspaceRoutes(app: FastifyInstance) {
             sql`${workspaces.pastSlugs}::text LIKE ${`%"${base}%`}`,
           ),
         );
+      // A reserved name counts as taken (B156): "Mail" becomes `mail-2`, as
+      // a name somebody else has would.
       const slug = firstFreeSlug(
         base,
-        new Set(similar.flatMap((row) => [row.slug, ...pastSlugsOf(row.pastSlugs)])),
+        new Set([
+          ...RESERVED_WORKSPACE_SLUGS,
+          ...similar.flatMap((row) => [row.slug, ...pastSlugsOf(row.pastSlugs)]),
+        ]),
       );
 
       // B107 — the workspace starts in the zone of whoever is making it, when
@@ -315,6 +331,10 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         if (!current) return reply.code(404).send({ error: "workspace not found" });
         if (body.slug === current.slug) {
           delete columns.slug; // no-op change
+        } else if (RESERVED_WORKSPACE_SLUGS.has(body.slug)) {
+          // B156 — the slug is a host name on the apps domain, and these are
+          // the names an operator keeps for their own records and services.
+          return reply.code(409).send({ error: "that slug is reserved" });
         } else {
           const [taken] = await controlDb
             .select({ id: workspaces.id })

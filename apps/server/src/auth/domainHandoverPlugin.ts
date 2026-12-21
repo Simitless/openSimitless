@@ -25,6 +25,7 @@ import { z } from "zod";
 import { controlSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
 import { logAction } from "../modules/audit";
+import { siteOfDomain } from "../modules/hostSite";
 import { sayVia } from "../modules/requestContext";
 import { decodeScope, SCOPE_HEADER, type SessionScope } from "./confinement";
 import {
@@ -44,7 +45,7 @@ import {
   wantsProof,
 } from "./domainHandover";
 
-const { customDomains, sessions, verifications } = controlSchema;
+const { sessions, verifications } = controlSchema;
 
 /** Neither route is something a client calls as an action: both redirect. */
 const NOT_AN_ACTION = { isAction: false } as const;
@@ -93,16 +94,14 @@ async function presentedSession(ctx: {
   return row ?? null;
 }
 
-/** Whether the domain is still a verified name for the workspace. */
+/**
+ * Whether the domain is still a name for the workspace: a verified custom
+ * domain of it, or its host on the apps domain (B156), which stops naming it
+ * the moment the workspace's slug changes.
+ */
 async function stillNames(scope: SessionScope): Promise<boolean> {
-  const [row] = await controlDb
-    .select({ verifiedAt: customDomains.verifiedAt })
-    .from(customDomains)
-    .where(
-      and(eq(customDomains.domain, scope.domain), eq(customDomains.workspaceId, scope.workspaceId)),
-    )
-    .limit(1);
-  return Boolean(row?.verifiedAt);
+  const site = await siteOfDomain(scope.domain);
+  return site?.workspaceId === scope.workspaceId;
 }
 
 export function domainHandoverPlugin(platformUrl: string): BetterAuthPlugin {

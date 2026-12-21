@@ -1,3 +1,4 @@
+import { useAppsOrigin } from "../appsOrigin";
 import { invalidateSoon } from "../invalidateSoon";
 import { fieldsForView } from "../shownFields";
 import {
@@ -396,11 +397,14 @@ export default function EntriesArea({
    */
   const [issueFilter, setIssueFilter] = useState<{ label: string; ids: string[] } | null>(null);
 
+  // B156 — a shared view is handed out on the workspace's host on the apps
+  // domain, where there is one.
+  const appsOrigin = useAppsOrigin(workspaceId);
   const share = useMutation({
     mutationFn: (perspectiveId: string) => api.sharePerspective(workspaceId, appId, perspectiveId),
     onSuccess: ({ token }, perspectiveId) => {
       setActivePerspectiveId(perspectiveId);
-      setShareUrl(`${location.origin}/p/${token}`);
+      setShareUrl(`${appsOrigin ?? location.origin}/p/${token}`);
     },
   });
 

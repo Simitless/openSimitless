@@ -2,6 +2,8 @@ import {
   rememberApplications,
   type PublicApp,
   rememberDashboards,
+  movedPublicAddress,
+  publicRefs,
   rememberPublicApp,
   rememberTables,
   rememberWorkspaces,
@@ -23,6 +25,11 @@ export interface LegacyImportReport {
 export interface Workspace {
   id: string;
   slug: string;
+  /**
+   * B156 — where this workspace's public pages are served, when the
+   * deployment has a domain for public apps.
+   */
+  appsOrigin?: string | null;
   /** Slugs this one used to have; an address written with one still finds it. */
   pastSlugs?: string[];
   name: string;
@@ -1153,6 +1160,14 @@ export const api = {
       `/api/public-address/${encodeURIComponent(workspaceRef)}/${encodeURIComponent(appRef)}`,
     );
     rememberPublicApp(found, { workspaceRef, appRef });
+    // B156 — the page has moved to the domain for public apps. Replaced, not
+    // pushed: the old address is not somewhere to come back to.
+    const refs = publicRefs(window.location.pathname);
+    if (refs?.workspaceRef === workspaceRef && refs.appRef === appRef) {
+      const moved = movedPublicAddress(window.location.pathname, found, window.location.origin);
+      if (moved)
+        window.location.replace(`${moved}${window.location.search}${window.location.hash}`);
+    }
     return found;
   },
   openApp: (workspaceId: string, appId: string, passphrase?: string) =>

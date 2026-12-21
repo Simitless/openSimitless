@@ -291,8 +291,9 @@ export const auth = betterAuth({
   // emailed link may send its token is a narrower list, enforced in
   // `hooks.before` below (P-S9).
   trustedOrigins: async () => {
-    const { allowedOrigins } = await import("../modules/domainOrigins");
-    return allowedOrigins();
+    const { allowedOrigins, appsDomainOriginPatterns } = await import("../modules/domainOrigins");
+    // B156 — every workspace's host on the apps domain, as a pattern.
+    return [...(await allowedOrigins()), ...appsDomainOriginPatterns()];
   },
   /**
    * P-S9 — auth redirects land on the platform, never on a tenant's domain.
