@@ -1,6 +1,15 @@
 import { expect, request as pwRequest, test } from "./fixtures";
 import postgres from "postgres";
-import { API_BASE, addMember, createField, dataOf, entryPath, freshApp, signUp } from "./helpers";
+import {
+  API_BASE,
+  addMember,
+  createField,
+  dataOf,
+  entryPath,
+  freshApp,
+  oneEntryPath,
+  signUp,
+} from "./helpers";
 
 /**
  * M48 external end-user portals — phase 1 (signup, own-rows security) and
@@ -440,6 +449,69 @@ test("a maker who opts in gets true deletion instead", async () => {
     await maker.api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`)
   ).json()) as unknown[];
   expect(rows).toHaveLength(0);
+});
+
+/**
+ * B155 — a deletion takes the records' history with them. Every edit left a
+ * snapshot of the record as it was before, so without this the history kept
+ * copies of exactly what the person asked to have removed, and any member
+ * could read them. Other records' history is untouched.
+ */
+test("a deleting erasure leaves no copy of my records in their history", async () => {
+  const maker = await portalApp();
+  const { workspaceId, appId, tableId, nameField } = maker;
+  await setPortalConfig(maker, { mode: "all" });
+  const configured = await maker.api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { config: { portalSignup: true, portalErasure: "delete" } },
+  });
+  expect(configured.ok(), await configured.text()).toBeTruthy();
+
+  const visitor = await signUp();
+  await markEmailVerified(visitor.email);
+  await visitor.api.post(`/api${portalPath(workspaceId, appId)}/claim`, { data: {} });
+  const submitted = await visitor.api.post(`/api${portalPath(workspaceId, appId)}/entries`, {
+    data: { typeId: tableId, data: { [nameField]: "my first draft" } },
+  });
+  expect(submitted.ok(), await submitted.text()).toBeTruthy();
+  const { id: mine } = (await submitted.json()) as { id: string };
+  const theirs = (await (
+    await maker.api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [nameField]: "the maker's own" } },
+    })
+  ).json()) as { id: string };
+
+  // The maker edits both: each edit keeps the record as it was before.
+  for (const id of [mine, theirs.id]) {
+    const edited = await maker.api.patch(oneEntryPath(workspaceId, appId, tableId, id), {
+      data: { data: { [nameField]: "edited by the maker" } },
+    });
+    expect(edited.ok(), await edited.text()).toBeTruthy();
+  }
+  const historyOf = async (id: string) =>
+    (await (
+      await maker.api.get(
+        `/api/workspaces/${workspaceId}/applications/${appId}/entries/${id}/history`,
+      )
+    ).json()) as { data: Record<string, unknown> }[];
+  const copies = async () =>
+    (await historyOf(mine)).filter((row) => row.data[nameField] === "my first draft").length;
+  await expect.poll(copies, { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await historyOf(theirs.id)).length).toBeGreaterThan(0);
+  const theirsBefore = (await historyOf(theirs.id)).length;
+
+  const erased = await visitor.api.delete(`/api${portalPath(workspaceId, appId)}/me`);
+  expect(erased.ok(), await erased.text()).toBeTruthy();
+  expect(await erased.json()).toMatchObject({ mode: "delete", records: 1 });
+
+  expect(await historyOf(mine)).toEqual([]);
+  expect(await historyOf(theirs.id)).toHaveLength(theirsBefore);
+  // The rows that left the workspace's history chain are accounted for.
+  type Activity = { kind: string; workspaceId: string | null; detail: Record<string, unknown> };
+  const activity = (await (await visitor.api.get("/api/me/activity")).json()) as Activity[];
+  const entry = activity.find(
+    (row) => row.kind === "portal.erased" && row.workspaceId === workspaceId,
+  );
+  expect(entry?.detail.historyRows).toBeGreaterThan(0);
 });
 
 /**

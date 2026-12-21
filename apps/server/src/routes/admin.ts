@@ -16,6 +16,8 @@ import { countEntriesAcrossWorkspaces } from "../modules/entries/crossWorkspace"
 import { readinessSummary } from "../modules/readiness";
 import { readinessNow } from "../modules/readinessNow";
 import { auditWorkspaceStorage, runStorageAudit } from "../modules/storageAudit";
+import { updateState } from "../modules/updateCheck";
+import { SERVER_VERSION } from "../modules/version";
 
 /**
  * Most recent page timings a percentile report reads. Bounded because the table
@@ -226,6 +228,13 @@ export default async function adminRoutes(app: FastifyInstance) {
     const checks = readinessNow();
     return { checks, summary: readinessSummary(checks) };
   });
+
+  /**
+   * B151 — whether a newer release exists, as the last update check heard
+   * it. Never asks on the spot: an admin opening this page must not be the
+   * thing that makes the server contact anybody.
+   */
+  app.get("/admin/update", async () => ({ running: SERVER_VERSION, ...updateState() }));
 
   /** Daily stats history for trends (legacy platformstats). */
   app.get("/admin/stats/history", async () => {
