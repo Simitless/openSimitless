@@ -10,8 +10,11 @@ import { signConfigFileUrls } from "../modules/fileUrls";
 import { htmlPage, PLATFORM_PAGE_CSP } from "../modules/html";
 import { metaPage, SITE_LOCALES, sitemapXml } from "../modules/seo";
 import {
+  addressOnAppsDomain,
+  appsOriginOf,
   type HostSite,
   hostSiteOf,
+  longPublicAddress,
   type PublicSurface,
   publicPathOn,
   siteNames,
@@ -45,6 +48,28 @@ async function ownSiteOf(request: FastifyRequest): Promise<OwnSite | null> {
   const host = request.headers.host;
   const site = await hostSiteOf(host, siteOrigin());
   return site && host ? { site, origin: `${request.protocol}://${host}` } : null;
+}
+
+/**
+ * B156 — where a public page asked for on the platform's own host has moved
+ * to, or null to answer it here.
+ *
+ * Only where the deployment has an apps domain, only on the platform's host
+ * (a custom domain is somebody's own name for the page, and answers for it),
+ * and only for an app that is public: a private one is the same "not found"
+ * it always was, and a stranger learns nothing from where it would have
+ * gone. Past slugs resolve, so a link printed before a rename lands on the
+ * workspace's current host.
+ */
+async function movedToAppsDomain(request: FastifyRequest): Promise<string | null> {
+  if (!env.PUBLIC_APPS_DOMAIN) return null;
+  const parts = longPublicAddress(request.url);
+  if (!parts) return null;
+  if (await ownSiteOf(request)) return null;
+  const address = await resolvePublicAddress(parts.workspaceRef, parts.appRef);
+  if (!address) return null;
+  const origin = appsOriginOf(address.workspaceSlug);
+  return origin ? addressOnAppsDomain(parts, address, origin) : null;
 }
 
 interface AppMeta {
@@ -159,16 +184,20 @@ export default async function seoRoutes(app: FastifyInstance) {
     // One read across every workspace, not a connection per workspace: this
     // URL is public, and what it costs must not grow with the number of
     // tenants a deployment has. See `readAcrossWorkspaces`.
-    const openApps = await readAcrossWorkspaces<{
-      id: string;
-      slug: string;
-      workspace_id: string;
-      config: unknown;
-      updated_at: Date;
-    }>(
-      "applications",
-      (from) => `SELECT id, slug, workspace_id, config, updated_at FROM ${from} WHERE open`,
-    );
+    // B156 — with an apps domain, open apps are not the platform host's to
+    // list: each is in its workspace host's own sitemap, above.
+    const openApps = env.PUBLIC_APPS_DOMAIN
+      ? []
+      : await readAcrossWorkspaces<{
+          id: string;
+          slug: string;
+          workspace_id: string;
+          config: unknown;
+          updated_at: Date;
+        }>(
+          "applications",
+          (from) => `SELECT id, slug, workspace_id, config, updated_at FROM ${from} WHERE open`,
+        );
     // The address a search engine is given is the one a person can read
     // (B92). One control query for every workspace's slug, not one per app.
     const workspaceSlugs = new Map(
@@ -263,6 +292,8 @@ export default async function seoRoutes(app: FastifyInstance) {
     load: (params: Record<string, string>, request: FastifyRequest) => Promise<AppMeta | null>,
   ): void {
     const handler = async (request: FastifyRequest, reply: FastifyReply) => {
+      const moved = await movedToAppsDomain(request);
+      if (moved) return reply.redirect(moved, 301);
       const params = request.params as Record<string, string>;
       const locale = params.locale ?? null;
       if (locale && !(SITE_LOCALES as readonly string[]).includes(locale))
@@ -352,10 +383,17 @@ export default async function seoRoutes(app: FastifyInstance) {
     own: OwnSite | null,
   ): Pick<AppMeta, "origin" | "path"> {
     const site = own?.site ?? null;
-    return {
-      path: publicPathOn(site, surface, address),
-      ...(own && siteNames(site, address) ? { origin: own.origin } : {}),
-    };
+    if (own && siteNames(site, address)) {
+      return { path: publicPathOn(site, surface, address), origin: own.origin };
+    }
+    // B156 — with an apps domain, a public page's canonical home is its
+    // workspace's host there, wherever else it was asked for.
+    const apps = appsOriginOf(address.workspaceSlug);
+    if (apps) {
+      const host: HostSite = { workspaceId: address.workspaceId, appId: null };
+      return { path: publicPathOn(host, surface, address), origin: apps };
+    }
+    return { path: publicPathOn(site, surface, address) };
   }
 
   async function openMeta(
@@ -417,6 +455,20 @@ export default async function seoRoutes(app: FastifyInstance) {
     image: null,
     locales: SITE_LOCALES,
   }));
+
+  // B156 — an address inside a public app (`/open/acme/crm/t/customers`) has
+  // no card of its own, but it moves with the app. Nothing else answers
+  // here: the web app serves these paths to browsers, and this route is only
+  // reached where the proxy sends them to the server.
+  for (const path of ["/open/:workspaceId/:appId/*", "/portal/:workspaceId/:appId/*"]) {
+    const deeper = async (request: FastifyRequest, reply: FastifyReply) => {
+      const moved = await movedToAppsDomain(request);
+      if (moved) return reply.redirect(moved, 301);
+      return reply.code(404).send({ error: "not found" });
+    };
+    app.get(path, deeper);
+    app.get(`/:locale${path}`, deeper);
+  }
 
   metaRoute("/portal/:workspaceId/:appId", async (params, request) =>
     portalMeta(

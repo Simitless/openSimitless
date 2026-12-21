@@ -143,6 +143,23 @@ const envSchema = z.object({
    */
   CUSTOM_DOMAIN_TARGET: z.string().default(""),
   /**
+   * B156 — a registrable domain of its own for what customers publish:
+   * `<workspace>.<this>` serves a workspace's open pages, portals, published
+   * views and create links, and the platform's host redirects to it. Kept
+   * apart from the name people sign in and pay on, so that one customer's
+   * phishing page gets that customer's name flagged and not the platform's.
+   * Unset, everything is served on the platform's host as before.
+   */
+  PUBLIC_APPS_DOMAIN: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .trim()
+        .toLowerCase()
+        .replace(/^\.+|\.+$/g, ""),
+    ),
+  /**
    * Scheduled workspace backups: keep the newest N daily snapshots
    * (0 = scheduled backups off; manual "back up now" always works) and,
    * beyond those, the newest snapshot of each of the last M weeks.

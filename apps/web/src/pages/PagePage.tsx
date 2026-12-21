@@ -1,5 +1,6 @@
 import { invalidateSoon } from "../invalidateSoon";
-import { toPublicPath } from "../addresses";
+import { publicPageUrl } from "../addresses";
+import { useAppsOrigin } from "../appsOrigin";
 import { EmbedHostProvider } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -368,7 +369,8 @@ function LandingControl({
   const checked = intent ?? isLanding;
   if (intent !== null && intent === isLanding) setIntent(null);
 
-  const landingUrl = `${window.location.origin}${toPublicPath(`/open/${workspaceId}/${appId}`)}`;
+  const appsOrigin = useAppsOrigin(workspaceId);
+  const landingUrl = publicPageUrl("open", workspaceId, appId, appsOrigin, window.location.origin);
 
   return (
     <div className="mt-4 border-t pt-3" data-testid="page-landing">

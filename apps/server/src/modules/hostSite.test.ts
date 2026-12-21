@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { bareHost, type HostSite, publicPathOn, siteNames } from "./hostSite";
+import {
+  addressOnAppsDomain,
+  appsDomainLabel,
+  appsOriginOf,
+  bareHost,
+  type HostSite,
+  longPublicAddress,
+  publicPathOn,
+  siteNames,
+} from "./hostSite";
 
 const WS = "ws_01m7bhnnnmer79r6m8pt8crgv7";
 const APP = "app_01m7bhpg2zfevr9nq74gs0xe4s";
@@ -61,5 +70,81 @@ describe("the bare host of an origin", () => {
     expect(bareHost("http://localhost:5173/")).toBe("localhost");
     expect(bareHost("crm.acme.com:8443")).toBe("crm.acme.com");
     expect(bareHost(" https://apps.example.com/welcome ")).toBe("apps.example.com");
+  });
+});
+
+describe("B156 — which workspace a host on the apps domain names", () => {
+  const apps = "apps.example.net";
+
+  it("is the one label in front of the apps domain", () => {
+    expect(appsDomainLabel("acme.apps.example.net", apps)).toBe("acme");
+    expect(appsDomainLabel("acme-2.apps.example.net", apps)).toBe("acme-2");
+  });
+
+  it("is nobody for the apps domain itself, a deeper name or another domain", () => {
+    expect(appsDomainLabel("apps.example.net", apps)).toBeNull();
+    expect(appsDomainLabel("a.acme.apps.example.net", apps)).toBeNull();
+    expect(appsDomainLabel("acme.example.net", apps)).toBeNull();
+    // A suffix that is not at a dot is not the apps domain.
+    expect(appsDomainLabel("acmeapps.example.net", apps)).toBeNull();
+  });
+
+  it("is nobody for a name kept for the operator, or one no slug could be", () => {
+    expect(appsDomainLabel("www.apps.example.net", apps)).toBeNull();
+    expect(appsDomainLabel("mail.apps.example.net", apps)).toBeNull();
+    expect(appsDomainLabel("-acme.apps.example.net", apps)).toBeNull();
+    expect(appsDomainLabel("ac_me.apps.example.net", apps)).toBeNull();
+    expect(appsDomainLabel(`${"a".repeat(64)}.apps.example.net`, apps)).toBeNull();
+  });
+
+  it("is nobody at all where the deployment has no apps domain", () => {
+    expect(appsDomainLabel("acme.apps.example.net", "")).toBeNull();
+    expect(appsOriginOf("acme", "", "https://simitless.example")).toBeNull();
+  });
+
+  it("is served with the platform's scheme and port", () => {
+    expect(appsOriginOf("acme", apps, "https://simitless.example")).toBe(
+      "https://acme.apps.example.net",
+    );
+    expect(appsOriginOf("acme", apps, "http://localhost:5173")).toBe(
+      "http://acme.apps.example.net:5173",
+    );
+    expect(appsOriginOf("www", apps, "https://simitless.example")).toBeNull();
+  });
+});
+
+describe("B156 — a long public address moves to the apps domain", () => {
+  const origin = "https://acme.apps.example.net";
+
+  it("takes the address apart", () => {
+    expect(longPublicAddress("/open/acme/crm/t/customers?x=1")).toEqual({
+      locale: "",
+      surface: "open",
+      workspaceRef: "acme",
+      appRef: "crm",
+      rest: "/t/customers",
+      search: "?x=1",
+    });
+    expect(longPublicAddress("/fr/portal/acme/crm")).toMatchObject({
+      locale: "/fr",
+      surface: "portal",
+      rest: "",
+    });
+  });
+
+  it("is not the short form a workspace's host gives, nor any other page", () => {
+    expect(longPublicAddress("/open/crm")).toBeNull();
+    expect(longPublicAddress("/w/acme/a/crm")).toBeNull();
+    expect(longPublicAddress("/open/%E0%A4%A/crm")).toBeNull();
+  });
+
+  it("keeps the locale, everything after the app and the query, under the current slug", () => {
+    const parts = longPublicAddress("/fr/open/old-acme/old-crm/t/customers?x=1")!;
+    expect(addressOnAppsDomain(parts, address, origin)).toBe(
+      "https://acme.apps.example.net/fr/open/crm/t/customers?x=1",
+    );
+    expect(addressOnAppsDomain(longPublicAddress("/portal/acme/crm")!, address, origin)).toBe(
+      "https://acme.apps.example.net/portal/crm",
+    );
   });
 });

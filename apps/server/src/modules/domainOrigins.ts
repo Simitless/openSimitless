@@ -1,6 +1,7 @@
 import { domainOrigin } from "../auth/domainHandover";
 import { env } from "../config";
 import { verifiedDomains } from "./domains";
+import { appsDomainLabel } from "./hostSite";
 
 /**
  * Which browser origins may carry a session.
@@ -75,6 +76,49 @@ export function originsForDomain(
   return [...new Set(origins)];
 }
 
+/**
+ * B156 — whether an origin is a workspace's host on the apps domain, as the
+ * deployment serves it.
+ *
+ * A rule rather than a list: every workspace has such a host, the moment it
+ * exists, and listing them would mean a query per refresh that grows with
+ * the deployment. Trusting a name of the apps domain is safe in a way a
+ * custom domain's is not: the deployment's operator holds that domain, so no
+ * tenant can point it anywhere else. Not reached for unless the origin is
+ * exactly one of that host's: scheme, port and all.
+ */
+export function isAppsDomainOrigin(
+  origin: string,
+  appsDomain = env.PUBLIC_APPS_DOMAIN,
+  production = env.NODE_ENV === "production",
+  platformUrl = env.WEB_URL,
+): boolean {
+  if (!appsDomain) return false;
+  let host: string;
+  try {
+    const url = new URL(origin);
+    if (url.origin !== origin) return false;
+    host = url.hostname;
+  } catch {
+    return false;
+  }
+  if (!appsDomainLabel(host, appsDomain)) return false;
+  return originsForDomain(host, production, platformUrl).includes(origin);
+}
+
+/**
+ * The apps domain as patterns, for the one consumer that takes patterns
+ * rather than asking: Better Auth's `trustedOrigins`, where `*` stands for
+ * a workspace's label. The same scheme and port rule as a custom domain.
+ */
+export function appsDomainOriginPatterns(
+  appsDomain = env.PUBLIC_APPS_DOMAIN,
+  production = env.NODE_ENV === "production",
+  platformUrl = env.WEB_URL,
+): string[] {
+  return appsDomain ? originsForDomain(`*.${appsDomain}`, production, platformUrl) : [];
+}
+
 /** Static origins plus every verified custom domain. Cached for {@link TTL_MS}. */
 export async function allowedOrigins(now = Date.now()): Promise<string[]> {
   if (cache && now - cache.at < TTL_MS) return cache.origins;
@@ -99,7 +143,7 @@ export function invalidateOriginCache(): void {
 
 /** Is this exact origin allowed to carry credentials? */
 export async function isAllowedOrigin(origin: string, now = Date.now()): Promise<boolean> {
-  return (await allowedOrigins(now)).includes(origin);
+  return isAppsDomainOrigin(origin) || (await allowedOrigins(now)).includes(origin);
 }
 
 /**
@@ -174,5 +218,5 @@ export function platformRedirectTarget(
  */
 export function webSocketOriginAllowed(origin: string | undefined, allowed: string[]): boolean {
   if (origin === undefined || origin === "") return true;
-  return allowed.includes(origin);
+  return allowed.includes(origin) || isAppsDomainOrigin(origin);
 }

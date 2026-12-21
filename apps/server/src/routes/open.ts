@@ -11,6 +11,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
+import { appsOriginOf, hostSiteOf } from "../modules/hostSite";
 import { resolvePublicAddress } from "../modules/publicAddress";
 import { loadPublicPage } from "../modules/publicPage";
 import {
@@ -241,7 +242,16 @@ export default async function openRoutes(app: FastifyInstance) {
     const { workspaceRef, appRef } = request.params as { workspaceRef: string; appRef: string };
     const found = await resolvePublicAddress(workspaceRef, appRef);
     if (!found) return reply.code(404).send({ error: "not found" });
-    return found;
+    // B156 — asked from the platform's own host, where the page has moved
+    // to: the web app sends the visitor there, as the proxy does a crawler
+    // (routes/seo.ts). Not on a custom domain, which is somebody's own name
+    // for the page and keeps it. Left out rather than null when there is
+    // nowhere to go, so an instance without an apps domain answers exactly
+    // as it did before.
+    const appsOrigin = (await hostSiteOf(request.headers.host, env.WEB_URL))
+      ? null
+      : appsOriginOf(found.workspaceSlug);
+    return appsOrigin ? { ...found, appsOrigin } : found;
   });
 
   /** App meta + schema (root tables and their fields). */

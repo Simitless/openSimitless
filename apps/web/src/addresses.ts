@@ -271,6 +271,54 @@ export interface PublicApp {
   workspaceSlug: string;
   appId: string;
   appSlug: string;
+  /**
+   * B156 — the origin the page lives on now, when it was asked for from the
+   * platform's own host and the deployment has a domain for public apps.
+   */
+  appsOrigin?: string | null;
+}
+
+/**
+ * B156 — the link to an app's public page that a maker hands out: on the
+ * workspace's host on the apps domain where the deployment has one, with
+ * the short address it gives there, and on this host otherwise.
+ */
+export function publicPageUrl(
+  surface: "open" | "portal",
+  workspaceId: string,
+  appId: string,
+  appsOrigin: string | null | undefined,
+  here: string,
+): string {
+  const path = toPublicPath(`/${surface}/${workspaceId}/${appId}`);
+  if (!appsOrigin) return `${here}${path}`;
+  // The app's name if it is known yet, else its id: last either way.
+  const app = path.split("/").filter(Boolean).at(-1) ?? appId;
+  return `${appsOrigin}/${surface}/${app}`;
+}
+
+/**
+ * B156 — where a long public address on the platform's host has moved: the
+ * workspace's host on the apps domain, with the short address it gives
+ * there (`/open/crm/…`) and everything after the app kept. Null when the
+ * page stays where it is.
+ *
+ * The server says it with a crawler's 301 (routes/seo.ts). A browser is
+ * served the web app on these paths, so the web app says it instead.
+ */
+export function movedPublicAddress(
+  pathname: string,
+  found: PublicApp,
+  here: string,
+): string | null {
+  if (!found.appsOrigin || found.appsOrigin === here) return null;
+  const segments = pathname.split("/").filter(Boolean);
+  if (!PUBLIC_SURFACES.has(segments[0] ?? "") || segments.length < 3) return null;
+  const rest = segments
+    .slice(3)
+    .map((segment) => `/${segment}`)
+    .join("");
+  return `${found.appsOrigin}/${segments[0]}/${encodeURIComponent(found.appSlug)}${rest}`;
 }
 
 /**

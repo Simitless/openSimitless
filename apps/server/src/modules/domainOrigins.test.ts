@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { originsForDomain, platformRedirectTarget, webSocketOriginAllowed } from "./domainOrigins";
+import {
+  appsDomainOriginPatterns,
+  isAppsDomainOrigin,
+  originsForDomain,
+  platformRedirectTarget,
+  webSocketOriginAllowed,
+} from "./domainOrigins";
 
 const OWN = ["https://app.example.com", "https://api.example.com"];
 const WEB = "https://app.example.com";
@@ -131,5 +137,38 @@ describe("B140 — a custom domain is an origin on the port the deployment is on
     expect(webSocketOriginAllowed("https://crm.acme.com:8443", allowed)).toBe(true);
     expect(webSocketOriginAllowed("https://crm.acme.com:9000", allowed)).toBe(false);
     expect(webSocketOriginAllowed("https://evil.example:8443", allowed)).toBe(false);
+  });
+});
+
+describe("B156 — a workspace's host on the apps domain is a trusted origin", () => {
+  const apps = "apps.example.net";
+  const platform = "https://simitless.example";
+
+  it("is trusted exactly as it is served", () => {
+    expect(isAppsDomainOrigin("https://acme.apps.example.net", apps, true, platform)).toBe(true);
+    // In clear text, on another port, or with a path: not an origin it is served on.
+    expect(isAppsDomainOrigin("http://acme.apps.example.net", apps, true, platform)).toBe(false);
+    expect(isAppsDomainOrigin("https://acme.apps.example.net:8443", apps, true, platform)).toBe(
+      false,
+    );
+    expect(isAppsDomainOrigin("https://acme.apps.example.net/x", apps, true, platform)).toBe(false);
+  });
+
+  it("is not the apps domain itself, a name kept for the operator, or a lookalike", () => {
+    expect(isAppsDomainOrigin("https://apps.example.net", apps, true, platform)).toBe(false);
+    expect(isAppsDomainOrigin("https://www.apps.example.net", apps, true, platform)).toBe(false);
+    expect(
+      isAppsDomainOrigin("https://acme.apps.example.net.evil.test", apps, true, platform),
+    ).toBe(false);
+    expect(isAppsDomainOrigin("not an origin", apps, true, platform)).toBe(false);
+  });
+
+  it("is nothing where the deployment has no apps domain", () => {
+    expect(isAppsDomainOrigin("https://acme.apps.example.net", "", true, platform)).toBe(false);
+    expect(appsDomainOriginPatterns("", true, platform)).toEqual([]);
+  });
+
+  it("is a pattern for the one consumer that takes patterns", () => {
+    expect(appsDomainOriginPatterns(apps, true, platform)).toEqual(["https://*.apps.example.net"]);
   });
 });

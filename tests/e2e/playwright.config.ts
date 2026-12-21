@@ -117,6 +117,11 @@ export default defineConfig({
         GEOIP_PROVIDER: "http",
         TRUST_PROXY: "1",
         GEOIP_URL: "http://localhost:5559/lookup/{ip}",
+        // B156 — a domain for public apps, on this instance only: switched on
+        // for the whole suite it would move every public page a spec opens
+        // off the host its session is on. `apps-domain.spec.ts` asks this
+        // instance, naming hosts under it in `Host`.
+        PUBLIC_APPS_DOMAIN: "apps.example.test",
       },
     },
     {

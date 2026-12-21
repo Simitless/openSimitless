@@ -18,7 +18,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { normaliseDomain } from "../modules/domains";
-import { hostSiteOf, publicPathOn, siteNames } from "../modules/hostSite";
+import { appsOriginOf, hostSiteOf, publicPathOn, siteNames } from "../modules/hostSite";
 import { resolvePublicAddress } from "../modules/publicAddress";
 import { scopeForHost } from "../modules/sessionScope";
 import { logAction, recordEntryHistory } from "../modules/audit";
@@ -183,9 +183,19 @@ async function portalAddressOf(workspaceId: string, appId: string): Promise<stri
   // An app with a portal has a public address; this is for the one that
   // lost its portal between the check and here. The ids always arrive.
   if (!address) return `${env.WEB_URL}/portal/${workspaceId}/${appId}`;
+  if (own) {
+    return portalUrl({
+      origin: domainOrigin(own.domain, env.WEB_URL),
+      site: { workspaceId, appId: own.appId },
+      address,
+    });
+  }
+  // B156 — no domain of the workspace's own: its host on the apps domain,
+  // where the deployment has one, before the platform's.
+  const apps = appsOriginOf(address.workspaceSlug);
   return portalUrl({
-    origin: own ? domainOrigin(own.domain, env.WEB_URL) : env.WEB_URL,
-    site: own ? { workspaceId, appId: own.appId } : null,
+    origin: apps ?? env.WEB_URL,
+    site: apps ? { workspaceId, appId: null } : null,
     address,
   });
 }

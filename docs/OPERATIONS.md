@@ -1330,6 +1330,61 @@ not by itself enough to keep (or regain) a pass.
 An owner who has just fixed their DNS does not have to wait for the sweep —
 **Re-check** in App settings runs the same challenge immediately.
 
+### A domain of its own for public apps (B156)
+
+Set `PUBLIC_APPS_DOMAIN` (for example `simitless.net`) and every workspace
+gets a host under it, named by its slug: `acme.simitless.net`. That host
+serves the workspace's open pages, portals, shared views and create links.
+The platform's own name keeps sign-in, billing and the product itself. One
+customer's phishing page then gets `acme.simitless.net` flagged, not your
+platform's name. GitHub Pages and Vercel split their domains the same way.
+
+Unset, nothing changes.
+
+**What a workspace's host is.** Everything a verified, workspace-wide custom
+domain is, without anybody claiming it:
+
+- the short addresses (`acme.simitless.net/open/crm`);
+- link previews, `robots.txt` and the sitemap;
+- sessions confined to the workspace;
+- signing in through the platform;
+- a trusted origin;
+- a certificate on first visit.
+
+The resolver answers by the workspace's **current** slug only. A past slug
+could since belong to somebody else, and sessions live on that host.
+
+**The platform's host moves public pages there.**
+- A crawler asking for `/open/acme/crm…` or `/portal/acme/crm…` on the
+  platform's host gets a permanent redirect from the server. Past slugs and
+  ids resolve.
+- A person's browser is moved by the web app, which the proxy serves those
+  paths to.
+- A private app is not moved and stays "not found".
+- The platform's sitemap stops listing open apps; each workspace host lists
+  its own.
+
+**DNS.** A wildcard record, `*.simitless.net`, to the proxy, as for the
+platform's own name. A few names under it are never given to a workspace,
+for your own records and services: `www`, `mail`, `api`, `domains` and the
+rest of `RESERVED_WORKSPACE_SLUGS` (`modules/slugs.ts`). A workspace that
+held one before keeps its slug but has no host under it.
+
+**Certificates.** The shipped Caddy configuration needs no change: its
+catch-all site already orders a certificate on first visit, after asking
+the server, and the server now says yes for a workspace's host. Mind the
+rate limit, though. The certificate authority issues about fifty
+certificates per registered domain per week, and every workspace host is
+one. Past a few dozen visited workspaces a week, use one wildcard
+certificate for `*.simitless.net` instead. That takes the DNS-01 challenge
+and a Caddy build with your DNS provider's module. Putting the apps domain
+on the Public Suffix List also lifts the limit, since each host then counts
+as its own registered domain. Plan for that anyway: it is what stops one
+workspace's pages setting cookies for another's.
+
+**Cookies** stay host-only, as on custom domains. A session made on
+`acme.simitless.net` is good there and for Acme's workspace only.
+
 ### Sessions on custom domains
 
 Custom domains are **origins**, so they must be allowed to make credentialed

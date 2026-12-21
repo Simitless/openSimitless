@@ -1,3 +1,4 @@
+import { useAppsOrigin } from "../appsOrigin";
 import { FIELD_WIDTHS, fieldLayout } from "../fieldLayout";
 import type { Condition } from "@simitless/plugin-sdk";
 import { HelpTip, isViewEligible, optionColorsOf } from "@simitless/plugin-sdk/client";
@@ -1139,7 +1140,11 @@ function CreateLinkControl({
     onSuccess: onChanged,
   });
   const secret = typeof table.config.createLink === "string" ? table.config.createLink : null;
-  const url = secret ? `${window.location.origin}/create/${workspaceId}/${secret}` : null;
+  // B156 — on the workspace's host on the apps domain, where there is one.
+  const appsOrigin = useAppsOrigin(workspaceId);
+  const url = secret
+    ? `${appsOrigin ?? window.location.origin}/create/${workspaceId}/${secret}`
+    : null;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-500">
       <span className="flex items-center gap-1">

@@ -2328,6 +2328,70 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B156 — Published apps on a domain of their own ✅ shipped (2026-12-21)
+
+_Issue 536, for Simitless/Commercial#10. B154 and B155 were held by open
+pull requests when this was claimed._
+
+**Why.** Everything a customer publishes was served on the platform's own
+name: open pages, portals, shared views, create links. A phishing page one
+customer builds is then reported, and flagged by browsers and mail filters,
+as the platform's name, the one every other customer signs in and pays on.
+GitHub Pages (`github.io`) and Vercel (`vercel.app`) keep published content
+on a registrable domain of its own for this reason.
+
+**What changes.** With `PUBLIC_APPS_DOMAIN` set, `<slug>.<apps domain>`
+is a name for that workspace. It is everything a verified, workspace-wide
+custom domain is:
+
+- **One resolver.** `siteOfDomain` (`modules/hostSite.ts`) now answers "what
+  is this host a name for" for both kinds of name. Every place that read
+  `custom_domains` by host asks it instead: the request's site, the proxy's
+  certificate `ask`, the hand-over and the check that a confined session's
+  domain still names its workspace. So short addresses (B121), previews and
+  sitemaps (B122), confinement (B130) and sign-in through the platform
+  (B134) work on these hosts without a line of their own.
+- **Origins by rule.** A workspace's host is a trusted origin. It is matched
+  by rule rather than listed, since every workspace has one the moment it
+  exists (`isAppsDomainOrigin`). Better Auth, which takes patterns, is given
+  `https://*.<apps domain>`. The operator holds the apps domain, so unlike a
+  custom domain no tenant can point it anywhere.
+- **The platform's host moves public pages.** A crawler on
+  `/open/<ws>/<app>…` or `/portal/…` gets a 301 to the short address on the
+  workspace's host (`routes/seo.ts`). The web app moves a person, because
+  the proxy serves those paths to it: the public lookup it already makes
+  returns `appsOrigin`. Only public apps move: a private one is the same
+  404, and where it would have gone is not said.
+- **Links.** Those a maker is given (open page, portal, landing page, create
+  link, shared view) name the workspace's host, from an `appsOrigin` on the
+  workspace list. Canonical links name it; the platform's sitemap stops
+  listing open apps.
+- **Reserved slugs.** `www`, `mail`, `api`, `domains` and others are never
+  given to a workspace: a new one becomes `mail-2`, and a rename to one is
+  refused. They are reserved whether or not the setting is on, because a
+  slug cannot be taken back once links use it. A workspace that held one
+  keeps it, with no host under it.
+
+**Rejected.**
+- **Rows in `custom_domains` for every workspace:** a migration, a row to
+  keep in step with every rename, and a list of origins that grows with the
+  deployment, for a name the configuration already implies.
+- **Past slugs on the apps domain:** a past slug can belong to another
+  workspace now, and the host is where sessions are kept. Old links reach
+  the current host through the platform's redirect, which resolves them.
+- **A redirect in the proxy for people too:** the proxy would have to send
+  the paths to the server, and a private app's address would answer with
+  the server's 404 instead of the web app's page.
+- **Taking the product off the apps domain:** a member who signs in there
+  is confined to the workspace, as on a custom domain. Turning them away is
+  a separate decision, and the sign-in is the platform's in either case
+  (B134, B135).
+
+**Not covered.** Certificates are on demand, one per workspace host.
+OPERATIONS.md says when to move to a wildcard certificate and why the Public
+Suffix List matters (Simitless/Commercial#11). The web app's redirect is
+unit tested; the end-to-end spec drives the server with `Host` headers,
+because the sandbox has no DNS for the apps domain.
 ## B154 — Every other writer of records, each decided ✅ shipped (2026-12-20)
 
 _Issue 502, its second and last part. B153 did automations; this goes

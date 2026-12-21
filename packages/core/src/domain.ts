@@ -30,6 +30,11 @@ export const workspaceSchema = z
     settings: z.record(z.string(), z.unknown()),
     createdBy: idSchema("user").nullable(),
     createdAt: z.iso.datetime(),
+    /**
+     * B156 — the origin this workspace's public pages are served on, when the
+     * deployment has a domain for public apps; null when it has none.
+     */
+    appsOrigin: z.string().nullable().optional(),
   })
   .meta({ id: "Workspace" });
 

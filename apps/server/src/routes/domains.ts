@@ -10,6 +10,7 @@ import { dataDbForWorkspace } from "../db/routing";
 import { invalidateOriginCache } from "../modules/domainOrigins";
 import { checkDomainReach, REACH_PATH, reachColumns, reachProof } from "../modules/domainReach";
 import { domainTarget } from "../modules/domainTarget";
+import { siteOfDomain } from "../modules/hostSite";
 import { publicPageOfApp } from "../modules/publicAddress";
 import { customDomainQuotaFor } from "../modules/quota";
 import { PLAN_FEATURE_REFUSALS, planAllowsFeature } from "../modules/entitlements";
@@ -207,16 +208,10 @@ export default async function domainRoutes(app: FastifyInstance) {
     const raw = query.host ?? query.domain ?? request.headers.host ?? "";
     const domain = normaliseDomain(raw);
     if (!domain) return reply.code(404).send({ matched: false });
-    const [row] = await controlDb
-      .select({
-        workspaceId: customDomains.workspaceId,
-        appId: customDomains.appId,
-        verifiedAt: customDomains.verifiedAt,
-      })
-      .from(customDomains)
-      .where(eq(customDomains.domain, domain))
-      .limit(1);
-    if (!row?.verifiedAt) return reply.code(404).send({ matched: false });
+    // A verified custom domain, or a workspace's host on the apps domain
+    // (B156): the proxy's `ask` issues a certificate for either.
+    const row = await siteOfDomain(domain);
+    if (!row) return reply.code(404).send({ matched: false });
     // B109 — for a browser on that host, where a visitor who is not in the
     // workspace should land: the app's open page, its portal, or nowhere
     // (they are shown the sign-in). A workspace has no public page of its
