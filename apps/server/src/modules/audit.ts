@@ -47,22 +47,29 @@ export function recordEntryHistory(
 }
 
 /**
- * B153 — a change an automation made, in the same trail as everybody
- * else's. The author is the workflow's own id: ids are typed (docs/IDS.md),
- * so `wfl_…` in `changed_by` says what it is without a column to say so,
- * and the history route names it.
+ * A change no session made, in the same trail as everybody else's: an
+ * automation (B153), a connector's sync, an inbound webhook, a public form
+ * (B154).
  *
- * Through no custom domain, always. An automation acts for no session:
- * a scheduled run has none, and a run that a member's edit set off is the
- * workspace's rule acting, not that member. Their own edit is the row
- * just before, and it carries their domain.
+ * `by` is who made it. For an automation or a connector it is their own id:
+ * ids are typed (docs/IDS.md), so `wfl_…` or `con_…` in `changed_by` says
+ * what it is without a column to say so. A webhook and a form have no row
+ * of their own (they live in their table's config), so they are named by
+ * a fixed tag from `HISTORY_SOURCES` (historyAuthor.ts). The history route
+ * names all of them.
+ *
+ * Through no custom domain, always. None of them acts for a session: a
+ * scheduled run or a sync has none, a delivery and a form are nobody's, and
+ * a run that a member's edit set off is the workspace's rule acting, not
+ * that member. Their own edit is the row just before, and it carries their
+ * domain.
  */
-export function recordAutomationHistory(
+export function recordUnattendedHistory(
   db: DataDb,
-  input: EntryHistoryInput & { workflowId: string },
+  input: EntryHistoryInput & { by: string },
 ): void {
-  const { workflowId, ...row } = input;
-  writeEntryHistory(db, { ...row, changedBy: workflowId }, null);
+  const { by, ...row } = input;
+  writeEntryHistory(db, { ...row, changedBy: by }, null);
 }
 
 function writeEntryHistory(

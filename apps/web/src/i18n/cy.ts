@@ -1056,4 +1056,10 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   // B153 — a record's history names the automation that changed it
   "history.byAutomation": "awtomatiaeth “{name}”",
   "history.byDeletedAutomation": "awtomatiaeth a ddilëwyd",
+
+  // B154 — a record's history names the connector, webhook or public link that changed it
+  "history.byConnector": "cysylltydd “{name}”",
+  "history.byDeletedConnector": "cysylltydd a ddilëwyd",
+  "history.byWebhook": "bachyn gwe sy'n dod i mewn",
+  "history.byForm": "dolen greu gyhoeddus",
 };

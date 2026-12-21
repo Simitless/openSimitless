@@ -1043,4 +1043,10 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // B153 — a record's history names the automation that changed it
   "history.byAutomation": "workflow “{name}”",
   "history.byDeletedAutomation": "a workflow that's been deleted",
+
+  // B154 — a record's history names the connector, webhook or public link that changed it
+  "history.byConnector": "connector “{name}”",
+  "history.byDeletedConnector": "a connector that's been deleted",
+  "history.byWebhook": "incomin webhook",
+  "history.byForm": "public create link",
 };

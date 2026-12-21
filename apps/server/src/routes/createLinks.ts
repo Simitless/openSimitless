@@ -25,6 +25,8 @@ import { entryQuotaError } from "../modules/quota";
 import { CREATE_LINK_SECRET_BYTES } from "../modules/typeSecrets";
 import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
 import { registry } from "../plugins";
+import { recordUnattendedHistory } from "../modules/audit";
+import { HISTORY_SOURCES } from "../modules/historyAuthor";
 import { bus } from "../realtime";
 
 /**
@@ -239,6 +241,18 @@ export default async function createLinkRoutes(app: FastifyInstance) {
           createdBy: null,
         })
         .returning({ id: entryTable.id });
+      // B154 — a record made through a public form is in its history from
+      // the start, like one a member made. The form is nobody's session and
+      // has no row of its own, so it is named as a kind of source.
+      if (created)
+        recordUnattendedHistory(db, {
+          workspaceId,
+          entryId: created.id,
+          typeId: table.id,
+          action: "created",
+          data: toStorage(fields, data),
+          by: HISTORY_SOURCES.createLink,
+        });
       bus.publish({
         scope: "entries",
         action: "created",

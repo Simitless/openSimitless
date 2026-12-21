@@ -1049,4 +1049,10 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // B153 — a record's history names the automation that changed it
   "history.byAutomation": "automaatio ”{name}”",
   "history.byDeletedAutomation": "poistettu automaatio",
+
+  // B154 — a record's history names the connector, webhook or public link that changed it
+  "history.byConnector": "tietoliitin ”{name}”",
+  "history.byDeletedConnector": "poistettu tietoliitin",
+  "history.byWebhook": "saapuva webhook",
+  "history.byForm": "julkinen luontilinkki",
 };

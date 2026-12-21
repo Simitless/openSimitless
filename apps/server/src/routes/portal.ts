@@ -21,7 +21,7 @@ import { normaliseDomain } from "../modules/domains";
 import { hostSiteOf, publicPathOn, siteNames } from "../modules/hostSite";
 import { resolvePublicAddress } from "../modules/publicAddress";
 import { scopeForHost } from "../modules/sessionScope";
-import { logAction } from "../modules/audit";
+import { logAction, recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { sendTemplated } from "../modules/emailTemplates";
 import { readOnlyFieldErrors } from "../modules/entries/acl";
@@ -1359,6 +1359,17 @@ export default async function portalRoutes(app: FastifyInstance) {
           })
           .returning();
         if (!entry) throw new Error("insert returned no row");
+        // B154 — the customer is a signed-in person, so this is the same row
+        // a member's create writes, under the customer's account and the
+        // domain they came in on.
+        recordEntryHistory(db, {
+          workspaceId,
+          entryId: entry.id,
+          typeId: body.typeId,
+          action: "created",
+          data: entry.data,
+          changedBy: currentUserId(request),
+        });
         bus.publish({
           scope: "entries",
           action: "created",
@@ -1479,6 +1490,17 @@ export default async function portalRoutes(app: FastifyInstance) {
             .code(409)
             .send({ error: "this record kept changing while it was being saved — try again" });
         }
+        // B154 — as for a member's edit: the record before the change, and
+        // only once the versioned write has landed, so a retried attempt
+        // leaves no row for a change that never happened.
+        recordEntryHistory(db, {
+          workspaceId,
+          entryId,
+          typeId,
+          action: "updated",
+          data: existing.data,
+          changedBy: currentUserId(request),
+        });
         bus.publish({
           scope: "entries",
           action: "updated",

@@ -2328,6 +2328,74 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B154 — Every other writer of records, each decided ✅ shipped (2026-12-20)
+
+_Issue 502, its second and last part. B153 did automations; this goes
+through every other place that writes a record without a person in the app
+doing it, and either makes it write history or says why it does not._
+
+**Why.** The history is only as good as its gaps are known. The audit found
+eight writers outside the app's own edit routes. Some changed records with no
+row at all; one wrote a row with the wrong half of the snapshot.
+
+**What writes history now.**
+
+| Writer | Author (`changed_by`) | What is kept |
+| --- | --- | --- |
+| Connector sync | the connector, `con_…`, labelled with the connector's kind | a create's values; an update's values before, **only when a value moved** |
+| Inbound webhook | `source:inbound-webhook` | a create's values; an update's values before |
+| Public create link | `source:create-link` | the create's values |
+| Portal create and edit | the customer's account | as for a member's create and edit, with the domain they came in on |
+
+- **Unattended writers use `recordUnattendedHistory`**, which is B153's
+  `recordAutomationHistory` renamed now that it has four callers: it takes
+  the author and writes no custom domain, since none of them acts for a
+  session. The portal acts for a signed-in customer and uses the ordinary
+  writer.
+- **Fixed tags for sources with no row of their own.** A webhook delivery
+  and an anonymous form submission have no account, workflow or connector to
+  name. `source:…` cannot be mistaken for a typed id (docs/IDS.md), and the
+  history route answers `changedByKind` `webhook` or `form`. The drawer says
+  "Inbound webhook" or "public create link".
+- **A resend is not a change.** A source sends every record on every sync,
+  and a row per unchanged resend would bury the changes under the ones that
+  did not happen. The stored values are compared before and after,
+  key-order-blind.
+- **Kind conversion stored the wrong snapshot.** Its "updated" row held the
+  converted record, so restoring it gave back what the conversion made and
+  the value it dropped was gone for good. It now holds the record before,
+  like every other "updated" row.
+
+**What writes none, and why.**
+
+- **Enrichment** fills a derived value from a provider, as a calculation
+  does from other fields. Recomputing calculations writes no history
+  either, and both would add a row per record per run.
+- **CSV import** only creates, and each record already says who made it and
+  when. A row each would double the size of a large import. It now writes
+  one `entries.imported` activity entry with the counts instead, which it
+  did not before.
+- **Legacy import, backup restore and configuration rollback** replace a
+  workspace or a table wholesale. Each already writes its own activity
+  entry (`app.imported`, `backup.restored`, the configuration history), and
+  a rollback drops tables the way deleting a type does.
+- **Portal erasure** deletes or detaches a customer's records on request. In
+  delete mode, writing a copy into history would keep exactly what the
+  customer asked to have removed; detaching changes no values. That older
+  history rows still hold copies is its own problem, filed as issue 533.
+
+**Legacy.** History was written for value updates only, through
+`data/input/server/methodsData.js`, with the person as `by`. Creates kept
+none, and neither did the CSV import (`importData.js` calls
+`insertNewData`). Legacy had no inbound webhooks or connectors, so there was
+nothing to port for them.
+
+**Rejected.**
+- A row for every resent record: the reason the comparison exists.
+- Naming the webhook or the create link by its secret: the secret is the
+  credential, and the history is readable by every member.
+- History rows for enrichment, to make "every change" literally true: a
+  derived value is recomputed from what is already in the trail.
 ## B155 — An erasure that deletes records deletes their history too ✅ shipped (2026-12-21)
 
 _Issue 533, found while deciding the writers of issue 502 (B154)._

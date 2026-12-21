@@ -15,7 +15,7 @@ import type { DataConnection, DataDb } from "../../db/routing";
 import { registry } from "../../plugins";
 import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
-import { recordAutomationHistory } from "../audit";
+import { recordUnattendedHistory } from "../audit";
 import { aggregateRuleErrors } from "../entries/childAggregates";
 import { periodLockErrors } from "../entries/periodLock";
 import { addChildRefusal, writeRulesOf } from "../entries/constraints";
@@ -326,13 +326,13 @@ function actionContext(
       // B153 — the change is the automation's, and the trail says so, as it
       // does for a member's create (routes/entries.ts): the new values.
       if (created?.id)
-        recordAutomationHistory(db, {
+        recordUnattendedHistory(db, {
           workspaceId: context.workspaceId,
           entryId: created.id,
           typeId,
           action: "created",
           data: toStorage(fields, prepared),
-          workflowId,
+          by: workflowId,
         });
       // M60 P2: a workflow writing a body writes whatever references are in
       // it. Indexed here rather than at each action because this is the one
@@ -375,13 +375,13 @@ function actionContext(
     // write has landed, so a retry of a write that lost the race does not
     // leave a row for a change that never happened.
     if (existingRow)
-      recordAutomationHistory(db, {
+      recordUnattendedHistory(db, {
         workspaceId: context.workspaceId,
         entryId: context.entryId as string,
         typeId,
         action: "updated",
         data: existingRow.data,
-        workflowId,
+        by: workflowId,
       });
     await indexLinks(
       db,

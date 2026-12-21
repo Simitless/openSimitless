@@ -1,8 +1,10 @@
-import { dataSchema } from "@simitless/core";
+import { dataSchema, type StoredData } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
 import { and, eq, sql } from "drizzle-orm";
 import type { DataDb } from "../../db/routing";
 import { bus } from "../../realtime";
+import { recordUnattendedHistory } from "../audit";
+import { stableStringify } from "../certify";
 import { entryTableFor } from "../entries/entryTable";
 import { aggregateRuleErrors } from "../entries/childAggregates";
 import { periodLockErrors } from "../entries/periodLock";
@@ -88,6 +90,15 @@ export interface SyncResult {
   truncated: boolean;
 }
 
+/**
+ * Whether a resent record changed anything. Compared as stored, in key
+ * order, the way the history chain reads a row: a source that sends the
+ * same values in another order has not changed the record.
+ */
+export function sameStoredData(a: StoredData, b: StoredData): boolean {
+  return stableStringify(a) === stableStringify(b);
+}
+
 export interface SyncableConnector {
   id: string;
   workspaceId: string;
@@ -123,15 +134,23 @@ export async function syncConnector(
 
   const table = entryTableFor(connector.typeId);
   const existingByMatchValue = new Map<string, string>();
+  // B154 — the stored values of each matched record, for its history row
+  // and to tell a sync that changed it from one that only resent it.
+  const storedById = new Map<string, StoredData>();
   if (matchField) {
     const existing = await db
       .select({
         id: table.id,
         value: sql<string | null>`${table.data}->>${storageKeyOf(matchField)}`,
+        data: table.data,
       })
       .from(table)
       .where(eq(table.workspaceId, connector.workspaceId));
-    for (const row of existing) if (row.value !== null) existingByMatchValue.set(row.value, row.id);
+    for (const row of existing) {
+      if (row.value === null) continue;
+      existingByMatchValue.set(row.value, row.id);
+      storedById.set(row.id, row.data);
+    }
   }
 
   const { plan, errors } = planSyncRows(
@@ -186,10 +205,26 @@ export async function syncConnector(
       continue;
     }
     if (item.existingId) {
+      const next = toStorage(fields, item.data);
       await db
         .update(table)
-        .set({ data: toStorage(fields, item.data), updatedAt: new Date() })
+        .set({ data: next, updatedAt: new Date() })
         .where(and(eq(table.workspaceId, connector.workspaceId), eq(table.id, item.existingId)));
+      // B154 — as for anybody's edit: the record as it was before, so that
+      // restoring the row undoes the sync. Only when the values moved: a
+      // source resends every record on every run, and a row per unchanged
+      // resend would bury the changes that matter under the ones that did
+      // not happen.
+      const before = storedById.get(item.existingId);
+      if (before && !sameStoredData(before, next))
+        recordUnattendedHistory(db, {
+          workspaceId: connector.workspaceId,
+          entryId: item.existingId,
+          typeId: connector.typeId,
+          action: "updated",
+          data: before,
+          by: connector.id,
+        });
       updated++;
     } else {
       // A sync is a create path, so the entry quota binds — and it is the
@@ -206,12 +241,24 @@ export async function syncConnector(
       // Sequential identifiers allocate at apply time — the plan is built
       // synchronously and deliberately database-free.
       await applySequences(connector.workspaceId, fields, item.data);
-      await db.insert(table).values({
-        workspaceId: connector.workspaceId,
-        appId: connector.appId,
-        data: toStorage(fields, item.data),
-        createdBy: null,
-      });
+      const [created] = await db
+        .insert(table)
+        .values({
+          workspaceId: connector.workspaceId,
+          appId: connector.appId,
+          data: toStorage(fields, item.data),
+          createdBy: null,
+        })
+        .returning({ id: table.id });
+      if (created)
+        recordUnattendedHistory(db, {
+          workspaceId: connector.workspaceId,
+          entryId: created.id,
+          typeId: connector.typeId,
+          action: "created",
+          data: toStorage(fields, item.data),
+          by: connector.id,
+        });
       inserted++;
     }
   }

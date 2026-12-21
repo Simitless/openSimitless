@@ -1078,4 +1078,10 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   // B153 — a record's history names the automation that changed it
   "history.byAutomation": "fèin-obrachadh “{name}”",
   "history.byDeletedAutomation": "fèin-obrachadh a chaidh a sguabadh às",
+
+  // B154 — a record's history names the connector, webhook or public link that changed it
+  "history.byConnector": "ceangladair “{name}”",
+  "history.byDeletedConnector": "ceangladair a chaidh a sguabadh às",
+  "history.byWebhook": "dubhan-lìn a-steach",
+  "history.byForm": "ceangal cruthachaidh poblach",
 };
