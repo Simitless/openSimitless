@@ -291,6 +291,16 @@ const envSchema = z.object({
    */
   PLUGIN_CATALOGUE_URL: z.string().default(""),
   /**
+   * B151 — ask, once a day, whether a newer release exists, and show the
+   * answer in /admin. Off by default: a self-hosted instance contacts nobody
+   * its operator did not name, and this is the one request that would go to
+   * us. When on, it sends the running version and nothing else; the
+   * receiving end counts instances per version without keeping addresses.
+   */
+  UPDATE_CHECK: envFlag(false),
+  /** B151 — where the update check asks. Ours unless you mirror it. */
+  UPDATE_CHECK_URL: z.string().trim().default("https://simitless.org/latest.json"),
+  /**
    * B73 — where a map draws its tiles.
    *
    * The only host a member's browser reaches on its own (B72 established the

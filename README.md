@@ -51,8 +51,9 @@ pnpm dev          # server on :3001 (control plane migrates on boot), web on :51
 
 The build tool phones home, and you may not want it to. Turborepo reports
 anonymous usage to Vercel by default; it has nothing to do with the platform
-itself — a *deployment* sends no telemetry anywhere, which `scripts/self-host.sh`
-says out loud — but it is your machine, so:
+itself — a *deployment* sends no telemetry anywhere, and its one request to
+the project, an update check, is off unless you turn it on, which
+`scripts/self-host.sh` says out loud — but it is your machine, so:
 
 ```sh
 pnpm turbo telemetry disable   # once, per machine
