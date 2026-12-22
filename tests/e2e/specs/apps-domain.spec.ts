@@ -127,7 +127,12 @@ test("a workspace's host on the apps domain may carry a session; a lookalike may
     (
       await instance.fetch("/api/health", {
         method: "OPTIONS",
-        headers: { Origin: origin, "Access-Control-Request-Method": "GET" },
+        // B158 — on the page's own host, where its requests go.
+        headers: {
+          Origin: origin,
+          Host: new URL(origin).host,
+          "Access-Control-Request-Method": "GET",
+        },
       })
     ).headers()["access-control-allow-origin"] ?? null;
 
@@ -150,4 +155,45 @@ test("names kept for the operator are not given to a workspace", async () => {
   const renamed = await api.patch(`/api/workspaces/${workspace.id}`, { data: { slug: "www" } });
   expect(renamed.status()).toBe(409);
   expect(await renamed.text()).toContain("reserved");
+});
+
+/**
+ * B158 — a workspace's page is a trusted origin on its own host and nowhere
+ * else. Asked as a browser would ask: a CORS preflight, and Better Auth's own
+ * origin check, each naming the page in `Origin` and the host it is sent to
+ * in `Host`. Before B158 every host on the apps domain was trusted
+ * everywhere, so a page on one workspace's host could call another's with
+ * the visitor's cookies.
+ */
+test("a workspace's page is trusted on its own host, and only there", async () => {
+  const instance = await appsInstance();
+  const acme = "acme-b158.apps.example.test:5173";
+  const other = "other-b158.apps.example.test:5173";
+  const page = `http://${acme}`;
+
+  const preflight = (host: string) =>
+    instance.fetch("/api/health", {
+      method: "OPTIONS",
+      headers: { Host: host, Origin: page, "Access-Control-Request-Method": "POST" },
+    });
+  const own = await preflight(acme);
+  expect(own.headers()["access-control-allow-origin"]).toBe(page);
+  expect(own.headers()["access-control-allow-credentials"]).toBe("true");
+  for (const host of [other, "localhost:5173"]) {
+    const elsewhere = await preflight(host);
+    expect(elsewhere.headers()["access-control-allow-origin"], host).toBeUndefined();
+  }
+
+  // Better Auth refuses a cookie-bearing POST from an origin it does not
+  // trust (403, "Invalid origin") before it reads the body; one it trusts
+  // reaches the handler and is answered for its content instead.
+  const signOut = (host: string) =>
+    instance.post("/api/auth/sign-out", {
+      headers: { Host: host, Origin: page, Cookie: "better-auth.session_token=b158" },
+    });
+  expect((await signOut(acme)).status()).not.toBe(403);
+  for (const host of [other, "localhost:5173"]) {
+    const refused = await signOut(host);
+    expect(refused.status(), host).toBe(403);
+  }
 });

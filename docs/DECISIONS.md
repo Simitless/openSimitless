@@ -2328,6 +2328,87 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B158 — A tenant's origin is trusted on its own host only ✅ shipped (2026-12-22)
+
+_Issue 539, found while reviewing B156 for the commercial deployment's
+simitless.net. B158 because #538 named B157 in its claim before it took B151,
+the number its plan already held; a number is not reused._
+
+**Why.** One list answered "may a page on this origin carry a session?" for
+the whole instance: every verified custom domain and, since B156, every
+workspace's host on the apps domain. CORS (`credentials: true`), Better
+Auth's `trustedOrigins` and both WebSocket checks all read it. So a page on
+workspace A's domain was a trusted origin for requests to the platform's host
+and to workspace B's domain. Nothing could use that yet, because each step of
+such an attack ran into something else:
+
+- **No session cookie would go.** Every session cookie is `SameSite=Lax`, so a
+  cross-site `fetch` from A's domain carries none of B's, nor the platform's.
+- **No tenant script could run.** Hosts on the apps domain are same-site to
+  one another until the Public Suffix List lists the domain, so Lax cookies do
+  travel between them. But every response there is ours, and a tenant's HTML is
+  sanitised.
+
+The isolation between tenants rested on those two facts, each one feature away
+from false: a cookie that has to be `SameSite=None`, or a block of custom HTML.
+The allow-list was the line meant to hold, and it was the one that did not.
+
+**The rule.** The platform's own origins (`CORS_ORIGIN`, `WEB_URL`,
+`BETTER_AUTH_URL`) are trusted on every host, as before. A tenant's origin is
+trusted only for a request that arrived on that same host: its `Origin` names
+the host in the request's `Host`. `originTrusted` and `sameHost` in
+`modules/domainOrigins.ts` are the whole of it, pure and unit-tested, and all
+three consumers ask them:
+
+- **CORS:** through `@fastify/cors`'s `delegator` rather than its `origin`
+  function, because the answer now depends on the request and not only on the
+  origin.
+- **The WebSocket upgrades:** `webSocketOriginAllowed`, given the host.
+- **Better Auth:** `trustedOrigins(request)` returns the platform's origins and
+  the tenant origins of the host the request came to. The bridge in `app.ts`
+  hands Better Auth a request on the platform's own URL, so the real host
+  travels in `x-simitless-request-host`. The bridge sets that header and never
+  forwards it from a caller, as it already does for the client address and
+  the session's scope.
+
+**Why "its own host" and not "its own workspace".** A workspace check would
+need every route to name its workspace before CORS has run, and a lookup per
+request. The host is enough:
+
+- the web app talks to the host that served it and to nothing else;
+- the hand-over (B134) crosses hosts by navigation, which no origin check sees;
+- a session made on a tenant's host is already confined to that host's
+  workspace (B130).
+
+Own host plus B130 is own workspace.
+
+**What it needs from a deployment.** A proxy that keeps `Host`. Custom domains
+have needed that from the start, since the server tells sites apart by it, and
+the shipped Caddyfile and the dev server both keep it. A proxy that rewrote it
+would have broken every custom domain long before this change.
+
+**Deliberately not done.**
+
+- **Platform origins on a tenant's host.** They keep their trust everywhere. A
+  page on the platform has no reason to call a tenant's host with credentials,
+  and none does; narrowing it would change nothing that can be reached today,
+  and it is the platform's own page.
+- **Better Auth asked outside a request.** It gets the whole list, as before.
+  No browser can cause that, so there is no origin to check, only redirect
+  targets, and P-S9 has moved all of those onto the platform already.
+
+**Tests.**
+
+- Unit: `domainOrigins.test.ts` covers own host only, the platform everywhere,
+  two apps-domain hosts, no host, and `sameHost` with default ports, suffixes
+  and prefixes.
+- e2e: `apps-domain.spec.ts` checks a workspace page against its own host, a
+  sibling's and the platform's, by CORS preflight and by Better Auth's sign-out.
+- Five existing e2e probes asked for a tenant origin's trust without saying
+  which host it was asked on. They now send the page's own host, as a browser
+  does. The B140 port test now differs between its two requests by the port
+  alone.
+
 ## B156 — Published apps on a domain of their own ✅ shipped (2026-12-21)
 
 _Issue 536, for Simitless/Commercial#10. B154 and B155 were held by open

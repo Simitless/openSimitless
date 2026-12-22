@@ -141,9 +141,87 @@ export function invalidateOriginCache(): void {
   cache = null;
 }
 
-/** Is this exact origin allowed to carry credentials? */
-export async function isAllowedOrigin(origin: string, now = Date.now()): Promise<boolean> {
-  return isAppsDomainOrigin(origin) || (await allowedOrigins(now)).includes(origin);
+/**
+ * B158 — whether an origin names the host a request arrived on.
+ *
+ * `hostHeader` is the request's `Host`, which a browser sets and a page
+ * cannot. It may carry the scheme's default port where an origin never
+ * does, so that port is dropped before comparing; any other port must
+ * match, as it must in an origin.
+ */
+export function sameHost(origin: string, hostHeader: string | undefined): boolean {
+  if (!hostHeader) return false;
+  let url: URL;
+  try {
+    url = new URL(origin);
+    if (url.origin !== origin) return false;
+  } catch {
+    return false;
+  }
+  let host = hostHeader.trim().toLowerCase();
+  const defaultPort = url.protocol === "https:" ? ":443" : url.protocol === "http:" ? ":80" : "";
+  if (defaultPort && host.endsWith(defaultPort)) host = host.slice(0, -defaultPort.length);
+  return url.host === host;
+}
+
+/**
+ * B158 — may a request from `origin`, arriving on `requestHost`, carry a
+ * session?
+ *
+ * The platform's own origins: anywhere, as before. A tenant's origin (a
+ * verified custom domain, or a workspace's host on the apps domain): only on
+ * its own host. Before this, one list answered for the whole instance, so a
+ * page on workspace A's domain was a trusted origin for requests to the
+ * platform and to workspace B's domain — harmless only for as long as every
+ * session cookie stayed `SameSite=Lax` and no tenant could run script on a
+ * host that is not theirs.
+ *
+ * "Its own host" is enough to mean "its own workspace": the web app talks to
+ * the host that served it and nothing else (the hand-over crosses hosts by
+ * navigation, which no origin check sees), and a session made on a tenant's
+ * host is confined to that host's workspace (B130). So no workspace has to
+ * be looked up, here or per route.
+ */
+export function originTrusted(
+  origin: string,
+  requestHost: string | undefined,
+  platform: string[],
+  tenant: string[],
+  isApps: (origin: string) => boolean = isAppsDomainOrigin,
+): boolean {
+  if (platform.includes(origin)) return true;
+  if (!sameHost(origin, requestHost)) return false;
+  return tenant.includes(origin) || isApps(origin);
+}
+
+/** Is this exact origin allowed to carry credentials to this host? */
+export async function isAllowedOrigin(
+  origin: string,
+  requestHost: string | undefined,
+  now = Date.now(),
+): Promise<boolean> {
+  return originTrusted(origin, requestHost, platformOrigins(), await allowedOrigins(now));
+}
+
+/**
+ * B158 — Better Auth's `trustedOrigins` for one request: the platform's own
+ * origins, and the tenant origins of the host it arrived on. Without a host
+ * (Better Auth asking outside any request, which no browser can cause), the
+ * whole list as before: there is no origin to check there, only redirect
+ * targets, and P-S9 has already moved every one of those onto the platform.
+ */
+export async function trustedOriginsFor(requestHost: string | undefined): Promise<string[]> {
+  const platform = platformOrigins();
+  const tenant = await allowedOrigins();
+  if (requestHost === undefined)
+    return [...new Set([...platform, ...tenant, ...appsDomainOriginPatterns()])];
+  const host = requestHost.trim().toLowerCase();
+  const hostname = host.startsWith("[")
+    ? host.slice(0, host.indexOf("]") + 1)
+    : (host.split(":")[0] ?? host);
+  const candidates = [...tenant, ...originsForDomain(hostname)];
+  const own = candidates.filter((origin) => originTrusted(origin, requestHost, platform, tenant));
+  return [...new Set([...platform, ...own])];
 }
 
 /**
@@ -216,7 +294,14 @@ export function platformRedirectTarget(
  * is not a browser, and such a client had to present the cookie itself — it
  * is not riding on anybody's ambient session.
  */
-export function webSocketOriginAllowed(origin: string | undefined, allowed: string[]): boolean {
+export function webSocketOriginAllowed(
+  origin: string | undefined,
+  requestHost: string | undefined,
+  allowed: string[],
+  platform: string[] = platformOrigins(),
+): boolean {
   if (origin === undefined || origin === "") return true;
-  return allowed.includes(origin) || isAppsDomainOrigin(origin);
+  // B158 — the same rule as every other request: a tenant's page opens a
+  // socket on its own host, and only there.
+  return originTrusted(origin, requestHost, platform, allowed);
 }

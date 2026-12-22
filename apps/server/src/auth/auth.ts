@@ -86,6 +86,14 @@ export function passkeysAvailable(): boolean {
  */
 export const CLIENT_IP_HEADER = "x-simitless-client-ip";
 
+/**
+ * B158 — the host a request to `/api/auth/*` arrived on. The bridge in
+ * `app.ts` hands Better Auth a request on the platform's own URL, so the
+ * host it came to is carried here, set by the bridge and never forwarded,
+ * for `trustedOrigins` to trust a tenant's origin on its own host only.
+ */
+export const REQUEST_HOST_HEADER = "x-simitless-request-host";
+
 /** Every field Better Auth reads a post-auth destination from. */
 const REDIRECT_FIELDS = ["callbackURL", "redirectTo", "errorCallbackURL", "newUserCallbackURL"];
 
@@ -290,10 +298,11 @@ export const auth = betterAuth({
   // That trust is for *requests* — which pages may carry a session. Where an
   // emailed link may send its token is a narrower list, enforced in
   // `hooks.before` below (P-S9).
-  trustedOrigins: async () => {
-    const { allowedOrigins, appsDomainOriginPatterns } = await import("../modules/domainOrigins");
-    // B156 — every workspace's host on the apps domain, as a pattern.
-    return [...(await allowedOrigins()), ...appsDomainOriginPatterns()];
+  trustedOrigins: async (request) => {
+    const { trustedOriginsFor } = await import("../modules/domainOrigins");
+    // B158 — the platform's origins, and the tenant origins of the host this
+    // request arrived on, which is the only host a tenant's page talks to.
+    return trustedOriginsFor(request?.headers.get(REQUEST_HOST_HEADER) ?? undefined);
   },
   /**
    * P-S9 — auth redirects land on the platform, never on a tenant's domain.
