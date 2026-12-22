@@ -645,7 +645,10 @@ test("deleting an app takes its domains with it, and nobody else's", async () =>
     204,
   );
   const mayCarryASession = async (domain: string) => {
-    const response = await api.get("/api/health", { headers: { Origin: `https://${domain}` } });
+    // B158 — asked on the domain itself, the only host its pages talk to.
+    const response = await api.get("/api/health", {
+      headers: { Origin: `https://${domain}`, Host: domain },
+    });
     return response.headers()["access-control-allow-origin"] === `https://${domain}`;
   };
   expect(await mayCarryASession(ofDoomed)).toBe(true);
@@ -1036,10 +1039,12 @@ test("a session made on a custom domain reaches that domain's workspace and noth
     204,
   );
   // The origin is the one a browser on that page sends, port and all (B140).
-  // Without the port it is trusted too, but only outside production.
+  // Without the port it is trusted too, but only outside production. And the
+  // host is the page's too (B158): this context talks to the API on its own
+  // port, where a browser goes through the web server, which keeps `Host`.
   const ended = await onDomain.post("/api/auth/sign-out", {
     data: {},
-    headers: { origin: OTHER_ORIGIN },
+    headers: { origin: OTHER_ORIGIN, host: new URL(OTHER_ORIGIN).host },
   });
   expect(ended.ok(), `${ended.status()} ${await ended.text()}`).toBeTruthy();
   expect((await onDomain.get(`/api/workspaces/${workspaceId}/applications`)).status()).toBe(401);
@@ -2051,10 +2056,14 @@ test("somebody handed over to a portal that has not let them in is told so, once
 /**
  * Whether the server treats a page's origin as one of its own, asked the way
  * a browser's request asks: the answer names the origin back, or does not.
+ * Sent to the page's own host, as the page's requests are (B158): a tenant's
+ * origin is trusted there and nowhere else.
  */
 const allowsOrigin = async (origin: string) => {
   const probe = await pwRequest.newContext({ baseURL: API_BASE });
-  const response = await probe.get("/api/health", { headers: { origin } });
+  const response = await probe.get("/api/health", {
+    headers: { origin, host: new URL(origin).host },
+  });
   await probe.dispose();
   return response.headers()["access-control-allow-origin"] === origin;
 };
@@ -2101,15 +2110,17 @@ test("a page on a custom domain is recognised on the port the deployment is on",
   // 2. Signing out, as that page asks: the auth library wants an origin it
   // trusts on a request that carries a session.
   const onDomain = await signInOnDomain(api);
+  // Each sent to the host its page is on, as a browser would (B158), so the
+  // only difference between the two is the port.
   const fromAnotherPort = await onDomain.post("/api/auth/sign-out", {
     data: {},
-    headers: { origin: `http://${OTHER_HOST}:9999` },
+    headers: { origin: `http://${OTHER_HOST}:9999`, host: `${OTHER_HOST}:9999` },
   });
   expect(fromAnotherPort.ok()).toBe(false);
   expect(await (await onDomain.get("/api/auth/get-session")).json()).not.toBeNull();
   const ended = await onDomain.post("/api/auth/sign-out", {
     data: {},
-    headers: { origin: OTHER_ORIGIN },
+    headers: { origin: OTHER_ORIGIN, host: new URL(OTHER_ORIGIN).host },
   });
   expect(ended.ok(), `${ended.status()} ${await ended.text()}`).toBeTruthy();
   expect(await (await onDomain.get("/api/auth/get-session")).json()).toBeNull();

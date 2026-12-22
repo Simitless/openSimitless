@@ -8,7 +8,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import Fastify, { type FastifyInstance } from "fastify";
 import { ZodError } from "zod";
 import { ATTEMPT_WINDOW_MS, authAttemptBuckets } from "./auth/attemptLimits";
-import { auth, CLIENT_IP_HEADER } from "./auth/auth";
+import { auth, CLIENT_IP_HEADER, REQUEST_HOST_HEADER } from "./auth/auth";
 import {
   authPathOf,
   confinedMayCallAuth,
@@ -162,20 +162,23 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(cors, {
-    // Same allow-list Better Auth trusts: the configured origins plus every
-    // verified custom domain, refreshed on a short TTL so revoking a domain
-    // withdraws its access without a restart. Never `true`/reflect-any —
-    // `credentials: true` with a reflected origin would let any site on the
-    // internet make authenticated calls on a visitor's behalf.
-    origin: (origin, callback) => {
+    // Same allow-list Better Auth trusts: the platform's configured origins,
+    // and a verified custom domain or apps-domain host — that one only for a
+    // request arriving on that same host (B158). Refreshed on a short TTL so
+    // revoking a domain withdraws its access without a restart. Never
+    // `true`/reflect-any — `credentials: true` with a reflected origin would
+    // let any site on the internet make authenticated calls on a visitor's
+    // behalf. A delegator rather than an `origin` function, because the
+    // answer now depends on the request's host and not on the origin alone.
+    delegator: (request, callback) => {
+      const origin = request.headers.origin;
       // Same-origin and non-browser callers send no Origin header.
-      if (!origin) return callback(null, true);
-      isAllowedOrigin(origin).then(
-        (allowed) => callback(null, allowed),
-        (error) => callback(error as Error, false),
+      if (!origin) return callback(null, { origin: false, credentials: true });
+      isAllowedOrigin(origin, request.headers.host).then(
+        (allowed) => callback(null, { origin: allowed ? origin : false, credentials: true }),
+        (error) => callback(error as Error),
       );
     },
-    credentials: true,
   });
   await app.register(websocket);
   await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024, files: 1 } });
@@ -451,6 +454,11 @@ export async function buildApp(): Promise<FastifyInstance> {
         // never forwarded, so a caller cannot choose what Better Auth records
         // on the session or keys its own limiter by. See CLIENT_IP_HEADER.
         headers.set(CLIENT_IP_HEADER, request.ip);
+        // B158 — the host this arrived on, for `trustedOrigins`: the request
+        // handed to Better Auth carries the platform's URL whatever host it
+        // came to. Set the same way, never forwarded.
+        headers.delete(REQUEST_HOST_HEADER);
+        if (request.headers.host) headers.set(REQUEST_HOST_HEADER, request.headers.host);
         // B130 — where this sign-in was asked for, decided here from the host
         // and set the same way: overwritten, never forwarded. The session
         // hook refuses to create a session that arrives without it.
@@ -498,10 +506,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   // rather than an open socket carrying its visitor's session. See
   // `webSocketOriginAllowed` for why a missing Origin is not refused.
   const refuseForeignOrigin = async (
-    request: { headers: { origin?: string } },
+    request: { headers: { origin?: string; host?: string } },
     reply: { code: (status: number) => { send: (body: unknown) => unknown } },
   ) => {
-    if (!webSocketOriginAllowed(request.headers.origin, await allowedOrigins())) {
+    if (
+      !webSocketOriginAllowed(request.headers.origin, request.headers.host, await allowedOrigins())
+    ) {
       return reply.code(403).send({ error: "this origin may not open a socket here" });
     }
   };
@@ -596,7 +606,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     {
       websocket: true,
       preValidation: async (request, reply) => {
-        if (!webSocketOriginAllowed(request.headers.origin, await allowedOrigins()))
+        if (
+          !webSocketOriginAllowed(
+            request.headers.origin,
+            request.headers.host,
+            await allowedOrigins(),
+          )
+        )
           return reply.code(403).send({ error: "this origin may not open a socket here" });
         const { workspaceId, appId, typeId, entryId, fieldId } = request.query;
         // B130: read for the workspace the room is in, so a session confined
