@@ -2328,6 +2328,57 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B160 — A guest is told how to keep their work ✅ shipped (2026-12-26)
+
+_Issue 543, found walking through simitless.com as a stranger. B159 went to
+#542, claimed first._
+
+**Why.** "Try this template free" works well: a guest session, a workspace,
+the app, in about two and a half seconds, with no account. The demo page
+promises "claim it later and keep everything", and the app then never said
+how:
+
+- the header read "Anonymous" beside "Sign out";
+- the claim form was a section of the Account page, reachable only by
+  clicking "Anonymous";
+- "Sign out" asked nothing. A guest has no address and no password, so
+  signing out was the end of the workspace.
+
+A visitor who liked what they built had to guess how to keep it. One who
+did not guess could lose it with a single click that looked harmless.
+
+**What changed.**
+
+- **A banner in the signed-in shell, for a guest session only.** It says the
+  work is kept once they create an account, and links to the claim form
+  (`/account#claim`). That form now carries the id, scrolls into view and has
+  the cursor in its first field.
+- **Signing out of a guest session asks first.** The question says that the
+  workspace cannot be come back to. Saying no leaves everything as it was.
+  This uses `window.confirm`, like every other destructive question in the
+  app.
+
+**Deliberately not done.**
+
+- **The banner cannot be dismissed.** It is one line. Closing it would hide
+  the only way to keep the work from somebody who has not yet understood they
+  need it. It goes on its own when the account is claimed, because the
+  session stops being a guest's.
+- **No claim form in the banner itself.** The Account page's form already
+  works, and moving the workspaces over is Better Auth's anonymous-link hook.
+  A second form would be a second place for that to break.
+- **No expiry warning.** Guest workspaces are not deleted on a timer today,
+  so there is nothing true to warn about.
+
+**Tests.** `templates-public.spec.ts` goes from the demo page into a guest
+workspace and checks four things:
+
+- the banner shows;
+- dismissing the sign-out question keeps the session;
+- the banner's link lands on the claim form with the cursor in the email
+  field;
+- claiming makes the banner and the form go, and the workspace is still
+  there.
 ## B159 — Mail never holds up the request that sends it ✅ shipped (2026-12-26)
 
 _Issue 541, found in the first stranger's walk through simitless.com._

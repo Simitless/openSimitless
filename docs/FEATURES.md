@@ -20,7 +20,7 @@ whole suite runs on every push (GitHub Actions).
 | Email verification | send-on-signup + resend from account page | Live #22 |
 | Account settings | display name, change password (revokes other sessions) | Live #22 |
 | Session-guarded API | `requireUser` on every route group | Live (all) |
-| Anonymous guest accounts | start without signing up, claim later by signing up (workspaces move with the account) | Live #23 |
+| Anonymous guest accounts (B160) | start without signing up, claim later by signing up (workspaces move with the account). A banner on every page of the app tells a guest the work is kept once they create an account, and links to the claim form; signing out of a guest session asks first, since it loses the workspace | Live #23 · e2e `templates-public.spec.ts` (banner, the sign-out question dismissed, claim keeps the workspace) |
 | Sessions & devices | list every session, revoke others (also on password change) | e2e `account-surface.spec.ts` |
 | Secondary email addresses | add/verify/promote extra addresses per account (B22) | e2e `account-surface.spec.ts` |
 | Personal & scoped API tokens | `sim_…` tokens, hash-stored, revocable, last-used; per-workspace + read-only scopes (M33/M38) | e2e `ops.spec.ts` |

@@ -1062,4 +1062,11 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "history.byDeletedConnector": "cysylltydd a ddilëwyd",
   "history.byWebhook": "bachyn gwe sy'n dod i mewn",
   "history.byForm": "dolen greu gyhoeddus",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "Rydych chi'n rhoi cynnig ar Simitless heb gyfrif. Caiff popeth a wnewch chi yma ei gadw cyn gynted ag y byddwch chi'n creu un.",
+  "guest.keep": "Cadw fy ngwaith",
+  "guest.signOutConfirm":
+    "Dydych chi ddim wedi creu cyfrif eto. Os allgofnodwch chi, fyddwch chi ddim yn gallu dod yn ôl i'r gweithle hwn. Allgofnodi beth bynnag?",
 };

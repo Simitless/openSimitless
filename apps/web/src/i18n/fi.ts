@@ -1055,4 +1055,11 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "history.byDeletedConnector": "poistettu tietoliitin",
   "history.byWebhook": "saapuva webhook",
   "history.byForm": "julkinen luontilinkki",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "Kokeilet Simitlessiä ilman tiliä. Kaikki, mitä teet täällä, säilyy heti kun luot tilin.",
+  "guest.keep": "Säilytä työni",
+  "guest.signOutConfirm":
+    "Et ole vielä luonut tiliä. Jos kirjaudut ulos, et pääse enää takaisin tähän työtilaan. Kirjaudutaanko ulos silti?",
 };

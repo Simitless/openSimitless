@@ -34,6 +34,7 @@ import InvitationsLink from "./components/InvitationsLink";
 import NavDrawer from "./components/NavDrawer";
 import NotificationBell from "./components/NotificationBell";
 import SearchPalette from "./components/SearchPalette";
+import GuestBanner from "./components/GuestBanner";
 import TermsBanner from "./components/TermsBanner";
 import { type Confinement, confinementOf, isAccountPath } from "./confinement";
 import { dateFormatOf, useAppliedDisplayPrefs } from "./displayPrefs";
@@ -283,11 +284,16 @@ function AuthedShell() {
       </main>
     );
   }
+  const guest = (session.data.user as { isAnonymous?: boolean | null }).isAnonymous === true;
   return (
     <Shell
       confinement={confinementOf(session.data)}
       userName={session.data.user.name || session.data.user.email}
+      guest={guest}
       onSignOut={() => {
+        // B160 — a guest has no way back in: no address, no password. Signing
+        // out is the end of the workspace for them, so it is asked, not done.
+        if (guest && !window.confirm(t("guest.signOutConfirm"))) return;
         trackingCentrale.stop(); // a signed-out session must not keep writing positions
         void signOut().then(() => {
           queryClient.clear();
@@ -434,9 +440,12 @@ function Shell({
   userName,
   onSignOut,
   confinement,
+  guest,
 }: {
   userName: string;
   onSignOut: () => void;
+  /** B160 — a guest session, made by "try it" with no account behind it. */
+  guest: boolean;
   /** B130 — set when this session is one made on a custom domain. */
   confinement: Confinement | null;
 }) {
@@ -453,6 +462,7 @@ function Shell({
       <UpdateBanner />
       <LanguageSync />
       <TermsBanner />
+      <GuestBanner guest={guest} />
       <FilePreviewHost />
       <TrackingPill />
       <header className="mb-6 border-b">

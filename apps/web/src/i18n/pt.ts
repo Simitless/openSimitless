@@ -1056,4 +1056,11 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "history.byDeletedConnector": "um conector eliminado",
   "history.byWebhook": "webhook de entrada",
   "history.byForm": "ligação pública de criação",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "Está a experimentar o Simitless sem conta. Tudo o que criar aqui fica guardado assim que criar uma.",
+  "guest.keep": "Guardar o meu trabalho",
+  "guest.signOutConfirm":
+    "Ainda não criou uma conta. Se terminar a sessão, não poderá voltar a este espaço de trabalho. Terminar sessão mesmo assim?",
 };

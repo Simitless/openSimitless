@@ -1056,6 +1056,13 @@ export const en = {
   "history.byDeletedConnector": "a deleted connector",
   "history.byWebhook": "inbound webhook",
   "history.byForm": "public create link",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "You're trying Simitless without an account. Everything you make here is kept once you create one.",
+  "guest.keep": "Keep my work",
+  "guest.signOutConfirm":
+    "You haven't created an account yet. If you sign out, you won't be able to come back to this workspace. Sign out anyway?",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -1075,4 +1075,11 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "history.byDeletedConnector": "ein gelöschter Datenkonnektor",
   "history.byWebhook": "eingehender Webhook",
   "history.byForm": "öffentlicher Erfassungslink",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "Sie testen Simitless ohne Konto. Alles, was Sie hier erstellen, bleibt erhalten, sobald Sie eines anlegen.",
+  "guest.keep": "Meine Arbeit behalten",
+  "guest.signOutConfirm":
+    "Sie haben noch kein Konto erstellt. Wenn Sie sich abmelden, können Sie nicht zu diesem Arbeitsbereich zurückkehren. Trotzdem abmelden?",
 };

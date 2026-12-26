@@ -1085,4 +1085,11 @@ export const fr: Record<TranslationKey, string> = {
   "history.byDeletedConnector": "un connecteur supprimé",
   "history.byWebhook": "webhook entrant",
   "history.byForm": "lien public de création",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "Vous essayez Simitless sans compte. Tout ce que vous créez ici est conservé dès que vous en créez un.",
+  "guest.keep": "Conserver mon travail",
+  "guest.signOutConfirm":
+    "Vous n'avez pas encore créé de compte. Si vous vous déconnectez, vous ne pourrez plus revenir à cet espace de travail. Se déconnecter quand même ?",
 };
