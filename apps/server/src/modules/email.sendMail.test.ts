@@ -101,7 +101,10 @@ describe("sendMail (M44 Phase 2 parity)", () => {
 
     await sendMail(mail);
 
-    expect(createTransportMock).toHaveBeenCalledWith("smtp://user:pass@localhost:2525");
+    // B159 — the URL, with the transport's time limits beside it.
+    expect(createTransportMock).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "smtp://user:pass@localhost:2525" }),
+    );
     expect(sendMailMock).toHaveBeenCalledWith({ from: "Test Sender <test@example.com>", ...mail });
 
     await vi.waitFor(

@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { sendInBackground } from "../modules/email";
 import { emailProfileOf, sendTemplated } from "../modules/emailTemplates";
 import { lookupIp } from "../modules/geoip";
 import { describeDevice, networkOf, signInDecision } from "../modules/knownDevice";
@@ -204,13 +205,18 @@ export async function recordSignIn(
     // B58 cannot reach: nothing about the device is new, so no "new device"
     // email would ever be sent, and a session stolen onto a machine that has
     // signed in here before would pass in silence.
+    // B159 — the warning goes in the background: the person signing in is
+    // owed their session now, whatever the mail server is doing.
     if (verdict.notable) {
-      await notifyUnusual(session.userId, {
-        device: label,
-        country: here?.country ?? "unknown",
-        why: verdict.reasons.join(", "),
-        when: now.toISOString(),
-      });
+      const userId = session.userId;
+      sendInBackground("unusual sign-in warning", () =>
+        notifyUnusual(userId, {
+          device: label,
+          country: here?.country ?? "unknown",
+          why: verdict.reasons.join(", "),
+          when: now.toISOString(),
+        }),
+      );
     }
     return;
   }
@@ -233,6 +239,9 @@ export async function recordSignIn(
   await ctx.setSignedCookie(cookie.name, deviceId, ctx.context.secret, cookie.attributes);
 
   if (decision.notify) {
-    await notifyOwner(session.userId, { device: label, network, when: now.toISOString() });
+    const userId = session.userId;
+    sendInBackground("new sign-in warning", () =>
+      notifyOwner(userId, { device: label, network, when: now.toISOString() }),
+    );
   }
 }

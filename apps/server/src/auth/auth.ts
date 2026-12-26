@@ -137,26 +137,23 @@ export const auth = betterAuth({
         return forDomain ? bindToken(forDomain.scope, secret) : secret;
       },
       sendMagicLink: async ({ email, url, token }) => {
-        const { sendMail } = await import("../modules/email");
+        const { sendMail, sendInBackground } = await import("../modules/email");
         // B133 — and the link in the email is on that domain, landing on the
         // portal's address there. `url` is the platform's, which is right
-        // for every other link.
+        // for every other link. Read here, in the request, before the send
+        // leaves it (B159).
         const forDomain = domainLinkRequest.getStore();
-        if (forDomain) {
-          await sendMail({
-            to: email,
-            ...domainLinkMail(forDomain, domainLinkUrl(forDomain, token)),
-          });
-          return;
-        }
-        await sendMail({
-          to: email,
-          subject: "Your sign-in link",
-          text:
-            `Follow this link to sign in:\n\n${url}\n\n` +
-            "The link expires in a few minutes and can be used once. " +
-            `If you didn't request it, you can ignore this email.`,
-        });
+        const mail = forDomain
+          ? { to: email, ...domainLinkMail(forDomain, domainLinkUrl(forDomain, token)) }
+          : {
+              to: email,
+              subject: "Your sign-in link",
+              text:
+                `Follow this link to sign in:\n\n${url}\n\n` +
+                "The link expires in a few minutes and can be used once. " +
+                `If you didn't request it, you can ignore this email.`,
+            };
+        sendInBackground("sign-in link", () => sendMail(mail));
       },
     }),
     // B6 — maker sign-in through the deployment's own IdP. Mounted only when
@@ -334,10 +331,16 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
+    // B159 — in the background, like every mail sent from a sign-in path:
+    // the answer to "send me a link" must not wait on the mail server, and
+    // its timing must not say whether the address has an account either.
     sendResetPassword: async ({ user, url }) => {
-      const { emailProfileOf, sendTemplated } = await import("../modules/emailTemplates");
-      const profile = (await emailProfileOf(user.id)) ?? { email: user.email, name: user.name };
-      await sendTemplated("passwordReset", profile, { name: user.name || "", url });
+      const { sendInBackground } = await import("../modules/email");
+      sendInBackground("password reset", async () => {
+        const { emailProfileOf, sendTemplated } = await import("../modules/emailTemplates");
+        const profile = (await emailProfileOf(user.id)) ?? { email: user.email, name: user.name };
+        await sendTemplated("passwordReset", profile, { name: user.name || "", url });
+      });
     },
     // A reset is somebody proving they read this address's mail, so whoever
     // was signed in before it — possibly the person who guessed or squatted
@@ -378,10 +381,14 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
+    // B159 — the sign-up is answered without waiting for this mail.
     sendVerificationEmail: async ({ user, url }) => {
-      const { emailProfileOf, sendTemplated } = await import("../modules/emailTemplates");
-      const profile = (await emailProfileOf(user.id)) ?? { email: user.email, name: user.name };
-      await sendTemplated("emailVerification", profile, { name: user.name || "", url });
+      const { sendInBackground } = await import("../modules/email");
+      sendInBackground("email verification", async () => {
+        const { emailProfileOf, sendTemplated } = await import("../modules/emailTemplates");
+        const profile = (await emailProfileOf(user.id)) ?? { email: user.email, name: user.name };
+        await sendTemplated("emailVerification", profile, { name: user.name || "", url });
+      });
     },
   },
   database: drizzleAdapter(controlDb, {

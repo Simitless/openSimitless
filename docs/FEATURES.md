@@ -16,6 +16,7 @@ whole suite runs on every push (GitHub Actions).
 | --- | --- | --- |
 | Email/password sign-up & sign-in | Better Auth, sessions, typed ids (`usr_…`, see [IDS.md](IDS.md)) | Live #2 · Unit `ids.test.ts` |
 | Password reset flow | request → email link → `/reset-password` page | Live #22 |
+| Mail never holds up a request (B159) | sign-up, sign-in from a new device, password reset and sign-in links answer without waiting for the mail they send; the SMTP transport gives up on a silent server in seconds and records the send as `failed` | Unit `plugins/email-smtp` `timeouts.test.ts` (a real silent socket) · `app.mailNeverBlocks.test.ts` (sign-up and reset through the real app against it) |
 | Email verification | send-on-signup + resend from account page | Live #22 |
 | Account settings | display name, change password (revokes other sessions) | Live #22 |
 | Session-guarded API | `requireUser` on every route group | Live (all) |
