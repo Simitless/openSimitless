@@ -52,7 +52,12 @@ describe("@simitless/email-smtp", () => {
 
     const outcome = await smtp.send(message);
 
-    expect(createTransportMock).toHaveBeenCalledWith("smtp://user:pass@localhost:2525");
+    expect(createTransportMock).toHaveBeenCalledWith({
+      url: "smtp://user:pass@localhost:2525",
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 30_000,
+    });
     expect(sendMailMock).toHaveBeenCalledWith({
       from: "Test Sender <test@example.com>",
       ...message,

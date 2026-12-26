@@ -2330,8 +2330,8 @@ one failure was the sitemap spec timing out.
 
 ## B160 — A guest is told how to keep their work ✅ shipped (2026-12-26)
 
-_Issue 543, found walking through simitless.com as a stranger. B159 is held
-by the open #542._
+_Issue 543, found walking through simitless.com as a stranger. B159 went to
+#542, claimed first._
 
 **Why.** "Try this template free" works well: a guest session, a workspace,
 the app, in about two and a half seconds, with no account. The demo page
@@ -2379,6 +2379,64 @@ workspace and checks four things:
   field;
 - claiming makes the banner and the form go, and the workspace is still
   there.
+## B159 — Mail never holds up the request that sends it ✅ shipped (2026-12-26)
+
+_Issue 541, found in the first stranger's walk through simitless.com._
+
+**Why.** On 2026-12-26, ws4 could not reach its SMTP server. Every sign-up,
+every sign-in from a new device and every password reset on simitless.com
+then took exactly two minutes to answer. The account was created at once,
+but the sign-up form showed a disabled button for those two minutes. Hardly
+anybody waits that long for a form they have just met.
+
+Two defaults combined:
+
+- **nodemailer's time limits** suit a batch job: two minutes to connect,
+  thirty seconds for the greeting, ten minutes of silence on an open socket.
+- **The mail was awaited inside the request.** Better Auth's verification,
+  reset and magic-link hooks, and the new-device and unusual-sign-in warnings
+  (B58, B60), all held the request open until the mail server answered.
+
+**What changed.**
+
+- **The platform's SMTP transport** (`plugins/email-smtp`) connects within
+  10 s, gets its greeting within 10 s and allows 30 s of silence. Those are
+  defaults: nodemailer merges `SMTP_URL`'s query over them, so a relay that is
+  genuinely slow can be given longer without a release.
+- **`sendInBackground`** (`modules/email.ts`) sends without making the caller
+  wait. The auth hooks and both sign-in warnings use it. A failure is already
+  in `email_log`, since `sendMail` records before it throws, and the helper
+  adds a line to the server log.
+
+**Why the sign-in mails and not every mail.** Their senders' answers do not
+depend on them. "Your account is made", "if that address has an account, a
+link is on its way" and "you are signed in" are all true whether the mail
+leaves now or not at all. Sending them in the background also takes one
+signal away from an attacker: a reset request for an address with an account
+no longer takes measurably longer than one for an address without.
+
+The mails whose outcome is reported back stay awaited, and the new time limits
+bound them: the admin's test send, an invitation the inviter is told was sent,
+a portal's notifications. There, "did it go?" is the answer.
+
+**Deliberately not done.**
+
+- **No queue or retry.** A mail that fails is recorded as failed, as before.
+  A durable outbox is a separate piece of work, with its own questions (who
+  retries, for how long, and what a reset link that arrives an hour late means).
+- **An application's own SMTP (`modules/appSmtp.ts`) is unchanged.** It mails
+  records on a maker's behalf, the maker is the one waiting, and nothing on a
+  sign-in path uses it. It may want the same time limits later.
+
+**Tests.**
+
+- `plugins/email-smtp/src/timeouts.test.ts` uses a real nodemailer against a
+  socket that never greets. The send fails in under five seconds, and the
+  URL's query overrides the default.
+- `app.mailNeverBlocks.test.ts` drives sign-up and a reset request through the
+  real app, Better Auth and the database, against the same kind of socket with
+  a fifteen-second greeting allowance. Both answer in milliseconds. On the old
+  hooks, each took ten seconds and failed the test.
 
 ## B158 — A tenant's origin is trusted on its own host only ✅ shipped (2026-12-22)
 
