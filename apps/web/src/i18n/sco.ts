@@ -1049,4 +1049,11 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "history.byDeletedConnector": "a connector that's been deleted",
   "history.byWebhook": "incomin webhook",
   "history.byForm": "public create link",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "Ye're tryin Simitless wi nae account. Aw ye mak here is kept the meenit ye mak ane.",
+  "guest.keep": "Keep ma wark",
+  "guest.signOutConfirm":
+    "Ye've no made an account yet. Gin ye sign oot, ye'll no can come back tae this warkspace. Sign oot onywey?",
 };

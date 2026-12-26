@@ -1053,4 +1053,11 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "history.byDeletedConnector": "en borttagen datakoppling",
   "history.byWebhook": "inkommande webhook",
   "history.byForm": "offentlig skapandelänk",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "Du provar Simitless utan konto. Allt du skapar här sparas så snart du skapar ett.",
+  "guest.keep": "Behåll mitt arbete",
+  "guest.signOutConfirm":
+    "Du har inte skapat något konto än. Om du loggar ut kan du inte komma tillbaka till den här arbetsytan. Logga ut ändå?",
 };

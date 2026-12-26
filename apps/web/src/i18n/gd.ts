@@ -1084,4 +1084,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "history.byDeletedConnector": "ceangladair a chaidh a sguabadh às",
   "history.byWebhook": "dubhan-lìn a-steach",
   "history.byForm": "ceangal cruthachaidh poblach",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "Tha thu a' feuchainn Simitless gun chunntas. Thèid gach rud a nì thu an seo a ghlèidheadh cho luath 's a chruthaicheas tu fear.",
+  "guest.keep": "Glèidh an obair agam",
+  "guest.signOutConfirm":
+    "Cha do chruthaich thu cunntas fhathast. Ma chlàraicheas tu a-mach, chan urrainn dhut tilleadh dhan àite-obrach seo. A bheil thu airson clàradh a-mach co-dhiù?",
 };

@@ -1061,4 +1061,11 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "history.byDeletedConnector": "egy törölt adatcsatlakozó",
   "history.byWebhook": "bejövő webhook",
   "history.byForm": "nyilvános létrehozási hivatkozás",
+
+  // B160 — a guest is told how to keep their work
+  "guest.banner":
+    "Fiók nélkül próbálod a Simitlesst. Minden, amit itt létrehozol, megmarad, amint létrehozol egy fiókot.",
+  "guest.keep": "Munkám megtartása",
+  "guest.signOutConfirm":
+    "Még nem hoztál létre fiókot. Ha kijelentkezel, nem tudsz visszatérni ehhez a munkaterülethez. Mégis kijelentkezel?",
 };

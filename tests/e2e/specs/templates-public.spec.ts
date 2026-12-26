@@ -147,3 +147,58 @@ test("one click from a demo page: guest session → workspace → working app", 
   expect(types.length).toBe(target.tables + target.fields);
   for (const node of types) expect(node.id).toMatch(/^typ_/);
 });
+
+/**
+ * B160 — the demo page promises "claim it later and keep everything". This is
+ * the app keeping that promise: a guest is told how on every page, is asked
+ * before signing out loses the workspace, and keeps it on claiming.
+ */
+test("a guest is shown how to keep their work, and keeps it", async ({ page }) => {
+  await page.goto("/templates");
+  await page.locator('a[href^="/templates/"]').first().click();
+  await page
+    .getByRole("button", { name: /try this template free/i })
+    .first()
+    .click();
+  await page.waitForURL(/\/w\/[^/]+\/a\/[^/]+/, { timeout: 30_000 });
+  const workspacePath = new URL(page.url()).pathname.split("/a/")[0]!;
+
+  const banner = page.getByTestId("guest-banner");
+  await expect(banner).toBeVisible();
+
+  // Signing out asks first; saying no leaves the guest where they were.
+  let asked = "";
+  page.once("dialog", (dialog) => {
+    asked = dialog.message();
+    void dialog.dismiss();
+  });
+  await page
+    .getByRole("button", { name: /^sign out$/i })
+    .filter({ visible: true })
+    .first()
+    .click();
+  expect(asked).toMatch(/won.t be able to come back/i);
+  await expect(banner).toBeVisible();
+
+  // The banner's link opens the claim form, ready to type into.
+  await banner.getByRole("link", { name: /keep my work/i }).click();
+  await page.waitForURL(/\/account#claim$/);
+  const email = page.locator("#claim").getByPlaceholder(/email/i);
+  await expect(email).toBeFocused();
+
+  // Claiming makes the session a real account's: the banner goes, and the
+  // workspace made as a guest is still there.
+  await email.fill(`b160-${Date.now()}@example.com`);
+  await page
+    .locator("#claim")
+    .getByPlaceholder(/password/i)
+    .fill("a-strong-password-1");
+  await page
+    .locator("#claim")
+    .getByRole("button", { name: /create my account/i })
+    .click();
+  await expect(page.locator("#claim")).toHaveCount(0, { timeout: 15_000 });
+  await expect(banner).toHaveCount(0);
+  await page.goto(workspacePath);
+  await expect(page.getByText(/my workspace/i).first()).toBeVisible();
+});

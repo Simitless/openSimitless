@@ -1,6 +1,6 @@
 import { formatDate } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type UserProfile } from "../api";
 import {
   changePassword,
@@ -383,8 +383,17 @@ function ClaimAccountSection() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // B160 — the guest banner's link lands here: brought into view, with the
+  // cursor already in the first field, so "keep my work" is one click and
+  // then typing rather than a hunt down the page.
+  const emailInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== "#claim") return;
+    emailInput.current?.scrollIntoView({ block: "center" });
+    emailInput.current?.focus();
+  }, []);
   return (
-    <section className="mb-6 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
+    <section id="claim" className="mb-6 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
       <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
         {t("account.claimTitle")}
       </h2>
@@ -403,6 +412,7 @@ function ClaimAccountSection() {
         }}
       >
         <input
+          ref={emailInput}
           className="rounded-lg border px-3 py-1.5 text-sm"
           type="email"
           required
