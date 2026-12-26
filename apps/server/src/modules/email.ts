@@ -7,6 +7,30 @@ import { registry } from "../plugins";
  * when none is configured, and the `email_log` audit trail.
  * TODO: persist send history (legacy emailhistory/emailsent).
  */
+/**
+ * Send without making the caller wait for the mail server (B159).
+ *
+ * For mail sent from inside somebody's request whose answer does not depend
+ * on it: the verification link after a sign-up, a reset link, a sign-in
+ * link, the warning about a new device. The person gets their answer at
+ * once; the mail goes when the server takes it. A failure is already in
+ * `email_log` by the time it reaches here (`sendMail` records before it
+ * throws), so this only has to keep it out of the request and say so in the
+ * server's log.
+ *
+ * Not for mail whose failure the caller reports back, such as the admin's
+ * test send or an invitation the inviter is told was delivered. Those stay
+ * awaited, and the transport's own time limits (email-smtp) bound them.
+ */
+export function sendInBackground(what: string, send: () => Promise<unknown>): void {
+  void send().catch((error: unknown) =>
+    console.error(
+      `[email] ${what} not sent:`,
+      error instanceof Error ? error.message : String(error),
+    ),
+  );
+}
+
 export interface Mail {
   to: string;
   subject: string;
