@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { RemoteColumn } from "@simitless/plugin-sdk";
 import { z } from "zod";
 import { stableStringify } from "../certify";
 
@@ -80,6 +81,22 @@ const WORKED_OUT = new Set(["calculation"]);
 export function directionsOf(kind: string): Direction[] {
   if (WORKED_OUT.has(kind)) return ["out"];
   return SENDABLE.has(kind) ? ["both", "in", "out"] : [];
+}
+
+/**
+ * A chosen column the service no longer has, or will not have written. A
+ * service that drops an unknown column from its answer without a word would
+ * otherwise empty the field here on every record.
+ */
+export function columnError(pairs: FieldPair[], columns: RemoteColumn[]): string | null {
+  const byName = new Map(columns.map((column) => [column.name, column]));
+  for (const pair of pairs) {
+    const column = byName.get(pair.column);
+    if (!column) return `the service has no column "${pair.column}"`;
+    if (!column.writable && pair.direction !== "in")
+      return `the service does not let "${pair.column}" be written; it can only be brought in`;
+  }
+  return null;
 }
 
 /** What is wrong with a connector's `twoWay` setting, or null. */

@@ -2328,6 +2328,43 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B174 — HubSpot, the second service kept in step 🚧 not yet tried on a real account (2026-12-31)
+
+`@simitless/connector-hubspot`: contacts, companies, deals, tickets and custom
+objects, brought in or kept in step. It was also the test of B173's claim that a
+service only moves records. It held but for one thing, and that is now the host's.
+
+**A chosen column has to exist, and that is checked before anything is read.**
+HubSpot leaves a property it does not know out of its answer without a word, and
+sends `null` for one that is empty. Take the two for the same thing and a property
+somebody deletes in HubSpot empties the field here, on every record, at the next
+run. So a service may say what columns it has (`columns`), a run refuses to start
+on one that is gone or cannot be written, and the plugin itself throws when an
+answer lacks what it asked for.
+
+**The same list is what the maker picks from.** A property's internal name is
+`firstname` and nobody should have to know. A field named like a property's label
+gets it filled in; the rest are offered as one types.
+
+**Values are converted by the property's declared type**, since HubSpot sends text
+for all of them: a number, a yes or no, several choices. Choices travel as their
+internal value and not their label, which is somebody's to reword; a named choice
+field ("value | label") shows them properly.
+
+**A one-way sync asks for the properties the table's fields are named after.** A
+contact has hundreds and HubSpot sends only those asked for. `fetchRows` is now
+told the table's field names, which spared a setting listing them again.
+
+**The version is in the path**, `2026-09`: supported until March 2028, when this has
+to be moved on. The older `v3` paths have no end date and are no longer what
+HubSpot documents.
+
+Limits: 20,000 records; owners and associations are ids or links there and do not
+travel; two people HubSpot has merged leave one record here unlinked until its match
+value is met again. Tested against a stand-in written from HubSpot's documentation,
+which does not say what a duplicate address is answered with, or what an update's
+answer holds (so the plugin reads the record again when a column is missing).
+
 ## B173 — A table and a service, kept in step 🚧 the engine and Airtable (2026-12-31)
 
 A connector could bring rows in. A team moving here from another tool, or working

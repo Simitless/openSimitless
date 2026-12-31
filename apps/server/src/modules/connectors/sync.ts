@@ -125,7 +125,10 @@ export async function syncConnector(
     return { ...both.result, truncated: false };
   }
   if (options.preview) throw new Error("only a connector that writes both ways has a preview");
-  const rows = await plugin.fetchRows(config);
+  const rows = await plugin.fetchRows(
+    config,
+    fields.map((field) => field.name),
+  );
 
   const matchFieldId =
     typeof connector.config.matchFieldId === "string" ? connector.config.matchFieldId : null;

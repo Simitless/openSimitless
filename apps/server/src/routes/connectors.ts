@@ -14,6 +14,7 @@ import {
 import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { fieldsOfType } from "../modules/connectors/fields";
 import { twoWayError, twoWaySchema } from "../modules/connectors/merge";
+import { resolveConnectorSecrets } from "../modules/connectors/secrets";
 import { syncConnector } from "../modules/connectors/sync";
 import { readAccessOfType } from "../modules/entries/read";
 import type { FieldRow } from "../modules/entries/validate";
@@ -241,6 +242,46 @@ export default async function connectorRoutes(app: FastifyInstance) {
         )
         .returning();
       return updated;
+    },
+  );
+
+  /** The columns a connector's service has, or none where it cannot say. */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/connectors/:connectorId/columns",
+    { preHandler: requireCapability("connector.manage") },
+    async (request, reply) => {
+      const { workspaceId, appId, connectorId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        connectorId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [connector] = await db
+        .select({ kind: connectors.kind, config: connectors.config })
+        .from(connectors)
+        .where(
+          and(
+            eq(connectors.workspaceId, workspaceId),
+            eq(connectors.appId, appId),
+            eq(connectors.id, connectorId),
+          ),
+        )
+        .limit(1);
+      if (!connector) return reply.code(404).send({ error: "connector not found" });
+      const service = registry.getConnector(connector.kind)?.twoWay;
+      if (!service?.columns) return [];
+      try {
+        const config = await resolveConnectorSecrets(
+          db,
+          workspaceId,
+          connector.config as Record<string, unknown>,
+        );
+        return await service.columns(config);
+      } catch (error) {
+        return reply
+          .code(502)
+          .send({ error: error instanceof Error ? error.message : String(error) });
+      }
     },
   );
 

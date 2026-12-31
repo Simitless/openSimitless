@@ -50,17 +50,16 @@ export default function TwoWaySync({
   const storedMatch =
     typeof connector.config.matchFieldId === "string" ? connector.config.matchFieldId : "";
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<Record<string, { column: string; direction: string }>>(() =>
-    Object.fromEntries(
-      fields.map((field) => {
-        const pair = stored?.fields.find((candidate) => candidate.fieldId === field.id);
-        // Off until chosen: what leaves the app is for somebody to say.
-        return [
-          field.id,
-          { column: pair?.column ?? field.name, direction: pair?.direction ?? "off" },
-        ];
-      }),
-    ),
+  const [rows, setRows] = useState<Record<string, { column: string | null; direction: string }>>(
+    () =>
+      Object.fromEntries(
+        fields.map((field) => {
+          const pair = stored?.fields.find((candidate) => candidate.fieldId === field.id);
+          // Off until chosen: what leaves the app is for somebody to say. No
+          // column until typed either, so that the guess can wait for the list.
+          return [field.id, { column: pair?.column ?? null, direction: pair?.direction ?? "off" }];
+        }),
+      ),
   );
   const [match, setMatch] = useState(storedMatch);
   const [prefer, setPrefer] = useState<TwoWayConfig["prefer"]>(stored?.prefer ?? "there");
@@ -72,7 +71,24 @@ export default function TwoWaySync({
     enabled: open,
   });
   const eligible = fields.filter((field) => (directions.data?.[field.kind] ?? []).length > 0);
-  const rowOf = (field: TypeNode) => rows[field.id] ?? { column: field.name, direction: "off" };
+  // A service with a list of its columns: "First name" is its `firstname`.
+  const columns = useQuery({
+    queryKey: ["connector-columns", connector.id],
+    queryFn: () => api.connectorColumns(workspaceId, appId, connector.id),
+    enabled: open,
+    retry: false,
+  });
+  const guess = (name: string) => {
+    const same = (text?: string) => text?.trim().toLowerCase() === name.trim().toLowerCase();
+    const listed = columns.data ?? [];
+    const found =
+      listed.find((column) => same(column.name)) ?? listed.find((column) => same(column.label));
+    return found?.name ?? name;
+  };
+  const rowOf = (field: TypeNode) => {
+    const row = rows[field.id];
+    return { column: row?.column ?? guess(field.name), direction: row?.direction ?? "off" };
+  };
   const chosen = eligible.filter((field) => rowOf(field).direction !== "off");
   const matchable = chosen.filter((field) => rowOf(field).direction === "both");
   const matchId = matchable.some((field) => field.id === match) ? match : "";
@@ -97,7 +113,7 @@ export default function TwoWaySync({
       onChanged();
     },
   });
-  const error = save.error ?? preview.error ?? directions.error;
+  const error = save.error ?? preview.error ?? directions.error ?? columns.error;
 
   return (
     <div className="w-full border-t pt-1 text-xs" data-testid="two-way">
@@ -149,6 +165,7 @@ export default function TwoWaySync({
                         <input
                           className="w-full rounded border px-1.5 py-0.5"
                           aria-label={`${field.name}: ${t("twoWay.column")}`}
+                          list={`columns-${connector.id}`}
                           value={row.column}
                           onChange={(event) => set({ column: event.target.value })}
                         />
@@ -159,6 +176,13 @@ export default function TwoWaySync({
               })}
             </tbody>
           </table>
+          <datalist id={`columns-${connector.id}`}>
+            {(columns.data ?? []).map((column) => (
+              <option key={column.name} value={column.name}>
+                {column.label}
+              </option>
+            ))}
+          </datalist>
           <label className="flex flex-wrap items-center gap-2">
             {t("twoWay.match")}
             <select
