@@ -3,17 +3,9 @@ import type { FastifyInstance } from "fastify";
 import { requireAppAccess } from "../auth/appAccess";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
-import {
-  collectRefIds,
-  displayValueOf,
-  fullPathTypeIds,
-  RELATION_KINDS,
-  targetTypeIdOf,
-  USER_KINDS,
-} from "../modules/entries/display";
+import { displayValueOf, RELATION_KINDS, targetTypeIdOf } from "../modules/entries/display";
+import { namesIn } from "../modules/entries/namesIn";
 import { entryTableFor } from "../modules/entries/entryTable";
-import { labelUsers } from "../modules/authorNames";
-import { labelEntries } from "../modules/entries/labelEntries";
 import { type Reader, readAccessOfType } from "../modules/entries/read";
 import { readerFilter } from "../modules/entries/readerFilter";
 import { fromStorage, storageKeyOf } from "../modules/entries/storageEncoding";
@@ -26,8 +18,6 @@ const MAX_ROWS = 300;
 const MAX_COLUMNS = 60;
 /** How many records of an axis are named to find the first of them by name. */
 const MAX_NAMED = 2000;
-/** As many links as `collectRefIds` names in one go. */
-const NAMED_AT_ONCE = 500;
 /** More than one record can share a square, so squares do not bound this. */
 const MAX_CELLS = 20_000;
 
@@ -184,8 +174,10 @@ export default async function matrixRoutes(app: FastifyInstance) {
           cells,
           names: await namesIn(
             scope,
-            valueField,
-            cells.map((cell) => ("value" in cell ? cell.value : null)),
+            [valueField],
+            cells.map((cell) => ({
+              data: { [valueField.id]: "value" in cell ? cell.value : null },
+            })),
           ),
         };
       } catch (error) {
@@ -203,36 +195,6 @@ interface Scope {
   appId: string;
   reader: Reader;
   zone: string;
-}
-
-/**
- * What links and people in the squares are called. A cell only knows the names
- * its page of records came with, and the grid is not that page.
- */
-async function namesIn(scope: Scope, field: FieldRow, values: unknown[]) {
-  const names = { refs: {} as Record<string, string>, users: {} as Record<string, string> };
-  if (!RELATION_KINDS.has(field.kind) && !USER_KINDS.has(field.kind)) return names;
-  // In parts, because one call names so many and leaves the rest as ids.
-  for (let at = 0; at < values.length; at += NAMED_AT_ONCE) {
-    const { entryIdsByType, userIds } = collectRefIds(
-      [field],
-      values.slice(at, at + NAMED_AT_ONCE).map((value) => ({ data: { [field.id]: value } })),
-    );
-    const [refs, users] = await Promise.all([
-      labelEntries(
-        scope.db,
-        scope.workspaceId,
-        entryIdsByType,
-        scope.reader.role,
-        scope.reader.userId,
-        fullPathTypeIds([field]),
-      ),
-      labelUsers(userIds),
-    ]);
-    Object.assign(names.refs, refs);
-    Object.assign(names.users, users);
-  }
-  return names;
 }
 
 /** Every heading an axis can have, by name. */

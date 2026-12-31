@@ -9,7 +9,14 @@ import {
   rememberWorkspaces,
 } from "./addresses";
 import { isValidZone } from "@simitless/plugin-sdk";
-import type { MapPlace, MapRoad, MatrixAnswer, MatrixParams } from "@simitless/plugin-sdk/client";
+import type {
+  CompareAnswer,
+  CompareParams,
+  MapPlace,
+  MapRoad,
+  MatrixAnswer,
+  MatrixParams,
+} from "@simitless/plugin-sdk/client";
 import type { DisplayPrefs, DisplayPrefsUpdate } from "./displayPrefs";
 import { uploadFile as uploadOne, type UploadOptions } from "./upload";
 
@@ -1820,6 +1827,22 @@ export const api = {
       params.set("filterTree", JSON.stringify(filterTree));
     return request<{ places: MapPlace[]; truncated: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/places?${params}`,
+    );
+  },
+  compare: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    { all, fieldIds, ...query }: CompareParams,
+    filterTree?: FilterTree,
+  ) => {
+    const params = new URLSearchParams({ typeId, fieldIds: fieldIds.join(",") });
+    for (const [key, value] of Object.entries(query)) if (value) params.set(key, value);
+    if (all) params.set("all", "1");
+    if (filterTree && filterTree.conditions.length > 0)
+      params.set("filterTree", JSON.stringify(filterTree));
+    return request<CompareAnswer>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/compare?${params}`,
     );
   },
   matrix: (

@@ -2,6 +2,7 @@ import { useAppsOrigin } from "../appsOrigin";
 import { invalidateSoon } from "../invalidateSoon";
 import { fieldsForView } from "../shownFields";
 import {
+  type CompareParams,
   DisplayZoneProvider,
   type FieldCellContext,
   isViewEligible,
@@ -76,6 +77,7 @@ const VIEW_ICONS: Record<string, string> = {
   gant: "📊",
   pivot: "Σ",
   matrix: "▦",
+  compare: "⚖️",
 };
 const viewIcon = (kind: string): string => VIEW_ICONS[kind] ?? "▦";
 
@@ -788,6 +790,11 @@ export default function EntriesArea({
       inZone(displayZone, () => api.matrix(workspaceId, appId, table.id, query, filterTree)),
     [workspaceId, appId, table.id, filterTree, displayZone],
   );
+  const compare = useCallback(
+    (query: CompareParams) =>
+      inZone(displayZone, () => api.compare(workspaceId, appId, table.id, query, filterTree)),
+    [workspaceId, appId, table.id, filterTree, displayZone],
+  );
   const tree = useQuery({
     queryKey: ["types", workspaceId, appId],
     queryFn: () => api.types(workspaceId, appId),
@@ -822,14 +829,20 @@ export default function EntriesArea({
     places,
     changed: resolved.dataUpdatedAt,
     matrix,
+    compare,
     // Not `createEntry`, whose success closes the form somebody may have open.
     create: async (data: Record<string, unknown>) => {
       const { id } = await api.createEntry(workspaceId, appId, { typeId: table.id, data });
       await rereadTable();
       return { id };
     },
-    patch: async (entryId: string, data: Record<string, unknown>) => {
-      await patchEntry.mutateAsync({ entryId, data });
+    patch: async (entryId: string, data: Record<string, unknown>, typeId = table.id) => {
+      if (typeId === table.id) {
+        await patchEntry.mutateAsync({ entryId, data });
+        return;
+      }
+      await api.updateEntry(workspaceId, appId, typeId, entryId, data);
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, typeId] });
     },
     patchMany: async (entryIds: string[], data: Record<string, unknown>) => {
       let refused: string | undefined;

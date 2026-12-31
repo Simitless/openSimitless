@@ -3,7 +3,7 @@ import webPackage from "../package.json";
 import { clientRegistry } from "./plugins";
 
 describe("client plugin registry", () => {
-  it("registers all 25 view kinds without duplicates", () => {
+  it("registers all 26 view kinds without duplicates", () => {
     expect(
       clientRegistry
         .listViews()
@@ -19,6 +19,7 @@ describe("client plugin registry", () => {
         "cards",
         "cardssm",
         "checklist",
+        "compare",
         "discussion",
         "folder",
         "fullcontent",

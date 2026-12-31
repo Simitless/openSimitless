@@ -1,4 +1,10 @@
-import { type FieldLike, fieldValueColor, type MatrixAnswer } from "@simitless/plugin-sdk/client";
+import {
+  type FieldLike,
+  fieldValueColor,
+  inlineEditorOf,
+  type MatrixAnswer,
+  optionsOf,
+} from "@simitless/plugin-sdk/client";
 
 /** The pure half of the matrix view (B170). */
 
@@ -36,31 +42,6 @@ export function gridOf(
   };
 }
 
-export type Editor = "options" | "toggle" | "number" | "date" | "text" | null;
-
-/** How a square is changed in place; null for what needs the record's own form. */
-export function editorOf(field: FieldLike): Editor {
-  if (["dropdownselect", "valueselect", "buttonselect"].includes(field.kind)) return "options";
-  if (["checkbox", "toggle", "checkicon"].includes(field.kind)) return "toggle";
-  if (["number", "money", "rating"].includes(field.kind)) return "number";
-  if (field.kind === "date") return "date";
-  if (field.kind === "text") return "text";
-  return null;
-}
-
-export function optionsOf(field: FieldLike): string[] {
-  return Array.isArray(field.config.options) ? (field.config.options as unknown[]).map(String) : [];
-}
-
-/** What somebody typed, as the field stores it; `undefined` when it is not one. */
-export function typedValue(editor: Editor, text: string): unknown {
-  const trimmed = text.trim();
-  if (trimmed === "") return null;
-  if (editor !== "number") return trimmed;
-  const parsed = Number(trimmed.replace(",", "."));
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
 export interface Count {
   label: string;
   count: number;
@@ -72,7 +53,7 @@ export function tally(grid: Grid, field: FieldLike): { said: Count[]; empty: num
   const counts = new Map<string, number>(optionsOf(field).map((option) => [option, 0]));
   let empty = 0;
   // Of anything else there would be as many as there are squares.
-  const counted = editorOf(field) === "options";
+  const counted = inlineEditorOf(field) === "options";
   for (const row of grid.rows)
     for (const column of grid.columns) {
       const cells = grid.at(row.key, column.key);

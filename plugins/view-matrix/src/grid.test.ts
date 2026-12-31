@@ -1,6 +1,6 @@
 import type { FieldLike, MatrixAnswer } from "@simitless/plugin-sdk/client";
 import { describe, expect, it } from "vitest";
-import { editorOf, gridOf, tally, typedValue } from "./grid";
+import { gridOf, tally } from "./grid";
 
 const heading = (key: string) => ({ key, label: key });
 const answer: MatrixAnswer = {
@@ -45,15 +45,4 @@ it("tally counts what is said, in the options' order, and what is not", () => {
       { label: "Open", count: 1, colour: "#00ff00" },
     ],
   });
-});
-
-it("typedValue reads a comma, and refuses a word for a number", () => {
-  expect(typedValue("number", "12,5")).toBe(12.5);
-  expect(typedValue("number", "soon")).toBeUndefined();
-  expect(typedValue("text", " ")).toBeNull();
-});
-
-it("editorOf leaves a link to the record's own form", () => {
-  expect(editorOf(status)).toBe("options");
-  expect(editorOf({ ...status, kind: "objectselect" })).toBeNull();
 });

@@ -47,6 +47,7 @@
     "@simitless/view-agenda": "workspace:*",
     "@simitless/view-calendar": "workspace:*",
     "@simitless/view-cards": "workspace:*",
+    "@simitless/view-compare": "workspace:*",
     "@simitless/view-discussion": "workspace:*",
     "@simitless/view-gallery": "workspace:*",
     "@simitless/view-gantt": "workspace:*",

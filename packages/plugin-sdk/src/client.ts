@@ -53,6 +53,8 @@ export function useAutofocusRef<T extends HTMLElement>(enabled = false) {
  */
 export { default as HelpTip } from "./HelpTip.js";
 export { default as DayOperandInput } from "./DayOperandInput.js";
+export { default as ValueInput } from "./ValueInput.js";
+export { type InlineEditor, inlineEditorOf, optionsOf, typedValue } from "./inlineValue.js";
 /**
  * B161 — a day a filter names by its distance from today. On both entry
  * points: the server resolves it, the browser offers it.
@@ -360,9 +362,12 @@ export interface ViewContext {
   changed?: number;
   /** B170 — the table as a grid of two of its fields; the live filter applies. */
   matrix?: (params: MatrixParams) => Promise<MatrixAnswer>;
+  /** B171 — records side by side under the one they answer; the filter applies. */
+  compare?: (params: CompareParams) => Promise<CompareAnswer>;
   /** B170 — writes that can be waited for, and that reject with the refusal. */
   create?: (data: Record<string, unknown>) => Promise<{ id: string }>;
-  patch?: (entryId: string, data: Record<string, unknown>) => Promise<void>;
+  /** The view's own table, or the one named. */
+  patch?: (entryId: string, data: Record<string, unknown>, typeId?: string) => Promise<void>;
   patchMany?: (entryIds: string[], data: Record<string, unknown>) => Promise<void>;
 }
 
@@ -396,6 +401,32 @@ export interface MatrixAnswer {
   /** What `rowsIn` can be; null without `rowsBy`. */
   groups: { key: string; label: string }[] | null;
   truncated: { rows: boolean; columns: boolean; cells: boolean };
+}
+
+export interface CompareParams {
+  groupFieldId: string;
+  /** The values to return for each record. */
+  fieldIds: string[];
+  whoFieldId?: string;
+  deadlineFieldId?: string;
+  choiceFieldId?: string;
+  expectedFieldId?: string;
+  /** Closed ones as well. */
+  all?: boolean;
+}
+
+export interface CompareAnswer {
+  groups: {
+    id: string;
+    label: string;
+    /** The moment its deadline passes; null for none. */
+    closesAt: string | null;
+    chosen: unknown;
+    expected: unknown[];
+  }[];
+  records: { id: string; group: string; data: Record<string, unknown>; hidden?: boolean }[];
+  names: ValueNames;
+  truncated: boolean;
 }
 
 export interface ViewTable {

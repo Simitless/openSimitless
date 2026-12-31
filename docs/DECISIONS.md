@@ -2328,6 +2328,48 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B171 — Answers to a request, side by side ✅ shipped (2026-12-31)
+
+A company asks six suppliers for a price and has until eleven. What it needs at
+nine is who has not answered, and at half past ten which answer to take. The
+requests, the suppliers and the quotes were all storable; no view put them
+together, since every view draws one table.
+
+**The view sits on the answers and is led by the requests.** The table of answers
+has the numbers. The request nobody has answered matters most and has no answer
+to be found through, so the server lists requests first (`/entries/compare`):
+the open ones, nearest deadline first, those without a deadline last.
+
+**Who should answer is a field of the request** (a field of several links to the
+suppliers' table). Anybody named there and not heard from is listed as waiting,
+with no record; the first thing said about them makes it. Making one record for
+each when the request is opened was the alternative, and leaves empty records for
+every supplier who was never rung.
+
+**A number is an answer, whatever the state says.** People type the price and
+forget the state. The states that also need nothing more, a refusal, are ticked in
+the view's settings.
+
+**The best of each column is marked and the rest say how far off they are**, which
+is what there is to say on the phone. The lowest is best unless the view says
+otherwise. A total over several columns is a calculated field, and compares
+like any other.
+
+**The choice is written on the request**, as a link to the answer or to who gave
+it. A link to an answer is found by itself; one to a supplier could as well be
+the usual supplier, so it has to be picked.
+
+A day as a deadline ends when that day is over where the reader is. An answer the
+filter hides is still counted as heard, so its supplier is not chased. Each of the
+tables is read under its own rules; under an own-records rule, somebody else's
+answer cannot be mentioned, so its supplier is listed as waiting.
+
+At most 100 requests and 5,000 answers, and it says when there is more.
+
+**Not done:** notes of each call in the list (the record has comments and a
+timeline), and sending the request for a price from here (B166 does, from the
+suppliers' table).
+
 ## B170 — A grid of two tables, filled in place ✅ shipped (2026-12-31)
 
 Which supplier has an account open at which site is a question with two tables

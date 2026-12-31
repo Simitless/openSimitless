@@ -2,12 +2,15 @@ import {
   defineClientPlugin,
   type FieldLike,
   HelpTip,
+  inlineEditorOf,
   type MatrixAnswer,
+  optionsOf,
+  ValueInput,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
-import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
-import { type Cell, editorOf, gridOf, optionsOf, tally, typedValue } from "./grid";
+import { useEffect, useMemo, useState } from "react";
+import { type Cell, gridOf, tally } from "./grid";
 
 /**
  * Matrix (B170): one field down, one across, and a third in every square,
@@ -35,7 +38,7 @@ function rolesOf(config: Record<string, unknown>, fields: FieldLike[]) {
     named(config.columnFieldId) ?? [...links, ...axes].find((field) => field.id !== row?.id);
   const value =
     named(config.valueFieldId) ??
-    fields.find((field) => field !== row && field !== column && editorOf(field) !== null);
+    fields.find((field) => field !== row && field !== column && inlineEditorOf(field) !== null);
   return { row, column, value };
 }
 
@@ -179,7 +182,7 @@ function MatrixView({ fields, config, renderCell, context }: ViewProps) {
       <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>
     );
 
-  const editor = editorOf(value);
+  const editor = inlineEditorOf(value);
   const counts = tally(grid, value);
   const upright = grid.columns.length > 8;
 
@@ -258,7 +261,7 @@ function MatrixView({ fields, config, renderCell, context }: ViewProps) {
     const cells = grid.at(at.row, at.column);
     const open = editing?.row === at.row && editing.column === at.column ? editing : null;
     const input = (id?: string) => (
-      <SquareInput
+      <ValueInput
         field={value}
         name={name}
         initial={cells.find((cell) => cell.id === id)?.value}
@@ -452,85 +455,6 @@ function MatrixView({ fields, config, renderCell, context }: ViewProps) {
   );
 }
 
-function SquareInput({
-  field,
-  name,
-  initial,
-  saving,
-  onSave,
-  onCancel,
-}: {
-  field: FieldLike;
-  name: string;
-  initial: unknown;
-  saving: boolean;
-  onSave: (value: unknown) => void;
-  onCancel: () => void;
-}) {
-  const editor = editorOf(field);
-  const [draft, setDraft] = useState(
-    typeof initial === "string" || typeof initial === "number" ? String(initial) : "",
-  );
-  const next = typedValue(editor, draft);
-  const onEscape = (event: KeyboardEvent) => {
-    if (event.key === "Escape") onCancel();
-  };
-  if (editor === "options")
-    return (
-      <select
-        // Opened by the click that put it here; without the focus a second
-        // click would be needed to reach it, and Escape would do nothing.
-        // biome-ignore lint/a11y/noAutofocus: see above
-        autoFocus
-        className="rounded border px-1 py-0.5"
-        aria-label={name}
-        value={draft}
-        disabled={saving}
-        onKeyDown={onEscape}
-        onBlur={() => !saving && onCancel()}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          onSave(event.target.value || null);
-        }}
-      >
-        <option value="">—</option>
-        {optionsOf(field).map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    );
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (next !== undefined) onSave(next);
-      }}
-    >
-      <input
-        // biome-ignore lint/a11y/noAutofocus: as above
-        autoFocus
-        className={`w-28 rounded border px-1 py-0.5 ${next === undefined ? "border-red-500" : ""}`}
-        type={editor === "date" ? "date" : "text"}
-        inputMode={editor === "number" ? "decimal" : undefined}
-        aria-label={name}
-        aria-invalid={next === undefined}
-        value={draft}
-        disabled={saving}
-        onKeyDown={onEscape}
-        onChange={(event) => setDraft(event.target.value)}
-        // Leaving a square saves it, as leaving a spreadsheet's does.
-        onBlur={() => {
-          if (saving) return;
-          if (next === undefined || next === (initial ?? null)) onCancel();
-          else onSave(next);
-        }}
-      />
-    </form>
-  );
-}
-
 /** One row or one column: where it goes, and one value for all of it. */
 function LinePanel({
   label,
@@ -550,7 +474,7 @@ function LinePanel({
   onClose: () => void;
 }) {
   const [chosen, setChosen] = useState("");
-  const options = editorOf(field) === "options" ? optionsOf(field) : [];
+  const options = inlineEditorOf(field) === "options" ? optionsOf(field) : [];
   return (
     <div
       className="mb-2 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
