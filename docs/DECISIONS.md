@@ -2328,6 +2328,31 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B165 — Every way to a record asks what the plain one asks ✅ fixed (2026-12-31)
+
+Bulk edit, bulk delete and bulk email take their ids in the request, and none
+of the three asked who was asking. A member held to their own records could
+change, delete or email everybody's by naming them; a role refused writing to a
+table could bulk-edit it; and an email's `{{field}}` was filled from the whole
+record, so a field hidden from a role could be mailed out by it. Each was
+reproduced before it was fixed.
+
+They now go through `selectionAccess`: the table's rule refuses the request, the
+own-records rule narrows every query over the selection, the write included,
+and an email is filled from the record as its sender may see it. A selection
+that reaches too far is narrowed rather than refused, and the count in the
+answer says how far it went.
+
+**Four more, found by reading the routes that reach a record some other way.**
+A record's history was readable by anybody who had its id, and restoring a
+snapshot edited a record its editor could not have edited. An import ignored
+the table's write rule and its locked fields. And "referenced by" listed the
+names of records from tables the reader may not open. Each now asks what the
+plain route asks.
+
+A deleted record's history is not shown to a role held to its own records:
+nothing is left that says whose it was.
+
 ## B164 — A workflow can run for each record that matches ✅ shipped (2026-12-31)
 
 "Every morning, for every overdue invoice" could not be said. A scheduled run

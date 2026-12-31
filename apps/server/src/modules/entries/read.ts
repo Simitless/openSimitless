@@ -115,3 +115,38 @@ export async function readAccessOfType(
     fields,
   };
 }
+
+/**
+ * What an action on a *selection* may touch (B165).
+ *
+ * Bulk edit, bulk delete and bulk email take their ids in the body, so the
+ * table having shown somebody only their own rows is no protection: the same
+ * questions the single-record routes ask have to be asked of the list. They
+ * were not, and a member held to their own records could edit, delete or
+ * email everybody's by naming them.
+ *
+ * `scope` goes into every query over the selection, the write included.
+ */
+export async function selectionAccess(
+  db: DataDb,
+  target: { workspaceId: string; appId: string; typeId: string },
+  reader: Reader,
+  mode: "read" | "write",
+): Promise<ReadAccess & { fields: FieldRow[]; scope: SQL[] }> {
+  const { workspaceId, appId, typeId } = target;
+  const [row] = await db
+    .select({ config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+    .limit(1);
+  const read = await readAccessOfType(db, workspaceId, typeId, reader);
+  const table = entryTableFor(typeId);
+  const scope = [eq(table.workspaceId, workspaceId), eq(table.appId, appId), ...read.rowConditions];
+  if (mode === "write" && ownRowsOnly(row?.config, reader.role, "write"))
+    scope.push(eq(table.createdBy, reader.userId));
+  return {
+    ...read,
+    denied: read.denied || typeAccessDenied(row?.config, reader.role, mode),
+    scope,
+  };
+}

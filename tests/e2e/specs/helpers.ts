@@ -308,6 +308,23 @@ export async function addMember(
 }
 
 /**
+ * The subjects of the emails sent so far that start with `prefix`.
+ *
+ * Read from `email_log`: the suite has no mail server, so the log is where a
+ * send can be seen. Subjects only — the log keeps no bodies, on purpose.
+ */
+export async function sentSubjects(prefix: string): Promise<string[]> {
+  const sql = postgres(CONTROL_DB, { onnotice: () => {} });
+  try {
+    const rows = await sql<{ subject: string }[]>`
+      SELECT subject FROM email_log WHERE starts_with(subject, ${prefix}) ORDER BY at`;
+    return rows.map((row) => row.subject.trim());
+  } finally {
+    await sql.end();
+  }
+}
+
+/**
  * B57 — satisfy the step-up gate, so a bulk-export call gets to the code
  * under test.
  *

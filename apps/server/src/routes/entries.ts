@@ -83,6 +83,7 @@ import {
 } from "../modules/entries/keyset";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { entryReadAccess } from "../modules/entries/read";
+import { readableEntry } from "../modules/entries/recordAccess";
 import { type RecomputeEvent, scheduleRecompute } from "../modules/entries/recompute";
 import {
   atVersion,
@@ -1069,7 +1070,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         zodResponse: { 200: z.array(entryHistoryItemSchema) },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { workspaceId, appId, entryId } = request.params as {
         workspaceId: string;
         appId: string;
@@ -1091,6 +1092,26 @@ export default async function entryRoutes(app: FastifyInstance) {
         )
         .orderBy(desc(dataSchema.entriesHistory.changedAt))
         .limit(50);
+      const typeId = rows[0]?.typeId;
+      const role = currentRole(request);
+      if (typeId) {
+        // B165 — a snapshot is the record, so it is read by whoever may read
+        // the record. A deleted one has nobody left to say whose it was, so a
+        // role held to its own records is not shown it.
+        const config = await typeConfigOf(db, workspaceId, typeId);
+        if (typeAccessDenied(config, role, "read"))
+          return reply.code(403).send({ error: "you don't have access to this data type" });
+        if (ownRowsOnly(config, role, "read")) {
+          const table = entryTableFor(typeId);
+          const [record] = await db
+            .select({ createdBy: table.createdBy })
+            .from(table)
+            .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
+            .limit(1);
+          if (record?.createdBy !== currentUserId(request))
+            return reply.code(403).send({ error: "you can only view records you created" });
+        }
+      }
       const authors = rows.map((row) => row.changedBy);
       const automationIds = automationAuthors(authors);
       const connectorIds = connectorAuthors(authors);
@@ -1129,9 +1150,7 @@ export default async function entryRoutes(app: FastifyInstance) {
                 ),
               ),
       ]);
-      const typeId = rows[0]?.typeId;
       const fields = typeId ? await fieldsOfType(db, workspaceId, typeId) : [];
-      const role = currentRole(request);
       return rows.map((row) => {
         const author = historyAuthor(row.changedBy, users, automations, connectors);
         return {
@@ -1193,6 +1212,15 @@ export default async function entryRoutes(app: FastifyInstance) {
         )
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "entry no longer exists" });
+      // B165 — an edit, so an edit's questions.
+      const restoreConfig = await typeConfigOf(db, workspaceId, snapshot.typeId);
+      if (typeAccessDenied(restoreConfig, currentRole(request), "write"))
+        return reply.code(403).send({ error: "you don't have permission to edit this data type" });
+      if (
+        ownRowsOnly(restoreConfig, currentRole(request), "write") &&
+        existing.createdBy !== currentUserId(request)
+      )
+        return reply.code(403).send({ error: "you can only edit records you created" });
 
       const fields = await fieldsOfType(db, workspaceId, snapshot.typeId);
       const aclErrors = lockedFieldErrors(
@@ -1330,6 +1358,15 @@ export default async function entryRoutes(app: FastifyInstance) {
         )
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
+      const readable = await readableEntry(db, {
+        workspaceId,
+        appId,
+        typeId,
+        entryId,
+        role: currentRole(request),
+        userId: currentUserId(request),
+      });
+      if (!readable.ok) return reply.code(readable.status).send({ error: readable.error });
 
       // Relation fields anywhere in this app that target this entry's table.
       const relationFields = await db
@@ -1358,12 +1395,25 @@ export default async function entryRoutes(app: FastifyInstance) {
         // the table it belongs to — so backlinks got faster under table-per-
         // type rather than needing rework (DESIGN-STORAGE.md §9b).
         const sourceTable = entryTableFor(field.parentId);
+        // B165 — each referencing table has rules of its own, and being
+        // allowed to open this record says nothing about them.
+        const sourceConfig = await typeConfigOf(db, workspaceId, field.parentId);
+        const sourceFields = await fieldsOfType(db, workspaceId, field.parentId);
+        const access = entryReadAccess(
+          field.parentId,
+          sourceConfig,
+          sourceFields,
+          currentRole(request),
+          currentUserId(request),
+        );
+        if (access.denied || !access.canRead(field.id)) continue;
         const matches = await db
           .select()
           .from(sourceTable)
           .where(
             and(
               eq(sourceTable.workspaceId, workspaceId),
+              ...access.rowConditions,
               field.kind === "multiselect"
                 ? sql`data->${storageKeyOf(field)} @> ${JSON.stringify([entryId])}::jsonb`
                 : sql`data->>${storageKeyOf(field)} = ${entryId}`,
@@ -1371,8 +1421,6 @@ export default async function entryRoutes(app: FastifyInstance) {
           )
           .limit(50);
         if (matches.length === 0) continue;
-        const sourceFields = await fieldsOfType(db, workspaceId, field.parentId);
-        const sourceConfig = await typeConfigOf(db, workspaceId, field.parentId);
         const labelZone = await resolveScopeZone(workspaceId);
         const [sourceType] = await db
           .select({ name: types.name })
@@ -1388,7 +1436,7 @@ export default async function entryRoutes(app: FastifyInstance) {
             id: match.id,
             label: displayValueOf(
               sourceFields,
-              fromStorage(sourceFields, match.data),
+              access.scrub(fromStorage(sourceFields, match.data)),
               registry,
               match.id,
               labelZone,

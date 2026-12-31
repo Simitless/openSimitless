@@ -38,6 +38,7 @@ import { aggregateRuleErrors, deleteAggregateErrors } from "../modules/entries/c
 import { periodDeleteRefusal, periodLockErrors } from "../modules/entries/periodLock";
 import { fillTemplate } from "../modules/entries/emailTemplate";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { selectionAccess } from "../modules/entries/read";
 import {
   acquireFieldLock,
   fieldLocksForEntry,
@@ -106,23 +107,6 @@ const emailSchema = z.object({
 function requiredTypeId(request: { query: unknown }): string | null {
   const { typeId } = (request.query ?? {}) as { typeId?: string };
   return typeof typeId === "string" && typeId !== "" ? typeId : null;
-}
-
-async function fieldsOfType(
-  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
-  workspaceId: string,
-  typeId: string,
-): Promise<FieldRow[]> {
-  return db
-    .select({
-      id: types.id,
-      kind: types.kind,
-      name: types.name,
-      config: types.config,
-      storageKey: types.storageKey,
-    })
-    .from(types)
-    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
 }
 
 /**
@@ -630,17 +614,25 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = bulkUpdateSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const access = await selectionAccess(
+        db,
+        { workspaceId, appId, typeId: body.typeId },
+        { role: currentRole(request), userId: currentUserId(request) },
+        "write",
+      );
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have permission to edit this data type" });
       const table = entryTableFor(body.typeId);
       const readRows = (ids: string[]) =>
         db
           .select({ entry: table, version: rowVersion(table) })
           .from(table)
-          .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, ids)));
+          .where(and(...access.scope, inArray(table.id, ids)));
       const rows = await readRows(body.ids);
 
       // One table, so one field list — the per-row lookup the shared table
       // needed is gone along with the type column.
-      const fields = await fieldsOfType(db, workspaceId, body.typeId);
+      const { fields } = access;
       // One table, so one set of rules too — loaded before the loop rather
       // than per row.
       const rules = await writeRulesOf(db, workspaceId, body.typeId);
@@ -797,6 +789,16 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = bulkDeleteSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const access = await selectionAccess(
+        db,
+        { workspaceId, appId, typeId: body.typeId },
+        { role: currentRole(request), userId: currentUserId(request) },
+        "write",
+      );
+      if (access.denied)
+        return reply
+          .code(403)
+          .send({ error: "you don't have permission to delete from this data type" });
       const table = entryTableFor(body.typeId);
 
       // The cardinality floor applies here too. A rule enforced by the
@@ -805,7 +807,7 @@ export default async function collabRoutes(app: FastifyInstance) {
       const doomed = await db
         .select({ id: table.id, parentId: table.parentId, data: table.data })
         .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
+        .where(and(...access.scope, inArray(table.id, body.ids)));
       // A settled record cannot be bulk-deleted either; lines settle with
       // their parent. Direct deletes only, like the cardinality floor below.
       const periodRefused = await periodDeleteRefusal(db, workspaceId, body.typeId, doomed);
@@ -847,7 +849,7 @@ export default async function collabRoutes(app: FastifyInstance) {
 
       const deleted = await db
         .delete(table)
-        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)))
+        .where(and(...access.scope, inArray(table.id, body.ids)))
         .returning({ id: table.id, data: table.data });
       for (const gone of deleted) {
         recordEntryHistory(db, {
@@ -896,18 +898,28 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = emailSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const access = await selectionAccess(
+        db,
+        { workspaceId, appId, typeId: body.typeId },
+        { role: currentRole(request), userId: currentUserId(request) },
+        "read",
+      );
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have access to this data type" });
       const table = entryTableFor(body.typeId);
       const rows = await db
         .select()
         .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
+        .where(and(...access.scope, inArray(table.id, body.ids)));
 
-      const fields = await fieldsOfType(db, workspaceId, body.typeId);
+      const { fields } = access;
       const mailZone = await resolveScopeZone(workspaceId);
       const mails: AppMail[] = [];
       let skipped = 0;
       for (const row of rows) {
-        const data = fromStorage(fields, row.data);
+        // Scrubbed: a placeholder naming a field this role cannot see would
+        // otherwise mail its value to whatever address the role can write.
+        const data = access.scrub(fromStorage(fields, row.data));
         const to = data[body.emailFieldId];
         if (typeof to !== "string" || !to.includes("@")) {
           skipped++;
