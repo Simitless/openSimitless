@@ -21,6 +21,7 @@ import EmbedSnippet from "./EmbedSnippet";
 import GroupRulesEditor from "./GroupRulesEditor";
 import RecordRulesEditor from "./RecordRulesEditor";
 import ScheduleZoneNote from "./ScheduleZoneNote";
+import TwoWaySync, { describeSync } from "./TwoWaySync";
 import { LicencePicker } from "./LicenceControls";
 import { useT } from "../i18n";
 
@@ -251,10 +252,12 @@ function ConnectorsSection({
     mutationFn: (id: string) => api.syncConnector(workspaceId, appId, id),
     onSuccess: (result) => {
       setSyncResult(
-        `Fetched ${result.fetched}, added ${result.inserted}` +
-          (result.updated ? `, updated ${result.updated}` : "") +
-          (result.failed ? `, ${result.failed} skipped` : "") +
-          ".",
+        result.sentNew === undefined
+          ? `Fetched ${result.fetched}, added ${result.inserted}` +
+              (result.updated ? `, updated ${result.updated}` : "") +
+              (result.failed ? `, ${result.failed} skipped` : "") +
+              "."
+          : describeSync(result, t),
       );
       void invalidate();
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
@@ -277,7 +280,7 @@ function ConnectorsSection({
             <span className="font-medium">{connector.kind}</span>
             <span className="truncate text-gray-500">
               {Object.entries(connector.config)
-                .filter(([key]) => key !== "matchFieldId" && key !== "schedule")
+                .filter(([key]) => !["matchFieldId", "schedule", "twoWay"].includes(key))
                 .map(([key, value]) => `${key}: ${String(value)}`)
                 .join(", ")}
             </span>
@@ -317,6 +320,15 @@ function ConnectorsSection({
             >
               {t("schema.delete")}
             </button>
+            {kinds.data?.find((option) => option.kind === connector.kind)?.twoWay && (
+              <TwoWaySync
+                workspaceId={workspaceId}
+                appId={appId}
+                connector={connector}
+                fields={fields}
+                onChanged={invalidate}
+              />
+            )}
           </li>
         ))}
       </ul>

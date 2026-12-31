@@ -8,6 +8,7 @@ import { htmlPage } from "../modules/html";
 import { checkReadiness } from "../modules/lifecycle";
 import { buildOpenApiDocument } from "../modules/openapi";
 import { buildInfo, SERVER_VERSION } from "../modules/version";
+import { directionsOf } from "../modules/connectors/merge";
 import { registry } from "../plugins";
 
 export default async function metaRoutes(app: FastifyInstance) {
@@ -187,8 +188,16 @@ export default async function metaRoutes(app: FastifyInstance) {
       kind: connector.kind,
       label: connector.label,
       configFields: connector.configFields ?? [],
+      twoWay: connector.twoWay !== undefined,
     }));
   });
+
+  /** B173 — which ways each field kind can go in a connector that writes both ways. */
+  app.get("/meta/sync-directions", async () =>
+    Object.fromEntries(
+      registry.listFieldTypes().map((type) => [type.kind, directionsOf(type.kind)]),
+    ),
+  );
 
   /** Grantable capabilities for custom roles (M56); commercial ones excluded. */
   app.get("/meta/capabilities", async () => OPEN_CAPABILITIES);

@@ -1,5 +1,5 @@
 import { dataSchema } from "@simitless/core";
-import type { FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
+import type { PluginRegistry } from "@simitless/plugin-sdk";
 import { eq, sql } from "drizzle-orm";
 import type { DataDb } from "../../db/routing";
 import { bus } from "../../realtime";
@@ -8,7 +8,10 @@ import { entryTableFor } from "../entries/entryTable";
 import { type RecomputeEvent, scheduleRecompute } from "../entries/recompute";
 import { storageKeyOf } from "../entries/storageEncoding";
 import type { FieldRow } from "../entries/validate";
+import { matchValueOf, type SyncableConnector } from "./match";
+import { twoWaySchema } from "./merge";
 import { resolveConnectorSecrets } from "./secrets";
+import { syncBothWays, type TwoWayResult } from "./twoWay";
 import { createRow, type RowScope, updateRow } from "./writeRow";
 
 const { connectors } = dataSchema;
@@ -76,51 +79,13 @@ function planSyncRows(
   return plan;
 }
 
-/**
- * What two match values are compared by: the value as its field stores it (a
- * text field may trim or change case), and an address without regard to case,
- * or `Ada@Example.com` is added again beside `ada@example.com`. Only an
- * address: a service's own ids may differ by case alone.
- */
-export function matchValueOf(
-  field: FieldRow,
-  value: unknown,
-  registry: PluginRegistry,
-  zone: string,
-): string {
-  if (value === null || value === undefined) return "";
-  const plugin = registry.getFieldType(field.kind);
-  try {
-    const normal = plugin?.normalize
-      ? plugin.normalize(value, (field.config ?? {}) as FieldConfig, { zone })
-      : value;
-    return comparable(field, normal ?? "");
-  } catch {
-    return comparable(field, value);
-  }
-}
-
-function comparable(field: FieldRow, value: unknown): string {
-  const text = String(value).trim();
-  return field.kind === "email" ? text.toLowerCase() : text;
-}
-
-export interface SyncResult {
+export interface SyncResult extends Partial<Omit<TwoWayResult, "errors">> {
   fetched: number;
   inserted: number;
   updated: number;
   failed: number;
   errors: string[];
   truncated: boolean;
-}
-
-export interface SyncableConnector {
-  id: string;
-  workspaceId: string;
-  appId: string;
-  typeId: string;
-  kind: string;
-  config: Record<string, unknown>;
 }
 
 /**
@@ -137,10 +102,29 @@ export async function syncConnector(
   registry: PluginRegistry,
   connector: SyncableConnector,
   fields: FieldRow[],
+  options: { preview?: boolean } = {},
 ): Promise<SyncResult> {
   const plugin = registry.getConnector(connector.kind);
   if (!plugin) throw new Error(`unknown connector kind "${connector.kind}"`);
   const config = await resolveConnectorSecrets(db, connector.workspaceId, connector.config);
+
+  if (connector.config.twoWay) {
+    if (!plugin.twoWay) throw new Error(`${plugin.label} can only be read from`);
+    const settings = twoWaySchema.parse(connector.config.twoWay);
+    const both = await syncBothWays(
+      db,
+      registry,
+      connector,
+      fields,
+      plugin.twoWay,
+      config,
+      settings,
+      options,
+    );
+    if (!options.preview) await finish(db, registry, connector, both.written);
+    return { ...both.result, truncated: false };
+  }
+  if (options.preview) throw new Error("only a connector that writes both ways has a preview");
   const rows = await plugin.fetchRows(config);
 
   const matchFieldId =
@@ -201,6 +185,24 @@ export async function syncConnector(
     if (item.existingId) updated++;
     else inserted++;
   }
+  await finish(db, registry, connector, written);
+  return {
+    fetched: rows.length,
+    inserted,
+    updated,
+    failed,
+    errors,
+    truncated: rows.length > MAX_ROWS,
+  };
+}
+
+/** Every run ends so: when it ran, and who has to hear about what it wrote. */
+async function finish(
+  db: DataDb,
+  registry: PluginRegistry,
+  connector: SyncableConnector,
+  written: RecomputeEvent[],
+): Promise<void> {
   await db
     .update(connectors)
     .set({ lastSyncAt: new Date() })
@@ -215,14 +217,6 @@ export async function syncConnector(
     });
     scheduleRecompute({ db }, registry, written);
   }
-  return {
-    fetched: rows.length,
-    inserted,
-    updated,
-    failed,
-    errors,
-    truncated: rows.length > MAX_ROWS,
-  };
 }
 
 /** Exported for unit tests only — the DB-free part of `syncConnector`. */

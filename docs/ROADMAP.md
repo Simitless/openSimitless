@@ -30,6 +30,7 @@ Rules of maintenance:
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
+| B173 | **Two-way sync, one engine for every service** | 🚧 | [DECISIONS.md](DECISIONS.md) — the engine and Airtable are in. Open: trying it against a real base, HubSpot, Notion, choosing columns from a list instead of typing them, and reading only what changed |
 | M21 | Template catalog (68 legacy models) + gallery | ✅ | `@simitless/templates` (open) + workspace gallery |
 | M32 | Platform landing page w/ template demos | ✅ | landing + public `/templates` catalogue and per-template demo pages, one-click launch, sitemap/meta per template |
 | M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |

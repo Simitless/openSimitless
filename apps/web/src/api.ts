@@ -424,6 +424,31 @@ export interface ConnectorMeta {
   kind: string;
   label: string;
   configFields: ConnectorConfigField[];
+  /** The service can be written to as well (B173). */
+  twoWay: boolean;
+}
+
+export type SyncDirection = "both" | "in" | "out";
+
+/** A connector's `config.twoWay`: which fields go which way, and who wins. */
+export interface TwoWayConfig {
+  fields: { fieldId: string; column: string; direction: SyncDirection }[];
+  prefer: "here" | "there";
+}
+
+export interface SyncResult {
+  fetched: number;
+  inserted: number;
+  updated: number;
+  failed: number;
+  errors: string[];
+  /** The rest only from a connector that writes both ways. */
+  sentNew?: number;
+  sentChanged?: number;
+  conflicts?: number;
+  gone?: number;
+  unclear?: number;
+  waiting?: number;
 }
 
 export interface Workflow {
@@ -2346,16 +2371,11 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/connectors/${connectorId}`,
       { method: "DELETE" },
     ),
-  syncConnector: (workspaceId: string, appId: string, connectorId: string) =>
-    request<{
-      fetched: number;
-      inserted: number;
-      updated: number;
-      failed: number;
-      errors: string[];
-    }>(
+  syncDirections: () => request<Record<string, SyncDirection[]>>("/api/meta/sync-directions"),
+  syncConnector: (workspaceId: string, appId: string, connectorId: string, preview = false) =>
+    request<SyncResult>(
       `/api/workspaces/${workspaceId}/applications/${appId}/connectors/${connectorId}/sync`,
-      json({}),
+      json(preview ? { preview } : {}),
     ),
   importRows: (
     workspaceId: string,

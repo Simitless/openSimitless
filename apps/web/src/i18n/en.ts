@@ -1087,6 +1087,36 @@ export const en = {
   "schema.timelineNever": "do not show them there",
   "schema.timelineHint":
     "A record of this table shows on the timeline of each record it links to or sits under.",
+
+  // B173 — a connector that writes both ways
+  "twoWay.open": "Keep both sides in step",
+  "twoWay.intro":
+    "Changes made here are written to the service, and changes made there are brought in. A record deleted on one side stays on the other.",
+  "twoWay.field": "Field",
+  "twoWay.column": "Column in the service",
+  "twoWay.direction": "Which way",
+  "twoWay.off": "Not synced",
+  "twoWay.both": "Both ways",
+  "twoWay.in": "Only brought in",
+  "twoWay.out": "Only sent",
+  "twoWay.match": "Records are the same when this is the same",
+  "twoWay.prefer": "When both sides changed the same field",
+  "twoWay.preferThere": "Keep the service's value",
+  "twoWay.preferHere": "Keep the value here",
+  "twoWay.save": "Save",
+  "twoWay.preview": "See what a sync would do",
+  "twoWay.stop": "Only bring records in",
+  "twoWay.wouldDo": "Nothing has been written yet. A sync would do this:",
+  "twoWay.nothing": "Both sides already agree",
+  "twoWay.inserted": "Added here: {count}",
+  "twoWay.updated": "Changed here: {count}",
+  "twoWay.sentNew": "Added to the service: {count}",
+  "twoWay.sentChanged": "Changed in the service: {count}",
+  "twoWay.conflicts": "Fields changed on both sides: {count}",
+  "twoWay.gone": "Deleted on one side, kept on the other: {count}",
+  "twoWay.unclear": "Left out, because what they are matched on is empty or shared: {count}",
+  "twoWay.waiting": "Left for the next sync: {count}",
+  "twoWay.failed": "Refused: {count}",
 } as const;
 
 export type TranslationKey = keyof typeof en;

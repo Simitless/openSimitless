@@ -101,6 +101,8 @@ export async function updateRow(
   scope: RowScope,
   entryId: string,
   patch: Record<string, unknown>,
+  /** False when the record is no longer what the patch was decided on. */
+  still?: (stored: Record<string, unknown>) => boolean,
 ): Promise<RowResult> {
   const { db, workspaceId, appId, typeId, fields } = scope;
   const table = entryTableFor(typeId);
@@ -114,6 +116,8 @@ export async function updateRow(
     if (!row) return { ok: false, error: "the record is no longer here", gone: true };
     const event = { workspaceId, appId, typeId, entryId, before: row.data };
     const stored = fromStorage(fields, row.data);
+    if (still && !still(stored))
+      return { ok: false, error: "the record was changed during the sync; the next one takes it" };
     const patched = patchedRecord(scope, stored, patch);
     if ("error" in patched) return { ok: false, error: patched.error };
     const next = toStorage(fields, patched.data);

@@ -17,6 +17,7 @@
  * with that connection when it goes back to the pool, can only be released
  * from it, and silently vanishes whenever the pool recycles it.
  */
+import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { env } from "../config";
 
@@ -92,14 +93,41 @@ export async function runExclusive<T>(
   options: { minHoldMs?: number; connect?: Connect } = {},
 ): Promise<Exclusive<T>> {
   const { minHoldMs = NIGHTLY_MIN_HOLD_MS, connect = lockConnection } = options;
-  const key = JOB_LOCK_KEYS[job];
+  return exclusively(JOB_LOCK_NAMESPACE, JOB_LOCK_KEYS[job], job, work, minHoldMs, connect);
+}
+
+/** A namespace of its own, so a connector's hash is never a job's number. */
+const CONNECTOR_LOCK_NAMESPACE = 0x5_1b_10d;
+
+/**
+ * One sync of a connector at a time (B173). Two at once — the schedule and
+ * somebody pressing the button — each find the same record missing on the
+ * other side, and each add it. Two connectors whose ids hash alike wait for
+ * one another, which costs a run and breaks nothing.
+ */
+export async function runConnectorExclusive<T>(
+  connectorId: string,
+  work: () => Promise<T>,
+): Promise<Exclusive<T>> {
+  const key = createHash("sha256").update(connectorId).digest().readInt32BE(0);
+  return exclusively(CONNECTOR_LOCK_NAMESPACE, key, `connector ${connectorId}`, work, 0);
+}
+
+async function exclusively<T>(
+  namespace: number,
+  key: number,
+  name: string,
+  work: () => Promise<T>,
+  minHoldMs: number,
+  connect: Connect = lockConnection,
+): Promise<Exclusive<T>> {
   const sql = connect();
   try {
     const [row] = await sql<{ acquired: boolean }[]>`
-      SELECT pg_try_advisory_lock(${JOB_LOCK_NAMESPACE}::int, ${key}::int) AS acquired
+      SELECT pg_try_advisory_lock(${namespace}::int, ${key}::int) AS acquired
     `;
     if (!row?.acquired) {
-      console.log(`[jobs] ${job}: another instance holds the lock — skipping this run`);
+      console.log(`[jobs] ${name}: another instance holds the lock — skipping this run`);
       return { ran: false };
     }
     // From acquisition, not from the call: connecting can take a second on a
@@ -110,7 +138,7 @@ export async function runExclusive<T>(
     } finally {
       const remaining = minHoldMs - (Date.now() - acquiredAt);
       if (remaining > 0) await sleep(remaining);
-      await sql`SELECT pg_advisory_unlock(${JOB_LOCK_NAMESPACE}::int, ${key}::int)`.catch(() => {});
+      await sql`SELECT pg_advisory_unlock(${namespace}::int, ${key}::int)`.catch(() => {});
     }
   } finally {
     await sql.end({ timeout: 5 }).catch(() => {});

@@ -1115,4 +1115,35 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "schema.timelineNever": "na seall an sin iad",
   "schema.timelineHint":
     "Nochdaidh clàr on chlàr-dàta seo air loidhne-ama gach clàir ris a bheil e ceangailte no a tha os a chionn.",
+
+  // B173 — a connector that writes both ways
+  "twoWay.open": "Cùm an dà thaobh co-ionann",
+  "twoWay.intro":
+    "Thèid atharraichean an-seo a sgrìobhadh dhan t-seirbheis, agus bheirear a-steach atharraichean an-sin. Fanaidh clàr a chaidh a sguabadh às air aon taobh air an taobh eile.",
+  "twoWay.field": "Raon",
+  "twoWay.column": "Colbh san t-seirbheis",
+  "twoWay.direction": "Dè an taobh",
+  "twoWay.off": "Gun sioncronachadh",
+  "twoWay.both": "An dà thaobh",
+  "twoWay.in": "A-steach a-mhàin",
+  "twoWay.out": "A-mach a-mhàin",
+  "twoWay.match": "'S e an aon chlàr a th' ann nuair a tha seo co-ionann",
+  "twoWay.prefer": "Nuair a dh'atharraich an dà thaobh an aon raon",
+  "twoWay.preferThere": "Cùm luach na seirbheise",
+  "twoWay.preferHere": "Cùm an luach an-seo",
+  "twoWay.save": "Sàbhail",
+  "twoWay.preview": "Faic dè dhèanadh sioncronachadh",
+  "twoWay.stop": "Thoir clàran a-steach a-mhàin",
+  "twoWay.wouldDo": "Cha deach dad a sgrìobhadh fhathast. Dhèanadh sioncronachadh seo:",
+  "twoWay.nothing": "Tha an dà thaobh ag aontachadh mar-thà",
+  "twoWay.inserted": "Air a chur ris an-seo: {count}",
+  "twoWay.updated": "Air atharrachadh an-seo: {count}",
+  "twoWay.sentNew": "Air a chur ris an t-seirbheis: {count}",
+  "twoWay.sentChanged": "Air atharrachadh san t-seirbheis: {count}",
+  "twoWay.conflicts": "Raointean a dh'atharraich air an dà thaobh: {count}",
+  "twoWay.gone": "Air a sguabadh às air aon taobh, air a chumail air an taobh eile: {count}",
+  "twoWay.unclear":
+    "Air fhàgail a-mach, a chionn 's gu bheil an raon maidsidh falamh no co-roinnte: {count}",
+  "twoWay.waiting": "Air fhàgail airson an ath shioncronachaidh: {count}",
+  "twoWay.failed": "Air a dhiùltadh: {count}",
 };

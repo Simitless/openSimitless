@@ -2328,6 +2328,66 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B173 — A table and a service, kept in step 🚧 the engine and Airtable (2026-12-31)
+
+A connector could bring rows in. A team moving here from another tool, or working
+in both, needs the other half: what is changed here goes there, and what is
+changed there comes here. It was asked for as one thing for every service, so the
+work is split that way.
+
+**The service moves records; the host decides.** A connector plugin may now offer
+`twoWay`: read them all, add one, change one. What changed, on which side, who
+wins, what is tried again and what is reported is in one place
+(`modules/connectors/merge.ts`, pure, and `twoWay.ts`), so the second service is a
+page of code and cannot get those wrong in its own way. Airtable is the first.
+
+**What is remembered is what each side held, not what they agreed on.** Services
+store things their own way: a number rounded, a space taken off, an unticked box
+left out of the answer. Against one agreed value such a side has "changed" on
+every run, and the two correct each other for ever. Each side is compared with
+itself. The memory is digests, not values: enough to see a change, and no second
+copy of somebody's data to outlive the record.
+
+**Only what a run looked at is remembered as agreed.** The answer to an update
+carries the whole record, so also an edit somebody made a second ago in a column
+the run never touched. Taken for agreed, that edit is lost without a trace.
+
+**No deletion is spread.** A record gone from one side stops being synced and
+stays on the other, and is not added again. Spreading deletions was rejected: one
+slip, or one empty answer from a service having a bad minute, would become a loss
+on both sides.
+
+**Two records are first recognised by a field of the maker's choosing**, which has
+to go both ways. It is also what makes a run safe to stop anywhere: a record the
+service saved and whose link was never written is met again by that value. So one
+with no such value is not sent, and values several records share are left out and
+counted, not guessed at.
+
+**When both changed the same field, the setting says who wins**, field by field, and
+the service does unless told otherwise: what is overwritten here is in the record's
+history, and what is overwritten there may be nowhere.
+
+**The first run can be looked at before it happens.** It writes to somebody's other
+system, so there is a preview that reads both sides and writes neither.
+
+**Who may turn it on**: a member who manages connectors *and* can see every record
+and field involved. A run acts for nobody and sees everything, so without that a
+restricted member could read the rest in the service.
+
+Limits, on purpose: every run reads both sides whole (10,000 Airtable records,
+20,000 here), since "changed since" is a different thing in every service and is an
+optimisation of this; 200 records are sent per run and the rest follow; links,
+people, files and rich text do not travel; a table inside another cannot be synced;
+and a change goes out at the next run, not as it is made. If a value is changed in the
+service in the second between being read and being written over, ours stands.
+
+Not proven against Airtable itself: the plugin is tested on the requests it makes
+and on answers written from Airtable's documentation. That `null` empties a column
+is not said there and is the first thing to check with a real base.
+
+Found on the way and fixed on its own: a one-way sync that updated a record emptied
+every field the source does not have.
+
 ## B172 — A revenue plan is a field ✅ shipped (2026-12-31)
 
 "If ten try it each month and a third stay, what do we make by next summer, and

@@ -4,10 +4,11 @@ import { Redis } from "ioredis";
 import { env } from "../../config";
 import { dataDbForWorkspace, readAcrossWorkspaces } from "../../db/routing";
 import { registry } from "../../plugins";
-import { leaderLock } from "../jobLock";
+import { leaderLock, runConnectorExclusive } from "../jobLock";
 import { workspaceZones, zoneIn } from "../requestZone";
 import { fieldsOfType } from "./fields";
-import { type SyncableConnector, syncConnector } from "./sync";
+import type { SyncableConnector } from "./match";
+import { syncConnector } from "./sync";
 
 const SCAN_INTERVAL_MS = 60_000;
 
@@ -105,7 +106,10 @@ async function scan(): Promise<void> {
     try {
       const { db } = await dataDbForWorkspace(connector.workspaceId);
       const fields = await fieldsOfType(db, connector.workspaceId, connector.typeId);
-      await syncConnector(db, registry, connector, fields);
+      // Skipped when one is running already; it is still due at the next scan.
+      await runConnectorExclusive(connector.id, () =>
+        syncConnector(db, registry, connector, fields),
+      );
     } catch (error) {
       console.error(`[connectors] scheduled sync "${connector.id}" failed:`, error);
     }
