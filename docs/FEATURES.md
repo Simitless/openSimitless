@@ -52,7 +52,7 @@ whole suite runs on every push (GitHub Actions).
 | Relations | objectselect/multiselect/objectsuggest + backlinks endpoint | Unit `display.test.ts` · Live #14 |
 | Schema designer UI | field kinds, required, ACL selects, transform selects, sub-tables | Live #22/#25 |
 
-## 4. Field types — 56 kinds, plugin-based (M3/M3b/M14, M11b)
+## 4. Field types — 57 kinds, plugin-based (M3/M3b/M14, M11b)
 
 All kinds ship as `@simitless/field-*` packages against the MIT plugin SDK;
 every legacy field code is covered (verified against source in the 2026-07
@@ -68,7 +68,7 @@ components in the OpenAPI document —
 
 | Family | Kinds | Tests |
 | --- | --- | --- |
-| Text | text, textblock, richtext (sanitized), url, email, postal, tel, parcel, password (masked) | Unit `plugins.test.ts` (registry lock: 56 kinds) |
+| Text | text, textblock, richtext (sanitized), url, email, postal, tel, parcel, password (masked) | Unit `plugins.test.ts` (registry lock: 57 kinds) |
 | Numbers | number, slider, rating, money, order, duration | Unit `plugins.test.ts`, `transforms.test.ts` |
 | Choice | dropdownselect, valueselect, carouselselect, namedselect, indexselect, buttonselect, multinamedselect, valuesuggest, tags, categoriestags | Unit `plugins.test.ts` |
 | Temporal | date, datetime, time, startend (+ recurrence rules), timezone | Unit `plugins.test.ts`, SDK `client.test.ts` · Live #25 |
@@ -93,6 +93,7 @@ components in the OpenAPI document —
 | Record rules — valFilt (legacy `appTypeDataConstraints`) | cross-field rules on a table: *if* a record matches `when`, it must also match `must`. Both halves are ordinary filter trees, written with the same builder a view uses, so a rule and the view that finds its violations are the same object. Enforced on all eleven write paths (`validateEntryData` takes them as a required argument). Cardinality too: `childCount.max` on the create that would exceed it, `childCount.min` on the delete that would drop below it | Unit `constraints.test.ts`, `evaluateFilter.test.ts` · e2e `record-rules.spec.ts` |
 | Comments + `@`-mentions (M60 P2) | a thread on any **record**, which is how a page gets one (a page is a record). Replies one level deep, resolve without deleting, delete your own or an admin's call. Open to a **viewer** — "can comment, cannot edit" — because read-only is about the app's data, not about having a voice. Mentions are stored as `@[label](user:id)` text — label and id together, so a rename does not rewrite history — and notify the person named, never the author | Unit `mentions.test.ts` · e2e `comments.spec.ts` |
 | Backlinks — "linked from" (M60 P2) | the other end of a reference somebody *wrote*: a page that embeds this record, a comment that `@`-mentioned it. Distinct from the relation sense (`backlinks()` / "Referenced by"), which is a field's value. Indexed in `entry_links` when the reference is written, confirmed against the body on read, and re-checked against the *reader's* access rather than the writer's | Unit `entryLinks.test.ts` · e2e `backlinks.spec.ts` |
+| A revenue plan (B172) | a field holding what somebody expects: who joins each month and how many stay, price, trial, yearly share, monthly loss, what there is already; worked out by month as recurring and as invoiced, drawn, and set against what came in from any table with a date and an amount | Unit `field-plan` `project.test.ts` · e2e `revenue-plan.spec.ts` |
 | The compare view (B171) | the answers to each request side by side: open requests by nearest deadline with a running clock, who should answer and has not, the best of each number and how far off the others are, states and numbers changed in place, the chosen one written on the request | Unit `view-compare` `board.test.ts`, `closing.test.ts` · e2e `compare-view.spec.ts` |
 | The matrix view (B170) | a table as a grid of two of its fields (single links or options), a third in each square and changed there; every row and column that could be, so what is missing shows; an empty square makes its record; rows kept to one parent; one option for a whole row or column; how many squares say what | Unit `view-matrix` `grid.test.ts` · e2e `matrix-view.spec.ts` |
 | The map view (B169) | every located record the filter leaves (to 5,000), coloured by a field, with other tables as layers over it; overlapping dots gathered into a count; what is within so many km of a record or a point, nearest first; the way by road where the deployment names a router (`ROUTER_URL`) | Unit `view-map` `places.test.ts`, `roadRoute.test.ts` · e2e `map-view.spec.ts` |

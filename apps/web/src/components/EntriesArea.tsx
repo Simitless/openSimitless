@@ -28,7 +28,7 @@ import { useT } from "../i18n";
 import { useOnlineStatus } from "../useOnlineStatus";
 import { useStepUpGate } from "./StepUpGate";
 import { usePlacePresence } from "../usePlacePresence";
-import { buildCellContext, buildInputContext } from "../fieldContext";
+import { buildCellContext, buildInputContext, tablesOf } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import { statsScope, toggleSelected } from "../selection";
 import BulkBar from "./BulkBar";
@@ -799,19 +799,7 @@ export default function EntriesArea({
     queryKey: ["types", workspaceId, appId],
     queryFn: () => api.types(workspaceId, appId),
   });
-  const viewTables = useMemo(
-    () =>
-      (tree.data ?? [])
-        .filter((node) => node.kind === "object")
-        .map((node) => ({
-          id: node.id,
-          name: node.name,
-          fields: (tree.data ?? []).filter(
-            (field) => field.parentId === node.id && field.kind !== "object",
-          ),
-        })),
-    [tree.data],
-  );
+  const viewTables = useMemo(() => tablesOf(tree.data ?? []), [tree.data]);
   const mapServices = useQuery({
     queryKey: ["map-services"],
     queryFn: api.mapServices,

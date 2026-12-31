@@ -2328,6 +2328,37 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B172 — A revenue plan is a field ✅ shipped (2026-12-31)
+
+"If ten try it each month and a third stay, what do we make by next summer, and
+are we behind?" was answered in a spreadsheet beside the app, and compared with
+the invoices by hand.
+
+**A plan is one field of a record**, kind `plan`, and not a page or a widget. A
+record that holds one is a scenario, so naming it, copying it, sharing it,
+restricting it and seeing who changed it are what records already do. A dashboard
+widget was the alternative; its viewers cannot save anything, and its scenarios
+would have needed a table of their own.
+
+**It keeps the assumptions and not the result.** The result is worked out where it
+is shown (`project.ts`), so the two cannot disagree. What was planned in August is
+kept by copying the record, or found in its history.
+
+**A plan starts in a month and stays there.** One that always starts today is
+always on target. The months behind it are compared with a table of the reader's
+choosing: a date, and an amount summed by month under the reader's own access. The
+month that is running is shown and left out of the total, since it would always
+look like a shortfall.
+
+**Money is counted twice, on purpose.** *Recurring* is what a month is worth.
+*Invoiced* is what arrives: a trial for its length and a year for the year, on the
+day it starts. A year already paid when the plan begins is spread, because nothing
+says when it renews. Fractions of a customer are kept; rounding each month would
+lose most of a small company's growth.
+
+**Not done:** comparing new customers with those who really joined, several plans
+on one chart, and reading the assumptions off past records.
+
 ## B171 — Answers to a request, side by side ✅ shipped (2026-12-31)
 
 A company asks six suppliers for a price and has until eleven. What it needs at

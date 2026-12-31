@@ -23,6 +23,7 @@ import fieldEmail from "@simitless/field-email";
 import fieldEnrichment from "@simitless/field-enrichment";
 import fieldFiles from "@simitless/field-files";
 import fieldGeo from "@simitless/field-geo";
+import fieldPlan from "@simitless/field-plan";
 import fieldIdentifier from "@simitless/field-identifier";
 import fieldMoney from "@simitless/field-money";
 import fieldNumber from "@simitless/field-number";
@@ -89,6 +90,7 @@ for (const plugin of [
   fieldColor,
   fieldCalculation,
   fieldGeo,
+  fieldPlan,
   fieldFiles,
   fieldBarcode,
   fieldRelation,

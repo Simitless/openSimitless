@@ -189,6 +189,10 @@ export interface FieldInputContext {
   searchEntries?: (targetTypeId: string, query: string) => Promise<EntryRef[]>;
   /** Workspace members for user fields. */
   listMembers?: () => Promise<EntryRef[]>;
+  /** B172 — the app's tables, for a field that reads from another of them. */
+  listTables?: () => Promise<ViewTable[]>;
+  /** B172 — a table grouped and summed, under the reader's own access. */
+  aggregate?: (typeId: string, params: AggregateParams) => Promise<AggregateResult>;
   /** Address → coordinate candidates for geo fields (M26). */
   geocode?: (query: string) => Promise<{ lat: number; lng: number; label: string }[]>;
   /**
@@ -703,8 +707,8 @@ export interface WidgetStatsRequest {
    */
   groupBy2?: string;
   /**
-   * B35 P3: how far to round a `datetime` group down — "day" (default),
-   * "month" or "year". Ignored for every other kind, which has no
+   * B35 P3: how far to round a `date` or `datetime` group down — "day"
+   * (default), "month" or "year". Ignored for every other kind, which has no
    * granularity to choose.
    */
   groupUnit?: "day" | "month" | "year";

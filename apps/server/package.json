@@ -47,6 +47,7 @@
     "@simitless/field-money": "workspace:*",
     "@simitless/field-number": "workspace:*",
     "@simitless/field-order": "workspace:*",
+    "@simitless/field-plan": "workspace:*",
     "@simitless/field-postal": "workspace:*",
     "@simitless/field-rating": "workspace:*",
     "@simitless/field-relation": "workspace:*",
