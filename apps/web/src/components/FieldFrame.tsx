@@ -2,6 +2,9 @@ import { Fragment, type ReactNode } from "react";
 import { fieldLayout, SECTION_CLASS, SPAN_CLASS } from "../fieldLayout";
 import { fieldText } from "../fieldText";
 
+/** Kinds whose input is many controls, each with a name of its own. */
+const GROUP_KINDS = new Set(["richtext", "plan"]);
+
 /**
  * Everything around a field's input on a form: the section that starts at it,
  * its name, unit and description above, its help and any error below, and how
@@ -22,13 +25,14 @@ import { fieldText } from "../fieldText";
  * tallest heading in it. Without it each field stacked on its own and the
  * inputs sat wherever their own heading left them.
  *
- * ## A label, except for rich text
+ * ## A label, except around many controls
  *
  * The frame is a `<label>`, so a click on the name focuses the input and
  * `getByLabel` finds it. Rich text is the exception: its input is a toolbar of
  * buttons above an editor, and a `<label>` around that names the *first
  * button* with the whole heading — Bold was "Body I •" — while the editor
- * gets no name. There it is a group named by the heading.
+ * gets no name. There it is a group named by the heading. A revenue plan is the
+ * same with thirty boxes: a click anywhere between them would go to the first.
  *
  * ## A hidden name is still a name
  *
@@ -60,7 +64,7 @@ export default function FieldFrame({
   const layout = fieldLayout(field);
   const hideLabel = field.config.hideLabel === true;
   const headingId = `field-name-${field.id}`;
-  const Frame = field.kind === "richtext" ? "div" : "label";
+  const Frame = GROUP_KINDS.has(field.kind) ? "div" : "label";
   const grouped = Frame === "div" ? ({ role: "group", "aria-labelledby": headingId } as const) : {};
   return (
     <Fragment>

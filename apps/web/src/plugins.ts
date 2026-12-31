@@ -8,6 +8,7 @@ import fieldBarcode from "@simitless/field-barcode/client";
 import fieldBoolean from "@simitless/field-boolean/client";
 import fieldFiles from "@simitless/field-files/client";
 import fieldGeo from "@simitless/field-geo/client";
+import fieldPlan from "@simitless/field-plan/client";
 import fieldIdentifier from "@simitless/field-identifier/client";
 import fieldOrder from "@simitless/field-order/client";
 import fieldPostal from "@simitless/field-postal/client";
@@ -44,6 +45,8 @@ import viewKanban from "@simitless/view-kanban/client";
 import viewLists from "@simitless/view-lists/client";
 import viewMap from "@simitless/view-map/client";
 import viewMedia from "@simitless/view-media/client";
+import viewCompare from "@simitless/view-compare/client";
+import viewMatrix from "@simitless/view-matrix/client";
 import viewPivot from "@simitless/view-pivot/client";
 import viewTableh from "@simitless/view-tableh/client";
 import viewSingleton from "@simitless/view-singleton/client";
@@ -59,6 +62,8 @@ clientRegistry.register(viewCalendar);
 clientRegistry.register(viewAgenda);
 clientRegistry.register(viewLists);
 clientRegistry.register(viewGallery);
+clientRegistry.register(viewCompare);
+clientRegistry.register(viewMatrix);
 clientRegistry.register(viewPivot);
 clientRegistry.register(viewTableh);
 clientRegistry.register(viewMedia);
@@ -93,6 +98,7 @@ for (const plugin of [
   fieldCalculation,
   fieldEnrichment,
   fieldGeo,
+  fieldPlan,
   fieldFiles,
   fieldBarcode,
   fieldRelation,

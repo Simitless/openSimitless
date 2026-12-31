@@ -2328,6 +2328,121 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B172 — A revenue plan is a field ✅ shipped (2026-12-31)
+
+"If ten try it each month and a third stay, what do we make by next summer, and
+are we behind?" was answered in a spreadsheet beside the app, and compared with
+the invoices by hand.
+
+**A plan is one field of a record**, kind `plan`, and not a page or a widget. A
+record that holds one is a scenario, so naming it, copying it, sharing it,
+restricting it and seeing who changed it are what records already do. A dashboard
+widget was the alternative; its viewers cannot save anything, and its scenarios
+would have needed a table of their own.
+
+**It keeps the assumptions and not the result.** The result is worked out where it
+is shown (`project.ts`), so the two cannot disagree. What was planned in August is
+kept by copying the record, or found in its history.
+
+**A plan starts in a month and stays there.** One that always starts today is
+always on target. The months behind it are compared with a table of the reader's
+choosing: a date, and an amount summed by month under the reader's own access. The
+month that is running is shown and left out of the total, since it would always
+look like a shortfall.
+
+**Money is counted twice, on purpose.** *Recurring* is what a month is worth.
+*Invoiced* is what arrives: a trial for its length and a year for the year, on the
+day it starts. A year already paid when the plan begins is spread, because nothing
+says when it renews. Fractions of a customer are kept; rounding each month would
+lose most of a small company's growth.
+
+**Not done:** comparing new customers with those who really joined, several plans
+on one chart, and reading the assumptions off past records.
+
+## B171 — Answers to a request, side by side ✅ shipped (2026-12-31)
+
+A company asks six suppliers for a price and has until eleven. What it needs at
+nine is who has not answered, and at half past ten which answer to take. The
+requests, the suppliers and the quotes were all storable; no view put them
+together, since every view draws one table.
+
+**The view sits on the answers and is led by the requests.** The table of answers
+has the numbers. The request nobody has answered matters most and has no answer
+to be found through, so the server lists requests first (`/entries/compare`):
+the open ones, nearest deadline first, those without a deadline last.
+
+**Who should answer is a field of the request** (a field of several links to the
+suppliers' table). Anybody named there and not heard from is listed as waiting,
+with no record; the first thing said about them makes it. Making one record for
+each when the request is opened was the alternative, and leaves empty records for
+every supplier who was never rung.
+
+**A number is an answer, whatever the state says.** People type the price and
+forget the state. The states that also need nothing more, a refusal, are ticked in
+the view's settings.
+
+**The best of each column is marked and the rest say how far off they are**, which
+is what there is to say on the phone. The lowest is best unless the view says
+otherwise. A total over several columns is a calculated field, and compares
+like any other.
+
+**The choice is written on the request**, as a link to the answer or to who gave
+it. A link to an answer is found by itself; one to a supplier could as well be
+the usual supplier, so it has to be picked.
+
+A day as a deadline ends when that day is over where the reader is. An answer the
+filter hides is still counted as heard, so its supplier is not chased. Each of the
+tables is read under its own rules; under an own-records rule, somebody else's
+answer cannot be mentioned, so its supplier is listed as waiting.
+
+At most 100 requests and 5,000 answers, and it says when there is more.
+
+**Not done:** notes of each call in the list (the record has comments and a
+timeline), and sending the request for a price from here (B166 does, from the
+suppliers' table).
+
+## B170 — A grid of two tables, filled in place ✅ shipped (2026-12-31)
+
+Which supplier has an account open at which site is a question with two tables
+on its sides and a third in the middle. Simitless could hold all three and could
+only show the third, as a list, and a list of accounts does not say which are
+missing.
+
+**The matrix view sits on the table in the middle.** One of its fields goes down,
+one across, a third is in each square. A side is a single link or an option
+field; several links are refused, because one record would stand in several
+squares and changing one would change the rest.
+
+**The headings are every record that could be there, used or not**, so it has a
+route of its own (`/entries/matrix`) and does not draw the page of records it was
+handed. A square with no record in it can be clicked, and answering makes the
+record. "Choose rows by" keeps the rows of one parent, one customer's sites.
+
+**A record the filter leaves out is said to be there.** Drawn as empty, the
+square would invite somebody to make it a second time. It comes back without its
+value, only that it exists.
+
+**Two records in one square are both shown.** The grid does not forbid it: a
+unique rule on the table is what does, and quietly picking one would hide the
+mistake.
+
+**What cannot be typed in a square opens in the record's form**: links, files,
+rich text. An option, a number, a date, a line of text and a tick are changed
+where they stand. A refusal is shown and the square keeps what was typed. A row
+or a column can be given one option at once, on the records it already has and the
+filter leaves; it does not fill the empty squares, since that could make hundreds
+of records in one click.
+
+Each of the three tables is read under its own rules. At most 300 rows by 60
+columns, and it says when there is more.
+
+The map asks again when its table changes by a signal the matrix needed as well
+(`context.changed`); it used to infer it from the page of records, which is the
+same page when the record that changed is on another.
+
+**Not done:** a third side, totals of numbers (the pivot does those), and dragging
+a value across squares.
+
 ## B169 — A map of everything, and what is near ✅ shipped (2026-12-31)
 
 The map drew the records it was handed, which is one page of them, in one blue.

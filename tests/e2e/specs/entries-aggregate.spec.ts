@@ -90,6 +90,54 @@ test("date fields bucket by month; bare date grouping is refused with the reason
   expect(await bare.text()).toContain("bucket");
 });
 
+test("a plain date is grouped by the month it says, whoever asks", async () => {
+  const { api, workspaceId, appId, tableId, amount } = await ledger();
+  const day = await createField(api, workspaceId, appId, tableId, "date", "Issued");
+  for (const [date, net] of [
+    ["2025-03-01", 5],
+    ["2025-03-31", 7],
+    ["2025-04-01", 11],
+  ] as const)
+    await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [day.id]: date, [amount.id]: net } },
+    });
+  // Far enough west that a day read as an instant would be the day before.
+  const headers = { "X-Time-Zone": "Pacific/Honolulu" };
+  const pivot = await api.get(
+    aggregateUrl(workspaceId, appId, {
+      typeId: tableId,
+      groupBy: JSON.stringify([{ fieldId: day.id, bucket: "month" }]),
+      measures: JSON.stringify([{ fieldId: amount.id, fn: "sum" }]),
+    }),
+    { headers },
+  );
+  const { groups } = (await pivot.json()) as {
+    groups: { key: Record<string, string | null>; measures: Record<string, string | null> }[];
+  };
+  const sums = groups.map((group) => [group.key[day.id], group.measures[`${amount.id}:sum`]]);
+  expect(sums).toContainEqual(["2025-03", "12"]);
+  expect(sums).toContainEqual(["2025-04", "11"]);
+
+  // And in a dashboard's chart, which asks another way.
+  const chart = await api.get(
+    `/api/workspaces/${workspaceId}/applications/${appId}/stats?${new URLSearchParams({
+      typeId: tableId,
+      agg: "sum",
+      fieldId: amount.id,
+      groupBy: day.id,
+      groupUnit: "month",
+    })}`,
+    { headers },
+  );
+  expect(chart.ok(), await chart.text()).toBeTruthy();
+  expect(await chart.json()).toEqual(
+    expect.arrayContaining([
+      { key: "2025-03", value: 12 },
+      { key: "2025-04", value: 11 },
+    ]),
+  );
+});
+
 test("filters narrow the population before grouping, exactly as on the list", async () => {
   const { api, workspaceId, appId, tableId, account, amount } = await ledger();
   const response = await api.get(

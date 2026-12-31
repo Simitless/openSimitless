@@ -535,7 +535,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       const zone = await resolveRequestZone(request, workspaceId);
       const keyExprFor = (fieldId: string, unit: string | undefined) => {
         const groupField = dashFields.find((candidate) => candidate.id === fieldId);
-        return groupField?.kind === "datetime"
+        return groupField && ["datetime", "date"].includes(groupField.kind)
           ? dateBucketExpr(keyOfFieldId(fieldId), zoneForField(groupField, zone), bucketOf(unit))
           : sql`data->>${keyLiteral(keyOfFieldId(fieldId))}`;
       };

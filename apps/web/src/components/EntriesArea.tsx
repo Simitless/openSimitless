@@ -2,10 +2,12 @@ import { useAppsOrigin } from "../appsOrigin";
 import { invalidateSoon } from "../invalidateSoon";
 import { fieldsForView } from "../shownFields";
 import {
+  type CompareParams,
   DisplayZoneProvider,
   type FieldCellContext,
   isViewEligible,
   localZone,
+  type MatrixParams,
   ZoneSwitcher,
 } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +28,7 @@ import { useT } from "../i18n";
 import { useOnlineStatus } from "../useOnlineStatus";
 import { useStepUpGate } from "./StepUpGate";
 import { usePlacePresence } from "../usePlacePresence";
-import { buildCellContext, buildInputContext } from "../fieldContext";
+import { buildCellContext, buildInputContext, tablesOf } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import { statsScope, toggleSelected } from "../selection";
 import BulkBar from "./BulkBar";
@@ -41,6 +43,9 @@ import EntryFormPanel from "./EntryFormPanel";
 import NewEntryForm from "./NewEntryForm";
 import { useSession } from "../auth-client";
 import ImportPanel from "./ImportPanel";
+
+/** As many records as one bulk edit takes (`MAX_BULK` in the server's collab.ts). */
+const BULK_SIZE = 500;
 
 /**
  * Representative glyph per display type (legacy each view carried its own
@@ -71,6 +76,8 @@ const VIEW_ICONS: Record<string, string> = {
   discussion: "💬",
   gant: "📊",
   pivot: "Σ",
+  matrix: "▦",
+  compare: "⚖️",
 };
 const viewIcon = (kind: string): string => VIEW_ICONS[kind] ?? "▦";
 
@@ -778,23 +785,21 @@ export default function EntriesArea({
       ),
     [workspaceId, appId, table.id, filterTree, displayZone],
   );
+  const matrix = useCallback(
+    (query: MatrixParams) =>
+      inZone(displayZone, () => api.matrix(workspaceId, appId, table.id, query, filterTree)),
+    [workspaceId, appId, table.id, filterTree, displayZone],
+  );
+  const compare = useCallback(
+    (query: CompareParams) =>
+      inZone(displayZone, () => api.compare(workspaceId, appId, table.id, query, filterTree)),
+    [workspaceId, appId, table.id, filterTree, displayZone],
+  );
   const tree = useQuery({
     queryKey: ["types", workspaceId, appId],
     queryFn: () => api.types(workspaceId, appId),
   });
-  const viewTables = useMemo(
-    () =>
-      (tree.data ?? [])
-        .filter((node) => node.kind === "object")
-        .map((node) => ({
-          id: node.id,
-          name: node.name,
-          fields: (tree.data ?? []).filter(
-            (field) => field.parentId === node.id && field.kind !== "object",
-          ),
-        })),
-    [tree.data],
-  );
+  const viewTables = useMemo(() => tablesOf(tree.data ?? []), [tree.data]);
   const mapServices = useQuery({
     queryKey: ["map-services"],
     queryFn: api.mapServices,
@@ -802,11 +807,42 @@ export default function EntriesArea({
     enabled: viewKind === "map",
   });
 
+  const rereadTable = () =>
+    queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
+
   const viewContext = {
     typeId: table.id,
     typeName: table.name,
     tables: viewTables,
     places,
+    changed: resolved.dataUpdatedAt,
+    matrix,
+    compare,
+    // Not `createEntry`, whose success closes the form somebody may have open.
+    create: async (data: Record<string, unknown>) => {
+      const { id } = await api.createEntry(workspaceId, appId, { typeId: table.id, data });
+      await rereadTable();
+      return { id };
+    },
+    patch: async (entryId: string, data: Record<string, unknown>, typeId = table.id) => {
+      if (typeId === table.id) {
+        await patchEntry.mutateAsync({ entryId, data });
+        return;
+      }
+      await api.updateEntry(workspaceId, appId, typeId, entryId, data);
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, typeId] });
+    },
+    patchMany: async (entryIds: string[], data: Record<string, unknown>) => {
+      let refused: string | undefined;
+      // The route takes a selection at a time.
+      for (let at = 0; at < entryIds.length; at += BULK_SIZE) {
+        const batch = entryIds.slice(at, at + BULK_SIZE);
+        const { failed, errors } = await api.bulkUpdate(workspaceId, appId, table.id, batch, data);
+        if (failed > 0) refused ??= errors[0]?.messages.join("; ") ?? "some were refused";
+      }
+      await rereadTable();
+      if (refused) throw new Error(refused);
+    },
     road: mapServices.data?.roads
       ? (from: { lat: number; lng: number }, to: { lat: number; lng: number }) =>
           api.road(workspaceId, appId, from, to)
@@ -1432,11 +1468,11 @@ export default function EntriesArea({
                 fields={fieldsForView(fields, viewConfig)}
                 config={viewConfig}
                 context={viewContext}
-                renderCell={(field, value) => (
+                renderCell={(field, value, names) => (
                   <FieldCellRenderer
                     field={field as TypeNode}
                     value={value}
-                    context={cellContext}
+                    context={names ? buildCellContext(names.refs, names.users) : cellContext}
                   />
                 )}
                 onEdit={(entryId) => {

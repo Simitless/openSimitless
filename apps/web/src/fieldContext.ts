@@ -2,8 +2,9 @@ import type {
   FieldCellContext,
   FieldInputContext,
   UploadedFile,
+  ViewTable,
 } from "@simitless/plugin-sdk/client";
-import { api } from "./api";
+import { api, type TypeNode } from "./api";
 import { prepareImage, videoPosterFile } from "./imageTools";
 
 /**
@@ -50,6 +51,17 @@ async function uploadWithThumbnail(
   }
 }
 
+/** The app's tables with their fields, as a plugin is given them. */
+export function tablesOf(nodes: TypeNode[]): ViewTable[] {
+  return nodes
+    .filter((node) => node.kind === "object")
+    .map((node) => ({
+      id: node.id,
+      name: node.name,
+      fields: nodes.filter((field) => field.parentId === node.id && field.kind !== "object"),
+    }));
+}
+
 /**
  * Host-app services handed to field Input components.
  *
@@ -75,6 +87,9 @@ export function buildInputContext(
         label: member.name || member.email,
       })),
     geocode: (query) => api.geocode(query),
+    listTables: async () => tablesOf(await api.types(workspaceId, appId)),
+    aggregate: (tableId, params) =>
+      api.aggregateEntries(workspaceId, appId, tableId, params.groupBy, params.measures),
   };
 }
 

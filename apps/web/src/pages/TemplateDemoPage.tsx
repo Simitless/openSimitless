@@ -54,6 +54,7 @@ const SAMPLE_BY_KIND: Record<string, string> = {
   latlng: "51.5074, −0.1278",
   address: "10 Downing St, London",
   postal: "SW1A 2AA",
+  plan: "12,000 → 18,400 a month",
   timezone: "Europe/London",
   user: "Ada L.",
   file: "contract.pdf",

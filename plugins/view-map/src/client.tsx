@@ -238,14 +238,14 @@ interface DrawnLayer {
 function usePlaces(
   asked: { layer: Layer; name: string; fields: FieldLike[] }[],
   places: NonNullable<ViewProps["context"]>["places"],
-  /** The view's own records: new ones mean something was saved. */
-  entries: ViewProps["entries"],
+  /** Moves when the table has been read again. */
+  changed: number | undefined,
 ): DrawnLayer[] | null {
   const [answers, setAnswers] = useState<
     ({ places: MapPlace[]; truncated: boolean } | null)[] | null
   >(null);
   const question = JSON.stringify(asked.map(({ layer }) => layer));
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `entries` is the signal to ask again
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `changed` is the signal to ask again
   useEffect(() => {
     if (!places) return;
     let current = true;
@@ -258,7 +258,7 @@ function usePlaces(
     return () => {
       current = false;
     };
-  }, [question, places, entries]);
+  }, [question, places, changed]);
   return useMemo(() => {
     if (!answers || answers.length !== asked.length) return null;
     return asked.map(({ layer, name, fields }, index) => {
@@ -316,7 +316,7 @@ function MapView({ entries, fields, config, renderCell, onEdit, context }: ViewP
   // Not before the layers' tables are known, or the map would settle on the
   // first table alone and leave the others off its edges.
   const known = layersOf(config).length === 0 || (context?.tables ?? []).length > 0;
-  const drawn = usePlaces(asked, known ? context?.places : undefined, entries);
+  const drawn = usePlaces(asked, known ? context?.places : undefined, context?.changed);
 
   // A shared page has no session to ask with: what the view was handed is
   // everything it may draw.

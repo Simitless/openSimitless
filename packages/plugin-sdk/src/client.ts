@@ -53,6 +53,8 @@ export function useAutofocusRef<T extends HTMLElement>(enabled = false) {
  */
 export { default as HelpTip } from "./HelpTip.js";
 export { default as DayOperandInput } from "./DayOperandInput.js";
+export { default as ValueInput } from "./ValueInput.js";
+export { type InlineEditor, inlineEditorOf, optionsOf, typedValue } from "./inlineValue.js";
 /**
  * B161 — a day a filter names by its distance from today. On both entry
  * points: the server resolves it, the browser offers it.
@@ -187,6 +189,10 @@ export interface FieldInputContext {
   searchEntries?: (targetTypeId: string, query: string) => Promise<EntryRef[]>;
   /** Workspace members for user fields. */
   listMembers?: () => Promise<EntryRef[]>;
+  /** B172 — the app's tables, for a field that reads from another of them. */
+  listTables?: () => Promise<ViewTable[]>;
+  /** B172 — a table grouped and summed, under the reader's own access. */
+  aggregate?: (typeId: string, params: AggregateParams) => Promise<AggregateResult>;
   /** Address → coordinate candidates for geo fields (M26). */
   geocode?: (query: string) => Promise<{ lat: number; lng: number; label: string }[]>;
   /**
@@ -351,6 +357,80 @@ export interface ViewContext {
   road?: (from: { lat: number; lng: number }, to: { lat: number; lng: number }) => Promise<MapRoad>;
   /** B169 — the address of a record's own page. */
   entryLink?: (typeId: string, entryId: string) => string;
+  /**
+   * B170 — a number that moves each time the host reads the table again. A view
+   * with a question of its own asks it again then. `entries` does not say so:
+   * it is one page, and it is the same page when the record that changed is on
+   * another.
+   */
+  changed?: number;
+  /** B170 — the table as a grid of two of its fields; the live filter applies. */
+  matrix?: (params: MatrixParams) => Promise<MatrixAnswer>;
+  /** B171 — records side by side under the one they answer; the filter applies. */
+  compare?: (params: CompareParams) => Promise<CompareAnswer>;
+  /** B170 — writes that can be waited for, and that reject with the refusal. */
+  create?: (data: Record<string, unknown>) => Promise<{ id: string }>;
+  /** The view's own table, or the one named. */
+  patch?: (entryId: string, data: Record<string, unknown>, typeId?: string) => Promise<void>;
+  patchMany?: (entryIds: string[], data: Record<string, unknown>) => Promise<void>;
+}
+
+export interface MatrixParams {
+  rowFieldId: string;
+  columnFieldId: string;
+  valueFieldId: string;
+  /** A field of the row's own table, and the value of it to keep. */
+  rowsBy?: string;
+  rowsIn?: string;
+}
+
+/** What the ids of linked records and of people are called. */
+export interface ValueNames {
+  refs: Record<string, string>;
+  users: Record<string, string>;
+}
+
+export interface MatrixAnswer {
+  names: ValueNames;
+  rows: { key: string; label: string }[];
+  columns: { key: string; label: string }[];
+  cells: {
+    id: string;
+    row: string;
+    column: string;
+    value?: unknown;
+    /** There, and left out by the filter. */
+    hidden?: boolean;
+  }[];
+  /** What `rowsIn` can be; null without `rowsBy`. */
+  groups: { key: string; label: string }[] | null;
+  truncated: { rows: boolean; columns: boolean; cells: boolean };
+}
+
+export interface CompareParams {
+  groupFieldId: string;
+  /** The values to return for each record. */
+  fieldIds: string[];
+  whoFieldId?: string;
+  deadlineFieldId?: string;
+  choiceFieldId?: string;
+  expectedFieldId?: string;
+  /** Closed ones as well. */
+  all?: boolean;
+}
+
+export interface CompareAnswer {
+  groups: {
+    id: string;
+    label: string;
+    /** The moment its deadline passes; null for none. */
+    closesAt: string | null;
+    chosen: unknown;
+    expected: unknown[];
+  }[];
+  records: { id: string; group: string; data: Record<string, unknown>; hidden?: boolean }[];
+  names: ValueNames;
+  truncated: boolean;
 }
 
 export interface ViewTable {
@@ -407,8 +487,12 @@ export interface ViewProps {
   fields: FieldLike[];
   /** Perspective config: visibleFieldIds, groupByFieldId, dateFieldId, … */
   config: Record<string, unknown>;
-  /** Render a value with the field's registered Cell component. */
-  renderCell: (field: FieldLike, value: unknown) => ReactNode;
+  /**
+   * Render a value with the field's registered Cell component. Links and people
+   * are named from the page of records in `entries`; a view that asked for
+   * others passes the names that came with them.
+   */
+  renderCell: (field: FieldLike, value: unknown, names?: ValueNames) => ReactNode;
   onEdit: (entryId: string) => void;
   onDelete: (entryId: string) => void;
   /**
@@ -623,8 +707,8 @@ export interface WidgetStatsRequest {
    */
   groupBy2?: string;
   /**
-   * B35 P3: how far to round a `datetime` group down — "day" (default),
-   * "month" or "year". Ignored for every other kind, which has no
+   * B35 P3: how far to round a `date` or `datetime` group down — "day"
+   * (default), "month" or "year". Ignored for every other kind, which has no
    * granularity to choose.
    */
   groupUnit?: "day" | "month" | "year";

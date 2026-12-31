@@ -59,6 +59,8 @@ import ioRoutes from "./routes/io";
 import joinRequestRoutes from "./routes/joinRequests";
 import legacyImportRoutes from "./routes/legacyImport";
 import linkedFromRoutes from "./routes/linkedFrom";
+import compareRoutes from "./routes/compare";
+import matrixRoutes from "./routes/matrix";
 import placeRoutes from "./routes/places";
 import timelineRoutes from "./routes/timeline";
 import marketplaceRoutes from "./routes/marketplace";
@@ -684,6 +686,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(linkedFromRoutes, { prefix: "/api" });
   await app.register(timelineRoutes, { prefix: "/api" });
   await app.register(placeRoutes, { prefix: "/api" });
+  await app.register(matrixRoutes, { prefix: "/api" });
+  await app.register(compareRoutes, { prefix: "/api" });
   await app.register(adminRoutes, { prefix: "/api" });
   await app.register(docTemplateRoutes, { prefix: "/api" });
   await app.register(meRoutes, { prefix: "/api" });

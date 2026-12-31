@@ -66,6 +66,7 @@ const NAMED_ONLY = new Set([
   "latlng",
   "latlngmap",
   "geoshape",
+  "plan",
 ]);
 
 const MAX_TEXT = 120;

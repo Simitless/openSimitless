@@ -63,6 +63,7 @@ describe("field-type registry", () => {
         "tags",
         "tel",
         "parcel",
+        "plan",
         "password",
         "text",
         "textblock",
