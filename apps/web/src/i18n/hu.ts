@@ -1068,4 +1068,28 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Munkám megtartása",
   "guest.signOutConfirm":
     "Még nem hoztál létre fiókot. Ha kijelentkezel, nem tudsz visszatérni ehhez a munkaterülethez. Mégis kijelentkezel?",
+
+  // B168: a record's timeline
+  "timeline.title": "Idővonal",
+  "timeline.all": "Minden",
+  "timeline.changes": "Módosítások",
+  "timeline.comments": "Hozzászólások",
+  "timeline.emails": "E-mailek",
+  "timeline.related": "Kapcsolt rekordok",
+  "timeline.created": "Rekord létrehozva",
+  "timeline.changed": "Rekord módosítva",
+  "timeline.restored": "Korábbi változat visszaállítva",
+  "timeline.emptied": "kiürítve",
+  "timeline.emailTo": "E-mail ide: {address}",
+  "timeline.emailHidden":
+    "E-mail erről a rekordról. A szövege nem látható, mert Ön elől rejtett mezőt idézhet.",
+  "timeline.emailFailed": "Nem lett elküldve",
+  "timeline.emailLogged": "Nem lett elküldve: nincs beállítva levelezőszerver",
+  "timeline.earlier": "Korábbiak megjelenítése",
+  "timeline.empty": "Még nincs itt semmi.",
+  "schema.timelineDate": "Dátum más rekordok idővonalán",
+  "schema.timelineAdded": "amikor a rekord létrejött",
+  "schema.timelineNever": "ne jelenjenek meg ott",
+  "schema.timelineHint":
+    "E tábla rekordja megjelenik minden olyan rekord idővonalán, amelyhez kapcsolódik vagy amely alá tartozik.",
 };

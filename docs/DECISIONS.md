@@ -2328,6 +2328,47 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B168 — A record's timeline ✅ shipped (2026-12-31)
+
+What happened around a customer was in four places on their record: a history
+of who changed it, a comment thread, a list of records that point at it, and, for
+emails, nowhere. The timeline is one list of all of it, newest first.
+
+**Emails are kept with the record they were about**, in a table of the
+workspace's own. `email_log` could not serve: it is the operator's, in the
+control database, and does not know which record a message concerned. One row per
+record covered, so a grouped email (B166) shows on each of its invoices. A
+workflow's refused email is kept too, with the reason, which is what B167 said was
+only in the server's log. Emails sent before this are not there. They go when the
+record is deleted.
+
+**A linked record is placed by a date its table chooses** (`timelineDate`): one
+of its date fields, the day it was added, or not at all. A call logged on Friday
+about Tuesday belongs on Tuesday, and a year of calls imported in one morning
+would otherwise all sit on that morning.
+
+**Each source is read for one page and merged in the server.** One statement over
+all of them would join as many tables as the app has, each with rules of its own;
+asked one at a time, each goes through the code its own screen uses. The page
+ends at a time *and* an id, because an import gives hundreds of rows one time.
+
+**It shows nobody anything new.** A change to a hidden field is not named, a
+table's read rule and own-records rule apply to its rows, and a date field the
+reader may not see does not place a record. An email was filled from the record as
+its sender saw it, so a reader with any field hidden is told there was one and not
+what it said, unless they sent it.
+
+An edit says what each field was and became. Relations, long texts and
+passwords are named without their values, and computed fields are left out: the
+server moves those with no history row, so the difference would be pinned on
+whoever edited the record next.
+
+The section is closed until opened and then stays open from record to record: it
+asks every linked table, which is not a cost to put on every record view. History
+stays below it, for restoring a version.
+
+**Not done:** replies. Mail that arrives is not read by the platform.
+
 ## B167 — A workflow can send an email ✅ shipped (2026-12-31)
 
 `sendEmail` takes an address, a subject and a message, each with `{{field}}`
@@ -2347,8 +2388,7 @@ One address a message. A list typed into a record would be one message whose
 readers all see each other.
 
 **Not done:** grouping, as B166 does for a selection. A run "for each customer"
-can write to each, but cannot list that customer's invoices in the message. A
-refused email is in the server's log and not on a screen.
+can write to each, but cannot list that customer's invoices in the message.
 
 ## B166 — One email for several records, and files with it ✅ shipped (2026-12-31)
 

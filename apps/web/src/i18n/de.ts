@@ -1082,4 +1082,28 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Meine Arbeit behalten",
   "guest.signOutConfirm":
     "Sie haben noch kein Konto erstellt. Wenn Sie sich abmelden, können Sie nicht zu diesem Arbeitsbereich zurückkehren. Trotzdem abmelden?",
+
+  // B168: a record's timeline
+  "timeline.title": "Zeitverlauf",
+  "timeline.all": "Alles",
+  "timeline.changes": "Änderungen",
+  "timeline.comments": "Kommentare",
+  "timeline.emails": "E-Mails",
+  "timeline.related": "Verknüpfte Datensätze",
+  "timeline.created": "Datensatz angelegt",
+  "timeline.changed": "Datensatz geändert",
+  "timeline.restored": "Frühere Fassung wiederhergestellt",
+  "timeline.emptied": "geleert",
+  "timeline.emailTo": "E-Mail an {address}",
+  "timeline.emailHidden":
+    "Eine E-Mail zu diesem Datensatz. Der Text wird nicht angezeigt, weil er ein für Sie verborgenes Feld zitieren könnte.",
+  "timeline.emailFailed": "Nicht gesendet",
+  "timeline.emailLogged": "Nicht gesendet: Es ist kein Mailserver eingerichtet",
+  "timeline.earlier": "Frühere anzeigen",
+  "timeline.empty": "Noch nichts vorhanden.",
+  "schema.timelineDate": "Datum im Zeitverlauf anderer Datensätze",
+  "schema.timelineAdded": "wann der Datensatz angelegt wurde",
+  "schema.timelineNever": "dort nicht anzeigen",
+  "schema.timelineHint":
+    "Ein Datensatz dieser Tabelle erscheint im Zeitverlauf jedes Datensatzes, mit dem er verknüpft oder dem er untergeordnet ist.",
 };

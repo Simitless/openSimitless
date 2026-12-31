@@ -159,7 +159,7 @@ export async function sendViaAppSmtp(
   smtp: AppSmtp,
   sender: { name: string; email: string },
   mails: AppMail[],
-): Promise<{ sent: number; errors: { to: string; message: string }[] }> {
+): Promise<{ sent: number; errors: { to: string; message: string; index: number }[] }> {
   await verifyAppSmtp(smtp);
   const transport = await buildTransport(smtp, mails.length > 1);
   const from = sender.name ? `${sender.name} <${sender.email}>` : sender.email;
@@ -176,9 +176,10 @@ export async function sendViaAppSmtp(
   };
 
   let sent = 0;
-  const errors: { to: string; message: string }[] = [];
+  /** `index` is the message's place in `mails`: two can go to one address. */
+  const errors: { to: string; message: string; index: number }[] = [];
   try {
-    for (const mail of mails) {
+    for (const [index, mail] of mails.entries()) {
       try {
         const { attachments, ...message } = mail;
         await transport.sendMail({
@@ -199,7 +200,7 @@ export async function sendViaAppSmtp(
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         record(mail, "failed", message);
-        errors.push({ to: mail.to, message });
+        errors.push({ to: mail.to, message, index });
       }
       await new Promise((resolve) => setTimeout(resolve, RATE_DELAY_MS));
     }

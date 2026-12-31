@@ -14,6 +14,8 @@ export interface RecordMail {
   text: string;
   html?: string;
   files: MailFile[];
+  /** Which of `records` it is about, by position. */
+  about: number[];
 }
 
 export interface RecordMailInput {
@@ -89,9 +91,9 @@ export function composeRecordMails(input: RecordMailInput): {
   skipped: number;
 } {
   let skipped = 0;
-  const groups: { to: string; records: Record<string, unknown>[] }[] = [];
+  const groups: { to: string; about: number[] }[] = [];
   const byAddress = new Map<string, (typeof groups)[number]>();
-  for (const record of input.records) {
+  for (const [index, record] of input.records.entries()) {
     const raw = record[input.emailFieldId];
     if (typeof raw !== "string" || !raw.includes("@")) {
       skipped++;
@@ -101,15 +103,16 @@ export function composeRecordMails(input: RecordMailInput): {
     // An address typed with a capital in one record is still one person.
     const known = input.grouped ? byAddress.get(to.toLowerCase()) : undefined;
     if (known) {
-      known.records.push(record);
+      known.about.push(index);
       continue;
     }
-    const group = { to, records: [record] };
+    const group = { to, about: [index] };
     byAddress.set(to.toLowerCase(), group);
     groups.push(group);
   }
 
-  const mails = groups.map(({ to, records }) => {
+  const mails = groups.map(({ to, about }) => {
+    const records = about.map((index) => input.records[index]!);
     const body = fillForRecords(input.body, records, input);
     return {
       to,
@@ -117,6 +120,7 @@ export function composeRecordMails(input: RecordMailInput): {
       text: input.html ? body.replaceAll(/<[^>]+>/g, "") : body,
       ...(input.html ? { html: sanitizeTemplateBody(body) } : {}),
       files: [...input.files, ...filesOf(records, input.fileFieldIds)],
+      about,
     };
   });
   return { mails, skipped };

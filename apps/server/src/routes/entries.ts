@@ -1,6 +1,5 @@
 import {
   backlinkGroupSchema,
-  controlSchema,
   createEntrySchema,
   dataSchema,
   entriesListResponseSchema,
@@ -28,15 +27,9 @@ import {
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
-import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
-import {
-  automationAuthors,
-  connectorAuthors,
-  historyAuthor,
-  isPersonAuthor,
-} from "../modules/historyAuthor";
+import { authorNames, labelUsers } from "../modules/authorNames";
 import {
   hiddenFieldIds,
   lockedFieldErrors,
@@ -319,19 +312,6 @@ async function labelEntries(
     }
   }
   return labels;
-}
-
-async function labelUsers(userIds: string[]): Promise<Record<string, string>> {
-  if (userIds.length === 0) return {};
-  const rows = await controlDb
-    .select({
-      id: controlSchema.users.id,
-      name: controlSchema.users.name,
-      email: controlSchema.users.email,
-    })
-    .from(controlSchema.users)
-    .where(inArray(controlSchema.users.id, userIds));
-  return Object.fromEntries(rows.map((row) => [row.id, row.name || row.email]));
 }
 
 export default async function entryRoutes(app: FastifyInstance) {
@@ -1113,46 +1093,10 @@ export default async function entryRoutes(app: FastifyInstance) {
         }
       }
       const authors = rows.map((row) => row.changedBy);
-      const automationIds = automationAuthors(authors);
-      const connectorIds = connectorAuthors(authors);
-      const [users, automations, connectors] = await Promise.all([
-        labelUsers([...new Set(authors.filter(isPersonAuthor))]),
-        // B153 — an automation's rows carry its workflow id, named here from
-        // the same workspace's workflows.
-        automationIds.length === 0
-          ? Promise.resolve({} as Record<string, string>)
-          : db
-              .select({ id: dataSchema.workflows.id, name: dataSchema.workflows.name })
-              .from(dataSchema.workflows)
-              .where(
-                and(
-                  eq(dataSchema.workflows.workspaceId, workspaceId),
-                  inArray(dataSchema.workflows.id, automationIds),
-                ),
-              )
-              .then((found) => Object.fromEntries(found.map((row) => [row.id, row.name]))),
-        // B154 — a connector has no name of its own; its source's label is
-        // what the connector list shows, so it is what its rows say.
-        connectorIds.length === 0
-          ? Promise.resolve({} as Record<string, string>)
-          : db
-              .select({ id: dataSchema.connectors.id, kind: dataSchema.connectors.kind })
-              .from(dataSchema.connectors)
-              .where(
-                and(
-                  eq(dataSchema.connectors.workspaceId, workspaceId),
-                  inArray(dataSchema.connectors.id, connectorIds),
-                ),
-              )
-              .then((found) =>
-                Object.fromEntries(
-                  found.map((row) => [row.id, registry.getConnector(row.kind)?.label ?? row.kind]),
-                ),
-              ),
-      ]);
+      const authorOf = await authorNames(db, workspaceId, authors);
       const fields = typeId ? await fieldsOfType(db, workspaceId, typeId) : [];
       return rows.map((row) => {
-        const author = historyAuthor(row.changedBy, users, automations, connectors);
+        const author = authorOf(row.changedBy);
         return {
           id: row.id,
           action: row.action,

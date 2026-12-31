@@ -36,6 +36,7 @@ import { removeChildrenRefusal, writeRulesOf } from "../modules/entries/constrai
 import { aggregateRuleErrors, deleteAggregateErrors } from "../modules/entries/childAggregates";
 import { periodDeleteRefusal, periodLockErrors } from "../modules/entries/periodLock";
 import { composeRecordMails, repeats } from "../modules/entries/recordMail";
+import { recordEntryEmails, type SentAboutEntries } from "../modules/entryEmails";
 import { readMailFiles } from "../modules/mailAttachments";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { selectionAccess } from "../modules/entries/read";
@@ -941,21 +942,35 @@ export default async function collabRoutes(app: FastifyInstance) {
         });
 
       const order = new Map(body.ids.map((id, index) => [id as string, index]));
+      const chosen = [...rows].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
       const { mails: composed, skipped } = composeRecordMails({
         ...body,
         // Scrubbed: a placeholder naming a field this role cannot see would
         // otherwise mail its value to whatever address the role can write.
-        records: [...rows]
-          .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-          .map((row) => access.scrub(fromStorage(fields, row.data))),
+        records: chosen.map((row) => access.scrub(fromStorage(fields, row.data))),
         fields,
         registry,
         zone: await resolveScopeZone(workspaceId),
       });
-      const mails: AppMail[] = composed.map(({ files, ...mail }) => ({
+      const mails: AppMail[] = composed.map(({ files, about: _about, ...mail }) => ({
         ...mail,
         ...(files.length > 0 ? { attachments: () => readMailFiles(workspaceId, files) } : {}),
       }));
+
+      /** B168: each message on the timeline of the records it was about. */
+      const keep = (outcomeOf: (index: number) => Pick<SentAboutEntries, "status" | "error">) =>
+        recordEntryEmails(
+          db,
+          { workspaceId, appId, typeId: body.typeId, sentBy: currentUserId(request) },
+          composed.map((mail, index) => ({
+            entryIds: mail.about.map((position) => chosen[position]!.id),
+            recipient: mail.to,
+            subject: mail.subject,
+            body: mail.text,
+            files: mail.files.map((file) => file.name),
+            ...outcomeOf(index),
+          })),
+        );
 
       const [application] = await db
         .select({ smtp: applications.smtp })
@@ -981,6 +996,10 @@ export default async function collabRoutes(app: FastifyInstance) {
         }
         try {
           const { sent, errors } = await sendViaAppSmtp(smtp, sender, mails);
+          await keep((index) => {
+            const failed = errors.find((error) => error.index === index);
+            return failed ? { status: "failed", error: failed.message } : { status: "sent" };
+          });
           return {
             sent,
             skipped,
@@ -997,19 +1016,24 @@ export default async function collabRoutes(app: FastifyInstance) {
 
       let sent = 0;
       const errors: { to: string; message: string }[] = [];
+      const outcomes: Pick<SentAboutEntries, "status" | "error">[] = [];
       for (const { attachments, ...mail } of mails) {
         // One that fails is reported and the rest still go: this used to throw
         // out of the loop, leaving nobody able to say which had been sent.
         try {
-          await sendMail({ ...mail, ...(attachments ? { attachments: await attachments() } : {}) });
+          const status = await sendMail({
+            ...mail,
+            ...(attachments ? { attachments: await attachments() } : {}),
+          });
+          outcomes.push({ status });
           sent++;
         } catch (error) {
-          errors.push({
-            to: mail.to,
-            message: error instanceof Error ? error.message : String(error),
-          });
+          const message = error instanceof Error ? error.message : String(error);
+          outcomes.push({ status: "failed", error: message });
+          errors.push({ to: mail.to, message });
         }
       }
+      await keep((index) => outcomes[index]!);
       return {
         sent,
         skipped,

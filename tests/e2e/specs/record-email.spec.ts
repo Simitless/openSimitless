@@ -50,6 +50,12 @@ test("one email per address covers all its records", async () => {
     .poll(async () => (await sentSubjects(t.tag)).sort())
     .toEqual([`${t.tag} 1 for 7.00 EUR`, `${t.tag} 2 for 120.50 EUR`]);
 
+  // B168: the one message is on the timeline of each record it covered.
+  for (const id of ids.slice(0, 2)) {
+    const kept = await t.api.get(`${t.base}/${id}/timeline?typeId=${t.tableId}&kinds=email`);
+    expect((await kept.json()).items).toMatchObject([{ message: { body: "F-1\nF-2\n" } }]);
+  }
+
   const vague = await t.send(ids, { body: "You owe us" });
   expect(vague.status(), "it would name one record and hide the others").toBe(400);
 });
@@ -111,7 +117,11 @@ test("a workflow emails a colleague about each record, and nobody outside", asyn
   };
   const file = await uploadText(t.api, t, "invoice.txt");
   await t.add({ [t.mail]: me.user.email, [t.number]: "F-1", [t.due]: 12, [t.pdf]: file });
-  await t.add({ [t.mail]: "stranger@example.test", [t.number]: "F-2", [t.due]: 13 });
+  const stranger = await t.add({
+    [t.mail]: "stranger@example.test",
+    [t.number]: "F-2",
+    [t.due]: 13,
+  });
   const flows = `/api/workspaces/${t.workspaceId}/applications/${t.appId}/workflows`;
   const saved = await t.api.post(flows, {
     data: {
@@ -147,4 +157,15 @@ test("a workflow emails a colleague about each record, and nobody outside", asyn
     })
     .toBeGreaterThanOrEqual(2);
   await expect.poll(() => sentSubjects(t.tag)).toEqual([`${t.tag} F-1 12.00 EUR`]);
+  // B168: the refused one is on its record, with the reason.
+  const timeline = await t.api.get(
+    `${t.base}/${stranger}/timeline?typeId=${t.tableId}&kinds=email`,
+  );
+  expect((await timeline.json()).items).toMatchObject([
+    {
+      by: { kind: "automation", label: "Remind" },
+      status: "failed",
+      message: { error: expect.stringContaining("not in this workspace") },
+    },
+  ]);
 });

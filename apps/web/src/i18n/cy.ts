@@ -1069,4 +1069,28 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Cadw fy ngwaith",
   "guest.signOutConfirm":
     "Dydych chi ddim wedi creu cyfrif eto. Os allgofnodwch chi, fyddwch chi ddim yn gallu dod yn ôl i'r gweithle hwn. Allgofnodi beth bynnag?",
+
+  // B168: a record's timeline
+  "timeline.title": "Llinell amser",
+  "timeline.all": "Popeth",
+  "timeline.changes": "Newidiadau",
+  "timeline.comments": "Sylwadau",
+  "timeline.emails": "E-byst",
+  "timeline.related": "Cofnodion cysylltiedig",
+  "timeline.created": "Crëwyd y cofnod",
+  "timeline.changed": "Newidiwyd y cofnod",
+  "timeline.restored": "Adferwyd fersiwn gynharach",
+  "timeline.emptied": "gwagiwyd",
+  "timeline.emailTo": "E-bost at {address}",
+  "timeline.emailHidden":
+    "E-bost am y cofnod hwn. Ni ddangosir ei destun, gan y gallai ddyfynnu maes sydd wedi'i guddio rhagoch.",
+  "timeline.emailFailed": "Heb ei anfon",
+  "timeline.emailLogged": "Heb ei anfon: nid oes gweinydd e-bost wedi'i osod",
+  "timeline.earlier": "Dangos rhai cynharach",
+  "timeline.empty": "Dim byd yma eto.",
+  "schema.timelineDate": "Dyddiad ar linell amser cofnodion eraill",
+  "schema.timelineAdded": "pan ychwanegwyd y cofnod",
+  "schema.timelineNever": "peidiwch â'u dangos yno",
+  "schema.timelineHint":
+    "Mae cofnod o'r tabl hwn yn ymddangos ar linell amser pob cofnod y mae'n cysylltu ag ef neu'n eistedd oddi tano.",
 };

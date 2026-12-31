@@ -1056,4 +1056,28 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Keep ma wark",
   "guest.signOutConfirm":
     "Ye've no made an account yet. Gin ye sign oot, ye'll no can come back tae this warkspace. Sign oot onywey?",
+
+  // B168: a record's timeline
+  "timeline.title": "Timeline",
+  "timeline.all": "Awthing",
+  "timeline.changes": "Chynges",
+  "timeline.comments": "Comments",
+  "timeline.emails": "Emails",
+  "timeline.related": "Linkit records",
+  "timeline.created": "Record makkit",
+  "timeline.changed": "Record chynged",
+  "timeline.restored": "Aulder version pit back",
+  "timeline.emptied": "toomed",
+  "timeline.emailTo": "Email tae {address}",
+  "timeline.emailHidden":
+    "An email aboot this record. Its text isna shawn, acause it micht quote a field hidden frae ye.",
+  "timeline.emailFailed": "No sent",
+  "timeline.emailLogged": "No sent: nae mail server is set up",
+  "timeline.earlier": "Shaw aulder",
+  "timeline.empty": "Naething here yet.",
+  "schema.timelineDate": "Date on ither records' timelines",
+  "schema.timelineAdded": "whan the record wis addit",
+  "schema.timelineNever": "dinna shaw them there",
+  "schema.timelineHint":
+    "A record o this table shaws on the timeline o ilka record it links tae or sits unner.",
 };

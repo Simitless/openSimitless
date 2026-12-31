@@ -1067,4 +1067,28 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Conservar mi trabajo",
   "guest.signOutConfirm":
     "Aún no has creado una cuenta. Si cierras la sesión, no podrás volver a este espacio de trabajo. ¿Cerrar sesión de todos modos?",
+
+  // B168: a record's timeline
+  "timeline.title": "Cronología",
+  "timeline.all": "Todo",
+  "timeline.changes": "Cambios",
+  "timeline.comments": "Comentarios",
+  "timeline.emails": "Correos",
+  "timeline.related": "Registros vinculados",
+  "timeline.created": "Registro creado",
+  "timeline.changed": "Registro modificado",
+  "timeline.restored": "Versión anterior restaurada",
+  "timeline.emptied": "vaciado",
+  "timeline.emailTo": "Correo a {address}",
+  "timeline.emailHidden":
+    "Un correo sobre este registro. No se muestra su texto porque puede citar un campo oculto para usted.",
+  "timeline.emailFailed": "No enviado",
+  "timeline.emailLogged": "No enviado: no hay ningún servidor de correo configurado",
+  "timeline.earlier": "Mostrar anteriores",
+  "timeline.empty": "Todavía no hay nada.",
+  "schema.timelineDate": "Fecha en la cronología de otros registros",
+  "schema.timelineAdded": "cuándo se añadió el registro",
+  "schema.timelineNever": "no mostrarlos allí",
+  "schema.timelineHint":
+    "Un registro de esta tabla aparece en la cronología de cada registro al que está vinculado o del que depende.",
 };

@@ -7,6 +7,7 @@ import { asAppSmtp, sendViaAppSmtp } from "../appSmtp";
 import { sendMail } from "../email";
 import { fillTemplate } from "../entries/emailTemplate";
 import type { FieldRow } from "../entries/validate";
+import { recordEntryEmails } from "../entryEmails";
 import { filesOf, readMailFiles } from "../mailAttachments";
 import type { WorkflowContext } from "./engine";
 
@@ -55,6 +56,32 @@ export async function sendWorkflowEmail(
   const files = filesOf([data], mail.fileFieldIds ?? []);
   const read = () => readMailFiles(workspaceId, files);
 
+  /**
+   * B168: on the record's timeline, a refused one included. That is the only
+   * place somebody looking at the record can see that a reminder never left.
+   */
+  const kept = async (
+    result: { ok: true } | { ok: false; error: string },
+    status: "sent" | "logged" = "sent",
+  ) => {
+    if (context.entryId)
+      await recordEntryEmails(
+        db,
+        { workspaceId, appId, typeId: context.typeId, sentBy: input.workflowId },
+        [
+          {
+            entryIds: [context.entryId],
+            recipient: to,
+            subject,
+            body: text,
+            files: files.map((file) => file.name),
+            ...(result.ok ? { status } : { status: "failed" as const, error: result.error }),
+          },
+        ],
+      );
+    return result;
+  };
+
   try {
     const [application] = await db
       .select({ smtp: dataSchema.applications.smtp })
@@ -81,11 +108,12 @@ export async function sendWorkflowEmail(
             .limit(1)
         : [];
       const sender = author ?? (smtp.user.includes("@") ? { name: "", email: smtp.user } : null);
-      if (!sender) return { ok: false, error: "the workflow's author is gone — save it again" };
+      if (!sender)
+        return kept({ ok: false, error: "the workflow's author is gone — save it again" });
       const { errors } = await sendViaAppSmtp(smtp, sender, [
         { to, subject, text, ...(files.length > 0 ? { attachments: read } : {}) },
       ]);
-      return errors[0] ? { ok: false, error: errors[0].message } : { ok: true };
+      return kept(errors[0] ? { ok: false, error: errors[0].message } : { ok: true });
     }
 
     const [member] = await controlDb
@@ -103,18 +131,18 @@ export async function sendWorkflowEmail(
       )
       .limit(1);
     if (!member)
-      return {
+      return kept({
         ok: false,
         error: `${to} is not in this workspace — writing to anybody else needs the app's own mail server (app settings)`,
-      };
-    await sendMail({
+      });
+    const status = await sendMail({
       to,
       subject,
       text,
       ...(files.length > 0 ? { attachments: await read() } : {}),
     });
-    return { ok: true };
+    return kept({ ok: true }, status);
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    return kept({ ok: false, error: error instanceof Error ? error.message : String(error) });
   }
 }

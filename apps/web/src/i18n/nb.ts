@@ -1060,4 +1060,28 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Behold arbeidet mitt",
   "guest.signOutConfirm":
     "Du har ikke opprettet en konto ennå. Hvis du logger ut, kan du ikke komme tilbake til dette arbeidsområdet. Logge ut likevel?",
+
+  // B168: a record's timeline
+  "timeline.title": "Tidslinje",
+  "timeline.all": "Alt",
+  "timeline.changes": "Endringer",
+  "timeline.comments": "Kommentarer",
+  "timeline.emails": "E-post",
+  "timeline.related": "Koblede poster",
+  "timeline.created": "Posten ble opprettet",
+  "timeline.changed": "Posten ble endret",
+  "timeline.restored": "Tidligere versjon gjenopprettet",
+  "timeline.emptied": "tømt",
+  "timeline.emailTo": "E-post til {address}",
+  "timeline.emailHidden":
+    "En e-post om posten. Teksten vises ikke fordi den kan sitere et felt som er skjult for deg.",
+  "timeline.emailFailed": "Ikke sendt",
+  "timeline.emailLogged": "Ikke sendt: ingen e-postserver er satt opp",
+  "timeline.earlier": "Vis tidligere",
+  "timeline.empty": "Ingenting her ennå.",
+  "schema.timelineDate": "Dato på andre posters tidslinje",
+  "schema.timelineAdded": "når posten ble lagt til",
+  "schema.timelineNever": "ikke vis dem der",
+  "schema.timelineHint":
+    "En post i denne tabellen vises på tidslinjen til hver post den er koblet til eller ligger under.",
 };

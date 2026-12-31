@@ -72,6 +72,7 @@ export const ID_PREFIXES = {
   webhookLog: "whl",
   comment: "cmt",
   entryLink: "lnk",
+  entryEmail: "ema",
   workflow: "wfl",
   wizard: "wiz",
   wizardRun: "run",

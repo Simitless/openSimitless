@@ -40,7 +40,8 @@ export interface Mail {
   attachments?: EmailAttachment[];
 }
 
-export async function sendMail(mail: Mail): Promise<void> {
+/** Answers `"logged"` when no mail server is set up, so nothing left. */
+export async function sendMail(mail: Mail): Promise<"sent" | "logged"> {
   const record = (status: string, error?: string) => {
     void import("../db/control").then(({ controlDb }) =>
       import("@simitless/core").then(({ controlSchema }) =>
@@ -57,7 +58,7 @@ export async function sendMail(mail: Mail): Promise<void> {
     if (mail.attachments?.length)
       console.log(`  attached: ${mail.attachments.map((file) => file.filename).join(", ")}`);
     record("logged");
-    return;
+    return "logged";
   }
   const outcome = await transport.send(mail);
   if (outcome.status === "failed") {
@@ -65,4 +66,5 @@ export async function sendMail(mail: Mail): Promise<void> {
     throw new Error(outcome.error);
   }
   record(outcome.status);
+  return outcome.status;
 }

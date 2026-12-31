@@ -154,7 +154,13 @@ export default function CommentsPanel({
     queryKey: ["members", workspaceId],
     queryFn: () => api.members(workspaceId),
   });
-  const invalidate = () => void queryClient.invalidateQueries({ queryKey: key });
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: key });
+    // B168: the timeline above the thread shows it too.
+    void queryClient.invalidateQueries({
+      queryKey: ["entries", workspaceId, appId, "timeline", entryId],
+    });
+  };
 
   const add = useMutation({
     mutationFn: (input: { body: string; parentId?: string }) =>

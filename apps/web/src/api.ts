@@ -517,6 +517,36 @@ export interface Comment {
   updatedAt: string;
 }
 
+/** B168: one thing that happened around a record. */
+export type TimelineItem = { id: string; at: string } & (
+  | {
+      kind: "change";
+      action: string;
+      by: TimelineAuthor;
+      /** Without `from` and `to`, a change that is named and not shown. */
+      changes: { field: string; from?: string; to?: string }[];
+    }
+  | { kind: "comment"; by: TimelineAuthor; body: string }
+  | {
+      kind: "email";
+      by: TimelineAuthor;
+      status: string;
+      /** Null when it may quote a field the reader cannot see. */
+      message: {
+        to: string;
+        subject: string;
+        body: string;
+        files: string[];
+        error: string | null;
+      } | null;
+    }
+  | { kind: "related"; typeId: string; tableName: string; label: string; dayOnly: boolean }
+);
+export interface TimelineAuthor {
+  kind: string;
+  label: string;
+}
+
 /**
  * M60 P2 — one record whose *prose* points at the record being looked at.
  *
@@ -2457,6 +2487,15 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/comments/${commentId}`, {
       method: "DELETE",
     }),
+  timeline: (
+    workspaceId: string,
+    appId: string,
+    entryId: string,
+    query: { typeId: string; kinds?: string; before?: string },
+  ) =>
+    request<{ items: TimelineItem[]; next: string | null }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/timeline?${new URLSearchParams(query)}`,
+    ),
   linkedFrom: (workspaceId: string, appId: string, entryId: string, typeId: string) =>
     request<{ links: LinkedFrom[] }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/linked-from?typeId=${typeId}`,
