@@ -1,4 +1,5 @@
-import { type APIRequestContext, expect, request as pwRequest, test } from "@playwright/test";
+import { type APIRequestContext, request as pwRequest } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import {
   API_BASE,
   createField,
