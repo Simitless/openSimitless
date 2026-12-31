@@ -59,6 +59,12 @@ test("create, list, patch a schedule, and delete a connector", async () => {
     url: "https://api.example.com/data.json",
   });
 
+  // And it can be turned off again.
+  const unscheduled = await api.patch(`${connectorsPath(workspaceId, appId)}/${connector.id}`, {
+    data: { config: { schedule: null } },
+  });
+  expect(unscheduled.status(), await unscheduled.text()).toBe(200);
+
   const deleted = await api.delete(`${connectorsPath(workspaceId, appId)}/${connector.id}`);
   expect(deleted.status()).toBe(204);
   const listAfter = (await (

@@ -1,47 +1,46 @@
-import { dataSchema, type StoredData } from "@simitless/core";
-import type { PluginRegistry } from "@simitless/plugin-sdk";
-import { and, eq, sql } from "drizzle-orm";
+import { dataSchema } from "@simitless/core";
+import type { FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
+import { eq, sql } from "drizzle-orm";
 import type { DataDb } from "../../db/routing";
 import { bus } from "../../realtime";
-import { recordUnattendedHistory } from "../audit";
-import { stableStringify } from "../certify";
+import { writeRulesOf } from "../entries/constraints";
 import { entryTableFor } from "../entries/entryTable";
-import { aggregateRuleErrors } from "../entries/childAggregates";
-import { periodLockErrors } from "../entries/periodLock";
-import { type WriteRules, writeRulesOf } from "../entries/constraints";
-import { prepareEntryData } from "../entries/prepare";
-import { entryQuotaError } from "../quota";
 import { type RecomputeEvent, scheduleRecompute } from "../entries/recompute";
-import { applySequences } from "../entries/sequence";
-import { storageKeyOf, toStorage } from "../entries/storageEncoding";
-import { type FieldRow, validateEntryData } from "../entries/validate";
+import { storageKeyOf } from "../entries/storageEncoding";
+import type { FieldRow } from "../entries/validate";
 import { resolveConnectorSecrets } from "./secrets";
+import { createRow, type RowScope, updateRow } from "./writeRow";
 
 const { connectors } = dataSchema;
 
 const MAX_ROWS = 2000;
+const MAX_ERRORS = 20;
 
 interface SyncPlanRow {
   /** An existing entry to update, or null to insert a new one. */
   existingId: string | null;
-  data: Record<string, unknown>;
-}
-
-interface SyncPlanError {
-  row: number;
-  message: string;
+  /** What the source says, by field id. `null` where it says "blank". */
+  values: Record<string, unknown>;
 }
 
 /**
- * Map fetched rows onto field ids by case-insensitive name, decide insert vs.
- * update per row, and validate. Pure — no fetch, no database — which is what
- * makes it the part a unit test can exercise directly: `syncConnector` below
- * is the thin wrapper that actually calls the plugin and touches Postgres.
+ * Map fetched rows onto field ids by case-insensitive name and decide insert
+ * vs. update per row. Pure — no fetch, no database — which is what makes it
+ * the part a unit test can exercise directly: `syncConnector` below is the
+ * thin wrapper that actually calls the plugin and touches Postgres.
  *
  * A match field only ever produces an update when `existingByMatchValue`
  * already names that value — building that map (one query, before this runs)
  * is `syncConnector`'s job, not this function's, because "what already
  * exists" is a database fact this function must not need to ask for itself.
+ *
+ * ## A column missing from one row is a blank
+ *
+ * Only what the source sends is written, so "not sent" has to be told from
+ * "sent empty". Several services leave a blank value out of the record
+ * altogether. So a column that any row of the fetch has is one the source
+ * has, and a row without it is blank there. A column no row has is not the
+ * source's, and what is in it here is left alone.
  */
 function planSyncRows(
   rows: Record<string, unknown>[],
@@ -49,37 +48,61 @@ function planSyncRows(
   registry: PluginRegistry,
   matchFieldId: string | null,
   existingByMatchValue: Map<string, string>,
-  rules: WriteRules,
-): { plan: SyncPlanRow[]; errors: SyncPlanError[] } {
+  zone: string,
+): SyncPlanRow[] {
   const byName = new Map(fields.map((field) => [field.name.toLowerCase(), field.id]));
-  const plan: SyncPlanRow[] = [];
-  const errors: SyncPlanError[] = [];
-  rows.slice(0, MAX_ROWS).forEach((row, index) => {
+  const matchField = fields.find((field) => field.id === matchFieldId);
+  const mappedRows = rows.slice(0, MAX_ROWS).map((row) => {
     const mapped: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(row)) {
       const fieldId = byName.get(key.toLowerCase());
-      if (fieldId !== undefined) mapped[fieldId] = value;
+      if (fieldId !== undefined) mapped[fieldId] = value ?? null;
     }
-    if (Object.keys(mapped).length === 0) return; // nothing in this row matched a field
-    const existingId =
-      matchFieldId && mapped[matchFieldId] !== undefined
-        ? (existingByMatchValue.get(String(mapped[matchFieldId])) ?? null)
-        : null;
-    const data = prepareEntryData(fields, mapped, registry, {
-      isCreate: !existingId,
-      // The rules already carry the workspace's zone; a sync has no reader.
-      zone: rules.zone,
-      workspaceZone: rules.zone,
-    });
-    const validation = validateEntryData(fields, data, registry, rules);
-    if (validation.length > 0) {
-      if (errors.length < 20)
-        errors.push({ row: index, message: validation.map((error) => error.message).join("; ") });
-      return;
-    }
-    plan.push({ existingId, data });
+    return mapped;
   });
-  return { plan, errors };
+  const sent = new Set(mappedRows.flatMap((mapped) => Object.keys(mapped)));
+  const plan: SyncPlanRow[] = [];
+  for (const mapped of mappedRows) {
+    if (Object.keys(mapped).length === 0) continue; // nothing in this row matched a field
+    const match = matchField ? matchValueOf(matchField, mapped[matchField.id], registry, zone) : "";
+    const existingId = match ? (existingByMatchValue.get(match) ?? null) : null;
+    // A new record gets no nulls: a blank is where a default may still go.
+    // And a blank match value never empties the one the record was found by.
+    const values = existingId
+      ? { ...Object.fromEntries([...sent].map((fieldId) => [fieldId, null])), ...mapped }
+      : Object.fromEntries(Object.entries(mapped).filter(([, value]) => value !== null));
+    plan.push({ existingId, values });
+  }
+  return plan;
+}
+
+/**
+ * What two match values are compared by: the value as its field stores it (a
+ * text field may trim or change case), and an address without regard to case,
+ * or `Ada@Example.com` is added again beside `ada@example.com`. Only an
+ * address: a service's own ids may differ by case alone.
+ */
+export function matchValueOf(
+  field: FieldRow,
+  value: unknown,
+  registry: PluginRegistry,
+  zone: string,
+): string {
+  if (value === null || value === undefined) return "";
+  const plugin = registry.getFieldType(field.kind);
+  try {
+    const normal = plugin?.normalize
+      ? plugin.normalize(value, (field.config ?? {}) as FieldConfig, { zone })
+      : value;
+    return comparable(field, normal ?? "");
+  } catch {
+    return comparable(field, value);
+  }
+}
+
+function comparable(field: FieldRow, value: unknown): string {
+  const text = String(value).trim();
+  return field.kind === "email" ? text.toLowerCase() : text;
 }
 
 export interface SyncResult {
@@ -89,15 +112,6 @@ export interface SyncResult {
   failed: number;
   errors: string[];
   truncated: boolean;
-}
-
-/**
- * Whether a resent record changed anything. Compared as stored, in key
- * order, the way the history chain reads a row: a source that sends the
- * same values in another order has not changed the record.
- */
-export function sameStoredData(a: StoredData, b: StoredData): boolean {
-  return stableStringify(a) === stableStringify(b);
 }
 
 export interface SyncableConnector {
@@ -133,150 +147,65 @@ export async function syncConnector(
     typeof connector.config.matchFieldId === "string" ? connector.config.matchFieldId : null;
   const matchField = matchFieldId ? fields.find((field) => field.id === matchFieldId) : undefined;
 
+  const rules = await writeRulesOf(db, connector.workspaceId, connector.typeId);
   const table = entryTableFor(connector.typeId);
   const existingByMatchValue = new Map<string, string>();
-  // B154 — the stored values of each matched record, for its history row
-  // and to tell a sync that changed it from one that only resent it.
-  const storedById = new Map<string, StoredData>();
   if (matchField) {
     const existing = await db
       .select({
         id: table.id,
         value: sql<string | null>`${table.data}->>${storageKeyOf(matchField)}`,
-        data: table.data,
       })
       .from(table)
       .where(eq(table.workspaceId, connector.workspaceId));
     for (const row of existing) {
-      if (row.value === null) continue;
-      existingByMatchValue.set(row.value, row.id);
-      storedById.set(row.id, row.data);
+      const value = matchValueOf(matchField, row.value, registry, rules.zone);
+      if (value) existingByMatchValue.set(value, row.id);
     }
   }
 
-  const { plan, errors } = planSyncRows(
+  const plan = planSyncRows(
     rows,
     fields,
     registry,
     matchField ? matchFieldId : null,
     existingByMatchValue,
-    await writeRulesOf(db, connector.workspaceId, connector.typeId),
+    rules.zone,
   );
 
-  let inserted = 0;
-  let updated = 0;
-  const written: RecomputeEvent[] = [];
-  const target = {
+  const scope: RowScope = {
+    db,
+    registry,
+    fields,
+    rules,
     workspaceId: connector.workspaceId,
     appId: connector.appId,
     typeId: connector.typeId,
+    by: connector.id,
   };
+  let inserted = 0;
+  let updated = 0;
+  let failed = 0;
+  const errors: string[] = [];
+  const written: RecomputeEvent[] = [];
   for (const item of plan) {
-    // Aggregate rules bind synced rows too — connector rows are top-level
-    // (no parent below), so only the parent role can apply, but a sync must
-    // not move a record into its guarded state with the group unbalanced.
-    const aggregateErrors = await aggregateRuleErrors(
-      db,
-      connector.workspaceId,
-      {
-        typeId: connector.typeId,
-        entryId: item.existingId ?? null,
-        parentId: null,
-        data: item.data,
-      },
-      registry,
-    );
-    if (aggregateErrors.length > 0) {
-      if (errors.length < 20)
-        errors.push({
-          row: -1,
-          message: aggregateErrors.map((error) => error.message).join("; "),
-        });
+    const result = item.existingId
+      ? await updateRow(scope, item.existingId, item.values)
+      : await createRow(scope, item.values);
+    if (!result.ok) {
+      failed++;
+      if (errors.length < MAX_ERRORS) errors.push(result.error);
       continue;
     }
-    // Period locks: the incoming day only — the sync plan does not carry the
-    // stored row, so an update to a frozen record is caught by the incoming
-    // date when the source still sends it, and by the API paths otherwise.
-    const periodErrors = await periodLockErrors(db, connector.workspaceId, {
-      typeId: connector.typeId,
-      entryId: item.existingId ?? null,
-      parentId: null,
-      data: item.data,
-    });
-    if (periodErrors.length > 0) {
-      if (errors.length < 20)
-        errors.push({
-          row: -1,
-          message: periodErrors.map((error) => error.message).join("; "),
-        });
-      continue;
-    }
-    if (item.existingId) {
-      const next = toStorage(fields, item.data);
-      await db
-        .update(table)
-        .set({ data: next, updatedAt: new Date() })
-        .where(and(eq(table.workspaceId, connector.workspaceId), eq(table.id, item.existingId)));
-      // B154 — as for anybody's edit: the record as it was before, so that
-      // restoring the row undoes the sync. Only when the values moved: a
-      // source resends every record on every run, and a row per unchanged
-      // resend would bury the changes that matter under the ones that did
-      // not happen.
-      const before = storedById.get(item.existingId);
-      if (before && !sameStoredData(before, next))
-        recordUnattendedHistory(db, {
-          workspaceId: connector.workspaceId,
-          entryId: item.existingId,
-          typeId: connector.typeId,
-          action: "updated",
-          data: before,
-          by: connector.id,
-        });
-      if (!before || !sameStoredData(before, next))
-        written.push({ ...target, entryId: item.existingId, before });
-      updated++;
-    } else {
-      // A sync is a create path, so the entry quota binds — and it is the
-      // create path least likely to notice: a source that grew overnight
-      // arrives as thousands of rows with nobody watching. Checked per row
-      // rather than for the batch so a sync that crosses the line lands what
-      // fits and reports the rest, which is what every other bounded write
-      // here does.
-      const quotaError = await entryQuotaError(db, connector.workspaceId, 1);
-      if (quotaError) {
-        if (errors.length < 20) errors.push({ row: -1, message: quotaError });
-        continue;
-      }
-      // Sequential identifiers allocate at apply time — the plan is built
-      // synchronously and deliberately database-free.
-      await applySequences(connector.workspaceId, fields, item.data);
-      const [created] = await db
-        .insert(table)
-        .values({
-          workspaceId: connector.workspaceId,
-          appId: connector.appId,
-          data: toStorage(fields, item.data),
-          createdBy: null,
-        })
-        .returning({ id: table.id });
-      if (created)
-        recordUnattendedHistory(db, {
-          workspaceId: connector.workspaceId,
-          entryId: created.id,
-          typeId: connector.typeId,
-          action: "created",
-          data: toStorage(fields, item.data),
-          by: connector.id,
-        });
-      if (created) written.push({ ...target, entryId: created.id });
-      inserted++;
-    }
+    if (result.changed) written.push(result.event);
+    if (item.existingId) updated++;
+    else inserted++;
   }
   await db
     .update(connectors)
     .set({ lastSyncAt: new Date() })
     .where(eq(connectors.id, connector.id));
-  if (inserted + updated > 0) {
+  if (written.length > 0) {
     bus.publish({
       scope: "entries",
       action: "created",
@@ -290,8 +219,8 @@ export async function syncConnector(
     fetched: rows.length,
     inserted,
     updated,
-    failed: errors.length,
-    errors: errors.slice(0, 20).map((error) => error.message),
+    failed,
+    errors,
     truncated: rows.length > MAX_ROWS,
   };
 }

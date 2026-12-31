@@ -41,7 +41,8 @@ function configErrors(config: Record<string, unknown>, fields: { id: string }[])
     if (!fields.some((field) => field.id === config.matchFieldId))
       return "matchFieldId must be a field of this table";
   }
-  if (config.schedule !== undefined) {
+  // `null` turns it off: a PATCH merges, so leaving the key out keeps it.
+  if (config.schedule !== undefined && config.schedule !== null) {
     if (typeof config.schedule !== "string") return "schedule must be a cron expression";
     try {
       new Cron(config.schedule);

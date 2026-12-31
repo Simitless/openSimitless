@@ -142,7 +142,7 @@ describe("who writes the audit trail", () => {
   const actForNoSession: Record<string, string> = {
     "modules/workflows/engine.ts":
       "an automation's change is the workspace's rule acting, on a schedule or after somebody's edit; that edit is its own row, with its own domain",
-    "modules/connectors/sync.ts":
+    "modules/connectors/writeRow.ts":
       "a sync is a source resending its records on a schedule or when a member presses sync; the press is not an edit, and no session typed the values",
   };
 
