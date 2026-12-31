@@ -978,6 +978,11 @@ export {
   resolveDefault,
 } from "./dynamicDefaults.js";
 /**
+ * B161 — a day a filter names by its distance from today. On both entry
+ * points: the server resolves it, the browser offers it.
+ */
+export { relativeDay, relativeDayOffset, resolveRelativeDay } from "./relativeDay.js";
+/**
  * Minor-unit money, for a price that crossed the commercial seam. Here as well
  * as on `./commercial` because the web renders it and the commercial repo
  * validates against it — one formatter, not one per side.

@@ -151,6 +151,12 @@ Set one when the data has an obvious shape — a status field wants a kanban, a
 date range wants a calendar, images want a gallery. It is the cheapest thing in
 the whole definition that makes the app look designed rather than generated.
 
+A view's `config.filterTree` narrows it: `{"match":"all","conditions":[{"fieldId":
+"<due>","op":"lt","value":"today"}]}`. On a date, a date & time, an event or a
+calculated date, `value` is a day (`2026-08-04`) or one counted from today:
+`today`, `yesterday`, `tomorrow`, `today-7`, `today+30`. Use those for anything
+like "overdue" or "due this week"; a fixed date is wrong the day after.
+
 ## Writing records
 
 ```

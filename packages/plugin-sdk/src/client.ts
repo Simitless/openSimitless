@@ -52,6 +52,12 @@ export function useAutofocusRef<T extends HTMLElement>(enabled = false) {
  * and the other half silent.
  */
 export { default as HelpTip } from "./HelpTip.js";
+export { default as DayOperandInput } from "./DayOperandInput.js";
+/**
+ * B161 — a day a filter names by its distance from today. On both entry
+ * points: the server resolves it, the browser offers it.
+ */
+export { relativeDay, relativeDayOffset, resolveRelativeDay } from "./relativeDay.js";
 
 /**
  * B73 — the deployment's tile server, and the projection a geo cell needs to

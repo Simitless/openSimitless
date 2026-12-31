@@ -2328,6 +2328,54 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B161 — A filter can say "today" ✅ shipped (2026-12-31)
+
+_Found by checking whether a sales team's own CRM could be rebuilt here. Its
+two most-used screens are lists of what is late: overdue invoices, and
+prospects whose next message is due._
+
+**Why.** A filter could only name a calendar date, so "overdue" was right on
+the day it was written and wrong from the next one. Typing `today` was worse
+than a refusal: the comparison is over text and every letter sorts after every
+digit, so `lt today` returned the whole table, an invoice due in fourteen
+months included, and looked like a filter that worked.
+
+**What changed.**
+
+- **`today`, `yesterday`, `tomorrow`, and `today` plus or minus a number of
+  days** are operands on a date, a date & time, an event and a calculation.
+  The words are the ones B89 gave a field's default.
+- **They are resolved in `planLeaf`,** before anything else looks at the
+  operand. That is the one place both readers of a filter pass through, so
+  views, dashboards, portals, public pages, record rules and workflow
+  conditions all have it, and the SQL and the evaluator cannot disagree about
+  which day it is.
+- **Whose today** is the rule B35 already set: the field's pinned zone, else
+  the zone the question is asked in.
+- **The filter builder and a widget's filters pick a day** rather than take
+  text, through one control in the SDK. `between` can be built for a date,
+  which the single text box never allowed. A widget offered a date the
+  operators of text, one of which the server refuses.
+- **A word that is not a day is refused** on a date or a date & time, with the
+  forms that are accepted. A saved view holding such a word goes from the
+  wrong rows to an error, which is the point.
+- **An empty calculated date is not before anything.** A formula says "none"
+  with an empty string, which sorts before every date, so a finished item was
+  overdue for ever.
+
+**Deliberately not done.**
+
+- **Weeks and months** (`this month`). They need a first day of the week and
+  a rule for the month before 31 March, and nothing has asked yet.
+- **The word is not reserved on text.** `eq "today"` on a text field finds the
+  word. On a calculation it means the day, because a formula's type often
+  cannot be known; `contains` still finds the word.
+- **Calculated values themselves still age.** A formula that calls `today()`
+  is stored when its record is saved, and is as old as that save. A filter
+  that says `today` over a stored date is how to ask the question instead.
+- **The control is in English,** as the whole filter builder is. Translating
+  it is one piece of work, not this one's.
+
 ## B160 — A guest is told how to keep their work ✅ shipped (2026-12-26)
 
 _Issue 543, found walking through simitless.com as a stranger. B159 went to

@@ -1,6 +1,11 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { EntryFilter } from "@simitless/core";
-import { isValidZone, type PluginRegistry, wallToInstant } from "@simitless/plugin-sdk";
+import {
+  isValidZone,
+  type PluginRegistry,
+  resolveRelativeDay,
+  wallToInstant,
+} from "@simitless/plugin-sdk";
 import { booleanExpr, keyLiteral, numericExpr, presentExpr, spanPartExpr } from "./valueExpr";
 import { storageKeyOf } from "./storageEncoding";
 import type { FieldRow } from "./validate";
@@ -172,6 +177,36 @@ export function typedInstant(raw: unknown, zone: string): string | null {
 
 /** The comparisons a typed time takes part in; the rest compare as before. */
 const TIME_OPS = new Set(["eq", "neq", "gt", "gte", "lt", "lte", "between"]);
+
+/**
+ * B161 — the kinds a relative day (`today`, `today-7`) can be asked of.
+ *
+ * `calculation` is among them because a due date is as often worked out as
+ * typed in, and a formula's type is frequently unknowable (`if(paid, "", …)`
+ * returns text or a date). The cost is that `eq "today"` on a calculation
+ * means the day and not the word; `contains` still finds the word. `time` is
+ * not: a time of day has no today.
+ */
+const DAY_KINDS = new Set(["date", "datetime", "startend", "calculation"]);
+
+/**
+ * The operand with its relative days made calendar days, on the asker's
+ * calendar — so that everything below, both readers included, only ever sees
+ * a day as it would have been typed.
+ */
+export function resolveOperandDays(value: unknown, zone: string, now = new Date()): unknown {
+  if (Array.isArray(value)) return value.map((part) => resolveRelativeDay(part, now, zone) ?? part);
+  return resolveRelativeDay(value, now, zone) ?? value;
+}
+
+/**
+ * A word where a date belongs (`now`, `todya`, `Aug 4`). The comparison is
+ * over text, and every letter sorts after every digit, so `lt now` answered
+ * with the whole table: a working-looking filter with the wrong rows in it.
+ * An empty or half-typed date is left alone, since it is merely unfinished.
+ */
+const isWord = (value: unknown): boolean =>
+  Array.isArray(value) ? value.some(isWord) : typeof value === "string" && /^\s*\p{L}/u.test(value);
 
 /**
  * The instant range a span filter is asking about, whatever shape the operand
@@ -442,6 +477,22 @@ function orderingOps(): Record<Ordering, OperatorSpec> {
 }
 
 /**
+ * "Before that day", of text that holds a day. The empty string sorts before
+ * every date, so a calculated due date with nothing in it (`""`, which is how
+ * a formula says "none") was overdue in every such filter.
+ */
+const BEFORE_DAY_OPS: Record<string, OperatorSpec> = Object.fromEntries(
+  (["lt", "lte"] as const).map((op) => [
+    op,
+    {
+      sql: (context) => sql`(${context.value.text} <> '' AND ${GENERIC_OPS[op]!.sql(context)})`,
+      test: (context) =>
+        truthAnd([truthNot(equalTest(context.value.text, "")), GENERIC_OPS[op]!.test(context)]),
+    } satisfies OperatorSpec,
+  ]),
+);
+
+/**
  * A day named against an instant column, per operator.
  *
  * B35 P2 settled these and they are the ones an evaluator is most likely to get
@@ -576,6 +627,15 @@ export function planLeaf(
   const key = storageKeyOf(field);
   let value = filter.value;
 
+  // B161 — first, so that every rule below about a day covers a relative one.
+  if (DAY_KINDS.has(field.kind) && TIME_OPS.has(filter.op)) {
+    value = resolveOperandDays(value, zoneForField(field, requestZone));
+    if ((field.kind === "date" || field.kind === "datetime") && isWord(value))
+      return {
+        error: `"${field.name}" is a date — compare it with a day (2026-08-04) or a relative one (today, today-7, today+30)`,
+      };
+  }
+
   // B35 P2 — a day named against an instant column is a range, in the zone the
   // asker is in. Before this, `eq "2026-08-04"` compared a ten-character day
   // against a twenty-four-character instant and matched *nothing*.
@@ -612,7 +672,13 @@ export function planLeaf(
     if (range && SPAN_OPS[filter.op]) return { mode: "span", op: filter.op, key, range };
   }
 
-  const spec = GENERIC_OPS[filter.op];
+  const beforeDay =
+    (field.kind === "date" || field.kind === "calculation") &&
+    typeof value === "string" &&
+    DAY_RE.test(value)
+      ? BEFORE_DAY_OPS[filter.op]
+      : undefined;
+  const spec = beforeDay ?? GENERIC_OPS[filter.op];
   if (!spec) return { error: `unknown operator "${filter.op}"` };
   const complaint = spec.check?.(value);
   if (complaint) return { error: `"${filter.op}" on "${field.name}" ${complaint}` };
