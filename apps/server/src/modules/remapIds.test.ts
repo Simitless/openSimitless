@@ -36,6 +36,58 @@ describe("remapIdsInJson", () => {
 
   it("escapes regex metacharacters in ids", () => {
     const idMap = new Map([["a.b(c)", "x"]]);
-    expect(remapIdsInJson('"a.b(c)" "aXb(c)"', idMap)).toBe('"x" "aXb(c)"');
+    expect(remapIdsInJson('["a.b(c)","aXb(c)"]', idMap)).toBe('["x","aXb(c)"]');
+  });
+
+  describe("an id somebody invented is a word, and words are left alone (B162)", () => {
+    const idMap = new Map([
+      ["tr", "typ_1"],
+      ["cot", "typ_2"],
+      ["name", "typ_3"],
+      ["kanban", "per_1"],
+    ]);
+    const remap = (value: unknown) => JSON.parse(remapIdsInJson(JSON.stringify(value), idMap));
+
+    it("does not reach into JSON's own words, or anybody's text", () => {
+      expect(remap({ id: "tr", name: "Nb cotations", config: { required: true } })).toEqual({
+        id: "typ_1",
+        name: "Nb cotations",
+        config: { required: true },
+      });
+      expect(remap({ config: { welcomeMessage: "Un tri par cot, trois" } })).toEqual({
+        config: { welcomeMessage: "Un tri par cot, trois" },
+      });
+    });
+
+    it("tells an id from a key, a kind or a name spelled the same", () => {
+      expect(remap({ id: "name", name: "cot", viewKind: "kanban", config: {} })).toEqual({
+        id: "typ_3",
+        name: "cot",
+        viewKind: "kanban",
+        config: {},
+      });
+      expect(remap({ id: "kanban", config: { options: ["cot", "tr"] } })).toEqual({
+        id: "per_1",
+        config: { options: ["cot", "tr"] },
+      });
+    });
+
+    it("still finds every reference: values, lists, keys, tokens and arguments", () => {
+      expect(
+        remap({
+          targetTypeId: "tr",
+          columns: ["cot", "tr"],
+          widths: { cot: 120 },
+          formula: "{{ cot }} + sum(backlinks(\"tr\", 'cot')) - {{cot.x}}",
+          title: "Total of {{cot}}, cot by cot",
+        }),
+      ).toEqual({
+        targetTypeId: "typ_1",
+        columns: ["typ_2", "typ_1"],
+        widths: { typ_2: 120 },
+        formula: "{{ typ_2 }} + sum(backlinks(\"typ_1\", 'typ_2')) - {{typ_2.x}}",
+        title: "Total of {{typ_2}}, cot by cot",
+      });
+    });
   });
 });

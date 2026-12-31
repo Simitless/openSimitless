@@ -55,7 +55,7 @@ One flat array, one tree. Every node:
 | `sortOrder` | order within the parent; fields render in this order |
 
 `id` values are placeholders you invent (`"t1"`, `"f2"`, `"members"` — anything
-unique in the payload). On import the platform mints real typed ids
+unique in the payload, under sixteen characters). On import the platform mints real typed ids
 (`typ_01k2m9…`) and rewrites every reference, including `targetTypeId` inside a
 relation's config and `{{id}}` tokens inside a formula. This is why relations
 work in a single payload and why you must not use real ids from another app.

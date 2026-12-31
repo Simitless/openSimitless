@@ -2328,6 +2328,31 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B162 — An invented id is only an id where an id can be ✅ shipped (2026-12-31)
+
+_Found importing a definition written by hand, on the way to checking a
+customer's app could be rebuilt here._
+
+**Why.** An imported definition's ids are swapped for real ones by replacing
+text in the whole serialised definition. That is right for the ids the
+platform mints. It is wrong for the ones the documentation tells an author to
+invent, "anything unique in the payload": a table called `tr` turned
+`"required":true` into broken JSON and the import answered 500; one called
+`cot` turned the field "Nb cotations" into "Nb typ_…ations", and nothing said
+so. An AI choosing readable ids is the likeliest author to meet it.
+
+**What changed.** An id under sixteen characters is replaced only as a whole
+value, a whole key, a `{{token}}` or a quoted argument; never in a name, a
+kind, a choice, or the format's own keys. Longer ids are replaced as before,
+and a definition with only those takes the old path untouched.
+
+**Rejected.** *Refusing short ids*: every example in the skill uses them, and
+they are what makes a definition readable. *A list of every config key that
+holds an id*: plugins add keys, and one missed is a broken relation.
+
+**Left.** An invented id spelled like a plugin's own config key can still
+rename that key. It would take an id such as `groupByFieldId`.
+
 ## B161 — A filter can say "today" ✅ shipped (2026-12-31)
 
 _Found by checking whether a sales team's own CRM could be rebuilt here. Its
