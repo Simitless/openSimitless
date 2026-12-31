@@ -430,6 +430,8 @@ export interface Workflow {
     kind: string;
     typeId?: string;
     cron?: string;
+    /** B164 — run once per record of `typeId` that matches. */
+    each?: FilterTree;
     [key: string]: unknown;
   };
   actions: {
@@ -2324,7 +2326,7 @@ export const api = {
     workflowId: string,
     entry?: { typeId: string; entryId: string },
   ) =>
-    request<{ ran: boolean }>(
+    request<{ ran: boolean; records?: number; truncated?: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}/run`,
       json(entry ?? {}),
     ),

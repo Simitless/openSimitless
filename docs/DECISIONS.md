@@ -2328,6 +2328,43 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B164 — A workflow can run for each record that matches ✅ shipped (2026-12-31)
+
+"Every morning, for every overdue invoice" could not be said. A scheduled run
+has no record, so its steps had nothing to read, nothing to update and nothing
+to ask a condition of. B60 named this as what was still missing.
+
+**The loop is around the workflow, not a step in it.** A trigger that brings no
+record of its own (a schedule, a manual run) may carry `each`, a filter over its
+table, and the whole chain of steps runs with each matching record in turn as
+the triggering record. A loop *step* holding other steps was rejected: it would
+nest a shape that is deliberately a flat list, and every step, condition and
+placeholder would have to learn which record it now means. This way they all
+work as they are, third-party actions included. An event trigger refuses
+`each`: it has a record already.
+
+**What is decided when.** The list of records is taken before the first step
+runs, because the steps usually make records stop matching, and paging through
+a set that shrinks skips every other page. Each record is read again at its
+turn and asked the filter again, so one that was paid meanwhile is left alone.
+
+**The guards.** A filter that cannot be read runs for nothing rather than for
+the whole table. A run takes on at most 1,000 records, oldest first, and says
+in the log when there were more. A workflow whose last run is still going is
+skipped, or refused with a 409 when run by hand. A manual run takes on only the
+records the person asking may see, as a run on one record does.
+
+**The scan does not wait for it.** It runs one workflow after another, for
+every workspace; a thousand webhooks in the middle would hold up everybody
+else's schedule. A run by hand answers at once too, with how many records it was
+started for.
+
+**Not done:** a step that runs once per row of a related table within one run,
+and a run journal; what a step refused is still only in the server's log. Which
+records were already dealt with is not remembered either: a workflow should
+change what its filter looks at, or it finds them again the next day. A server
+stopped part-way does not resume; the next run finds what is left.
+
 ## B163 — A total is right whatever wrote the records it adds up ✅ shipped (2026-12-31)
 
 _Found by the same prototype: one of its calculated prices was wrong and

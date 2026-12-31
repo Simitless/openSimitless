@@ -75,7 +75,7 @@ interface WorkflowRow {
   name: string;
   enabled: boolean;
   /** `kind` picks the trigger plugin; the rest of the object is its config. */
-  trigger: { kind: string; typeId?: string; [key: string]: unknown };
+  trigger: { kind: string; typeId?: string; each?: unknown; [key: string]: unknown };
   actions: { kind: string; when?: FilterTree; config: Record<string, unknown> }[];
 }
 

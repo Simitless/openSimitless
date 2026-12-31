@@ -280,6 +280,14 @@ settings flat (`{"kind": …, "typeId": …}`), an **action** nests them under
 `config`. `{{fieldId}}` inside an action's `data` copies a value from the record
 that fired it. A trigger with no `typeId` fires for every table in the app.
 
+A `schedule` or `manual` trigger has no record of its own. Give it a table and an
+`each` filter and the actions run once per matching record, which is then the
+record they are about: `{"kind": "schedule", "cron": "0 9 * * *", "typeId": "t1",
+"each": {"match": "all", "conditions": [{"fieldId": "f3", "op": "lt", "value":
+"today"}]}}` is "every morning, for each one overdue". Have an action change what
+the filter looks at (a status, a last-reminded date), or tomorrow finds the same
+records again.
+
 Ask the instance what it actually has — `api /meta/workflow-triggers` and
 `api /meta/workflow-actions` — because these are plugins too, and a deployment
 may carry more. Each answer includes the `configFields` that kind expects.

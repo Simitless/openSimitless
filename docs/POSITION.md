@@ -119,12 +119,13 @@ Grouped by what the absence actually costs.
 
 ### 2.3 Costs deals, quietly
 
-- **Workflows branch but do not loop.** ~~Trigger → action → action, no
+- **Workflows branch, and loop over a table.** ~~Trigger → action → action, no
   conditions~~ — closed 2026-08-23: a step carries a `when` filter and runs only
   for records that match, so two steps with opposite conditions are the if and
   the else, and `stop` plus a condition is the early exit. What is still absent
-  is iteration (a step that runs once per row of a related table) and any
-  branch that rejoins. The n8n bridge remains the answer for the genuinely
+  is a step that runs once per row of a *related* table (a whole workflow can
+  run once per matching record since 2026-12-31, B164) and any branch that
+  rejoins. The n8n bridge remains the answer for the genuinely
   complicated half, and is no longer the answer to "send a different email if
   the amount is over £1,000".
 - **Integration breadth is a bridge, not a catalogue.** Webhooks in, webhooks
@@ -179,8 +180,7 @@ only need their configuration moved from deployment scope to workspace scope.
 **3. ~~Workflow branching.~~** Shipped 2026-08-23 — a per-step condition rather
 than a branch node, which keeps the stored shape a flat array and gets the
 if/else, the filter and the guard out of one control a maker already knows from
-views. What remains of this item is iteration, which is a smaller wall and can
-wait for somebody to hit it.
+views. Iteration over a table's matching records followed on 2026-12-31 (B164).
 
 **4. Close the billing loop in the pro repo.** Half of it is already in the
 open repo and enforced — `PLAN_LIMITS`, the entitlements provider hook, spend
@@ -365,7 +365,7 @@ because the rest needs numbers this month is meant to produce.
    Studio customer. (§5.1)
 3. Per-workspace SSO **(SaaS)**; the one-command deployment **(self-host)** is
    done, a published image is what is left of it. (§3.2)
-4. ~~Workflow branching~~ — done; iteration if anyone asks. (§3.3)
+4. ~~Workflow branching~~ — done, iteration included. (§3.3)
 5. The integrity framing: locked-app evidence pack plus the ledger template
    set. (§4.1)
 6. Close the billing loop in the pro repo, priced from what steps 1–5

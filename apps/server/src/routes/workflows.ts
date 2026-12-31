@@ -16,6 +16,7 @@ import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { readAccessOfType } from "../modules/entries/read";
 import { fromStorage } from "../modules/entries/storageEncoding";
+import { eachOf, isRunning, planEach, runForEach } from "../modules/workflows/each";
 import { fieldsOfType, runWorkflow } from "../modules/workflows/engine";
 import { unsupportedKind } from "../modules/workflows/kinds";
 import { bus } from "../realtime";
@@ -188,7 +189,9 @@ export default async function workflowRoutes(app: FastifyInstance) {
       schema: {
         summary: "Run a workflow now",
         description:
-          "Runs the workflow outside its trigger. Pass `entryId` to run it against one record.",
+          "Runs the workflow outside its trigger. Pass `entryId` to run it against one record. " +
+          "A workflow whose trigger carries `each` runs once per matching record you may read, in " +
+          "the background; the answer says how many it was started for.",
         zodBody: runBodySchema,
       },
     },
@@ -264,11 +267,28 @@ export default async function workflowRoutes(app: FastifyInstance) {
         };
       }
 
-      await runWorkflow(
-        workflow as unknown as Parameters<typeof runWorkflow>[0],
-        context,
-        connection,
-      );
+      const row = workflow as unknown as Parameters<typeof runWorkflow>[0];
+      // B164 — a named record is the more specific answer to "which one?".
+      if (!entryId && eachOf(row.trigger)) {
+        // As for one record, above: the run is a read of every record it takes
+        // on, so it takes on the ones this person may see.
+        const access = await readAccessOfType(
+          connection.db,
+          workspaceId,
+          row.trigger.typeId ?? "",
+          { role: currentRole(request), userId: currentUserId(request) },
+        );
+        if (access.denied)
+          return reply.code(403).send({ error: "you don't have access to this data type" });
+        const plan = await planEach(row, context, connection, access.rowConditions);
+        if ("error" in plan)
+          return reply.code(400).send({ error: `this workflow's record filter: ${plan.error}` });
+        if (isRunning(row.id))
+          return reply.code(409).send({ error: "its last run is still going through its records" });
+        void runForEach(row, context, connection, plan);
+        return { ran: true, records: plan.ids.length, truncated: plan.truncated };
+      }
+      await runWorkflow(row, context, connection);
       return { ran: true };
     },
   );
