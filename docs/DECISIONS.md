@@ -2328,6 +2328,38 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B169 — A map of everything, and what is near ✅ shipped (2026-12-31)
+
+The map drew the records it was handed, which is one page of them, in one blue.
+A map of the first two hundred customers is a wrong map, and it does not say so.
+
+**It asks for its own dots**, all of the table's that pass the filter, as an id, a
+label, a point and the value that colours it (`/entries/places`). At most 5,000,
+and it says when it stopped there. A page somebody shared has no session to ask
+with, so it still draws what it was handed.
+
+**Other tables can be drawn over the first**, each with its own location field and
+colours, and ticked on and off: customers by stage with the depots that serve
+them. The filter narrows the view's own table only, since it is about that
+table's fields. Every table is read under its own rules.
+
+**Dots that would overlap become one with a number.** The grouping is a square
+grid of the screen, thirty lines rather than a dependency, and the same records
+make the same groups at a zoom however the map was dragged.
+
+**"What is near"** takes a record or any point, and lists what is within so many
+kilometres, nearest first, across every table that is ticked. Those distances are
+straight lines, and the list says so.
+
+**By road needs a router this deployment names** (`ROUTER_URL`, OSRM's API). It
+is empty by default and the button is then absent. OSRM's public server is a
+demonstration that asks not to be built on, so writing it in as the default would
+put every self-hosted copy on it. The server asks and not the browser: what
+leaves is two points and not whose they are.
+
+**Not done:** a route through several stops, and drawing the time it takes to
+reach places instead of the distance.
+
 ## B168 — A record's timeline ✅ shipped (2026-12-31)
 
 What happened around a customer was in four places on their record: a history

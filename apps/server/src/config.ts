@@ -350,6 +350,13 @@ const envSchema = z.object({
   GEOCODER_URL: z
     .string()
     .default("https://nominatim.openstreetmap.org/search?format=json&limit=5&q={q}"),
+  /**
+   * B169 — who knows the roads, for a map's "by road". Read as OSRM's route
+   * service: `{from}` and `{to}` are filled in as `lng,lat`. Empty, which is the
+   * default, means maps measure in a straight line only: OSRM's own server is a
+   * demonstration and asks not to be built on, so no default would be right.
+   */
+  ROUTER_URL: z.string().default(""),
   MAP_TILE_URL: z.string().default("https://tile.openstreetmap.org/{z}/{x}/{y}.png"),
   /** Attribution HTML shown on the map. Most tile licences require one. */
   MAP_TILE_ATTRIBUTION: z

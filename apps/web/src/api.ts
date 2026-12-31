@@ -9,6 +9,7 @@ import {
   rememberWorkspaces,
 } from "./addresses";
 import { isValidZone } from "@simitless/plugin-sdk";
+import type { MapPlace, MapRoad } from "@simitless/plugin-sdk/client";
 import type { DisplayPrefs, DisplayPrefsUpdate } from "./displayPrefs";
 import { uploadFile as uploadOne, type UploadOptions } from "./upload";
 
@@ -1807,6 +1808,30 @@ export const api = {
     );
   },
   /** Grouped aggregation — the pivot view's query. Sums are decimal strings. */
+  places: (
+    workspaceId: string,
+    appId: string,
+    query: { typeId: string; fieldId: string; colorFieldId?: string },
+    filterTree?: FilterTree,
+  ) => {
+    const params = new URLSearchParams({ typeId: query.typeId, fieldId: query.fieldId });
+    if (query.colorFieldId) params.set("colorFieldId", query.colorFieldId);
+    if (filterTree && filterTree.conditions.length > 0)
+      params.set("filterTree", JSON.stringify(filterTree));
+    return request<{ places: MapPlace[]; truncated: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/places?${params}`,
+    );
+  },
+  mapServices: () => request<{ roads: boolean }>("/api/meta/map-tiles"),
+  road: (
+    workspaceId: string,
+    appId: string,
+    from: { lat: number; lng: number },
+    to: { lat: number; lng: number },
+  ) =>
+    request<MapRoad>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/road?from=${from.lat},${from.lng}&to=${to.lat},${to.lng}`,
+    ),
   aggregateEntries: (
     workspaceId: string,
     appId: string,

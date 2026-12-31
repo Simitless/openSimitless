@@ -332,6 +332,47 @@ export interface ViewContext {
    * dust on the way to the screen.
    */
   aggregate?: (params: AggregateParams) => Promise<AggregateResult>;
+  /** B169 — the table this view draws. */
+  typeId?: string;
+  typeName?: string;
+  /** B169 — the app's tables this person can see, for a view that draws several. */
+  tables?: ViewTable[];
+  /**
+   * B169 — a table's records as points. All of them (to a cap the answer
+   * reports) and not the page a view is handed; for the view's own table, the
+   * live filter applies.
+   */
+  places?: (params: {
+    typeId: string;
+    fieldId: string;
+    colorFieldId?: string;
+  }) => Promise<{ places: MapPlace[]; truncated: boolean }>;
+  /** B169 — the way by road; absent when this deployment has no router. */
+  road?: (from: { lat: number; lng: number }, to: { lat: number; lng: number }) => Promise<MapRoad>;
+  /** B169 — the address of a record's own page. */
+  entryLink?: (typeId: string, entryId: string) => string;
+}
+
+export interface ViewTable {
+  id: string;
+  name: string;
+  fields: FieldLike[];
+}
+
+export interface MapPlace {
+  id: string;
+  label: string;
+  lat: number;
+  lng: number;
+  /** The value of the field asked for as `colorFieldId`. */
+  color: unknown;
+}
+
+export interface MapRoad {
+  km: number;
+  minutes: number;
+  /** `[lat, lng]`, in order. */
+  line: [number, number][];
 }
 
 export interface AggregateParams {
@@ -403,6 +444,8 @@ export interface ViewConfigEditorProps {
   config: Record<string, unknown>;
   onChange: (config: Record<string, unknown>) => void;
   fields: FieldLike[];
+  /** B169 — the app's other tables, for a view that can draw them too. */
+  tables?: ViewTable[];
 }
 
 export interface ViewPlugin {

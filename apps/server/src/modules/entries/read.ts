@@ -92,7 +92,7 @@ export async function readAccessOfType(
   workspaceId: string,
   typeId: string,
   reader: Reader,
-): Promise<ReadAccess & { fields: FieldRow[] }> {
+): Promise<ReadAccess & { fields: FieldRow[]; config: Record<string, unknown> }> {
   const [row] = await db
     .select({ config: types.config })
     .from(types)
@@ -113,6 +113,7 @@ export async function readAccessOfType(
   return {
     ...entryReadAccess(typeId, row?.config, fields, reader.role, reader.userId),
     fields,
+    config: (row?.config ?? {}) as Record<string, unknown>,
   };
 }
 

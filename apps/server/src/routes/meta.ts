@@ -119,6 +119,8 @@ export default async function metaRoutes(app: FastifyInstance) {
   app.get("/meta/map-tiles", async () => ({
     url: env.MAP_TILE_URL,
     attribution: env.MAP_TILE_ATTRIBUTION,
+    // B169: whether a map may offer the way by road.
+    roads: env.ROUTER_URL.trim() !== "",
   }));
 
   app.get("/meta/field-types", async () => {
