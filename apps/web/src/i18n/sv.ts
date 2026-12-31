@@ -1060,4 +1060,28 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Behåll mitt arbete",
   "guest.signOutConfirm":
     "Du har inte skapat något konto än. Om du loggar ut kan du inte komma tillbaka till den här arbetsytan. Logga ut ändå?",
+
+  // B168: a record's timeline
+  "timeline.title": "Tidslinje",
+  "timeline.all": "Allt",
+  "timeline.changes": "Ändringar",
+  "timeline.comments": "Kommentarer",
+  "timeline.emails": "E-post",
+  "timeline.related": "Länkade poster",
+  "timeline.created": "Posten skapades",
+  "timeline.changed": "Posten ändrades",
+  "timeline.restored": "Tidigare version återställd",
+  "timeline.emptied": "tömt",
+  "timeline.emailTo": "E-post till {address}",
+  "timeline.emailHidden":
+    "Ett e-postmeddelande om posten. Texten visas inte eftersom den kan citera ett fält som är dolt för dig.",
+  "timeline.emailFailed": "Inte skickat",
+  "timeline.emailLogged": "Inte skickat: ingen e-postserver är konfigurerad",
+  "timeline.earlier": "Visa tidigare",
+  "timeline.empty": "Inget här ännu.",
+  "schema.timelineDate": "Datum på andra posters tidslinje",
+  "schema.timelineAdded": "när posten lades till",
+  "schema.timelineNever": "visa dem inte där",
+  "schema.timelineHint":
+    "En post i den här tabellen visas på tidslinjen för varje post den länkar till eller ligger under.",
 };

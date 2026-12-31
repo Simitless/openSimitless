@@ -71,7 +71,7 @@ export interface DefaultContext {
 }
 
 /** `days` after the calendar date `zone` shows at `now`, as YYYY-MM-DD. */
-function calendarDate(now: Date, zone: string, days: number): string {
+export function calendarDate(now: Date, zone: string, days: number): string {
   const [year, month, day] = instantToWall(now, zone).slice(0, 10).split("-").map(Number);
   // Shifted as a date, not as 24 hours: across a clock change, a day later
   // by the clock is 23 or 25 hours later by the instant.

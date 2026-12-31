@@ -1091,4 +1091,28 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Glèidh an obair agam",
   "guest.signOutConfirm":
     "Cha do chruthaich thu cunntas fhathast. Ma chlàraicheas tu a-mach, chan urrainn dhut tilleadh dhan àite-obrach seo. A bheil thu airson clàradh a-mach co-dhiù?",
+
+  // B168: a record's timeline
+  "timeline.title": "Loidhne-ama",
+  "timeline.all": "A h-uile rud",
+  "timeline.changes": "Atharraichean",
+  "timeline.comments": "Beachdan",
+  "timeline.emails": "Puist-d",
+  "timeline.related": "Clàran ceangailte",
+  "timeline.created": "Chaidh an clàr a chruthachadh",
+  "timeline.changed": "Chaidh an clàr atharrachadh",
+  "timeline.restored": "Chaidh tionndadh nas tràithe aiseag",
+  "timeline.emptied": "air fhalamhachadh",
+  "timeline.emailTo": "Post-d gu {address}",
+  "timeline.emailHidden":
+    "Post-d mun chlàr seo. Chan eilear a' sealltainn an teacsa, oir dh'fhaodadh gu bheil e a' toirt iomradh air raon a tha falaichte ort.",
+  "timeline.emailFailed": "Cha deach a chur",
+  "timeline.emailLogged": "Cha deach a chur: chan eil frithealaiche puist air a shuidheachadh",
+  "timeline.earlier": "Seall feadhainn nas tràithe",
+  "timeline.empty": "Chan eil dad an seo fhathast.",
+  "schema.timelineDate": "Ceann-latha air loidhne-ama chlàran eile",
+  "schema.timelineAdded": "nuair a chaidh an clàr a chur ris",
+  "schema.timelineNever": "na seall an sin iad",
+  "schema.timelineHint":
+    "Nochdaidh clàr on chlàr-dàta seo air loidhne-ama gach clàir ris a bheil e ceangailte no a tha os a chionn.",
 };

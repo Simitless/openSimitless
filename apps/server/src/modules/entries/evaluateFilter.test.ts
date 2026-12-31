@@ -1,5 +1,5 @@
 import type { FilterTree } from "@simitless/core";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { registry } from "../../plugins";
 import { evaluateFilterTree, matchesFilterTree } from "./evaluateFilter";
 import type { FieldRow } from "./validate";
@@ -165,5 +165,76 @@ describe("a typed time in a filter (#404)", () => {
         "America/Vancouver",
       ),
     ).toBe(false);
+  });
+});
+
+/**
+ * B161 — a filter that means "today" on the day it is asked.
+ *
+ * `lt today` on a due date answered with every record there was, next year's
+ * included: the operand was compared as text, and "t" sorts after "2".
+ */
+describe("a relative day in a filter (B161)", () => {
+  const DUE = field("date", "Due", "e");
+  const CALC = { ...field("calculation", "Next step", "f"), config: { formula: "today()" } };
+  const WITH_DUE = [...FIELDS, DUE, CALC];
+  const ask = (one: FieldRow, op: string, value: unknown, stored: unknown, zone = "UTC") =>
+    matchesFilterTree(
+      WITH_DUE,
+      all({ fieldId: one.id, op, value }),
+      stored === undefined ? {} : { [one.id]: stored },
+      registry,
+      zone,
+    );
+
+  beforeAll(() => {
+    // 02:30 UTC on the 5th, which is still the evening of the 4th in Vancouver.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-05T02:30:00.000Z") });
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
+  it("finds what is overdue, and only that", () => {
+    expect(ask(DUE, "lt", "today", "2026-08-04").matches).toBe(true);
+    expect(ask(DUE, "lt", "today", "2026-08-05").matches).toBe(false);
+    expect(ask(DUE, "lt", "today", "2027-02-01").matches).toBe(false);
+    expect(ask(DUE, "lt", "today", undefined).matches).toBe(false);
+  });
+
+  it("counts days either way, and between two of them", () => {
+    expect(ask(DUE, "lte", "today-7", "2026-07-29").matches).toBe(true);
+    expect(ask(DUE, "lte", "today-7", "2026-07-30").matches).toBe(false);
+    const thisWeek = ["today", "today+7"];
+    expect(ask(DUE, "between", thisWeek, "2026-08-12").matches).toBe(true);
+    expect(ask(DUE, "between", thisWeek, "2026-08-13").matches).toBe(false);
+  });
+
+  it("is the asker's today", () => {
+    expect(ask(DUE, "eq", "today", "2026-08-04", "America/Vancouver").matches).toBe(true);
+    expect(ask(DUE, "eq", "today", "2026-08-04", "UTC").matches).toBe(false);
+    // The whole day, on a field that holds a moment.
+    const evening = "2026-08-05T04:00:00.000Z";
+    expect(ask(CLOSED_AT, "eq", "today", evening, "America/Vancouver").matches).toBe(true);
+    expect(ask(CLOSED_AT, "gt", "today", evening, "America/Vancouver").matches).toBe(false);
+  });
+
+  it("reads a calculated date, and does not call an empty one overdue", () => {
+    expect(ask(CALC, "lt", "today", "2026-08-01").matches).toBe(true);
+    expect(ask(CALC, "lt", "today", "2026-09-01").matches).toBe(false);
+    expect(ask(CALC, "lte", "today", "").matches).toBe(false);
+  });
+
+  it("refuses a word that is not a day, rather than answer with everything", () => {
+    for (const word of ["now", "todya", "Aug 4, 2026"]) {
+      expect(ask(DUE, "lt", word, "2026-08-04").errors, word).toHaveLength(1);
+      expect(ask(CLOSED_AT, "lt", word, "2026-08-04T00:00:00.000Z").errors, word).toHaveLength(1);
+    }
+    // Unfinished is not wrong: the builder starts from an empty operand.
+    expect(ask(DUE, "lt", "", "2026-08-04").errors).toEqual([]);
+  });
+
+  it("leaves the word alone on a field that is not a date", () => {
+    expect(ask(STATUS, "eq", "today", "today").matches).toBe(true);
   });
 });

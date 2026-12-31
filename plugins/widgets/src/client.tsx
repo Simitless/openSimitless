@@ -10,7 +10,7 @@ import type {
   WidgetSeriesResult,
   WidgetStatsResult,
 } from "@simitless/plugin-sdk/client";
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { DayOperandInput, defineClientPlugin } from "@simitless/plugin-sdk/client";
 import type { EChartsCoreOption } from "echarts/core";
 import { useEffect, useRef, useState } from "react";
 import EChart from "./EChart";
@@ -359,10 +359,16 @@ function filtersOf(config: Record<string, unknown>): WidgetFilter[] {
 const OPS_BY_FAMILY: Record<string, string[]> = {
   numeric: ["eq", "neq", "gt", "gte", "lt", "lte", "empty", "notEmpty"],
   text: ["eq", "neq", "contains", "empty", "notEmpty"],
+  // A date used to be offered text's list: `contains`, which the server
+  // refuses for one, and no way to say before or after (B161).
+  day: ["eq", "neq", "gt", "gte", "lt", "lte", "empty", "notEmpty"],
 };
+
+const DAY_KINDS = ["date", "datetime", "startend"];
 
 function opsFor(field: FieldLike | undefined): string[] {
   if (!field) return OPS_BY_FAMILY.text!;
+  if (DAY_KINDS.includes(field.kind)) return OPS_BY_FAMILY.day!;
   return NUMERIC_KINDS.includes(field.kind) ? OPS_BY_FAMILY.numeric! : OPS_BY_FAMILY.text!;
 }
 
@@ -423,7 +429,20 @@ function FiltersEditor({ config, onChange, fields }: WidgetConfigEditorProps) {
                 </option>
               ))}
             </select>
-            {needsValue && (
+            {needsValue && field && DAY_KINDS.includes(field.kind) && (
+              <DayOperandInput
+                className="rounded border px-1.5 py-0.5"
+                value={filter.value}
+                onChange={(value) =>
+                  set(
+                    filters.map((candidate, i) =>
+                      i === index ? { ...candidate, value } : candidate,
+                    ),
+                  )
+                }
+              />
+            )}
+            {needsValue && !(field && DAY_KINDS.includes(field.kind)) && (
               <input
                 className="w-28 rounded border px-1.5 py-0.5"
                 value={

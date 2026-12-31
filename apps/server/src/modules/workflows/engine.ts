@@ -12,6 +12,7 @@ import type {
 } from "@simitless/plugin-sdk";
 import { and, eq } from "drizzle-orm";
 import type { DataConnection, DataDb } from "../../db/routing";
+import { scheduleRecompute } from "../entries/recompute";
 import { registry } from "../../plugins";
 import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
@@ -34,6 +35,7 @@ import { applySequences } from "../entries/sequence";
 import { fromStorage, toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
 import { resolveScopeZone } from "../requestZone";
+import { sendWorkflowEmail } from "./sendEmail";
 import { isAlways, stepVerdict } from "./stepCondition";
 
 const { types, workflows } = dataSchema;
@@ -74,7 +76,7 @@ interface WorkflowRow {
   name: string;
   enabled: boolean;
   /** `kind` picks the trigger plugin; the rest of the object is its config. */
-  trigger: { kind: string; typeId?: string; [key: string]: unknown };
+  trigger: { kind: string; typeId?: string; each?: unknown; [key: string]: unknown };
   actions: { kind: string; when?: FilterTree; config: Record<string, unknown> }[];
 }
 
@@ -182,6 +184,7 @@ function actionContext(
   workflowId: string,
   /** How a placeholder inside text is written (#403). */
   text: PlaceholderText,
+  scope: () => Promise<{ fields: FieldRow[]; zone: string }>,
 ): WorkflowActionContext {
   const { db } = connection;
   // The wording the engine has always logged, minus the colon it never had:
@@ -356,6 +359,13 @@ function actionContext(
         typeId,
         id: created?.id,
       });
+      if (created?.id)
+        scheduleRecompute({ db }, registry, {
+          workspaceId: context.workspaceId,
+          appId: context.appId,
+          typeId,
+          entryId: created.id,
+        });
       return { ok: true, id: created?.id };
     }
     const landed = await db
@@ -402,6 +412,13 @@ function actionContext(
       appId: context.appId,
       typeId,
       id: context.entryId,
+    });
+    scheduleRecompute({ db }, registry, {
+      workspaceId: context.workspaceId,
+      appId: context.appId,
+      typeId,
+      entryId: context.entryId as string,
+      before: existingRow?.data,
     });
     return { ok: true };
   };
@@ -471,6 +488,9 @@ function actionContext(
       }
     },
 
+    sendEmail: async (mail) =>
+      sendWorkflowEmail(db, { context, workflowId, mail, ...(await scope()) }),
+
     async ai(prompt) {
       const aiConfig = await aiConfigOf(context.workspaceId);
       if (!aiConfig) {
@@ -515,7 +535,7 @@ async function runAction(
     : plainText;
   return plugin.run(
     action.config,
-    actionContext(context, connection, workflow.name, workflow.id, text),
+    actionContext(context, connection, workflow.name, workflow.id, text, scope),
   );
 }
 

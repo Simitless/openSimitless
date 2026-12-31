@@ -9,6 +9,7 @@ import {
   rememberWorkspaces,
 } from "./addresses";
 import { isValidZone } from "@simitless/plugin-sdk";
+import type { MapPlace, MapRoad } from "@simitless/plugin-sdk/client";
 import type { DisplayPrefs, DisplayPrefsUpdate } from "./displayPrefs";
 import { uploadFile as uploadOne, type UploadOptions } from "./upload";
 
@@ -379,6 +380,7 @@ export interface WorkflowConfigField {
   kind: "text" | "template" | "url" | "type" | "field" | "record" | "cron";
   required?: boolean;
   help?: string;
+  multiline?: boolean;
 }
 
 export interface WorkflowActionMeta {
@@ -430,6 +432,8 @@ export interface Workflow {
     kind: string;
     typeId?: string;
     cron?: string;
+    /** B164 — run once per record of `typeId` that matches. */
+    each?: FilterTree;
     [key: string]: unknown;
   };
   actions: {
@@ -512,6 +516,36 @@ export interface Comment {
   resolvedBy: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** B168: one thing that happened around a record. */
+export type TimelineItem = { id: string; at: string } & (
+  | {
+      kind: "change";
+      action: string;
+      by: TimelineAuthor;
+      /** Without `from` and `to`, a change that is named and not shown. */
+      changes: { field: string; from?: string; to?: string }[];
+    }
+  | { kind: "comment"; by: TimelineAuthor; body: string }
+  | {
+      kind: "email";
+      by: TimelineAuthor;
+      status: string;
+      /** Null when it may quote a field the reader cannot see. */
+      message: {
+        to: string;
+        subject: string;
+        body: string;
+        files: string[];
+        error: string | null;
+      } | null;
+    }
+  | { kind: "related"; typeId: string; tableName: string; label: string; dayOnly: boolean }
+);
+export interface TimelineAuthor {
+  kind: string;
+  label: string;
 }
 
 /**
@@ -1774,6 +1808,30 @@ export const api = {
     );
   },
   /** Grouped aggregation — the pivot view's query. Sums are decimal strings. */
+  places: (
+    workspaceId: string,
+    appId: string,
+    query: { typeId: string; fieldId: string; colorFieldId?: string },
+    filterTree?: FilterTree,
+  ) => {
+    const params = new URLSearchParams({ typeId: query.typeId, fieldId: query.fieldId });
+    if (query.colorFieldId) params.set("colorFieldId", query.colorFieldId);
+    if (filterTree && filterTree.conditions.length > 0)
+      params.set("filterTree", JSON.stringify(filterTree));
+    return request<{ places: MapPlace[]; truncated: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/places?${params}`,
+    );
+  },
+  mapServices: () => request<{ roads: boolean }>("/api/meta/map-tiles"),
+  road: (
+    workspaceId: string,
+    appId: string,
+    from: { lat: number; lng: number },
+    to: { lat: number; lng: number },
+  ) =>
+    request<MapRoad>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/road?from=${from.lat},${from.lng}&to=${to.lat},${to.lng}`,
+    ),
   aggregateEntries: (
     workspaceId: string,
     appId: string,
@@ -2324,7 +2382,7 @@ export const api = {
     workflowId: string,
     entry?: { typeId: string; entryId: string },
   ) =>
-    request<{ ran: boolean }>(
+    request<{ ran: boolean; records?: number; truncated?: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}/run`,
       json(entry ?? {}),
     ),
@@ -2454,6 +2512,15 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/comments/${commentId}`, {
       method: "DELETE",
     }),
+  timeline: (
+    workspaceId: string,
+    appId: string,
+    entryId: string,
+    query: { typeId: string; kinds?: string; before?: string },
+  ) =>
+    request<{ items: TimelineItem[]; next: string | null }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/timeline?${new URLSearchParams(query)}`,
+    ),
   linkedFrom: (workspaceId: string, appId: string, entryId: string, typeId: string) =>
     request<{ links: LinkedFrom[] }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/linked-from?typeId=${typeId}`,
@@ -2899,12 +2966,16 @@ export const api = {
       subject: string;
       body: string;
       html?: boolean;
+      grouped?: boolean;
+      files?: { url: string; name: string; mime?: string }[];
+      fileFieldIds?: string[];
     },
   ) =>
     request<{
       sent: number;
       skipped: number;
       failed?: number;
+      errors?: { to: string; message: string }[];
       via?: "app-smtp" | "platform";
     }>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/email`, json(input)),
 

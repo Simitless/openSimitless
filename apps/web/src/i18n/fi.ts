@@ -1062,4 +1062,28 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Säilytä työni",
   "guest.signOutConfirm":
     "Et ole vielä luonut tiliä. Jos kirjaudut ulos, et pääse enää takaisin tähän työtilaan. Kirjaudutaanko ulos silti?",
+
+  // B168: a record's timeline
+  "timeline.title": "Aikajana",
+  "timeline.all": "Kaikki",
+  "timeline.changes": "Muutokset",
+  "timeline.comments": "Kommentit",
+  "timeline.emails": "Sähköpostit",
+  "timeline.related": "Linkitetyt tietueet",
+  "timeline.created": "Tietue luotu",
+  "timeline.changed": "Tietuetta muutettu",
+  "timeline.restored": "Aiempi versio palautettu",
+  "timeline.emptied": "tyhjennetty",
+  "timeline.emailTo": "Sähköposti osoitteeseen {address}",
+  "timeline.emailHidden":
+    "Tätä tietuetta koskeva sähköposti. Tekstiä ei näytetä, koska siinä voi olla sinulta piilotetun kentän sisältöä.",
+  "timeline.emailFailed": "Ei lähetetty",
+  "timeline.emailLogged": "Ei lähetetty: sähköpostipalvelinta ei ole määritetty",
+  "timeline.earlier": "Näytä aiemmat",
+  "timeline.empty": "Täällä ei ole vielä mitään.",
+  "schema.timelineDate": "Päivämäärä muiden tietueiden aikajanalla",
+  "schema.timelineAdded": "milloin tietue lisättiin",
+  "schema.timelineNever": "älä näytä niitä siellä",
+  "schema.timelineHint":
+    "Tämän taulukon tietue näkyy jokaisen sellaisen tietueen aikajanalla, johon se linkittyy tai jonka alla se on.",
 };

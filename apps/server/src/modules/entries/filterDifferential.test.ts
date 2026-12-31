@@ -1,6 +1,6 @@
 import { PgDialect } from "drizzle-orm/pg-core";
 import postgres from "postgres";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { registry } from "../../plugins";
 import { leafTest, leafToSql } from "./filterOps";
 import type { FieldRow } from "./validate";
@@ -79,7 +79,8 @@ const DAY = field("date", "Day", "d");
 const SPAN = field("startend", "Meeting", "e");
 const FLAG = field("checkbox", "Done", "f");
 const PINNED = field("datetime", "Tokyo", "g", { zone: "Asia/Tokyo" });
-const FIELDS = [TEXT, NUMBER, WHEN, DAY, SPAN, FLAG, PINNED];
+const CALC = field("calculation", "Due", "h", { formula: "today()" });
+const FIELDS = [TEXT, NUMBER, WHEN, DAY, SPAN, FLAG, PINNED, CALC];
 
 /**
  * What a column actually holds in a table that has been used: the value the
@@ -112,6 +113,9 @@ const VALUES: Record<string, unknown[]> = {
   ],
   [FLAG.id]: [true, false, "true", 1],
   [PINNED.id]: ["2026-08-03T15:00:00.000Z", "2026-08-04T14:59:59.999Z", "2026-08-04T15:00:00.000Z"],
+  // A formula says "no date" with an empty string, and a date it could not
+  // work out with an error.
+  [CALC.id]: ["2026-08-03", "2026-08-05", "", "#ERR: no", 12],
 };
 
 /**
@@ -229,6 +233,20 @@ const CASES: Case[] = [
   { field: SPAN, op: "empty" },
   { field: SPAN, op: "notEmpty" },
 
+  // B161: relative days. Which day they are is `evaluateFilter.test.ts`'s
+  // question; this one is whether both readers mean the same day.
+  ...[DAY, WHEN, SPAN, PINNED, CALC].flatMap((one) =>
+    ["eq", "neq", "gt", "gte", "lt", "lte"].flatMap((op) =>
+      ["today", "today-7", "today+30"].map((value) => ({ field: one, op, value })),
+    ),
+  ),
+  ...[DAY, WHEN, SPAN].map((one) => ({
+    field: one,
+    op: "between",
+    value: ["yesterday", "today+7"],
+  })),
+  ...["lt", "lte", "gte"].map((op) => ({ field: CALC, op, value: "2026-08-04" })),
+
   { field: FLAG, op: "eq", value: true },
   { field: FLAG, op: "eq", value: false },
   { field: FLAG, op: "eq", value: "true" },
@@ -242,6 +260,15 @@ const label = (test: Case): string =>
 describe.skipIf(!reachable)("a filter answered by SQL and by the evaluator", () => {
   const schema = `valfilt_${Math.abs(Date.now() % 100000)}_${process.pid}`;
   const fieldsById = new Map(FIELDS.map((one) => [one.id, one]));
+
+  // Relative days are read against a fixed clock, inside the generated rows'
+  // dates. Only `Date`: the database client needs its timers.
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-04T12:00:00.000Z") });
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
 
   it("returns the same records both ways, for every operator and value", async () => {
     const db = client!;

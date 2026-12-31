@@ -55,6 +55,7 @@ test("the trigger and action pickers list what this deployment registers, not a 
   expect(actionOptions).toEqual([
     "Create a record",
     "Update the triggering record",
+    "Send an email",
     "Call a webhook",
     "Ask the AI about this record",
     "Generate a series of records",

@@ -279,6 +279,21 @@ export interface WorkflowActionContext {
   updateEntry(patch: Record<string, unknown>): Promise<ActionWriteResult>;
   /** POST JSON through the SSRF guard; the attempt is logged either way. */
   postWebhook(url: string, body: unknown): Promise<{ status: number | null; error?: string }>;
+  /**
+   * Send one email (B167). The host fills `{{fieldId}}` in all three texts as a
+   * field reads, currency and time zone included, so hand it the templates and
+   * not `resolveText`'s output. `fileFieldIds` name fields of the triggering
+   * record whose files go with it.
+   *
+   * With the app's own mail server configured it goes to anybody, as the
+   * workflow's author. Without one it goes only to people in the workspace.
+   */
+  sendEmail(mail: {
+    to: string;
+    subject: string;
+    body: string;
+    fileFieldIds?: string[];
+  }): Promise<{ ok: true } | { ok: false; error: string }>;
   /** Run a prompt through the workspace provider, counted against its budget. */
   ai(prompt: string): Promise<string | null>;
   /** Say why this action did nothing. Reaches the operator, not the record. */
@@ -362,6 +377,8 @@ export interface WorkflowConfigField {
   kind: "text" | "template" | "url" | "type" | "field" | "record" | "cron";
   required?: boolean;
   help?: string;
+  /** `template` only: several lines, as an email's body has. */
+  multiline?: boolean;
 }
 
 /** @deprecated Triggers use the same shape; prefer `WorkflowConfigField`. */
@@ -591,6 +608,18 @@ export interface EmailMessage {
   subject: string;
   text: string;
   html?: string;
+  /**
+   * Files to send with it (B166). A transport that cannot carry them must
+   * answer `"failed"`: a message that says "attached" and has nothing attached
+   * is not a delivery.
+   */
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  filename: string;
+  content: Uint8Array;
+  contentType?: string;
 }
 
 /**
@@ -977,6 +1006,11 @@ export {
   isDynamicDefault,
   resolveDefault,
 } from "./dynamicDefaults.js";
+/**
+ * B161 — a day a filter names by its distance from today. On both entry
+ * points: the server resolves it, the browser offers it.
+ */
+export { relativeDay, relativeDayOffset, resolveRelativeDay } from "./relativeDay.js";
 /**
  * Minor-unit money, for a price that crossed the commercial seam. Here as well
  * as on `./commercial` because the web renders it and the commercial repo

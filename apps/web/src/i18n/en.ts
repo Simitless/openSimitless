@@ -1063,6 +1063,30 @@ export const en = {
   "guest.keep": "Keep my work",
   "guest.signOutConfirm":
     "You haven't created an account yet. If you sign out, you won't be able to come back to this workspace. Sign out anyway?",
+
+  // B168: a record's timeline
+  "timeline.title": "Timeline",
+  "timeline.all": "Everything",
+  "timeline.changes": "Changes",
+  "timeline.comments": "Comments",
+  "timeline.emails": "Emails",
+  "timeline.related": "Linked records",
+  "timeline.created": "Record created",
+  "timeline.changed": "Record changed",
+  "timeline.restored": "Earlier version restored",
+  "timeline.emptied": "emptied",
+  "timeline.emailTo": "Email to {address}",
+  "timeline.emailHidden":
+    "An email about this record. Its text is not shown, because it may quote a field hidden from you.",
+  "timeline.emailFailed": "Not sent",
+  "timeline.emailLogged": "Not sent: no mail server is set up",
+  "timeline.earlier": "Show earlier",
+  "timeline.empty": "Nothing here yet.",
+  "schema.timelineDate": "Date on other records' timelines",
+  "schema.timelineAdded": "when the record was added",
+  "schema.timelineNever": "do not show them there",
+  "schema.timelineHint":
+    "A record of this table shows on the timeline of each record it links to or sits under.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

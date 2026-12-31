@@ -1,5 +1,5 @@
 import type { Dirent } from "node:fs";
-import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AwsClient } from "aws4fetch";
 import { env } from "../config";
@@ -108,6 +108,12 @@ export interface StorageDriver {
    * still needs (which workspace, how deep) it reads off the key.
    */
   put(key: string, bytes: Buffer, mime: string): Promise<StoredFile>;
+  /**
+   * The bytes under a key, for the server's own use: attaching a file to an
+   * email. Null when there is no such object, `"too-large"` when it is over
+   * `maxBytes`, decided before it is read. An object here may be gigabytes.
+   */
+  read(key: string, maxBytes: number): Promise<Buffer | "too-large" | null>;
   /**
    * The URL a record should store for this key.
    *
@@ -218,6 +224,13 @@ const localDriver: StorageDriver = {
     await writeFile(target, bytes);
     return { url: this.urlFor(key) };
   },
+  async read(key, maxBytes) {
+    const target = path.resolve(uploadsRoot, key);
+    if (!target.startsWith(`${uploadsRoot}${path.sep}`)) return null;
+    const info = await stat(target).catch(() => null);
+    if (!info?.isFile()) return null;
+    return info.size > maxBytes ? "too-large" : readFile(target);
+  },
   urlFor(key) {
     return `/files/${encodeKey(key)}`;
   },
@@ -299,6 +312,17 @@ function s3Driver(): StorageDriver {
       if (!response.ok)
         throw new Error(`S3 PUT failed: ${response.status} ${await response.text()}`);
       return { url: this.urlFor(key) };
+    },
+    async read(key, maxBytes) {
+      const response = await client.fetch(objectUrl(key), { method: "GET" });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`S3 GET failed: ${response.status}`);
+      if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
+        await response.body?.cancel();
+        return "too-large";
+      }
+      const bytes = Buffer.from(await response.arrayBuffer());
+      return bytes.byteLength > maxBytes ? "too-large" : bytes;
     },
     urlFor(key) {
       // Client-facing URL goes through our presign-redirect route so links

@@ -721,12 +721,13 @@ export function workflowSystem(
     "You draft automation workflows for a Simitless app.",
     'Reply with ONLY a JSON object: {"name":"...","trigger":{...},"actions":[...]}.',
     'trigger.kind: "manual" | "entryCreated" | "entryUpdated" (both take typeId) | "schedule" (takes cron, 5-field).',
-    'action.kind: "createEntry" (config {typeId, data}) | "updateEntry" (config {data}) | "webhook" (config {url, data}).',
+    'action.kind: "createEntry" (config {typeId, data}) | "updateEntry" (config {data}) | "sendEmail" (config {to, subject, body, fileFieldId?}; to is an address or a {{fieldId}} token) | "webhook" (config {url, data}).',
     ...extra,
     "data values are templates; {{fieldId}} tokens of the triggering entry are substituted.",
     // Without this line the drafter can only ever produce a straight chain,
     // which is the shape the engine was stuck in before the conditional step.
     'An action may carry an optional "when" filter beside its config — {"match":"all","conditions":[{"fieldId":"...","op":"gt","value":100}]} — and then runs only for triggering records that match it. Two actions with opposite conditions are an if/else. Omit "when" for a step that always runs.',
+    'A "schedule" or "manual" trigger has no record of its own. To act on records — "every morning, for each overdue invoice" — give it typeId and an "each" filter of the same shape as "when": {"kind":"schedule","cron":"0 9 * * *","typeId":"...","each":{"match":"all","conditions":[{"fieldId":"...","op":"lt","value":"today"}]}}. The actions then run once per matching record, as the triggering record. Dates take "today", "today-7", "today+30".',
     "Use only the real ids below. Tables and fields of this app:",
     tableBlock,
   ].join("\n");

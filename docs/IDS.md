@@ -40,6 +40,7 @@ b-tree-friendly on a mutualized instance.
 | prospect | `prs` | | termsAcceptance | `tac` |
 | pageTiming | `ptm` | | comment | `cmt` |
 | orphanObject | `orp` | | entryLink | `lnk` |
+| entryEmail | `ema` | | | |
 
 Rules:
 

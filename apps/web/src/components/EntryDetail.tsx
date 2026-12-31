@@ -29,6 +29,8 @@ import { fieldText } from "../fieldText";
 import EntryFormPanel from "./EntryFormPanel";
 import { LicenceBadge } from "./LicenceControls";
 import LinkedFrom from "./LinkedFrom";
+import { authorOf } from "./authorOf";
+import Timeline from "./Timeline";
 import PresenceStack from "./PresenceStack";
 import TabStrip, { panelId, tabId } from "./TabStrip";
 
@@ -105,24 +107,6 @@ function BackgroundTrackButton({
 }
 
 /** Audit trail with one-click restore of any snapshot. */
-/** Who an unattended change was by, in the reader's language (B153, B154). */
-function authorOf(
-  event: { changedByKind: string; changedByLabel: string },
-  t: ReturnType<typeof useT>,
-): string {
-  const name = event.changedByLabel;
-  switch (event.changedByKind) {
-    case "automation":
-      return name ? t("history.byAutomation", { name }) : t("history.byDeletedAutomation");
-    case "connector":
-      return name ? t("history.byConnector", { name }) : t("history.byDeletedConnector");
-    case "webhook":
-      return t("history.byWebhook");
-    default:
-      return t("history.byForm");
-  }
-}
-
 function HistorySection({
   workspaceId,
   appId,
@@ -955,6 +939,8 @@ export default function EntryDetail({
           <LicenceBadge id={licenceId} />
         </p>
       )}
+
+      <Timeline workspaceId={workspaceId} appId={appId} entryId={entryId} typeId={typeId} />
 
       <HistorySection workspaceId={workspaceId} appId={appId} entryId={entryId} />
 

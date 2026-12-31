@@ -53,7 +53,14 @@ const smtp: EmailTransportPlugin = {
     const transport = getTransporter();
     if (!transport) return { status: "logged" };
     try {
-      await transport.sendMail({ from: process.env.EMAIL_FROM || DEFAULT_FROM, ...message });
+      await transport.sendMail({
+        from: process.env.EMAIL_FROM || DEFAULT_FROM,
+        ...message,
+        attachments: message.attachments?.map((file) => ({
+          ...file,
+          content: Buffer.from(file.content),
+        })),
+      });
       return { status: "sent" };
     } catch (error) {
       return { status: "failed", error: error instanceof Error ? error.message : String(error) };

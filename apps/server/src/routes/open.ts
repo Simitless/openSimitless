@@ -45,6 +45,7 @@ import { toCells } from "../modules/entries/wire";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { entryQuotaError } from "../modules/quota";
 import { resolveScopeZone, resolveRequestZone } from "../modules/requestZone";
+import { scheduleRecompute } from "../modules/entries/recompute";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { hashPassphrase, normalizePassphrase } from "./applications";
@@ -543,6 +544,13 @@ export default async function openRoutes(app: FastifyInstance) {
         })
         .returning({ id: submitTable.id });
       bus.publish({ scope: "entries", action: "created", workspaceId, appId, typeId: body.typeId });
+      if (entry)
+        scheduleRecompute({ db }, registry, {
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          entryId: entry.id,
+        });
       return reply.code(201).send({ id: entry?.id, ok: true });
     },
   );

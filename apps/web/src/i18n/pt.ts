@@ -1063,4 +1063,28 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "guest.keep": "Guardar o meu trabalho",
   "guest.signOutConfirm":
     "Ainda não criou uma conta. Se terminar a sessão, não poderá voltar a este espaço de trabalho. Terminar sessão mesmo assim?",
+
+  // B168: a record's timeline
+  "timeline.title": "Cronologia",
+  "timeline.all": "Tudo",
+  "timeline.changes": "Alterações",
+  "timeline.comments": "Comentários",
+  "timeline.emails": "E-mails",
+  "timeline.related": "Registos ligados",
+  "timeline.created": "Registo criado",
+  "timeline.changed": "Registo alterado",
+  "timeline.restored": "Versão anterior reposta",
+  "timeline.emptied": "esvaziado",
+  "timeline.emailTo": "E-mail para {address}",
+  "timeline.emailHidden":
+    "Um e-mail sobre este registo. O texto não é mostrado porque pode citar um campo oculto para si.",
+  "timeline.emailFailed": "Não enviado",
+  "timeline.emailLogged": "Não enviado: nenhum servidor de e-mail está configurado",
+  "timeline.earlier": "Mostrar anteriores",
+  "timeline.empty": "Ainda não há nada.",
+  "schema.timelineDate": "Data na cronologia de outros registos",
+  "schema.timelineAdded": "quando o registo foi adicionado",
+  "schema.timelineNever": "não os mostrar aí",
+  "schema.timelineHint":
+    "Um registo desta tabela aparece na cronologia de cada registo a que está ligado ou subordinado.",
 };

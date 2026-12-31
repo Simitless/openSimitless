@@ -1092,4 +1092,28 @@ export const fr: Record<TranslationKey, string> = {
   "guest.keep": "Conserver mon travail",
   "guest.signOutConfirm":
     "Vous n'avez pas encore créé de compte. Si vous vous déconnectez, vous ne pourrez plus revenir à cet espace de travail. Se déconnecter quand même ?",
+
+  // B168: a record's timeline
+  "timeline.title": "Chronologie",
+  "timeline.all": "Tout",
+  "timeline.changes": "Modifications",
+  "timeline.comments": "Commentaires",
+  "timeline.emails": "E-mails",
+  "timeline.related": "Fiches liées",
+  "timeline.created": "Fiche créée",
+  "timeline.changed": "Fiche modifiée",
+  "timeline.restored": "Version antérieure restaurée",
+  "timeline.emptied": "vidé",
+  "timeline.emailTo": "E-mail à {address}",
+  "timeline.emailHidden":
+    "Un e-mail au sujet de cette fiche. Son texte n'est pas affiché, car il peut citer un champ qui vous est masqué.",
+  "timeline.emailFailed": "Non envoyé",
+  "timeline.emailLogged": "Non envoyé : aucun serveur de messagerie n'est configuré",
+  "timeline.earlier": "Afficher plus ancien",
+  "timeline.empty": "Rien pour le moment.",
+  "schema.timelineDate": "Date dans la chronologie des autres fiches",
+  "schema.timelineAdded": "date d'ajout de la fiche",
+  "schema.timelineNever": "ne pas les y afficher",
+  "schema.timelineHint":
+    "Une fiche de cette table apparaît dans la chronologie de chaque fiche à laquelle elle est liée ou rattachée.",
 };

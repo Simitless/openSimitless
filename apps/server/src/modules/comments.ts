@@ -2,6 +2,7 @@ import { dataSchema } from "@simitless/core";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { DataDb } from "../db/routing";
 import { entryTableFor } from "./entries/entryTable";
+import { forgetEntryEmails } from "./entryEmails";
 import { mentionedUserIds, mentionsToText } from "./mentions";
 import { notifyUser } from "./notify";
 
@@ -112,6 +113,9 @@ export async function entryExists(
  * Safe to do at once rather than on a grace period like the orphaned files: a
  * deleted record cannot be restored (the rollback route needs the row to still
  * exist), so there is nothing left for the thread to come back to.
+ *
+ * The emails kept about it (B168) are the same case and go here too, so that a
+ * route that deletes records has one thing to remember.
  */
 export async function forgetComments(
   db: DataDb,
@@ -119,6 +123,7 @@ export async function forgetComments(
   entryIds: string[],
 ): Promise<void> {
   if (entryIds.length === 0) return;
+  await forgetEntryEmails(db, workspaceId, entryIds);
   await db
     .delete(entryComments)
     .where(

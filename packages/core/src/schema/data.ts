@@ -232,6 +232,27 @@ export const entryComments = pgTable("entry_comments", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** B168 — the emails a record was part of; see `0041_entry_emails.sql`. */
+export const entryEmails = pgTable("entry_emails", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("entryEmail")),
+  workspaceId: text("workspace_id").notNull(),
+  appId: text("app_id").notNull(),
+  typeId: text("type_id").notNull(),
+  entryId: text("entry_id").notNull(),
+  recipient: text("recipient").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  /** The attached files' names. */
+  files: jsonb("files").notNull().default([]).$type<string[]>(),
+  status: text("status").notNull().$type<"sent" | "logged" | "failed">(),
+  error: text("error"),
+  /** A person's id or a workflow's, as `entries_history.changed_by` is. */
+  sentBy: text("sent_by"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /**
  * M60 P2 — what points at a record: the index behind "linked from".
  *

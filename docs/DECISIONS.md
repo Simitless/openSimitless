@@ -2328,6 +2328,293 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B169 — A map of everything, and what is near ✅ shipped (2026-12-31)
+
+The map drew the records it was handed, which is one page of them, in one blue.
+A map of the first two hundred customers is a wrong map, and it does not say so.
+
+**It asks for its own dots**, all of the table's that pass the filter, as an id, a
+label, a point and the value that colours it (`/entries/places`). At most 5,000,
+and it says when it stopped there. A page somebody shared has no session to ask
+with, so it still draws what it was handed.
+
+**Other tables can be drawn over the first**, each with its own location field and
+colours, and ticked on and off: customers by stage with the depots that serve
+them. The filter narrows the view's own table only, since it is about that
+table's fields. Every table is read under its own rules.
+
+**Dots that would overlap become one with a number.** The grouping is a square
+grid of the screen, thirty lines rather than a dependency, and the same records
+make the same groups at a zoom however the map was dragged.
+
+**"What is near"** takes a record or any point, and lists what is within so many
+kilometres, nearest first, across every table that is ticked. Those distances are
+straight lines, and the list says so.
+
+**By road needs a router this deployment names** (`ROUTER_URL`, OSRM's API). It
+is empty by default and the button is then absent. OSRM's public server is a
+demonstration that asks not to be built on, so writing it in as the default would
+put every self-hosted copy on it. The server asks and not the browser: what
+leaves is two points and not whose they are.
+
+**Not done:** a route through several stops, and drawing the time it takes to
+reach places instead of the distance.
+
+## B168 — A record's timeline ✅ shipped (2026-12-31)
+
+What happened around a customer was in four places on their record: a history
+of who changed it, a comment thread, a list of records that point at it, and, for
+emails, nowhere. The timeline is one list of all of it, newest first.
+
+**Emails are kept with the record they were about**, in a table of the
+workspace's own. `email_log` could not serve: it is the operator's, in the
+control database, and does not know which record a message concerned. One row per
+record covered, so a grouped email (B166) shows on each of its invoices. A
+workflow's refused email is kept too, with the reason, which is what B167 said was
+only in the server's log. Emails sent before this are not there. They go when the
+record is deleted.
+
+**A linked record is placed by a date its table chooses** (`timelineDate`): one
+of its date fields, the day it was added, or not at all. A call logged on Friday
+about Tuesday belongs on Tuesday, and a year of calls imported in one morning
+would otherwise all sit on that morning.
+
+**Each source is read for one page and merged in the server.** One statement over
+all of them would join as many tables as the app has, each with rules of its own;
+asked one at a time, each goes through the code its own screen uses. The page
+ends at a time *and* an id, because an import gives hundreds of rows one time.
+
+**It shows nobody anything new.** A change to a hidden field is not named, a
+table's read rule and own-records rule apply to its rows, and a date field the
+reader may not see does not place a record. An email was filled from the record as
+its sender saw it, so a reader with any field hidden is told there was one and not
+what it said, unless they sent it.
+
+An edit says what each field was and became. Relations, long texts and
+passwords are named without their values, and computed fields are left out: the
+server moves those with no history row, so the difference would be pinned on
+whoever edited the record next.
+
+The section is closed until opened and then stays open from record to record: it
+asks every linked table, which is not a cost to put on every record view. History
+stays below it, for restoring a version.
+
+**Not done:** replies. Mail that arrives is not read by the platform.
+
+## B167 — A workflow can send an email ✅ shipped (2026-12-31)
+
+`sendEmail` takes an address, a subject and a message, each with `{{field}}`
+written as the field reads (a money field with its currency), and may attach the
+files of one of the record's fields. With B164 that is "each morning, remind
+everybody whose invoice is overdue".
+
+**With the app's own mail server it goes to anybody, as the workflow's author**,
+who is the person a reply should reach. **Without one it goes only to people in
+the workspace.** The only server left then is the platform's, and a workflow can
+send a thousand messages a run on a schedule: on a shared host that puts every
+tenant's sending reputation in the hands of any one of them. The rule was put on
+the workflow and not on the email from a selection, which a person sends by hand
+and a hundred at a time.
+
+One address a message. A list typed into a record would be one message whose
+readers all see each other.
+
+**Not done:** grouping, as B166 does for a selection. A run "for each customer"
+can write to each, but cannot list that customer's invoices in the message.
+
+## B166 — One email for several records, and files with it ✅ shipped (2026-12-31)
+
+Emailing a selection sent one message per record, so a customer with five
+invoices got five, and none of them could carry the invoice.
+
+**Grouped is a choice on the send.** Records are gathered by address, whatever
+its capitals. What is between `{{#each}}` and `{{/each}}` is written once per
+record; `{{count}}` and `{{sum field}}` speak for all of them. A grouped email
+whose body has no such block is refused: it would describe the first record and
+say nothing of the others. The repeated and unrepeated parts are filled apart, so
+a `{{…}}` typed into a record stays text.
+
+**Files come from two places:** uploaded with the message, for everybody, or
+from a file field of each record, for its own address. They are read from
+storage when a message's turn comes, 15 MB a message, and all or nothing: a
+file that is gone fails that email, by name, and no other. A file field also
+accepts a web address; those are refused rather than fetched, which would be a
+request made to wherever somebody typed.
+
+A failure in the middle of a batch sent through the platform's server used to
+end it with an error and no word of who had been written to. It is now counted
+and named, and the rest go.
+
+**Not done:** a document template as a PDF attachment. Templates are printed by
+the reader's browser; the server has nothing that makes a PDF.
+
+## B165 — Every way to a record asks what the plain one asks ✅ fixed (2026-12-31)
+
+Bulk edit, bulk delete and bulk email take their ids in the request, and none
+of the three asked who was asking. A member held to their own records could
+change, delete or email everybody's by naming them; a role refused writing to a
+table could bulk-edit it; and an email's `{{field}}` was filled from the whole
+record, so a field hidden from a role could be mailed out by it. Each was
+reproduced before it was fixed.
+
+They now go through `selectionAccess`: the table's rule refuses the request, the
+own-records rule narrows every query over the selection, the write included,
+and an email is filled from the record as its sender may see it. A selection
+that reaches too far is narrowed rather than refused, and the count in the
+answer says how far it went.
+
+**Four more, found by reading the routes that reach a record some other way.**
+A record's history was readable by anybody who had its id, and restoring a
+snapshot edited a record its editor could not have edited. An import ignored
+the table's write rule and its locked fields. And "referenced by" listed the
+names of records from tables the reader may not open. Each now asks what the
+plain route asks.
+
+A deleted record's history is not shown to a role held to its own records:
+nothing is left that says whose it was.
+
+## B164 — A workflow can run for each record that matches ✅ shipped (2026-12-31)
+
+"Every morning, for every overdue invoice" could not be said. A scheduled run
+has no record, so its steps had nothing to read, nothing to update and nothing
+to ask a condition of. B60 named this as what was still missing.
+
+**The loop is around the workflow, not a step in it.** A trigger that brings no
+record of its own (a schedule, a manual run) may carry `each`, a filter over its
+table, and the whole chain of steps runs with each matching record in turn as
+the triggering record. A loop *step* holding other steps was rejected: it would
+nest a shape that is deliberately a flat list, and every step, condition and
+placeholder would have to learn which record it now means. This way they all
+work as they are, third-party actions included. An event trigger refuses
+`each`: it has a record already.
+
+**What is decided when.** The list of records is taken before the first step
+runs, because the steps usually make records stop matching, and paging through
+a set that shrinks skips every other page. Each record is read again at its
+turn and asked the filter again, so one that was paid meanwhile is left alone.
+
+**The guards.** A filter that cannot be read runs for nothing rather than for
+the whole table. A run takes on at most 1,000 records, oldest first, and says
+in the log when there were more. A workflow whose last run is still going is
+skipped, or refused with a 409 when run by hand. A manual run takes on only the
+records the person asking may see, as a run on one record does.
+
+**The scan does not wait for it.** It runs one workflow after another, for
+every workspace; a thousand webhooks in the middle would hold up everybody
+else's schedule. A run by hand answers at once too, with how many records it was
+started for.
+
+**Not done:** a step that runs once per row of a related table within one run,
+and a run journal; what a step refused is still only in the server's log. Which
+records were already dealt with is not remembered either: a workflow should
+change what its filter looks at, or it finds them again the next day. A server
+stopped part-way does not resume; the next run finds what is left.
+
+## B163 — A total is right whatever wrote the records it adds up ✅ shipped (2026-12-31)
+
+_Found by the same prototype: one of its calculated prices was wrong and
+stayed wrong._
+
+**Why.** Two faults in the background pass that works out other records'
+formulas after a write.
+
+- **The written record was never worked out again.** It was marked as visited
+  from the start, because its save had just computed it. But that was before
+  the records it reads had heard of it: a quote measured against the best
+  quote was measured against the best one without it.
+- **Only the API's create and update ran the pass at all.** A payment that was
+  deleted, imported, sent by a webhook, made by a workflow, a portal customer,
+  a public form or a connector left its invoice's balance as it was. So did
+  one moved to another invoice, for the invoice it left.
+
+**What changed.** The written record can be reached like any other, once, when
+something it reads has changed. Every path that writes records calls the
+pass, and an update or a delete says what the record held before, so that what
+it used to point at is worked out too. A path that writes many passes them
+together after the last one, and an app with no such formula costs one query.
+
+**Deliberately not done.**
+
+- **Enrichment and drag-to-reorder do not call it.** A formula that reads
+  another record's fetched value or its position still waits for a save.
+- **The limits stand:** three hops, 200 dependent records for each write.
+- **Nothing already stored is repaired.** Recalculating a table (its own
+  button) does that; doing it for every workspace on upgrade would be a long
+  write nobody asked for.
+
+## B162 — An invented id is only an id where an id can be ✅ shipped (2026-12-31)
+
+_Found importing a definition written by hand, on the way to checking a
+customer's app could be rebuilt here._
+
+**Why.** An imported definition's ids are swapped for real ones by replacing
+text in the whole serialised definition. That is right for the ids the
+platform mints. It is wrong for the ones the documentation tells an author to
+invent, "anything unique in the payload": a table called `tr` turned
+`"required":true` into broken JSON and the import answered 500; one called
+`cot` turned the field "Nb cotations" into "Nb typ_…ations", and nothing said
+so. An AI choosing readable ids is the likeliest author to meet it.
+
+**What changed.** An id under sixteen characters is replaced only as a whole
+value, a whole key, a `{{token}}` or a quoted argument; never in a name, a
+kind, a choice, or the format's own keys. Longer ids are replaced as before,
+and a definition with only those takes the old path untouched.
+
+**Rejected.** *Refusing short ids*: every example in the skill uses them, and
+they are what makes a definition readable. *A list of every config key that
+holds an id*: plugins add keys, and one missed is a broken relation.
+
+**Left.** An invented id spelled like a plugin's own config key can still
+rename that key. It would take an id such as `groupByFieldId`.
+
+## B161 — A filter can say "today" ✅ shipped (2026-12-31)
+
+_Found by checking whether a sales team's own CRM could be rebuilt here. Its
+two most-used screens are lists of what is late: overdue invoices, and
+prospects whose next message is due._
+
+**Why.** A filter could only name a calendar date, so "overdue" was right on
+the day it was written and wrong from the next one. Typing `today` was worse
+than a refusal: the comparison is over text and every letter sorts after every
+digit, so `lt today` returned the whole table, an invoice due in fourteen
+months included, and looked like a filter that worked.
+
+**What changed.**
+
+- **`today`, `yesterday`, `tomorrow`, and `today` plus or minus a number of
+  days** are operands on a date, a date & time, an event and a calculation.
+  The words are the ones B89 gave a field's default.
+- **They are resolved in `planLeaf`,** before anything else looks at the
+  operand. That is the one place both readers of a filter pass through, so
+  views, dashboards, portals, public pages, record rules and workflow
+  conditions all have it, and the SQL and the evaluator cannot disagree about
+  which day it is.
+- **Whose today** is the rule B35 already set: the field's pinned zone, else
+  the zone the question is asked in.
+- **The filter builder and a widget's filters pick a day** rather than take
+  text, through one control in the SDK. `between` can be built for a date,
+  which the single text box never allowed. A widget offered a date the
+  operators of text, one of which the server refuses.
+- **A word that is not a day is refused** on a date or a date & time, with the
+  forms that are accepted. A saved view holding such a word goes from the
+  wrong rows to an error, which is the point.
+- **An empty calculated date is not before anything.** A formula says "none"
+  with an empty string, which sorts before every date, so a finished item was
+  overdue for ever.
+
+**Deliberately not done.**
+
+- **Weeks and months** (`this month`). They need a first day of the week and
+  a rule for the month before 31 March, and nothing has asked yet.
+- **The word is not reserved on text.** `eq "today"` on a text field finds the
+  word. On a calculation it means the day, because a formula's type often
+  cannot be known; `contains` still finds the word.
+- **Calculated values themselves still age.** A formula that calls `today()`
+  is stored when its record is saved, and is as old as that save. A filter
+  that says `today` over a stored date is how to ask the question instead.
+- **The control is in English,** as the whole filter builder is. Translating
+  it is one piece of work, not this one's.
+
 ## B160 — A guest is told how to keep their work ✅ shipped (2026-12-26)
 
 _Issue 543, found walking through simitless.com as a stranger. B159 went to

@@ -22,6 +22,16 @@ describe("workflow kinds", () => {
     ).toBeNull();
   });
 
+  it("takes a record filter only where a run has no record of its own", () => {
+    const each = { match: "all", conditions: [] };
+    expect(unsupportedKind({ trigger: { kind: "schedule", typeId: "typ_a", each } })).toBeNull();
+    expect(unsupportedKind({ trigger: { kind: "manual", typeId: "typ_a", each } })).toBeNull();
+    expect(unsupportedKind({ trigger: { kind: "schedule", each } })).toContain("typeId");
+    expect(unsupportedKind({ trigger: { kind: "entryCreated", typeId: "typ_a", each } })).toContain(
+      "already about one record",
+    );
+  });
+
   it("refuses an unknown trigger, and says what this deployment has", () => {
     const message = unsupportedKind({ trigger: { kind: "whenPigsFly" } });
     expect(message).toContain('unknown trigger kind "whenPigsFly"');

@@ -769,7 +769,50 @@ export default function EntriesArea({
     [workspaceId, appId, table.id, filterTree, displayZone],
   );
 
+  // B169 — a map's dots, stable for the reason `aggregate` is. The filter is
+  // about this table's fields, so another table's layer is not narrowed by it.
+  const places = useCallback(
+    (query: { typeId: string; fieldId: string; colorFieldId?: string }) =>
+      inZone(displayZone, () =>
+        api.places(workspaceId, appId, query, query.typeId === table.id ? filterTree : undefined),
+      ),
+    [workspaceId, appId, table.id, filterTree, displayZone],
+  );
+  const tree = useQuery({
+    queryKey: ["types", workspaceId, appId],
+    queryFn: () => api.types(workspaceId, appId),
+  });
+  const viewTables = useMemo(
+    () =>
+      (tree.data ?? [])
+        .filter((node) => node.kind === "object")
+        .map((node) => ({
+          id: node.id,
+          name: node.name,
+          fields: (tree.data ?? []).filter(
+            (field) => field.parentId === node.id && field.kind !== "object",
+          ),
+        })),
+    [tree.data],
+  );
+  const mapServices = useQuery({
+    queryKey: ["map-services"],
+    queryFn: api.mapServices,
+    staleTime: Number.POSITIVE_INFINITY,
+    enabled: viewKind === "map",
+  });
+
   const viewContext = {
+    typeId: table.id,
+    typeName: table.name,
+    tables: viewTables,
+    places,
+    road: mapServices.data?.roads
+      ? (from: { lat: number; lng: number }, to: { lat: number; lng: number }) =>
+          api.road(workspaceId, appId, from, to)
+      : undefined,
+    entryLink: (typeId: string, entryId: string) =>
+      `/w/${workspaceId}/a/${appId}/t/${typeId}/e/${entryId}`,
     // B15 `displc`: the TABLE's config, distinct from the perspective's, which
     // arrives separately as `config`. A view needs both — what is true of these
     // records, and how this saved view draws them.
@@ -1050,7 +1093,12 @@ export default function EntriesArea({
               />
             )}
             {ViewConfigEditor && (
-              <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
+              <ViewConfigEditor
+                config={viewConfig}
+                onChange={setViewConfig}
+                fields={fields}
+                tables={viewTables}
+              />
             )}
             {onEditSchema && (
               <button

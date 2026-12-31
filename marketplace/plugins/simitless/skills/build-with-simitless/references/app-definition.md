@@ -55,7 +55,7 @@ One flat array, one tree. Every node:
 | `sortOrder` | order within the parent; fields render in this order |
 
 `id` values are placeholders you invent (`"t1"`, `"f2"`, `"members"` — anything
-unique in the payload). On import the platform mints real typed ids
+unique in the payload, under sixteen characters). On import the platform mints real typed ids
 (`typ_01k2m9…`) and rewrites every reference, including `targetTypeId` inside a
 relation's config and `{{id}}` tokens inside a formula. This is why relations
 work in a single payload and why you must not use real ids from another app.
@@ -150,6 +150,12 @@ map, tree, folder — is a **perspective**, and one can be the table's default:
 Set one when the data has an obvious shape — a status field wants a kanban, a
 date range wants a calendar, images want a gallery. It is the cheapest thing in
 the whole definition that makes the app look designed rather than generated.
+
+A view's `config.filterTree` narrows it: `{"match":"all","conditions":[{"fieldId":
+"<due>","op":"lt","value":"today"}]}`. On a date, a date & time, an event or a
+calculated date, `value` is a day (`2026-08-04`) or one counted from today:
+`today`, `yesterday`, `tomorrow`, `today-7`, `today+30`. Use those for anything
+like "overdue" or "due this week"; a fixed date is wrong the day after.
 
 ## Writing records
 

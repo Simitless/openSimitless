@@ -15,13 +15,21 @@ import { registry } from "../../plugins";
  * which would otherwise hand back a workflow the save endpoint then refuses.
  */
 export function unsupportedKind(workflow: {
-  trigger?: { kind: string };
+  trigger?: { kind: string; typeId?: string; each?: unknown };
   actions?: { kind: string }[];
 }): string | null {
   const listOf = (kinds: string[]) => (kinds.length > 0 ? kinds.join(", ") : "none");
   if (workflow.trigger && !registry.getWorkflowTrigger(workflow.trigger.kind)) {
     const known = registry.listWorkflowTriggers().map((trigger) => trigger.kind);
     return `unknown trigger kind "${workflow.trigger.kind}" — this deployment has: ${listOf(known)}`;
+  }
+  // B164 — `each` gives a record to a run that has none. A trigger that fires
+  // on an event has one already, and two answers to "which record?" is none.
+  if (workflow.trigger?.each !== undefined) {
+    const { kind, typeId } = workflow.trigger;
+    if (registry.getWorkflowTrigger(kind)?.events?.length)
+      return `trigger "${kind}" is already about one record — "each" is for a schedule or a manual run`;
+    if (!typeId) return '"each" needs the trigger\'s typeId: the table whose records it runs for';
   }
   for (const action of workflow.actions ?? []) {
     if (registry.getWorkflowAction(action.kind)) continue;

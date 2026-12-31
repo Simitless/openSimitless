@@ -41,6 +41,9 @@ const entryUpdated = entryTrigger("entryUpdated", "When a record is updated", "e
 const manual: WorkflowTriggerPlugin = {
   kind: "manual",
   label: "Manual",
+  // Read by nothing here: it is the table a run "for each record" goes through
+  // (B164), which the host does for any trigger that brings no record.
+  configFields: [{ key: "typeId", label: "Table (optional)", kind: "type" }],
 };
 
 /**

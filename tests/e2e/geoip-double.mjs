@@ -25,6 +25,24 @@ let next = { country_code: "FR", latitude: 48.8566, longitude: 2.3522 };
 const server = http.createServer((request, response) => {
   const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
 
+  // B169 — the road router too, in OSRM's shape: a straight line called 12 km
+  // and a quarter of an hour, so a test knows it from a measured distance.
+  if (url.pathname.startsWith("/route/")) {
+    const points = url.pathname
+      .split("/")
+      .at(-1)
+      .split(";")
+      .map((point) => point.split(",").map(Number));
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({
+        code: "Ok",
+        routes: [{ distance: 12_000, duration: 900, geometry: { coordinates: points } }],
+      }),
+    );
+    return;
+  }
+
   if (url.pathname === "/__geoip/next" && request.method === "POST") {
     let body = "";
     request.on("data", (chunk) => {

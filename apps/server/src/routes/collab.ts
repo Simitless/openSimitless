@@ -17,7 +17,6 @@ import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { type AppMail, asAppSmtp, sendViaAppSmtp } from "../modules/appSmtp";
 import { logAction, recordEntryHistory } from "../modules/audit";
-import { sanitizeTemplateBody } from "../modules/docTemplates";
 import { sendMail } from "../modules/email";
 import {
   clearPresence,
@@ -36,8 +35,11 @@ import {
 import { removeChildrenRefusal, writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors, deleteAggregateErrors } from "../modules/entries/childAggregates";
 import { periodDeleteRefusal, periodLockErrors } from "../modules/entries/periodLock";
-import { fillTemplate } from "../modules/entries/emailTemplate";
+import { composeRecordMails, repeats } from "../modules/entries/recordMail";
+import { recordEntryEmails, type SentAboutEntries } from "../modules/entryEmails";
+import { readMailFiles } from "../modules/mailAttachments";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { selectionAccess } from "../modules/entries/read";
 import {
   acquireFieldLock,
   fieldLocksForEntry,
@@ -61,6 +63,7 @@ import { forgetEntryLinks, indexLinks, referencesInData } from "../modules/entry
 import { markOrphans } from "../modules/orphanObjects";
 import { movedTally, voterKey } from "../modules/votes";
 import { fileUrlsIn } from "../modules/storageKeys";
+import { type RecomputeEvent, scheduleRecompute } from "../modules/entries/recompute";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { resolveScopeZone } from "../modules/requestZone";
@@ -96,6 +99,21 @@ const emailSchema = z.object({
   body: z.string().min(1).max(50_000),
   /** Treat the body as rich HTML (sanitized; plain-text fallback derived). */
   html: z.boolean().default(false),
+  /** B166: one email per address, covering all of its records. */
+  grouped: z.boolean().default(false),
+  /** B166: uploaded files every email carries. */
+  files: z
+    .array(
+      z.object({
+        url: z.string().max(1200),
+        name: z.string().min(1).max(400),
+        mime: z.string().max(200).optional(),
+      }),
+    )
+    .max(10)
+    .default([]),
+  /** B166: file fields whose files go with their own record's email. */
+  fileFieldIds: z.array(idSchema("type")).max(10).default([]),
 });
 
 /**
@@ -105,23 +123,6 @@ const emailSchema = z.object({
 function requiredTypeId(request: { query: unknown }): string | null {
   const { typeId } = (request.query ?? {}) as { typeId?: string };
   return typeof typeId === "string" && typeId !== "" ? typeId : null;
-}
-
-async function fieldsOfType(
-  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
-  workspaceId: string,
-  typeId: string,
-): Promise<FieldRow[]> {
-  return db
-    .select({
-      id: types.id,
-      kind: types.kind,
-      name: types.name,
-      config: types.config,
-      storageKey: types.storageKey,
-    })
-    .from(types)
-    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
 }
 
 /**
@@ -556,6 +557,7 @@ export default async function collabRoutes(app: FastifyInstance) {
         typeId,
         id: entryId,
       });
+      scheduleRecompute({ db }, registry, { workspaceId, appId, typeId, entryId });
       return { total, myVote: value };
     },
   );
@@ -628,21 +630,30 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = bulkUpdateSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const access = await selectionAccess(
+        db,
+        { workspaceId, appId, typeId: body.typeId },
+        { role: currentRole(request), userId: currentUserId(request) },
+        "write",
+      );
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have permission to edit this data type" });
       const table = entryTableFor(body.typeId);
       const readRows = (ids: string[]) =>
         db
           .select({ entry: table, version: rowVersion(table) })
           .from(table)
-          .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, ids)));
+          .where(and(...access.scope, inArray(table.id, ids)));
       const rows = await readRows(body.ids);
 
       // One table, so one field list — the per-row lookup the shared table
       // needed is gone along with the type column.
-      const fields = await fieldsOfType(db, workspaceId, body.typeId);
+      const { fields } = access;
       // One table, so one set of rules too — loaded before the loop rather
       // than per row.
       const rules = await writeRulesOf(db, workspaceId, body.typeId);
       let updated = 0;
+      const written: RecomputeEvent[] = [];
       const errors: { id: string; messages: string[] }[] = [];
       for (const first of rows) {
         const id = first.entry.id;
@@ -772,9 +783,17 @@ export default async function collabRoutes(app: FastifyInstance) {
           { workspaceId, appId, entryId: id, typeId: body.typeId },
           referencesInData(toStorage(fields, outcome.merged)),
         );
+        written.push({
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          entryId: id,
+          before: outcome.before ?? undefined,
+        });
         updated++;
       }
       bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
+      scheduleRecompute({ db }, registry, written);
       return reply.send({ updated, failed: errors.length, errors: errors.slice(0, 20) });
     },
   );
@@ -786,6 +805,16 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = bulkDeleteSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const access = await selectionAccess(
+        db,
+        { workspaceId, appId, typeId: body.typeId },
+        { role: currentRole(request), userId: currentUserId(request) },
+        "write",
+      );
+      if (access.denied)
+        return reply
+          .code(403)
+          .send({ error: "you don't have permission to delete from this data type" });
       const table = entryTableFor(body.typeId);
 
       // The cardinality floor applies here too. A rule enforced by the
@@ -794,7 +823,7 @@ export default async function collabRoutes(app: FastifyInstance) {
       const doomed = await db
         .select({ id: table.id, parentId: table.parentId, data: table.data })
         .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
+        .where(and(...access.scope, inArray(table.id, body.ids)));
       // A settled record cannot be bulk-deleted either; lines settle with
       // their parent. Direct deletes only, like the cardinality floor below.
       const periodRefused = await periodDeleteRefusal(db, workspaceId, body.typeId, doomed);
@@ -836,7 +865,7 @@ export default async function collabRoutes(app: FastifyInstance) {
 
       const deleted = await db
         .delete(table)
-        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)))
+        .where(and(...access.scope, inArray(table.id, body.ids)))
         .returning({ id: table.id, data: table.data });
       for (const gone of deleted) {
         recordEntryHistory(db, {
@@ -856,6 +885,17 @@ export default async function collabRoutes(app: FastifyInstance) {
       await forgetEntryLinks(db, workspaceId, goneIds);
       await forgetComments(db, workspaceId, goneIds);
       bus.publish({ scope: "entries", action: "deleted", workspaceId, appId });
+      scheduleRecompute(
+        { db },
+        registry,
+        deleted.map((gone) => ({
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          entryId: gone.id,
+          before: gone.data,
+        })),
+      );
       return { deleted: deleted.length };
     },
   );
@@ -874,31 +914,63 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = emailSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const access = await selectionAccess(
+        db,
+        { workspaceId, appId, typeId: body.typeId },
+        { role: currentRole(request), userId: currentUserId(request) },
+        "read",
+      );
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have access to this data type" });
       const table = entryTableFor(body.typeId);
       const rows = await db
         .select()
         .from(table)
-        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
+        .where(and(...access.scope, inArray(table.id, body.ids)));
 
-      const fields = await fieldsOfType(db, workspaceId, body.typeId);
-      const mailZone = await resolveScopeZone(workspaceId);
-      const mails: AppMail[] = [];
-      let skipped = 0;
-      for (const row of rows) {
-        const data = fromStorage(fields, row.data);
-        const to = data[body.emailFieldId];
-        if (typeof to !== "string" || !to.includes("@")) {
-          skipped++;
-          continue;
-        }
-        const filledBody = fillTemplate(body.body, fields, data, registry, mailZone);
-        mails.push({
-          to,
-          subject: fillTemplate(body.subject, fields, data, registry, mailZone),
-          text: body.html ? filledBody.replaceAll(/<[^>]+>/g, "") : filledBody,
-          ...(body.html ? { html: sanitizeTemplateBody(filledBody) } : {}),
+      const { fields } = access;
+      const named = [body.emailFieldId, ...body.fileFieldIds];
+      const unusable = named.find(
+        (id) => !fields.some((field) => field.id === id) || !access.canRead(id),
+      );
+      if (unusable) return reply.code(400).send({ error: `no field ${unusable} on this table` });
+      if (body.grouped && !repeats(body.body))
+        // Refused, because the email would be about its first record and say
+        // nothing of the others it stands for.
+        return reply.code(400).send({
+          error: "one email for several records needs {{#each}} … {{/each}} around what to repeat",
         });
-      }
+
+      const order = new Map(body.ids.map((id, index) => [id as string, index]));
+      const chosen = [...rows].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+      const { mails: composed, skipped } = composeRecordMails({
+        ...body,
+        // Scrubbed: a placeholder naming a field this role cannot see would
+        // otherwise mail its value to whatever address the role can write.
+        records: chosen.map((row) => access.scrub(fromStorage(fields, row.data))),
+        fields,
+        registry,
+        zone: await resolveScopeZone(workspaceId),
+      });
+      const mails: AppMail[] = composed.map(({ files, about: _about, ...mail }) => ({
+        ...mail,
+        ...(files.length > 0 ? { attachments: () => readMailFiles(workspaceId, files) } : {}),
+      }));
+
+      /** B168: each message on the timeline of the records it was about. */
+      const keep = (outcomeOf: (index: number) => Pick<SentAboutEntries, "status" | "error">) =>
+        recordEntryEmails(
+          db,
+          { workspaceId, appId, typeId: body.typeId, sentBy: currentUserId(request) },
+          composed.map((mail, index) => ({
+            entryIds: mail.about.map((position) => chosen[position]!.id),
+            recipient: mail.to,
+            subject: mail.subject,
+            body: mail.text,
+            files: mail.files.map((file) => file.name),
+            ...outcomeOf(index),
+          })),
+        );
 
       const [application] = await db
         .select({ smtp: applications.smtp })
@@ -924,6 +996,10 @@ export default async function collabRoutes(app: FastifyInstance) {
         }
         try {
           const { sent, errors } = await sendViaAppSmtp(smtp, sender, mails);
+          await keep((index) => {
+            const failed = errors.find((error) => error.index === index);
+            return failed ? { status: "failed", error: failed.message } : { status: "sent" };
+          });
           return {
             sent,
             skipped,
@@ -939,11 +1015,32 @@ export default async function collabRoutes(app: FastifyInstance) {
       }
 
       let sent = 0;
-      for (const mail of mails) {
-        await sendMail(mail);
-        sent++;
+      const errors: { to: string; message: string }[] = [];
+      const outcomes: Pick<SentAboutEntries, "status" | "error">[] = [];
+      for (const { attachments, ...mail } of mails) {
+        // One that fails is reported and the rest still go: this used to throw
+        // out of the loop, leaving nobody able to say which had been sent.
+        try {
+          const status = await sendMail({
+            ...mail,
+            ...(attachments ? { attachments: await attachments() } : {}),
+          });
+          outcomes.push({ status });
+          sent++;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          outcomes.push({ status: "failed", error: message });
+          errors.push({ to: mail.to, message });
+        }
       }
-      return { sent, skipped, failed: 0, via: "platform" };
+      await keep((index) => outcomes[index]!);
+      return {
+        sent,
+        skipped,
+        failed: errors.length,
+        errors: errors.slice(0, 10),
+        via: "platform",
+      };
     },
   );
 }

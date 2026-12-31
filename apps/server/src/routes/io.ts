@@ -19,7 +19,7 @@ import {
 } from "../auth/session";
 import { requireStepUp } from "../auth/stepUp";
 import { dataDbForWorkspace } from "../db/routing";
-import { ownRowsOnly } from "../modules/entries/acl";
+import { lockedFieldErrors, ownRowsOnly, typeAccessDenied } from "../modules/entries/acl";
 import { rowsToEntryData } from "../modules/entries/csv";
 import { displayValueOf } from "../modules/entries/display";
 import { contentLangsOf, scrubI18n, withTranslationColumns } from "../modules/entries/i18n";
@@ -36,6 +36,7 @@ import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { resolveScopeZone, resolveRequestZone } from "../modules/requestZone";
+import { scheduleRecompute } from "../modules/entries/recompute";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -422,11 +423,16 @@ export default async function ioRoutes(app: FastifyInstance) {
       // a nested table need a parent record — one for the whole file, or named
       // per row by a CSV column (matched by parent display label, or raw id).
       const [targetType] = await db
-        .select({ parentId: types.parentId })
+        .select({ parentId: types.parentId, config: types.config })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
         .limit(1);
       if (!targetType) return reply.code(404).send({ error: "type not found" });
+      // B165 — a file of records is refused where one of them would be.
+      if (typeAccessDenied(targetType.config, currentRole(request), "write"))
+        return reply
+          .code(403)
+          .send({ error: "you don't have permission to add to this data type" });
       const isNested = targetType.parentId !== null;
       if (isNested && body.parentId === undefined && body.parentColumn === undefined)
         return reply.code(400).send({
@@ -514,6 +520,9 @@ export default async function ioRoutes(app: FastifyInstance) {
         // ahead of whatever validation then says about the field it left empty.
         const messages = [
           ...unreadable,
+          ...lockedFieldErrors(fields, {}, payload, currentRole(request)).map(
+            (error) => error.message,
+          ),
           ...validateEntryData(fields, data, registry, rules).map((error) => error.message),
         ];
 
@@ -584,15 +593,18 @@ export default async function ioRoutes(app: FastifyInstance) {
       let imported = 0;
       if (validPayloads.length > 0) {
         const targetTable = entryTableFor(body.typeId);
-        await db.insert(targetTable).values(
-          validPayloads.map(({ data, parentId }) => ({
-            workspaceId,
-            appId,
-            parentId,
-            data: toStorage(fields, data),
-            createdBy: userId,
-          })),
-        );
+        const created = await db
+          .insert(targetTable)
+          .values(
+            validPayloads.map(({ data, parentId }) => ({
+              workspaceId,
+              appId,
+              parentId,
+              data: toStorage(fields, data),
+              createdBy: userId,
+            })),
+          )
+          .returning({ id: targetTable.id });
         imported = validPayloads.length;
         bus.publish({
           scope: "entries",
@@ -601,6 +613,11 @@ export default async function ioRoutes(app: FastifyInstance) {
           appId,
           typeId: body.typeId,
         });
+        scheduleRecompute(
+          { db },
+          registry,
+          created.map(({ id }) => ({ workspaceId, appId, typeId: body.typeId, entryId: id })),
+        );
         // B154 — an import keeps no history row per record: it only creates,
         // each record already says who made it and when, and a row each
         // would double the write of a ten-thousand-row file. What it owes the

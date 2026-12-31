@@ -5,6 +5,7 @@ import { dataDbForWorkspace, readAcrossWorkspaces } from "../../db/routing";
 import { registry } from "../../plugins";
 import { leaderLock } from "../jobLock";
 import { workspaceZones, zoneIn } from "../requestZone";
+import { eachOf, planEach, runForEach } from "./each";
 import { runData, runWorkflow } from "./engine";
 
 const SCAN_INTERVAL_MS = 60_000;
@@ -15,7 +16,13 @@ interface ScheduledRow {
   appId: string;
   name: string;
   enabled: boolean;
-  trigger: { kind: string; typeId?: string; cron?: string; [key: string]: unknown };
+  trigger: {
+    kind: string;
+    typeId?: string;
+    cron?: string;
+    each?: unknown;
+    [key: string]: unknown;
+  };
   actions: { kind: string; config: Record<string, unknown> }[];
 }
 
@@ -133,19 +140,30 @@ async function scan(): Promise<void> {
       appId: workflow.appId,
       typeId: workflow.trigger.typeId,
     };
-    await runWorkflow(
-      workflow,
-      {
-        workspaceId: workflow.workspaceId,
-        appId: workflow.appId,
-        typeId: workflow.trigger.typeId ?? "",
-        data: runData(trigger, workflow.trigger, event, {}),
-        depth: 1, // scheduled runs never cascade into event workflows
-      },
-      // The workspace's pooled connection, opened only now that there is
-      // something to run in it.
-      await dataDbForWorkspace(workflow.workspaceId),
-    ).catch((error) => console.error(`[workflows] scheduled "${workflow.name}" failed:`, error));
+    const context = {
+      workspaceId: workflow.workspaceId,
+      appId: workflow.appId,
+      typeId: workflow.trigger.typeId ?? "",
+      data: runData(trigger, workflow.trigger, event, {}),
+      depth: 1, // scheduled runs never cascade into event workflows
+    };
+    // The workspace's pooled connection, opened only now that there is
+    // something to run in it.
+    const connection = await dataDbForWorkspace(workflow.workspaceId);
+    const failed = (error: unknown) =>
+      console.error(`[workflows] scheduled "${workflow.name}" failed:`, error);
+    if (eachOf(workflow.trigger)) {
+      // Not waited for: a thousand records with a webhook each would hold up
+      // every other workspace's schedule for as long as they took.
+      void planEach(workflow, context, connection)
+        .then(async (plan) => {
+          if ("error" in plan) failed(plan.error);
+          else await runForEach(workflow, context, connection, plan);
+        })
+        .catch(failed);
+      continue;
+    }
+    await runWorkflow(workflow, context, connection).catch(failed);
   }
 }
 

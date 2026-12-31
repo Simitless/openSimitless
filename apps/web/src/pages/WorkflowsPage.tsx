@@ -3,9 +3,10 @@ import BuildToggle from "../components/BuildToggle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, OBJECT_KIND, type Workflow } from "../api";
+import { api, type FilterTree, OBJECT_KIND, type Workflow } from "../api";
 import WizardsSection from "../components/WizardsSection";
 import ScheduleZoneNote from "../components/ScheduleZoneNote";
+import FilterGroupBuilder, { countConditions, EMPTY_TREE } from "../components/FilterBuilder";
 import { ConfigFieldControl } from "../components/WorkflowConfigField";
 import WorkflowFlowchart from "../components/WorkflowFlowchart";
 import { useT } from "../i18n";
@@ -120,6 +121,8 @@ export default function WorkflowsPage() {
   const [triggerKind, setTriggerKind] = useState("entryCreated");
   /** The trigger's own config, keyed by field — `typeId`, `cron`, or a third-party trigger's own keys. */
   const [triggerConfig, setTriggerConfig] = useState<Record<string, unknown>>({});
+  /** B164 — the records a run goes through one by one; null = it runs once. */
+  const [each, setEach] = useState<FilterTree | null>(null);
   const [actions, setActions] = useState<Workflow["actions"]>([]);
 
   const appFields = (types.data ?? [])
@@ -155,6 +158,7 @@ export default function WorkflowsPage() {
     setName("");
     setTriggerKind("entryCreated");
     setTriggerConfig({});
+    setEach(null);
     setActions([]);
     setOpen(true);
   };
@@ -162,11 +166,18 @@ export default function WorkflowsPage() {
     setEditingId(workflow.id);
     setName(workflow.name);
     setTriggerKind(workflow.trigger.kind);
-    const { kind: _kind, ...config } = workflow.trigger;
+    const { kind: _kind, each: savedEach, ...config } = workflow.trigger;
     setTriggerConfig(config);
+    setEach(savedEach ?? null);
     setActions(workflow.actions);
     setOpen(true);
   };
+
+  // A trigger that fires on an event brings its own record; the others have to
+  // be told which, and need a table to look in.
+  const canIterate =
+    conditionTypeId !== null &&
+    triggerKinds.data?.find((candidate) => candidate.kind === triggerKind)?.events.length === 0;
 
   const save = useMutation({
     mutationFn: () => {
@@ -181,7 +192,12 @@ export default function WorkflowsPage() {
       );
       const payload = {
         name: name.trim(),
-        trigger: { kind: triggerKind, ...declaredConfig },
+        trigger: {
+          kind: triggerKind,
+          ...declaredConfig,
+          // Only where the control for it is on screen: see `canIterate`.
+          ...(each && canIterate ? { each } : {}),
+        },
         actions,
       };
       return editingId
@@ -232,7 +248,11 @@ export default function WorkflowsPage() {
           key={`${triggerKind}:${field.key}`}
           field={field}
           value={triggerConfig[field.key]}
-          onChange={(value) => setTriggerConfig((prev) => ({ ...prev, [field.key]: value }))}
+          onChange={(value) => {
+            setTriggerConfig((prev) => ({ ...prev, [field.key]: value }));
+            // The conditions were about the other table's columns.
+            if (field.key === "typeId" && each) setEach(EMPTY_TREE);
+          }}
           tables={tables}
           appFields={appFields}
         />
@@ -271,7 +291,18 @@ export default function WorkflowsPage() {
                 {workflow.name}
               </span>
               <span className="ml-2 text-sm text-gray-500 dark:text-gray-400">
-                {triggerLabel(workflow.trigger.kind)} · {workflow.actions.length} step(s)
+                {triggerLabel(workflow.trigger.kind)}
+                {workflow.trigger.each ? " · for each matching record" : ""} ·{" "}
+                {workflow.actions.length} step(s)
+                {run.variables === workflow.id && run.data?.records !== undefined && (
+                  <span data-testid="workflow-run-records">
+                    {" "}
+                    — started for {run.data.records} record(s)
+                  </span>
+                )}
+                {run.variables === workflow.id && run.isError && (
+                  <span className="text-red-600"> — {run.error.message}</span>
+                )}
               </span>
             </div>
             <div className="flex items-center gap-3 text-sm">
@@ -365,6 +396,37 @@ export default function WorkflowsPage() {
             operatorsFor={operatorsFor}
             onActionsChange={setActions}
           />
+
+          {/* Under the canvas, not in the trigger's box on it: a filter grows
+              as conditions are added, and would cover the step below. */}
+          {canIterate && (
+            <div className="mt-3 text-sm">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  data-testid="workflow-each-toggle"
+                  checked={each !== null}
+                  onChange={(event) => setEach(event.target.checked ? EMPTY_TREE : null)}
+                />
+                Run the steps once for each matching record
+              </label>
+              {each && (
+                <div className="mt-2 rounded-lg border p-2" data-testid="workflow-each-filter">
+                  {countConditions(each) === 0 && (
+                    <p className="mb-1 text-xs text-amber-700 dark:text-amber-400">
+                      With no condition, the steps run for every record of the table.
+                    </p>
+                  )}
+                  <FilterGroupBuilder
+                    fields={conditionFields}
+                    group={each}
+                    operatorsFor={operatorsFor}
+                    onChange={setEach}
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           <button
             className="mt-3 rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"

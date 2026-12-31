@@ -2734,6 +2734,33 @@ export default function SchemaPanel({
             </p>
           )}
         </div>
+        {/* B168: when this table's records show on the timeline of the records
+            they belong to. */}
+        <div className="mt-3">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-gray-500">{t("schema.timelineDate")}</span>
+            <select
+              className="rounded border px-2 py-1"
+              value={typeof table.config.timelineDate === "string" ? table.config.timelineDate : ""}
+              onChange={(event) =>
+                patchTypeConfig.mutate({ timelineDate: event.target.value || undefined })
+              }
+            >
+              <option value="">{t("schema.timelineAdded")}</option>
+              {fields
+                .filter((field) => ["date", "datetime", "startend"].includes(field.kind))
+                .map((field) => (
+                  <option key={field.id} value={field.id}>
+                    {field.name}
+                  </option>
+                ))}
+              <option value="never">{t("schema.timelineNever")}</option>
+            </select>
+          </label>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {t("schema.timelineHint")}
+          </p>
+        </div>
         <CreateLinkControl
           workspaceId={workspaceId}
           appId={appId}

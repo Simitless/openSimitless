@@ -57,6 +57,7 @@ export async function purgeApp(
     perspectives,
     types,
     entryComments,
+    entryEmails,
     entryLinks,
     webhooksLog,
     wizardRuns,
@@ -86,6 +87,9 @@ export async function purgeApp(
   await db
     .delete(entryComments)
     .where(and(eq(entryComments.workspaceId, workspaceId), eq(entryComments.appId, appId)));
+  await db
+    .delete(entryEmails)
+    .where(and(eq(entryEmails.workspaceId, workspaceId), eq(entryEmails.appId, appId)));
   // Links are the same: metadata about records, keyed by app.
   await db
     .delete(entryLinks)

@@ -1,6 +1,5 @@
 import {
   backlinkGroupSchema,
-  controlSchema,
   createEntrySchema,
   dataSchema,
   entriesListResponseSchema,
@@ -28,15 +27,9 @@ import {
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
-import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
-import {
-  automationAuthors,
-  connectorAuthors,
-  historyAuthor,
-  isPersonAuthor,
-} from "../modules/historyAuthor";
+import { authorNames, labelUsers } from "../modules/authorNames";
 import {
   hiddenFieldIds,
   lockedFieldErrors,
@@ -83,7 +76,8 @@ import {
 } from "../modules/entries/keyset";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { entryReadAccess } from "../modules/entries/read";
-import { scheduleRecompute } from "../modules/entries/recompute";
+import { readableEntry } from "../modules/entries/recordAccess";
+import { type RecomputeEvent, scheduleRecompute } from "../modules/entries/recompute";
 import {
   atVersion,
   CHANGED_MEANWHILE,
@@ -318,19 +312,6 @@ async function labelEntries(
     }
   }
   return labels;
-}
-
-async function labelUsers(userIds: string[]): Promise<Record<string, string>> {
-  if (userIds.length === 0) return {};
-  const rows = await controlDb
-    .select({
-      id: controlSchema.users.id,
-      name: controlSchema.users.name,
-      email: controlSchema.users.email,
-    })
-    .from(controlSchema.users)
-    .where(inArray(controlSchema.users.id, userIds));
-  return Object.fromEntries(rows.map((row) => [row.id, row.name || row.email]));
 }
 
 export default async function entryRoutes(app: FastifyInstance) {
@@ -1069,7 +1050,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         zodResponse: { 200: z.array(entryHistoryItemSchema) },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { workspaceId, appId, entryId } = request.params as {
         workspaceId: string;
         appId: string;
@@ -1091,49 +1072,31 @@ export default async function entryRoutes(app: FastifyInstance) {
         )
         .orderBy(desc(dataSchema.entriesHistory.changedAt))
         .limit(50);
-      const authors = rows.map((row) => row.changedBy);
-      const automationIds = automationAuthors(authors);
-      const connectorIds = connectorAuthors(authors);
-      const [users, automations, connectors] = await Promise.all([
-        labelUsers([...new Set(authors.filter(isPersonAuthor))]),
-        // B153 — an automation's rows carry its workflow id, named here from
-        // the same workspace's workflows.
-        automationIds.length === 0
-          ? Promise.resolve({} as Record<string, string>)
-          : db
-              .select({ id: dataSchema.workflows.id, name: dataSchema.workflows.name })
-              .from(dataSchema.workflows)
-              .where(
-                and(
-                  eq(dataSchema.workflows.workspaceId, workspaceId),
-                  inArray(dataSchema.workflows.id, automationIds),
-                ),
-              )
-              .then((found) => Object.fromEntries(found.map((row) => [row.id, row.name]))),
-        // B154 — a connector has no name of its own; its source's label is
-        // what the connector list shows, so it is what its rows say.
-        connectorIds.length === 0
-          ? Promise.resolve({} as Record<string, string>)
-          : db
-              .select({ id: dataSchema.connectors.id, kind: dataSchema.connectors.kind })
-              .from(dataSchema.connectors)
-              .where(
-                and(
-                  eq(dataSchema.connectors.workspaceId, workspaceId),
-                  inArray(dataSchema.connectors.id, connectorIds),
-                ),
-              )
-              .then((found) =>
-                Object.fromEntries(
-                  found.map((row) => [row.id, registry.getConnector(row.kind)?.label ?? row.kind]),
-                ),
-              ),
-      ]);
       const typeId = rows[0]?.typeId;
-      const fields = typeId ? await fieldsOfType(db, workspaceId, typeId) : [];
       const role = currentRole(request);
+      if (typeId) {
+        // B165 — a snapshot is the record, so it is read by whoever may read
+        // the record. A deleted one has nobody left to say whose it was, so a
+        // role held to its own records is not shown it.
+        const config = await typeConfigOf(db, workspaceId, typeId);
+        if (typeAccessDenied(config, role, "read"))
+          return reply.code(403).send({ error: "you don't have access to this data type" });
+        if (ownRowsOnly(config, role, "read")) {
+          const table = entryTableFor(typeId);
+          const [record] = await db
+            .select({ createdBy: table.createdBy })
+            .from(table)
+            .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
+            .limit(1);
+          if (record?.createdBy !== currentUserId(request))
+            return reply.code(403).send({ error: "you can only view records you created" });
+        }
+      }
+      const authors = rows.map((row) => row.changedBy);
+      const authorOf = await authorNames(db, workspaceId, authors);
+      const fields = typeId ? await fieldsOfType(db, workspaceId, typeId) : [];
       return rows.map((row) => {
-        const author = historyAuthor(row.changedBy, users, automations, connectors);
+        const author = authorOf(row.changedBy);
         return {
           id: row.id,
           action: row.action,
@@ -1193,6 +1156,15 @@ export default async function entryRoutes(app: FastifyInstance) {
         )
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "entry no longer exists" });
+      // B165 — an edit, so an edit's questions.
+      const restoreConfig = await typeConfigOf(db, workspaceId, snapshot.typeId);
+      if (typeAccessDenied(restoreConfig, currentRole(request), "write"))
+        return reply.code(403).send({ error: "you don't have permission to edit this data type" });
+      if (
+        ownRowsOnly(restoreConfig, currentRole(request), "write") &&
+        existing.createdBy !== currentUserId(request)
+      )
+        return reply.code(403).send({ error: "you can only edit records you created" });
 
       const fields = await fieldsOfType(db, workspaceId, snapshot.typeId);
       const aclErrors = lockedFieldErrors(
@@ -1278,6 +1250,13 @@ export default async function entryRoutes(app: FastifyInstance) {
         typeId: snapshot.typeId,
         id: entryId,
       });
+      scheduleRecompute({ db }, registry, {
+        workspaceId,
+        appId,
+        typeId: snapshot.typeId,
+        entryId,
+        before: existing.data,
+      });
       // Decoded on the way out, like every other record response. The row came
       // back from `.returning()` keyed by storage key, and handing that to a
       // client is the quiet version of this milestone's mistake — no cast is
@@ -1323,6 +1302,15 @@ export default async function entryRoutes(app: FastifyInstance) {
         )
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
+      const readable = await readableEntry(db, {
+        workspaceId,
+        appId,
+        typeId,
+        entryId,
+        role: currentRole(request),
+        userId: currentUserId(request),
+      });
+      if (!readable.ok) return reply.code(readable.status).send({ error: readable.error });
 
       // Relation fields anywhere in this app that target this entry's table.
       const relationFields = await db
@@ -1351,12 +1339,25 @@ export default async function entryRoutes(app: FastifyInstance) {
         // the table it belongs to — so backlinks got faster under table-per-
         // type rather than needing rework (DESIGN-STORAGE.md §9b).
         const sourceTable = entryTableFor(field.parentId);
+        // B165 — each referencing table has rules of its own, and being
+        // allowed to open this record says nothing about them.
+        const sourceConfig = await typeConfigOf(db, workspaceId, field.parentId);
+        const sourceFields = await fieldsOfType(db, workspaceId, field.parentId);
+        const access = entryReadAccess(
+          field.parentId,
+          sourceConfig,
+          sourceFields,
+          currentRole(request),
+          currentUserId(request),
+        );
+        if (access.denied || !access.canRead(field.id)) continue;
         const matches = await db
           .select()
           .from(sourceTable)
           .where(
             and(
               eq(sourceTable.workspaceId, workspaceId),
+              ...access.rowConditions,
               field.kind === "multiselect"
                 ? sql`data->${storageKeyOf(field)} @> ${JSON.stringify([entryId])}::jsonb`
                 : sql`data->>${storageKeyOf(field)} = ${entryId}`,
@@ -1364,8 +1365,6 @@ export default async function entryRoutes(app: FastifyInstance) {
           )
           .limit(50);
         if (matches.length === 0) continue;
-        const sourceFields = await fieldsOfType(db, workspaceId, field.parentId);
-        const sourceConfig = await typeConfigOf(db, workspaceId, field.parentId);
         const labelZone = await resolveScopeZone(workspaceId);
         const [sourceType] = await db
           .select({ name: types.name })
@@ -1381,7 +1380,7 @@ export default async function entryRoutes(app: FastifyInstance) {
             id: match.id,
             label: displayValueOf(
               sourceFields,
-              fromStorage(sourceFields, match.data),
+              access.scrub(fromStorage(sourceFields, match.data)),
               registry,
               match.id,
               labelZone,
@@ -1994,6 +1993,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         appId,
         typeId: typeId,
         entryId,
+        before: existing.data,
       });
       scheduleEnrichment(connection, { workspaceId, appId, typeId: typeId, entryId });
       recordEntryHistory(db, {
@@ -2158,6 +2158,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       let cascaded = 0;
       let removedTarget = false;
       const goneIds: string[] = [];
+      const goneRows: RecomputeEvent[] = [];
       for (const [doomedTypeId, rows] of doomed) {
         const doomedTable = entryTableFor(doomedTypeId);
         const gone = await db
@@ -2176,6 +2177,13 @@ export default async function entryRoutes(app: FastifyInstance) {
           if (row.id === entryId) removedTarget = true;
           else cascaded++;
           goneIds.push(row.id);
+          goneRows.push({
+            workspaceId,
+            appId,
+            typeId: doomedTypeId,
+            entryId: row.id,
+            before: row.data,
+          });
           recordEntryHistory(db, {
             workspaceId,
             entryId: row.id,
@@ -2211,6 +2219,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         typeId,
         id: entryId,
       });
+      scheduleRecompute({ db }, registry, goneRows);
       return reply.code(204).send();
     },
   );

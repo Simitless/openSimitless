@@ -72,6 +72,7 @@ may not have been yours. Sign in again, and `/admin` opens.
 | `S3_*` | Only if you would rather not keep uploads on the box's disk. Local disk is a supported answer, not a fallback. |
 | `GEOCODER_URL` | The other thing that leaves by default, and the heavier of the two: address search sends what a member typed to OpenStreetMap's Nominatim. Point it at your own, or set it empty to turn address search off entirely. |
 | `MAP_TILE_URL` | The one thing a member's browser fetches from outside this deployment, and only on a screen with a map. Left alone, tiles come from OpenStreetMap's public servers, which learn roughly where somebody is looking and from which address. If you self-host *because* of that kind of question, point this at your own tile server. `/admin` reports it as an open decision until you do. |
+| `ROUTER_URL` | Empty, so nothing leaves: maps measure in a straight line. Name an OSRM server and a map can also give the way by road. |
 
 Everything else has a working default, and `.env.example` documents every key —
 there is a test that fails the build when a config key is added without being

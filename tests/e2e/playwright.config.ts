@@ -227,6 +227,8 @@ export default defineConfig({
         // running the whole suite that way proves the off path AND means no
         // spec can put a made-up address into OSM's public Nominatim.
         GEOCODER_URL: "",
+        // B169 — the GeoIP double answers for a road router as well.
+        ROUTER_URL: "http://localhost:5559/route/v1/driving/{from};{to}",
       },
     },
     {

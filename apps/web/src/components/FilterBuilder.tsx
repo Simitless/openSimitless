@@ -6,6 +6,10 @@ import {
   isFilterGroup,
   type TypeNode,
 } from "../api";
+import { DayOperandInput } from "@simitless/plugin-sdk/client";
+
+/** Kinds whose operand is a day, picked rather than typed (B161). */
+const DAY_KINDS = new Set(["date", "datetime", "startend"]);
 
 /**
  * The recursive AND/OR filter builder (legacy nested dataFilter), on its own.
@@ -41,6 +45,8 @@ function ConditionRow({
   onChange: (patch: Partial<EntryFilter>) => void;
   onRemove: () => void;
 }) {
+  const kind = fields.find((field) => field.id === condition.fieldId)?.kind ?? "";
+  const ends = Array.isArray(condition.value) ? condition.value : [condition.value, ""];
   return (
     <span className="flex items-center gap-1 rounded-lg border bg-white px-2 py-1 dark:bg-gray-900">
       <select
@@ -48,7 +54,8 @@ function ConditionRow({
         value={condition.fieldId}
         onChange={(event) => {
           const fieldId = event.target.value;
-          onChange({ fieldId, op: operatorsFor(fieldId)[0] ?? "eq" });
+          // The operand goes with the field it was for: "Paris" is not a date.
+          onChange({ fieldId, op: operatorsFor(fieldId)[0] ?? "eq", value: "" });
         }}
       >
         {fields.map((field) => (
@@ -60,7 +67,14 @@ function ConditionRow({
       <select
         className="rounded border px-1 py-0.5"
         value={condition.op}
-        onChange={(event) => onChange({ op: event.target.value })}
+        onChange={(event) => {
+          const op = event.target.value;
+          // A pair for `between` and one day for the rest, so a day already
+          // picked survives the change either way.
+          if (DAY_KINDS.has(kind) && op === "between") onChange({ op, value: [ends[0], ends[0]] });
+          else if (Array.isArray(condition.value)) onChange({ op, value: ends[0] });
+          else onChange({ op });
+        }}
       >
         {operatorsFor(condition.fieldId).map((op) => (
           <option key={op} value={op}>
@@ -68,8 +82,35 @@ function ConditionRow({
           </option>
         ))}
       </select>
-      {!["empty", "notEmpty"].includes(condition.op) && (
+      {DAY_KINDS.has(kind) && condition.op === "between" && (
+        <>
+          <DayOperandInput
+            className="rounded border px-1 py-0.5"
+            value={ends[0]}
+            onChange={(day) => onChange({ value: [day, ends[1]] })}
+          />
+          –
+          <DayOperandInput
+            className="rounded border px-1 py-0.5"
+            value={ends[1]}
+            onChange={(day) => onChange({ value: [ends[0], day] })}
+          />
+        </>
+      )}
+      {DAY_KINDS.has(kind) && !["empty", "notEmpty", "between"].includes(condition.op) && (
+        <DayOperandInput
+          className="rounded border px-1 py-0.5"
+          value={condition.value}
+          onChange={(value) => onChange({ value })}
+        />
+      )}
+      {!DAY_KINDS.has(kind) && !["empty", "notEmpty"].includes(condition.op) && (
         <input
+          title={
+            kind === "calculation"
+              ? "For a calculated date: 2026-08-04, today, today-7, today+30"
+              : undefined
+          }
           className="w-28 rounded border px-1 py-0.5"
           placeholder="value"
           value={condition.value === undefined ? "" : String(condition.value)}

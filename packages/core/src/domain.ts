@@ -648,6 +648,13 @@ export const workflowTriggerSchema = z
     typeId: idSchema("type").optional(),
     /** schedule: 5/6-field cron expression, evaluated every minute (M20). */
     cron: z.string().max(100).optional(),
+    /**
+     * Run once for each record of `typeId` that matches (B164), for a trigger
+     * that is not itself about a record. The host's own key, declared here
+     * beside `typeId`, which the host reads too. Absent means "once"; an empty
+     * filter matches every record, as it does everywhere else.
+     */
+    each: filterTreeSchema.optional(),
   })
   .loose();
 
