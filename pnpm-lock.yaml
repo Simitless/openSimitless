@@ -429,6 +429,9 @@ importers:
       '@simitless/view-map':
         specifier: workspace:*
         version: link:../../plugins/view-map
+      '@simitless/view-matrix':
+        specifier: workspace:*
+        version: link:../../plugins/view-matrix
       '@simitless/view-media':
         specifier: workspace:*
         version: link:../../plugins/view-media
@@ -1516,6 +1519,25 @@ importers:
       '@types/leaflet':
         specifier: ^1.9.16
         version: 1.9.21
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(happy-dom@21.0.4)(vite@7.3.8(@types/node@26.6.6)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.0)(yaml@2.9.1))
+
+  plugins/view-matrix:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
       '@types/react':
         specifier: ^19.1.0
         version: 19.2.17

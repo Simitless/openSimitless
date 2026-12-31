@@ -1,5 +1,4 @@
-import { filterTreeSchema } from "@simitless/core";
-import { and, eq, type SQL, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
@@ -8,8 +7,8 @@ import { env } from "../config";
 import { dataDbForWorkspace } from "../db/routing";
 import { displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
-import { filterFieldIds, translateFilterTree } from "../modules/entries/filters";
 import { readAccessOfType } from "../modules/entries/read";
+import { readerFilter } from "../modules/entries/readerFilter";
 import { fromStorage, storageKeyOf } from "../modules/entries/storageEncoding";
 import { tooManyAttempts } from "../modules/rateLimit";
 import { resolveRequestZone } from "../modules/requestZone";
@@ -78,27 +77,8 @@ export default async function placeRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: `you don't have access to "${field.name}"` });
 
       const zone = await resolveRequestZone(request, workspaceId);
-      let filter: SQL | undefined;
-      if (query.filterTree) {
-        let tree: z.infer<typeof filterTreeSchema>;
-        try {
-          tree = filterTreeSchema.parse(JSON.parse(query.filterTree));
-        } catch {
-          return reply
-            .code(400)
-            .send({ error: "filterTree must be a JSON {match, conditions[]} group" });
-        }
-        // Filtering on a hidden field and counting what is left reads it.
-        const refused = fields.find(
-          (candidate) =>
-            filterFieldIds(tree).includes(candidate.id) && !access.canRead(candidate.id),
-        );
-        if (refused)
-          return reply.code(403).send({ error: `you don't have access to "${refused.name}"` });
-        const { condition, errors } = translateFilterTree(fields, tree, registry, zone);
-        if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
-        filter = condition;
-      }
+      const filter = readerFilter(access, query.filterTree, zone);
+      if (!filter.ok) return reply.code(filter.status).send({ error: filter.error });
 
       const table = entryTableFor(query.typeId);
       const rows = await db
@@ -109,7 +89,7 @@ export default async function placeRoutes(app: FastifyInstance) {
             eq(table.workspaceId, workspaceId),
             eq(table.appId, appId),
             ...access.rowConditions,
-            filter,
+            filter.condition,
             sql`jsonb_typeof(${table.data}->${storageKeyOf(field)}->'lat') = 'number'`,
             sql`jsonb_typeof(${table.data}->${storageKeyOf(field)}->'lng') = 'number'`,
           ),

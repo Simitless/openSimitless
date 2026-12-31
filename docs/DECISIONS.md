@@ -2328,6 +2328,48 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B170 — A grid of two tables, filled in place ✅ shipped (2026-12-31)
+
+Which supplier has an account open at which site is a question with two tables
+on its sides and a third in the middle. Simitless could hold all three and could
+only show the third, as a list, and a list of accounts does not say which are
+missing.
+
+**The matrix view sits on the table in the middle.** One of its fields goes down,
+one across, a third is in each square. A side is a single link or an option
+field; several links are refused, because one record would stand in several
+squares and changing one would change the rest.
+
+**The headings are every record that could be there, used or not**, so it has a
+route of its own (`/entries/matrix`) and does not draw the page of records it was
+handed. A square with no record in it can be clicked, and answering makes the
+record. "Choose rows by" keeps the rows of one parent, one customer's sites.
+
+**A record the filter leaves out is said to be there.** Drawn as empty, the
+square would invite somebody to make it a second time. It comes back without its
+value, only that it exists.
+
+**Two records in one square are both shown.** The grid does not forbid it: a
+unique rule on the table is what does, and quietly picking one would hide the
+mistake.
+
+**What cannot be typed in a square opens in the record's form**: links, files,
+rich text. An option, a number, a date, a line of text and a tick are changed
+where they stand. A refusal is shown and the square keeps what was typed. A row
+or a column can be given one option at once, on the records it already has and the
+filter leaves; it does not fill the empty squares, since that could make hundreds
+of records in one click.
+
+Each of the three tables is read under its own rules. At most 300 rows by 60
+columns, and it says when there is more.
+
+The map asks again when its table changes by a signal the matrix needed as well
+(`context.changed`); it used to infer it from the page of records, which is the
+same page when the record that changed is on another.
+
+**Not done:** a third side, totals of numbers (the pivot does those), and dragging
+a value across squares.
+
 ## B169 — A map of everything, and what is near ✅ shipped (2026-12-31)
 
 The map drew the records it was handed, which is one page of them, in one blue.

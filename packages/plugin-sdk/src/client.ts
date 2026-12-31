@@ -351,6 +351,51 @@ export interface ViewContext {
   road?: (from: { lat: number; lng: number }, to: { lat: number; lng: number }) => Promise<MapRoad>;
   /** B169 — the address of a record's own page. */
   entryLink?: (typeId: string, entryId: string) => string;
+  /**
+   * B170 — a number that moves each time the host reads the table again. A view
+   * with a question of its own asks it again then. `entries` does not say so:
+   * it is one page, and it is the same page when the record that changed is on
+   * another.
+   */
+  changed?: number;
+  /** B170 — the table as a grid of two of its fields; the live filter applies. */
+  matrix?: (params: MatrixParams) => Promise<MatrixAnswer>;
+  /** B170 — writes that can be waited for, and that reject with the refusal. */
+  create?: (data: Record<string, unknown>) => Promise<{ id: string }>;
+  patch?: (entryId: string, data: Record<string, unknown>) => Promise<void>;
+  patchMany?: (entryIds: string[], data: Record<string, unknown>) => Promise<void>;
+}
+
+export interface MatrixParams {
+  rowFieldId: string;
+  columnFieldId: string;
+  valueFieldId: string;
+  /** A field of the row's own table, and the value of it to keep. */
+  rowsBy?: string;
+  rowsIn?: string;
+}
+
+/** What the ids of linked records and of people are called. */
+export interface ValueNames {
+  refs: Record<string, string>;
+  users: Record<string, string>;
+}
+
+export interface MatrixAnswer {
+  names: ValueNames;
+  rows: { key: string; label: string }[];
+  columns: { key: string; label: string }[];
+  cells: {
+    id: string;
+    row: string;
+    column: string;
+    value?: unknown;
+    /** There, and left out by the filter. */
+    hidden?: boolean;
+  }[];
+  /** What `rowsIn` can be; null without `rowsBy`. */
+  groups: { key: string; label: string }[] | null;
+  truncated: { rows: boolean; columns: boolean; cells: boolean };
 }
 
 export interface ViewTable {
@@ -407,8 +452,12 @@ export interface ViewProps {
   fields: FieldLike[];
   /** Perspective config: visibleFieldIds, groupByFieldId, dateFieldId, … */
   config: Record<string, unknown>;
-  /** Render a value with the field's registered Cell component. */
-  renderCell: (field: FieldLike, value: unknown) => ReactNode;
+  /**
+   * Render a value with the field's registered Cell component. Links and people
+   * are named from the page of records in `entries`; a view that asked for
+   * others passes the names that came with them.
+   */
+  renderCell: (field: FieldLike, value: unknown, names?: ValueNames) => ReactNode;
   onEdit: (entryId: string) => void;
   onDelete: (entryId: string) => void;
   /**
