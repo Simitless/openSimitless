@@ -62,6 +62,7 @@ import { purgeEntryHistory } from "../modules/purge";
 import { fileUrlsIn } from "../modules/storageKeys";
 import { loadPublicPage, pageTitles, pageTypeIdOf } from "../modules/publicPage";
 import { HOUR_MS, rateLimit } from "../modules/rateLimit";
+import { type RecomputeEvent, scheduleRecompute } from "../modules/entries/recompute";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -1150,6 +1151,7 @@ export default async function portalRoutes(app: FastifyInstance) {
 
       let records = 0;
       let historyRows = 0;
+      const erased: RecomputeEvent[] = [];
       for (const { table } of await portalTablesOf(db, workspaceId, appId)) {
         const entryTable = entryTableFor(table.id);
         const scope = and(
@@ -1168,7 +1170,16 @@ export default async function portalRoutes(app: FastifyInstance) {
           // their history, which a member's delete keeps: what the person
           // asked to have removed is in every one of them.
           const goneIds = gone.map((row) => row.id);
-          for (const row of gone) markOrphans(workspaceId, fileUrlsIn(row.data));
+          for (const row of gone) {
+            markOrphans(workspaceId, fileUrlsIn(row.data));
+            erased.push({
+              workspaceId,
+              appId,
+              typeId: table.id,
+              entryId: row.id,
+              before: row.data,
+            });
+          }
           await forgetEntryLinks(db, workspaceId, goneIds);
           await forgetComments(db, workspaceId, goneIds);
           historyRows += await purgeEntryHistory(db, workspaceId, goneIds);
@@ -1200,6 +1211,7 @@ export default async function portalRoutes(app: FastifyInstance) {
         detail: { appId, mode, records, historyRows },
       });
       bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
+      scheduleRecompute({ db }, registry, erased);
 
       return {
         mode,
@@ -1388,6 +1400,12 @@ export default async function portalRoutes(app: FastifyInstance) {
           typeId: body.typeId,
           id: entry.id,
         });
+        scheduleRecompute({ db }, registry, {
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          entryId: entry.id,
+        });
         return reply
           .code(201)
           .send(toWire(entry, { fields, registry, typeId: body.typeId, role: "viewer" }));
@@ -1518,6 +1536,13 @@ export default async function portalRoutes(app: FastifyInstance) {
           appId,
           typeId,
           id: entryId,
+        });
+        scheduleRecompute({ db }, registry, {
+          workspaceId,
+          appId,
+          typeId,
+          entryId,
+          before: existing.data,
         });
         return toWire(updated, { fields, registry, typeId, role: "viewer" });
       },

@@ -83,7 +83,7 @@ import {
 } from "../modules/entries/keyset";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { entryReadAccess } from "../modules/entries/read";
-import { scheduleRecompute } from "../modules/entries/recompute";
+import { type RecomputeEvent, scheduleRecompute } from "../modules/entries/recompute";
 import {
   atVersion,
   CHANGED_MEANWHILE,
@@ -1278,6 +1278,13 @@ export default async function entryRoutes(app: FastifyInstance) {
         typeId: snapshot.typeId,
         id: entryId,
       });
+      scheduleRecompute({ db }, registry, {
+        workspaceId,
+        appId,
+        typeId: snapshot.typeId,
+        entryId,
+        before: existing.data,
+      });
       // Decoded on the way out, like every other record response. The row came
       // back from `.returning()` keyed by storage key, and handing that to a
       // client is the quiet version of this milestone's mistake — no cast is
@@ -1994,6 +2001,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         appId,
         typeId: typeId,
         entryId,
+        before: existing.data,
       });
       scheduleEnrichment(connection, { workspaceId, appId, typeId: typeId, entryId });
       recordEntryHistory(db, {
@@ -2158,6 +2166,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       let cascaded = 0;
       let removedTarget = false;
       const goneIds: string[] = [];
+      const goneRows: RecomputeEvent[] = [];
       for (const [doomedTypeId, rows] of doomed) {
         const doomedTable = entryTableFor(doomedTypeId);
         const gone = await db
@@ -2176,6 +2185,13 @@ export default async function entryRoutes(app: FastifyInstance) {
           if (row.id === entryId) removedTarget = true;
           else cascaded++;
           goneIds.push(row.id);
+          goneRows.push({
+            workspaceId,
+            appId,
+            typeId: doomedTypeId,
+            entryId: row.id,
+            before: row.data,
+          });
           recordEntryHistory(db, {
             workspaceId,
             entryId: row.id,
@@ -2211,6 +2227,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         typeId,
         id: entryId,
       });
+      scheduleRecompute({ db }, registry, goneRows);
       return reply.code(204).send();
     },
   );

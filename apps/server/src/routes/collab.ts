@@ -61,6 +61,7 @@ import { forgetEntryLinks, indexLinks, referencesInData } from "../modules/entry
 import { markOrphans } from "../modules/orphanObjects";
 import { movedTally, voterKey } from "../modules/votes";
 import { fileUrlsIn } from "../modules/storageKeys";
+import { type RecomputeEvent, scheduleRecompute } from "../modules/entries/recompute";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { resolveScopeZone } from "../modules/requestZone";
@@ -556,6 +557,7 @@ export default async function collabRoutes(app: FastifyInstance) {
         typeId,
         id: entryId,
       });
+      scheduleRecompute({ db }, registry, { workspaceId, appId, typeId, entryId });
       return { total, myVote: value };
     },
   );
@@ -643,6 +645,7 @@ export default async function collabRoutes(app: FastifyInstance) {
       // than per row.
       const rules = await writeRulesOf(db, workspaceId, body.typeId);
       let updated = 0;
+      const written: RecomputeEvent[] = [];
       const errors: { id: string; messages: string[] }[] = [];
       for (const first of rows) {
         const id = first.entry.id;
@@ -772,9 +775,17 @@ export default async function collabRoutes(app: FastifyInstance) {
           { workspaceId, appId, entryId: id, typeId: body.typeId },
           referencesInData(toStorage(fields, outcome.merged)),
         );
+        written.push({
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          entryId: id,
+          before: outcome.before ?? undefined,
+        });
         updated++;
       }
       bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
+      scheduleRecompute({ db }, registry, written);
       return reply.send({ updated, failed: errors.length, errors: errors.slice(0, 20) });
     },
   );
@@ -856,6 +867,17 @@ export default async function collabRoutes(app: FastifyInstance) {
       await forgetEntryLinks(db, workspaceId, goneIds);
       await forgetComments(db, workspaceId, goneIds);
       bus.publish({ scope: "entries", action: "deleted", workspaceId, appId });
+      scheduleRecompute(
+        { db },
+        registry,
+        deleted.map((gone) => ({
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          entryId: gone.id,
+          before: gone.data,
+        })),
+      );
       return { deleted: deleted.length };
     },
   );

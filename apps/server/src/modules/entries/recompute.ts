@@ -27,31 +27,77 @@ const MAX_HOPS = 3;
  * (parent(...)), and referenced targets (backlinks(...)). Changed rows
  * cascade up to MAX_HOPS with a global seen-set, so chains settle
  * transitively but can never loop or explode.
+ *
+ * ## Every write path calls this (B163)
+ *
+ * It was called by the API's create and update, and by nothing else. A
+ * payment that came in by webhook, was imported, was made by a workflow or a
+ * customer, or was *deleted*, left its invoice's balance as it had been, until
+ * somebody happened to save the invoice. A new path that writes records calls
+ * it too, beside its `bus.publish`.
+ *
+ * A path that writes many records passes them together, after the last one is
+ * written: a record that thousands of them point at is then worked out once.
  */
 export function scheduleRecompute(
-  connection: DataConnection,
+  connection: Pick<DataConnection, "db">,
   registry: PluginRegistry,
-  event: { workspaceId: string; appId: string; typeId: string; entryId: string },
+  events: RecomputeEvent | RecomputeEvent[],
 ): void {
-  void recomputeTransitive(connection, registry, event).catch((error) =>
+  const roots = Array.isArray(events) ? events : [events];
+  if (roots.length === 0) return;
+  void recomputeTransitive(connection, registry, roots).catch((error) =>
     console.error("[recompute] failed:", error),
   );
 }
 
-interface RecomputeEvent {
+export interface RecomputeEvent {
   workspaceId: string;
   appId: string;
   typeId: string;
   entryId: string;
+  /**
+   * The record as it was stored before an update or a delete. What it pointed
+   * at *then* has lost a backlink: a payment moved from one invoice to another
+   * changes both, and a deleted one can no longer be asked what it paid.
+   */
+  before?: StoredData;
+}
+
+/** Does any formula in this app read another record at all? */
+async function readsOtherRecords(
+  db: DataConnection["db"],
+  { workspaceId, appId }: RecomputeEvent,
+): Promise<boolean> {
+  const calculations = (await db
+    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .from(types)
+    .where(
+      and(
+        eq(types.workspaceId, workspaceId),
+        eq(types.appId, appId),
+        eq(types.kind, "calculation"),
+      ),
+    )) as FieldRow[];
+  return needsComputeContext(calculations);
 }
 
 async function recomputeTransitive(
-  connection: DataConnection,
+  connection: Pick<DataConnection, "db">,
   registry: PluginRegistry,
-  root: RecomputeEvent,
+  roots: RecomputeEvent[],
 ): Promise<void> {
-  const seen = new Set<string>([root.entryId]);
-  let frontier: RecomputeEvent[] = [root];
+  // An import of ten thousand rows into an app with nothing to work out
+  // should cost one query here, not thirty thousand.
+  if (!(await readsOtherRecords(connection.db, roots[0]!))) return;
+  // The written records are not in the set. They were once, on the grounds
+  // that a save had just worked them out — but it did so before the records
+  // they read had heard of them: a quote's distance from the best quote was
+  // measured against the best one *without* it, and stayed that way (B163).
+  // A root is reached again only when something it reads has changed, and
+  // then once, like any other record.
+  const seen = new Set<string>();
+  let frontier = roots;
   for (let hop = 0; hop < MAX_HOPS && frontier.length > 0; hop++) {
     const next: RecomputeEvent[] = [];
     for (const event of frontier) {
@@ -64,7 +110,7 @@ async function recomputeTransitive(
 
 /** One hop: recompute dependents of `event`, returning the rows that changed. */
 async function recompute(
-  connection: DataConnection,
+  connection: Pick<DataConnection, "db">,
   registry: PluginRegistry,
   event: RecomputeEvent,
   globalSeen: Set<string>,
@@ -146,24 +192,25 @@ async function recompute(
     for (const row of rows) candidates.push({ ...row, typeId: field.parentId });
   }
 
-  // (c) entries this one references — their formulas may use backlinks(...).
+  // (c) entries this one references, or did before this write — their formulas
+  // may use backlinks(...).
   const writtenTable = entryTableFor(event.typeId);
   const [written] = await db
     .select({ data: writtenTable.data })
     .from(writtenTable)
     .where(and(eq(writtenTable.workspaceId, workspaceId), eq(writtenTable.id, event.entryId)))
     .limit(1);
-  if (written && candidates.length < MAX_RECOMPUTE_ROWS) {
+  const versions = [written?.data, event.before].filter((data) => data !== undefined);
+  if (versions.length > 0 && candidates.length < MAX_RECOMPUTE_ROWS) {
     const ownFields = await fieldsOf(event.typeId);
-    const writtenData = fromStorage(ownFields, written.data);
+    const readings = versions.map((data) => fromStorage(ownFields, data));
     // Grouped by the target table each relation field declares, so a
     // referenced id is only ever looked for where it can actually be.
     const referencedByType = new Map<string, Set<string>>();
     for (const field of ownFields) {
       const targetTypeId = targetTypeIdOf(field);
       if (!targetTypeId) continue;
-      const value = writtenData[field.id];
-      for (const id of Array.isArray(value) ? value : [value]) {
+      for (const id of readings.flatMap((data) => data[field.id])) {
         if (typeof id !== "string") continue;
         let group = referencedByType.get(targetTypeId);
         if (!group) {

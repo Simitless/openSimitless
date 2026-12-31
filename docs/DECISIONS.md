@@ -2328,6 +2328,38 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B163 — A total is right whatever wrote the records it adds up ✅ shipped (2026-12-31)
+
+_Found by the same prototype: one of its calculated prices was wrong and
+stayed wrong._
+
+**Why.** Two faults in the background pass that works out other records'
+formulas after a write.
+
+- **The written record was never worked out again.** It was marked as visited
+  from the start, because its save had just computed it. But that was before
+  the records it reads had heard of it: a quote measured against the best
+  quote was measured against the best one without it.
+- **Only the API's create and update ran the pass at all.** A payment that was
+  deleted, imported, sent by a webhook, made by a workflow, a portal customer,
+  a public form or a connector left its invoice's balance as it was. So did
+  one moved to another invoice, for the invoice it left.
+
+**What changed.** The written record can be reached like any other, once, when
+something it reads has changed. Every path that writes records calls the
+pass, and an update or a delete says what the record held before, so that what
+it used to point at is worked out too. A path that writes many passes them
+together after the last one, and an app with no such formula costs one query.
+
+**Deliberately not done.**
+
+- **Enrichment and drag-to-reorder do not call it.** A formula that reads
+  another record's fetched value or its position still waits for a save.
+- **The limits stand:** three hops, 200 dependent records for each write.
+- **Nothing already stored is repaired.** Recalculating a table (its own
+  button) does that; doing it for every workspace on upgrade would be a long
+  write nobody asked for.
+
 ## B162 — An invented id is only an id where an id can be ✅ shipped (2026-12-31)
 
 _Found importing a definition written by hand, on the way to checking a

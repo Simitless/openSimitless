@@ -24,6 +24,7 @@ import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { CREATE_LINK_SECRET_BYTES } from "../modules/typeSecrets";
 import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
+import { scheduleRecompute } from "../modules/entries/recompute";
 import { registry } from "../plugins";
 import { recordUnattendedHistory } from "../modules/audit";
 import { HISTORY_SOURCES } from "../modules/historyAuthor";
@@ -260,6 +261,13 @@ export default async function createLinkRoutes(app: FastifyInstance) {
         appId: table.appId,
         typeId: table.id,
       });
+      if (created)
+        scheduleRecompute({ db }, registry, {
+          workspaceId,
+          appId: table.appId,
+          typeId: table.id,
+          entryId: created.id,
+        });
       return reply.code(201).send({ id: created?.id, ok: true });
     },
   );

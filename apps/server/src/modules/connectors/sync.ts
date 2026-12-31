@@ -11,6 +11,7 @@ import { periodLockErrors } from "../entries/periodLock";
 import { type WriteRules, writeRulesOf } from "../entries/constraints";
 import { prepareEntryData } from "../entries/prepare";
 import { entryQuotaError } from "../quota";
+import { type RecomputeEvent, scheduleRecompute } from "../entries/recompute";
 import { applySequences } from "../entries/sequence";
 import { storageKeyOf, toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
@@ -164,6 +165,12 @@ export async function syncConnector(
 
   let inserted = 0;
   let updated = 0;
+  const written: RecomputeEvent[] = [];
+  const target = {
+    workspaceId: connector.workspaceId,
+    appId: connector.appId,
+    typeId: connector.typeId,
+  };
   for (const item of plan) {
     // Aggregate rules bind synced rows too — connector rows are top-level
     // (no parent below), so only the parent role can apply, but a sync must
@@ -225,6 +232,8 @@ export async function syncConnector(
           data: before,
           by: connector.id,
         });
+      if (!before || !sameStoredData(before, next))
+        written.push({ ...target, entryId: item.existingId, before });
       updated++;
     } else {
       // A sync is a create path, so the entry quota binds — and it is the
@@ -259,6 +268,7 @@ export async function syncConnector(
           data: toStorage(fields, item.data),
           by: connector.id,
         });
+      if (created) written.push({ ...target, entryId: created.id });
       inserted++;
     }
   }
@@ -274,6 +284,7 @@ export async function syncConnector(
       appId: connector.appId,
       typeId: connector.typeId,
     });
+    scheduleRecompute({ db }, registry, written);
   }
   return {
     fetched: rows.length,

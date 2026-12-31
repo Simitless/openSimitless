@@ -29,6 +29,7 @@ import {
 } from "../modules/inboundHooks";
 import { entryQuotaError } from "../modules/quota";
 import { resolveRequestZone, resolveScopeZone } from "../modules/requestZone";
+import { scheduleRecompute } from "../modules/entries/recompute";
 import { registry } from "../plugins";
 import { recordUnattendedHistory } from "../modules/audit";
 import { HISTORY_SOURCES } from "../modules/historyAuthor";
@@ -400,6 +401,13 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
           typeId: table.id,
           id: existing.id,
         });
+        scheduleRecompute({ db }, registry, {
+          workspaceId,
+          appId: table.appId,
+          typeId: table.id,
+          entryId: existing.id,
+          before: existing.data,
+        });
         return { ok: true, action: "updated", entryId: existing.id };
       }
 
@@ -430,6 +438,13 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
         typeId: table.id,
         id: created?.id,
       });
+      if (created)
+        scheduleRecompute({ db }, registry, {
+          workspaceId,
+          appId: table.appId,
+          typeId: table.id,
+          entryId: created.id,
+        });
       return reply.code(201).send({ ok: true, action: "created", entryId: created?.id });
     },
   );

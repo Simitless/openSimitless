@@ -36,6 +36,7 @@ import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { resolveScopeZone, resolveRequestZone } from "../modules/requestZone";
+import { scheduleRecompute } from "../modules/entries/recompute";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -584,15 +585,18 @@ export default async function ioRoutes(app: FastifyInstance) {
       let imported = 0;
       if (validPayloads.length > 0) {
         const targetTable = entryTableFor(body.typeId);
-        await db.insert(targetTable).values(
-          validPayloads.map(({ data, parentId }) => ({
-            workspaceId,
-            appId,
-            parentId,
-            data: toStorage(fields, data),
-            createdBy: userId,
-          })),
-        );
+        const created = await db
+          .insert(targetTable)
+          .values(
+            validPayloads.map(({ data, parentId }) => ({
+              workspaceId,
+              appId,
+              parentId,
+              data: toStorage(fields, data),
+              createdBy: userId,
+            })),
+          )
+          .returning({ id: targetTable.id });
         imported = validPayloads.length;
         bus.publish({
           scope: "entries",
@@ -601,6 +605,11 @@ export default async function ioRoutes(app: FastifyInstance) {
           appId,
           typeId: body.typeId,
         });
+        scheduleRecompute(
+          { db },
+          registry,
+          created.map(({ id }) => ({ workspaceId, appId, typeId: body.typeId, entryId: id })),
+        );
         // B154 — an import keeps no history row per record: it only creates,
         // each record already says who made it and when, and a row each
         // would double the write of a ten-thousand-row file. What it owes the

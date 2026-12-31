@@ -12,6 +12,7 @@ import type {
 } from "@simitless/plugin-sdk";
 import { and, eq } from "drizzle-orm";
 import type { DataConnection, DataDb } from "../../db/routing";
+import { scheduleRecompute } from "../entries/recompute";
 import { registry } from "../../plugins";
 import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
@@ -356,6 +357,13 @@ function actionContext(
         typeId,
         id: created?.id,
       });
+      if (created?.id)
+        scheduleRecompute({ db }, registry, {
+          workspaceId: context.workspaceId,
+          appId: context.appId,
+          typeId,
+          entryId: created.id,
+        });
       return { ok: true, id: created?.id };
     }
     const landed = await db
@@ -402,6 +410,13 @@ function actionContext(
       appId: context.appId,
       typeId,
       id: context.entryId,
+    });
+    scheduleRecompute({ db }, registry, {
+      workspaceId: context.workspaceId,
+      appId: context.appId,
+      typeId,
+      entryId: context.entryId as string,
+      before: existingRow?.data,
     });
     return { ok: true };
   };
