@@ -379,6 +379,7 @@ export interface WorkflowConfigField {
   kind: "text" | "template" | "url" | "type" | "field" | "record" | "cron";
   required?: boolean;
   help?: string;
+  multiline?: boolean;
 }
 
 export interface WorkflowActionMeta {
@@ -2901,12 +2902,16 @@ export const api = {
       subject: string;
       body: string;
       html?: boolean;
+      grouped?: boolean;
+      files?: { url: string; name: string; mime?: string }[];
+      fileFieldIds?: string[];
     },
   ) =>
     request<{
       sent: number;
       skipped: number;
       failed?: number;
+      errors?: { to: string; message: string }[];
       via?: "app-smtp" | "platform";
     }>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/email`, json(input)),
 

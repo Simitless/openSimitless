@@ -17,7 +17,6 @@ import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { type AppMail, asAppSmtp, sendViaAppSmtp } from "../modules/appSmtp";
 import { logAction, recordEntryHistory } from "../modules/audit";
-import { sanitizeTemplateBody } from "../modules/docTemplates";
 import { sendMail } from "../modules/email";
 import {
   clearPresence,
@@ -36,7 +35,8 @@ import {
 import { removeChildrenRefusal, writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors, deleteAggregateErrors } from "../modules/entries/childAggregates";
 import { periodDeleteRefusal, periodLockErrors } from "../modules/entries/periodLock";
-import { fillTemplate } from "../modules/entries/emailTemplate";
+import { composeRecordMails, repeats } from "../modules/entries/recordMail";
+import { readMailFiles } from "../modules/mailAttachments";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { selectionAccess } from "../modules/entries/read";
 import {
@@ -98,6 +98,21 @@ const emailSchema = z.object({
   body: z.string().min(1).max(50_000),
   /** Treat the body as rich HTML (sanitized; plain-text fallback derived). */
   html: z.boolean().default(false),
+  /** B166: one email per address, covering all of its records. */
+  grouped: z.boolean().default(false),
+  /** B166: uploaded files every email carries. */
+  files: z
+    .array(
+      z.object({
+        url: z.string().max(1200),
+        name: z.string().min(1).max(400),
+        mime: z.string().max(200).optional(),
+      }),
+    )
+    .max(10)
+    .default([]),
+  /** B166: file fields whose files go with their own record's email. */
+  fileFieldIds: z.array(idSchema("type")).max(10).default([]),
 });
 
 /**
@@ -913,26 +928,34 @@ export default async function collabRoutes(app: FastifyInstance) {
         .where(and(...access.scope, inArray(table.id, body.ids)));
 
       const { fields } = access;
-      const mailZone = await resolveScopeZone(workspaceId);
-      const mails: AppMail[] = [];
-      let skipped = 0;
-      for (const row of rows) {
+      const named = [body.emailFieldId, ...body.fileFieldIds];
+      const unusable = named.find(
+        (id) => !fields.some((field) => field.id === id) || !access.canRead(id),
+      );
+      if (unusable) return reply.code(400).send({ error: `no field ${unusable} on this table` });
+      if (body.grouped && !repeats(body.body))
+        // Refused, because the email would be about its first record and say
+        // nothing of the others it stands for.
+        return reply.code(400).send({
+          error: "one email for several records needs {{#each}} … {{/each}} around what to repeat",
+        });
+
+      const order = new Map(body.ids.map((id, index) => [id as string, index]));
+      const { mails: composed, skipped } = composeRecordMails({
+        ...body,
         // Scrubbed: a placeholder naming a field this role cannot see would
         // otherwise mail its value to whatever address the role can write.
-        const data = access.scrub(fromStorage(fields, row.data));
-        const to = data[body.emailFieldId];
-        if (typeof to !== "string" || !to.includes("@")) {
-          skipped++;
-          continue;
-        }
-        const filledBody = fillTemplate(body.body, fields, data, registry, mailZone);
-        mails.push({
-          to,
-          subject: fillTemplate(body.subject, fields, data, registry, mailZone),
-          text: body.html ? filledBody.replaceAll(/<[^>]+>/g, "") : filledBody,
-          ...(body.html ? { html: sanitizeTemplateBody(filledBody) } : {}),
-        });
-      }
+        records: [...rows]
+          .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+          .map((row) => access.scrub(fromStorage(fields, row.data))),
+        fields,
+        registry,
+        zone: await resolveScopeZone(workspaceId),
+      });
+      const mails: AppMail[] = composed.map(({ files, ...mail }) => ({
+        ...mail,
+        ...(files.length > 0 ? { attachments: () => readMailFiles(workspaceId, files) } : {}),
+      }));
 
       const [application] = await db
         .select({ smtp: applications.smtp })
@@ -973,11 +996,27 @@ export default async function collabRoutes(app: FastifyInstance) {
       }
 
       let sent = 0;
-      for (const mail of mails) {
-        await sendMail(mail);
-        sent++;
+      const errors: { to: string; message: string }[] = [];
+      for (const { attachments, ...mail } of mails) {
+        // One that fails is reported and the rest still go: this used to throw
+        // out of the loop, leaving nobody able to say which had been sent.
+        try {
+          await sendMail({ ...mail, ...(attachments ? { attachments: await attachments() } : {}) });
+          sent++;
+        } catch (error) {
+          errors.push({
+            to: mail.to,
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
       }
-      return { sent, skipped, failed: 0, via: "platform" };
+      return {
+        sent,
+        skipped,
+        failed: errors.length,
+        errors: errors.slice(0, 10),
+        via: "platform",
+      };
     },
   );
 }

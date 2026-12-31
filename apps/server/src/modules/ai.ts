@@ -721,7 +721,7 @@ export function workflowSystem(
     "You draft automation workflows for a Simitless app.",
     'Reply with ONLY a JSON object: {"name":"...","trigger":{...},"actions":[...]}.',
     'trigger.kind: "manual" | "entryCreated" | "entryUpdated" (both take typeId) | "schedule" (takes cron, 5-field).',
-    'action.kind: "createEntry" (config {typeId, data}) | "updateEntry" (config {data}) | "webhook" (config {url, data}).',
+    'action.kind: "createEntry" (config {typeId, data}) | "updateEntry" (config {data}) | "sendEmail" (config {to, subject, body, fileFieldId?}; to is an address or a {{fieldId}} token) | "webhook" (config {url, data}).',
     ...extra,
     "data values are templates; {{fieldId}} tokens of the triggering entry are substituted.",
     // Without this line the drafter can only ever produce a straight chain,

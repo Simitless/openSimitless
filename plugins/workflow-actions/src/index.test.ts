@@ -34,6 +34,10 @@ function fakeContext(overrides: Partial<WorkflowActionContext> = {}) {
         ]),
       ),
     resolveText: (template) => template.replace("{{typ_name}}", "Ada"),
+    sendEmail: async (...args) => {
+      calls.push({ kind: "sendEmail", args });
+      return { ok: true };
+    },
     createEntry: async (...args) => {
       calls.push({ kind: "createEntry", args });
       return { ok: true, id: "ent_new" } as ActionWriteResult;
@@ -59,10 +63,11 @@ function fakeContext(overrides: Partial<WorkflowActionContext> = {}) {
 const action = (kind: string) => plugin.workflowActions!.find((a) => a.kind === kind)!;
 
 describe("workflow actions", () => {
-  it("registers the four the engine has always had, plus generateSeries (B43) and stop", () => {
+  it("registers the four the engine has always had, plus generateSeries (B43), stop and sendEmail (B167)", () => {
     expect(plugin.workflowActions?.map((a) => a.kind)).toEqual([
       "createEntry",
       "updateEntry",
+      "sendEmail",
       "webhook",
       "ai",
       "generateSeries",

@@ -3,6 +3,7 @@ import {
   BlockedDestinationError,
   resolvePublicAddress,
 } from "@simitless/connector-http";
+import type { EmailAttachment } from "@simitless/plugin-sdk";
 import nodemailer from "nodemailer";
 import { env } from "../config";
 import { decryptIfEncrypted } from "./credentials";
@@ -142,6 +143,8 @@ export interface AppMail {
   subject: string;
   text: string;
   html?: string;
+  /** Read when this message's turn comes (B166); a throw fails it alone. */
+  attachments?: () => Promise<EmailAttachment[]>;
 }
 
 const RATE_DELAY_MS = 50;
@@ -177,7 +180,20 @@ export async function sendViaAppSmtp(
   try {
     for (const mail of mails) {
       try {
-        await transport.sendMail({ from, replyTo: sender.email, ...mail });
+        const { attachments, ...message } = mail;
+        await transport.sendMail({
+          from,
+          replyTo: sender.email,
+          ...message,
+          ...(attachments
+            ? {
+                attachments: (await attachments()).map((file) => ({
+                  ...file,
+                  content: Buffer.from(file.content),
+                })),
+              }
+            : {}),
+        });
         record(mail, "sent-app-smtp");
         sent++;
       } catch (error) {

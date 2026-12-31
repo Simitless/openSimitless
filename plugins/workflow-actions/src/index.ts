@@ -69,6 +69,42 @@ const webhook: WorkflowActionPlugin = {
   },
 };
 
+const sendEmail: WorkflowActionPlugin = {
+  kind: "sendEmail",
+  label: "Send an email",
+  configFields: [
+    {
+      key: "to",
+      label: "To",
+      kind: "template",
+      required: true,
+      help: "an address, or {{fieldId}} of an email field",
+    },
+    { key: "subject", label: "Subject", kind: "template", required: true, help: "Subject" },
+    {
+      key: "body",
+      label: "Message",
+      kind: "template",
+      required: true,
+      multiline: true,
+      help: "Message — {{fieldId}} writes a field's value",
+    },
+    { key: "fileFieldId", label: "Attach the files of", kind: "field" },
+  ],
+  async run(config, context) {
+    const text = (key: string) => (typeof config[key] === "string" ? (config[key] as string) : "");
+    if (!text("to").trim() || !text("subject").trim() || !text("body").trim())
+      return context.warn("sendEmail skipped — it needs an address, a subject and a message");
+    const result = await context.sendEmail({
+      to: text("to"),
+      subject: text("subject"),
+      body: text("body"),
+      ...(text("fileFieldId") ? { fileFieldIds: [text("fileFieldId")] } : {}),
+    });
+    if (!result.ok) context.warn(`sendEmail did not send — ${result.error}`);
+  },
+};
+
 const ai: WorkflowActionPlugin = {
   kind: "ai",
   label: "Ask the AI about this record",
@@ -245,5 +281,5 @@ const stop: WorkflowActionPlugin = {
 export default definePlugin({
   name: "@simitless/workflow-actions",
   version: "0.1.0",
-  workflowActions: [createEntry, updateEntry, webhook, ai, generateSeries, stop],
+  workflowActions: [createEntry, updateEntry, sendEmail, webhook, ai, generateSeries, stop],
 });

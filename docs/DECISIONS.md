@@ -2328,6 +2328,54 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B167 — A workflow can send an email ✅ shipped (2026-12-31)
+
+`sendEmail` takes an address, a subject and a message, each with `{{field}}`
+written as the field reads (a money field with its currency), and may attach the
+files of one of the record's fields. With B164 that is "each morning, remind
+everybody whose invoice is overdue".
+
+**With the app's own mail server it goes to anybody, as the workflow's author**,
+who is the person a reply should reach. **Without one it goes only to people in
+the workspace.** The only server left then is the platform's, and a workflow can
+send a thousand messages a run on a schedule: on a shared host that puts every
+tenant's sending reputation in the hands of any one of them. The rule was put on
+the workflow and not on the email from a selection, which a person sends by hand
+and a hundred at a time.
+
+One address a message. A list typed into a record would be one message whose
+readers all see each other.
+
+**Not done:** grouping, as B166 does for a selection. A run "for each customer"
+can write to each, but cannot list that customer's invoices in the message. A
+refused email is in the server's log and not on a screen.
+
+## B166 — One email for several records, and files with it ✅ shipped (2026-12-31)
+
+Emailing a selection sent one message per record, so a customer with five
+invoices got five, and none of them could carry the invoice.
+
+**Grouped is a choice on the send.** Records are gathered by address, whatever
+its capitals. What is between `{{#each}}` and `{{/each}}` is written once per
+record; `{{count}}` and `{{sum field}}` speak for all of them. A grouped email
+whose body has no such block is refused: it would describe the first record and
+say nothing of the others. The repeated and unrepeated parts are filled apart, so
+a `{{…}}` typed into a record stays text.
+
+**Files come from two places:** uploaded with the message, for everybody, or
+from a file field of each record, for its own address. They are read from
+storage when a message's turn comes, 15 MB a message, and all or nothing: a
+file that is gone fails that email, by name, and no other. A file field also
+accepts a web address; those are refused rather than fetched, which would be a
+request made to wherever somebody typed.
+
+A failure in the middle of a batch sent through the platform's server used to
+end it with an error and no word of who had been written to. It is now counted
+and named, and the rest go.
+
+**Not done:** a document template as a PDF attachment. Templates are printed by
+the reader's browser; the server has nothing that makes a PDF.
+
 ## B165 — Every way to a record asks what the plain one asks ✅ fixed (2026-12-31)
 
 Bulk edit, bulk delete and bulk email take their ids in the request, and none

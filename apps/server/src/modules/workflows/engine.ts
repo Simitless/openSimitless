@@ -35,6 +35,7 @@ import { applySequences } from "../entries/sequence";
 import { fromStorage, toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
 import { resolveScopeZone } from "../requestZone";
+import { sendWorkflowEmail } from "./sendEmail";
 import { isAlways, stepVerdict } from "./stepCondition";
 
 const { types, workflows } = dataSchema;
@@ -183,6 +184,7 @@ function actionContext(
   workflowId: string,
   /** How a placeholder inside text is written (#403). */
   text: PlaceholderText,
+  scope: () => Promise<{ fields: FieldRow[]; zone: string }>,
 ): WorkflowActionContext {
   const { db } = connection;
   // The wording the engine has always logged, minus the colon it never had:
@@ -486,6 +488,9 @@ function actionContext(
       }
     },
 
+    sendEmail: async (mail) =>
+      sendWorkflowEmail(db, { context, workflowId, mail, ...(await scope()) }),
+
     async ai(prompt) {
       const aiConfig = await aiConfigOf(context.workspaceId);
       if (!aiConfig) {
@@ -530,7 +535,7 @@ async function runAction(
     : plainText;
   return plugin.run(
     action.config,
-    actionContext(context, connection, workflow.name, workflow.id, text),
+    actionContext(context, connection, workflow.name, workflow.id, text, scope),
   );
 }
 

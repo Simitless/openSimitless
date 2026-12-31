@@ -1,10 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, type Entry, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 import { webmailLinks } from "../webmail";
 import { useStepUpGate } from "./StepUpGate";
+
+const FILE_KINDS = new Set(["file", "image", "audio", "video"]);
+
+/** What a grouped email starts from: it has to say what to repeat. */
+const EACH_BLOCK = "{{#each}}\n- \n{{/each}}";
 
 /** Bulk actions over selected rows (legacy bulk edit + editEmailSend). */
 export default function BulkBar({
@@ -46,6 +51,10 @@ export default function BulkBar({
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [asHtml, setAsHtml] = useState(false);
+  // B166 — one email per address, and what goes with each.
+  const [grouped, setGrouped] = useState(false);
+  const [files, setFiles] = useState<{ url: string; name: string; mime?: string }[]>([]);
+  const [fileFieldIds, setFileFieldIds] = useState<string[]>([]);
   const [result, setResult] = useState<string | null>(null);
 
   const selectedAddresses = rows
@@ -117,21 +126,45 @@ export default function BulkBar({
         subject,
         body,
         html: asHtml,
+        grouped,
+        files,
+        fileFieldIds,
       }),
-    onSuccess: ({ sent, skipped, failed, via }) => {
+    onSuccess: ({ sent, skipped, failed, errors, via }) => {
       const parts = [
         `${sent} sent${via === "app-smtp" ? " as you (app SMTP, incl. your copy)" : ""}`,
       ];
       if (skipped > 0) parts.push(`${skipped} skipped (no address)`);
-      if (failed && failed > 0) parts.push(`${failed} failed`);
+      if (failed && failed > 0)
+        parts.push(`${failed} failed${errors?.[0] ? ` (${errors[0].message})` : ""}`);
       setResult(parts.join(", "));
-      setMode("idle");
+      // Kept open after a failure, so what was written is not lost with it.
+      if (!failed) setMode("idle");
     },
   });
+  const attach = useMutation({
+    mutationFn: async (picked: File[]) => {
+      for (const file of picked) {
+        const { url, name, mime } = await api.uploadFile(workspaceId, file, {
+          appId,
+          typeId: tableId,
+        });
+        setFiles((before) => [...before, { url, name, mime }]);
+      }
+    },
+  });
+  /** At the cursor: a field usually belongs inside the repeated part. */
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const insert = (token: string) => {
+    const start = bodyRef.current?.selectionStart ?? body.length;
+    const end = bodyRef.current?.selectionEnd ?? start;
+    setBody(body.slice(0, start) + token + body.slice(end));
+  };
 
   const setField = fields.find((field) => field.id === fieldId);
   const SetInput = setField ? clientRegistry.getFieldType(setField.kind)?.Input : undefined;
   const emailFields = fields.filter((field) => field.kind === "email");
+  const fileFields = fields.filter((field) => FILE_KINDS.has(field.kind));
 
   // B57 — the prompt in front of the bulk-print link below.
   const stepUp = useStepUpGate();
@@ -273,16 +306,100 @@ export default function BulkBar({
             />
           </div>
           <textarea
+            ref={bodyRef}
             className="w-full rounded border px-2 py-1 font-mono"
             rows={4}
             placeholder={asHtml ? "<p>Rich <strong>HTML</strong> body…</p>" : "Body"}
             value={body}
             onChange={(event) => setBody(event.target.value)}
           />
+          <div className="flex flex-wrap items-center gap-3" data-testid="bulk-email-options">
+            <select
+              aria-label="Insert a field"
+              className="rounded border px-2 py-1"
+              value=""
+              onChange={(event) => insert(event.target.value)}
+            >
+              <option value="">insert a field…</option>
+              {fields.map((field) => (
+                <option key={field.id} value={`{{${field.id}}}`}>
+                  {field.name}
+                </option>
+              ))}
+              {grouped &&
+                fields
+                  .filter((field) => ["number", "money", "calculation"].includes(field.kind))
+                  .map((field) => (
+                    <option key={`sum ${field.id}`} value={`{{sum ${field.id}}}`}>
+                      total of {field.name}
+                    </option>
+                  ))}
+              {grouped && <option value="{{count}}">number of records</option>}
+            </select>
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={grouped}
+                onChange={(event) => {
+                  setGrouped(event.target.checked);
+                  if (event.target.checked && !body.includes("{{#each}}"))
+                    setBody((before) => (before ? `${before}\n${EACH_BLOCK}` : EACH_BLOCK));
+                }}
+              />
+              One email per address, covering all its records
+            </label>
+            {fileFields.map((field) => (
+              <label key={field.id} className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={fileFieldIds.includes(field.id)}
+                  onChange={(event) =>
+                    setFileFieldIds((before) =>
+                      event.target.checked
+                        ? [...before, field.id]
+                        : before.filter((id) => id !== field.id),
+                    )
+                  }
+                />
+                Attach each record's {field.name}
+              </label>
+            ))}
+            <label className="cursor-pointer text-blue-600 hover:underline">
+              {attach.isPending ? "Uploading…" : "Attach files…"}
+              <input
+                className="sr-only"
+                type="file"
+                multiple
+                disabled={attach.isPending}
+                onChange={(event) => {
+                  attach.mutate([...(event.target.files ?? [])]);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+            {files.map((file) => (
+              <span key={file.url} className="rounded bg-gray-100 px-2 py-0.5 dark:bg-gray-800">
+                📎 {file.name}{" "}
+                <button
+                  aria-label={`Remove ${file.name}`}
+                  type="button"
+                  onClick={() => setFiles((before) => before.filter((one) => one !== file))}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+          {grouped && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              What is between {"{{#each}}"} and {"{{/each}}"} is written once for each record. The
+              rest is written once.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <button
               className="rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
-              disabled={!subject.trim() || !body.trim() || bulkEmail.isPending}
+              disabled={!subject.trim() || !body.trim() || bulkEmail.isPending || attach.isPending}
               type="button"
               onClick={() => bulkEmail.mutate()}
             >
@@ -335,9 +452,9 @@ export default function BulkBar({
       )}
 
       {result && <p className="mt-1 text-green-700">{result}</p>}
-      {(bulkDelete.error ?? bulkSet.error ?? bulkEmail.error) && (
+      {(bulkDelete.error ?? bulkSet.error ?? bulkEmail.error ?? attach.error) && (
         <p className="mt-1 text-red-600">
-          {(bulkDelete.error ?? bulkSet.error ?? bulkEmail.error)?.message}
+          {(bulkDelete.error ?? bulkSet.error ?? bulkEmail.error ?? attach.error)?.message}
         </p>
       )}
       {stepUp.dialog}

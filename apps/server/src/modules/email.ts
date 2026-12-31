@@ -1,3 +1,4 @@
+import type { EmailAttachment } from "@simitless/plugin-sdk";
 import { registry } from "../plugins";
 
 /**
@@ -36,6 +37,7 @@ export interface Mail {
   subject: string;
   text: string;
   html?: string;
+  attachments?: EmailAttachment[];
 }
 
 export async function sendMail(mail: Mail): Promise<void> {
@@ -52,6 +54,8 @@ export async function sendMail(mail: Mail): Promise<void> {
   const transport = registry.emailTransport();
   if (!transport?.isConfigured()) {
     console.log(`[email:log-only] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
+    if (mail.attachments?.length)
+      console.log(`  attached: ${mail.attachments.map((file) => file.filename).join(", ")}`);
     record("logged");
     return;
   }

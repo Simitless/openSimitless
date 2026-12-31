@@ -256,7 +256,8 @@ codebase usually fails to do.
 
 **A workflow, when something should happen after a change.** Triggers:
 `entryCreated`, `entryUpdated`, `manual`, `schedule` (cron). Actions:
-`createEntry`, `updateEntry`, `webhook`, and `ai` (run a prompt, write the
+`createEntry`, `updateEntry`, `sendEmail` (`to`, `subject`, `body`, optional
+`fileFieldId`), `webhook`, and `ai` (run a prompt, write the
 answer into a field). They ride in the definition:
 
 ```json

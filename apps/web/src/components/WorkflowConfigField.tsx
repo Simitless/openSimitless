@@ -91,7 +91,16 @@ export function ConfigFieldControl({
       );
 
     case "template":
-      return (
+      return field.multiline ? (
+        <textarea
+          className={`w-80 ${className}`}
+          data-testid={testId}
+          rows={4}
+          placeholder={field.help}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
         <input
           className={`w-80 ${className}`}
           data-testid={testId}

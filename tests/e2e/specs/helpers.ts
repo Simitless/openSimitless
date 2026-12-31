@@ -405,3 +405,19 @@ export async function openDisplayMenu(page: Page): Promise<void> {
   await page.getByTestId("display-menu").click();
   await expect(grouping).toBeVisible();
 }
+
+/** Upload a small text file to a table, and answer what a file field stores. */
+export async function uploadText(
+  api: APIRequestContext,
+  { workspaceId, appId, tableId }: { workspaceId: string; appId: string; tableId: string },
+  name: string,
+): Promise<{ url: string; name: string; size: number; mime: string }> {
+  const res = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/files?typeId=${tableId}`,
+    {
+      multipart: { file: { name, mimeType: "text/plain", buffer: Buffer.from(`This is ${name}`) } },
+    },
+  );
+  expect(res.status(), await res.text()).toBe(201);
+  return (await res.json()) as { url: string; name: string; size: number; mime: string };
+}
