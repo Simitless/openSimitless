@@ -123,6 +123,12 @@ describe("the date bucket", () => {
     expect(params).toContain("YYYY-MM-DD");
   });
 
+  it("cuts a plain day without converting it", () => {
+    const { sql, params } = render("month");
+    expect(sql).toMatch(/WHEN .* THEN left\(data->>'a', \$\d+::int\) ELSE NULL END$/);
+    expect(params.at(-1)).toBe("YYYY-MM".length);
+  });
+
   it("carries a format per granularity", () => {
     expect(render("month").params).toContain("YYYY-MM");
     expect(render("year").params).toContain("YYYY");

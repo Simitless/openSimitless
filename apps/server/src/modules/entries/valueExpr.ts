@@ -160,6 +160,9 @@ export function isNumericField(field: Pick<FieldRow, "kind">): boolean {
  */
 const INSTANT_SQL_RE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$";
 
+/** A stored `date`: a day with no time, the same one for every reader. */
+const DAY_SQL_RE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$";
+
 /** How far a datetime is rounded down before it becomes a group. */
 export type DateBucket = "day" | "month" | "year";
 
@@ -187,8 +190,13 @@ const BUCKET_FORMAT: Record<DateBucket, string> = {
  * Guarded like `numericExpr`, and for the same reason: a bare
  * `(data->>'x')::timestamptz` throws the moment any row in the scanned set
  * holds something that is not an instant — an empty string is enough — and
- * that surfaces as a 500 on an ordinary dashboard load. Non-instants become
- * NULL and fall into the "—" bucket instead of failing the request.
+ * that surfaces as a 500 on an ordinary dashboard load. What is neither an
+ * instant nor a day becomes NULL and falls into the "—" bucket instead of
+ * failing the request.
+ *
+ * A `date` is a day everywhere (B172), so it is cut and never converted. It
+ * used to be read as "not an instant": every invoice of a plain date field was
+ * in the "—" bucket of a pivot by month, with nothing on screen saying so.
  */
 export function dateBucketExpr(rawKey: string, zone: string, bucket: DateBucket): SQL {
   const key = keyLiteral(rawKey);
@@ -196,7 +204,7 @@ export function dateBucketExpr(rawKey: string, zone: string, bucket: DateBucket)
   // its regex because an expression index is built on that exact text and a
   // parameter would stop the index matching; nothing indexes a group-by
   // bucket, so binding is both safe and the safer default.
-  return sql`CASE WHEN (data->>${key}) ~ ${INSTANT_SQL_RE} THEN to_char((data->>${key})::timestamptz AT TIME ZONE ${zone}, ${BUCKET_FORMAT[bucket]}) ELSE NULL END`;
+  return sql`CASE WHEN (data->>${key}) ~ ${INSTANT_SQL_RE} THEN to_char((data->>${key})::timestamptz AT TIME ZONE ${zone}, ${BUCKET_FORMAT[bucket]}) WHEN (data->>${key}) ~ ${DAY_SQL_RE} THEN left(data->>${key}, ${BUCKET_FORMAT[bucket].length}::int) ELSE NULL END`;
 }
 
 /**

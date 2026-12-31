@@ -364,6 +364,8 @@ const OPS_BY_FAMILY: Record<string, string[]> = {
   day: ["eq", "neq", "gt", "gte", "lt", "lte", "empty", "notEmpty"],
 };
 
+/** Rounded down to a day, a month or a year before they group. */
+const DATE_KINDS = ["date", "datetime"];
 const DAY_KINDS = ["date", "datetime", "startend"];
 
 function opsFor(field: FieldLike | undefined): string[] {
@@ -737,11 +739,12 @@ const graph: WidgetPlugin = {
                     </option>
                   ))}
                 </select>
-                {/* B35 P3 — only a datetime has a granularity to choose. Grouping
+                {/* B35 P3 — only a date has a granularity to choose. Grouping
                     a text column "by month" is not a thing, and offering it would
                     be a control that does nothing on most fields. */}
-                {fields.find((field) => field.id === config.groupByFieldId)?.kind ===
-                  "datetime" && (
+                {DATE_KINDS.includes(
+                  fields.find((field) => field.id === config.groupByFieldId)?.kind ?? "",
+                ) && (
                   <select
                     className="rounded border px-2 py-1"
                     data-testid="widget-groupunit"
@@ -791,8 +794,9 @@ const graph: WidgetPlugin = {
                       </option>
                     ))}
                 </select>
-                {fields.find((field) => field.id === config.groupBy2FieldId)?.kind ===
-                  "datetime" && (
+                {DATE_KINDS.includes(
+                  fields.find((field) => field.id === config.groupBy2FieldId)?.kind ?? "",
+                ) && (
                   <select
                     className="rounded border px-2 py-1"
                     data-testid="widget-groupunit2"
