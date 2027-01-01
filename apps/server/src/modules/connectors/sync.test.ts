@@ -3,7 +3,8 @@ import { registry } from "../../plugins";
 import { NO_RULES } from "../entries/constraints";
 import type { FieldRow } from "../entries/validate";
 import type { StoredData } from "@simitless/core";
-import { _internal, sameStoredData } from "./sync";
+import { _internal } from "./sync";
+import { patchedRecord, sameStoredData } from "./writeRow";
 
 const { planSyncRows } = _internal;
 
@@ -26,50 +27,55 @@ const fields: FieldRow[] = [
 
 describe("planSyncRows", () => {
   it("maps source keys to field ids by case-insensitive name", () => {
-    const { plan, errors } = planSyncRows(
+    const plan = planSyncRows(
       [{ EMAIL: "ada@example.com", name: "Ada" }],
       fields,
       registry,
       null,
       new Map(),
-      rules,
+      "UTC",
     );
-    expect(errors).toEqual([]);
     expect(plan).toEqual([
-      { existingId: null, data: { "f-email": "ada@example.com", "f-name": "Ada" } },
+      { existingId: null, values: { "f-email": "ada@example.com", "f-name": "Ada" } },
     ]);
   });
 
   it("skips a row where nothing matched a field, without erroring", () => {
-    const { plan, errors } = planSyncRows(
-      [{ unrelated: "x" }],
-      fields,
-      registry,
-      null,
-      new Map(),
-      rules,
-    );
+    const plan = planSyncRows([{ unrelated: "x" }], fields, registry, null, new Map(), "UTC");
     expect(plan).toEqual([]);
-    expect(errors).toEqual([]);
   });
 
-  it("collects a validation failure as an error and drops the row from the plan", () => {
-    const { plan, errors } = planSyncRows(
-      [{ email: "not-an-email", name: "Bad" }],
+  it("reads a column one row lacks and another has as blank, and any other as not the source's", () => {
+    const plan = planSyncRows(
+      [{ email: "ada@example.com" }, { email: "grace@example.com", name: "Grace" }],
+      [...fields, { id: "f-note", kind: "text", name: "Note", config: {} }],
+      registry,
+      "f-email",
+      new Map([["ada@example.com", "rec_ada"]]),
+      "UTC",
+    );
+    // Name is emptied; Note, which no row has, is not mentioned.
+    expect(plan[0]).toEqual({
+      existingId: "rec_ada",
+      values: { "f-email": "ada@example.com", "f-name": null },
+    });
+  });
+
+  it("finds a match written another way", () => {
+    const plan = planSyncRows(
+      [{ email: "Ada@Example.com" }],
       fields,
       registry,
-      null,
-      new Map(),
-      rules,
+      "f-email",
+      new Map([["ada@example.com", "rec_ada"]]),
+      "UTC",
     );
-    expect(plan).toEqual([]);
-    expect(errors).toHaveLength(1);
-    expect(errors[0]?.row).toBe(0);
+    expect(plan[0]?.existingId).toBe("rec_ada");
   });
 
   it("a matched value already in existingByMatchValue becomes an update, not an insert", () => {
     const existing = new Map([["ada@example.com", "rec_existing"]]);
-    const { plan } = planSyncRows(
+    const plan = planSyncRows(
       [
         { email: "ada@example.com", name: "Ada Renamed" },
         { email: "grace@example.com", name: "Grace" },
@@ -78,47 +84,67 @@ describe("planSyncRows", () => {
       registry,
       "f-email",
       existing,
-      rules,
+      "UTC",
     );
     expect(plan).toEqual([
       {
         existingId: "rec_existing",
-        data: { "f-email": "ada@example.com", "f-name": "Ada Renamed" },
+        values: { "f-email": "ada@example.com", "f-name": "Ada Renamed" },
       },
-      { existingId: null, data: { "f-email": "grace@example.com", "f-name": "Grace" } },
+      { existingId: null, values: { "f-email": "grace@example.com", "f-name": "Grace" } },
     ]);
   });
 
   it("without a match field, every row is an insert even if the map is non-empty", () => {
     const existing = new Map([["ada@example.com", "rec_existing"]]);
-    const { plan } = planSyncRows(
+    const plan = planSyncRows(
       [{ email: "ada@example.com", name: "Ada" }],
       fields,
       registry,
       null,
       existing,
-      rules,
+      "UTC",
     );
     expect(plan[0]?.existingId).toBeNull();
   });
 
   it("a row that maps something but not the match field itself still inserts", () => {
     const existing = new Map([["ada@example.com", "rec_existing"]]);
-    const { plan } = planSyncRows(
+    const plan = planSyncRows(
       [{ name: "No email in this row" }],
       fields,
       registry,
       "f-email",
       existing,
-      rules,
+      "UTC",
     );
-    expect(plan).toEqual([{ existingId: null, data: { "f-name": "No email in this row" } }]);
+    expect(plan).toEqual([{ existingId: null, values: { "f-name": "No email in this row" } }]);
   });
 
   it("caps at 2000 rows", () => {
     const many = Array.from({ length: 2500 }, (_, index) => ({ name: `Row ${index}` }));
-    const { plan } = planSyncRows(many, [fields[1]!], registry, null, new Map(), rules);
+    const plan = planSyncRows(many, [fields[1]!], registry, null, new Map(), "UTC");
     expect(plan).toHaveLength(2000);
+  });
+});
+
+describe("patchedRecord", () => {
+  const scope = { fields, registry, rules };
+
+  it("keeps what the source did not send", () => {
+    expect(
+      patchedRecord(scope, { "f-email": "a@b.fr", "f-name": "Ada" }, { "f-name": "Al" }),
+    ).toEqual({ data: { "f-email": "a@b.fr", "f-name": "Al" } });
+  });
+
+  it("empties a field sent as null", () => {
+    expect(
+      patchedRecord(scope, { "f-email": "a@b.fr", "f-name": "Ada" }, { "f-name": null }),
+    ).toEqual({ data: { "f-email": "a@b.fr" } });
+  });
+
+  it("refuses a record its fields refuse", () => {
+    expect(patchedRecord(scope, null, { "f-email": "not-an-email" })).toHaveProperty("error");
   });
 });
 

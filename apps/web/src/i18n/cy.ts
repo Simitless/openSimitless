@@ -1093,4 +1093,35 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "schema.timelineNever": "peidiwch â'u dangos yno",
   "schema.timelineHint":
     "Mae cofnod o'r tabl hwn yn ymddangos ar linell amser pob cofnod y mae'n cysylltu ag ef neu'n eistedd oddi tano.",
+
+  // B173 — a connector that writes both ways
+  "twoWay.open": "Cadw'r ddwy ochr yn gyson",
+  "twoWay.intro":
+    "Mae newidiadau yma yn cael eu hysgrifennu i'r gwasanaeth, a newidiadau yno yn dod i mewn. Mae cofnod sy'n cael ei ddileu ar un ochr yn aros ar y llall.",
+  "twoWay.field": "Maes",
+  "twoWay.column": "Colofn yn y gwasanaeth",
+  "twoWay.direction": "Pa gyfeiriad",
+  "twoWay.off": "Heb ei gysoni",
+  "twoWay.both": "Y ddwy ffordd",
+  "twoWay.in": "Dod i mewn yn unig",
+  "twoWay.out": "Anfon yn unig",
+  "twoWay.match": "Yr un yw'r cofnodion pan fo hwn yr un fath",
+  "twoWay.prefer": "Pan fo'r ddwy ochr wedi newid yr un maes",
+  "twoWay.preferThere": "Cadw gwerth y gwasanaeth",
+  "twoWay.preferHere": "Cadw'r gwerth yma",
+  "twoWay.save": "Cadw",
+  "twoWay.preview": "Gweld beth fyddai cysoni'n ei wneud",
+  "twoWay.stop": "Dod â chofnodion i mewn yn unig",
+  "twoWay.wouldDo": "Does dim wedi'i ysgrifennu eto. Byddai cysoni'n gwneud hyn:",
+  "twoWay.nothing": "Mae'r ddwy ochr eisoes yn cytuno",
+  "twoWay.inserted": "Ychwanegwyd yma: {count}",
+  "twoWay.updated": "Newidiwyd yma: {count}",
+  "twoWay.sentNew": "Ychwanegwyd at y gwasanaeth: {count}",
+  "twoWay.sentChanged": "Newidiwyd yn y gwasanaeth: {count}",
+  "twoWay.conflicts": "Meysydd a newidiwyd ar y ddwy ochr: {count}",
+  "twoWay.gone": "Dilëwyd ar un ochr, cadwyd ar y llall: {count}",
+  "twoWay.unclear":
+    "Gadawyd allan, gan fod yr hyn sy'n eu paru yn wag neu'n cael ei rannu: {count}",
+  "twoWay.waiting": "Ar ôl tan y cysoni nesaf: {count}",
+  "twoWay.failed": "Gwrthodwyd: {count}",
 };

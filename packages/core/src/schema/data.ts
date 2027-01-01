@@ -407,6 +407,20 @@ export const connectors = pgTable("connectors", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** B173 — which record here is which record there, for a connector that writes both ways. */
+export const connectorLinks = pgTable(
+  "connector_links",
+  {
+    connectorId: text("connector_id").notNull(),
+    remoteId: text("remote_id").notNull(),
+    entryId: text("entry_id").notNull(),
+    /** Field id → the digests of [here, there] when the two last agreed. */
+    agreed: jsonb("agreed").notNull().default({}).$type<Record<string, [string, string]>>(),
+    gone: text("gone").$type<"here" | "there">(),
+  },
+  (table) => [primaryKey({ columns: [table.connectorId, table.remoteId] })],
+);
+
 /**
  * Workspace credentials (API keys for enrichment fields and connectors).
  *

@@ -27,6 +27,7 @@
     "@opentelemetry/sdk-node": "^0.301.1",
     "@sentry/node": "^10.65.0",
     "@simitless/connector-airtable": "workspace:*",
+    "@simitless/connector-hubspot": "workspace:*",
     "@simitless/connector-http": "workspace:*",
     "@simitless/connector-notion": "workspace:*",
     "@simitless/core": "workspace:*",

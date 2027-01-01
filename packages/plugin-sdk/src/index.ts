@@ -499,7 +499,76 @@ export interface ConnectorPlugin {
    * a `{secret:NAME}` reference rather than a raw value, since `config` is
    * itself stored as plain, unencrypted JSON.
    */
-  fetchRows(config: Record<string, unknown>): Promise<Record<string, unknown>[]>;
+  fetchRows(
+    config: Record<string, unknown>,
+    /** The names of the table's fields, for a source that sends only what it is asked for. */
+    wanted?: string[],
+  ): Promise<Record<string, unknown>[]>;
+  /**
+   * The service can be written to as well as read (B173). With it, a maker can
+   * keep a table and the service in step; without it, the connector only
+   * brings rows in. The plugin moves records and nothing more: what changed,
+   * on which side, and who wins is the host's work and the same for every
+   * service.
+   */
+  twoWay?: TwoWayConnector;
+}
+
+/** A record as a service holds it. */
+export interface RemoteRecord {
+  /** The service's own id, which never changes for a record. */
+  id: string;
+  /**
+   * Values by column. A column that is blank may be `null` or left out; the
+   * host reads both as blank.
+   */
+  values: Record<string, unknown>;
+}
+
+/** A column a service has. */
+export interface RemoteColumn {
+  /** What it is called in `RemoteRecord.values`. */
+  name: string;
+  /** What people call it, where that differs. */
+  label?: string;
+  /** False where the service works the value out itself. */
+  writable: boolean;
+}
+
+/**
+ * What a service needs to offer to be kept in step. `config` is as for
+ * `fetchRows`, and one object through all the calls of a run, so a plugin may
+ * remember something for the length of a run against it.
+ */
+export interface TwoWayConnector {
+  /**
+   * The columns there are. Offer it where the service can say: the maker picks
+   * from them, and a run refuses to start on one that is gone or cannot be
+   * written, before reading anything.
+   */
+  columns?(config: Record<string, unknown>): Promise<RemoteColumn[]>;
+  /**
+   * Every record, with at least `columns`. **All of them or an error**: the
+   * host takes a record that is not in the answer for one that was deleted,
+   * so a plugin that stopped at a limit must throw rather than return what it
+   * had. The same goes for a column the service does not know: throw, since
+   * leaving it out says that it is blank on every record.
+   */
+  fetchRecords(config: Record<string, unknown>, columns: string[]): Promise<RemoteRecord[]>;
+  /** Add a record and answer with it as the service stored it. */
+  createRecord(
+    config: Record<string, unknown>,
+    values: Record<string, unknown>,
+  ): Promise<RemoteRecord>;
+  /**
+   * Change these columns and no others; `null` empties one. Answer with the
+   * record as the service stored it.
+   */
+  updateRecord(
+    config: Record<string, unknown>,
+    id: string,
+    values: Record<string, unknown>,
+  ): Promise<RemoteRecord>;
 }
 
 /** One control in a connector's "add connector" config form. */

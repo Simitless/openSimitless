@@ -49,6 +49,7 @@ export async function purgeApp(
   const {
     applications,
     configHistory,
+    connectorLinks,
     connectors,
     dashboards,
     docTemplates,
@@ -181,6 +182,15 @@ export async function purgeApp(
   // Connector config can embed API keys in its source URL, doc templates hold
   // user content, and a config-history row holds a whole app definition
   // (field ACLs included) — none may survive the app they belong to.
+  await db.delete(connectorLinks).where(
+    inArray(
+      connectorLinks.connectorId,
+      db
+        .select({ id: connectors.id })
+        .from(connectors)
+        .where(and(eq(connectors.workspaceId, workspaceId), eq(connectors.appId, appId))),
+    ),
+  );
   await db
     .delete(connectors)
     .where(and(eq(connectors.workspaceId, workspaceId), eq(connectors.appId, appId)));

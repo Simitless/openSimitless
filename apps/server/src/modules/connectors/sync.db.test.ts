@@ -153,6 +153,33 @@ describe.skipIf(!reachable)("a connector sync in a record's history", { timeout:
     });
   });
 
+  it("leaves what people typed in a column the source does not have", async () => {
+    const id = await onlyEntryId();
+    const table = `"${connection.schema}"."${tableNameForType(typeId)}"`;
+    await connection.sql.unsafe(`UPDATE ${table} SET data = data || '{"c":"call her back"}'`);
+    const withNote = [
+      ...fields,
+      { id: newId("type"), kind: "text", name: "Note", config: {}, storageKey: "c" },
+    ] as FieldRow[];
+    const stand = registryServing(() => [{ email: "ADA@example.com", name: "Countess" }]);
+    const connector = {
+      id: connectorId,
+      workspaceId,
+      appId,
+      typeId,
+      kind: "test-source",
+      config: { matchFieldId: fields[0]?.id },
+    };
+    expect(await syncConnector(connection.db, stand, connector, withNote)).toMatchObject({
+      inserted: 0,
+      updated: 1,
+    });
+    const [row] = await connection.sql.unsafe<{ data: unknown }[]>(
+      `SELECT data FROM ${table} WHERE id = '${id}'`,
+    );
+    expect(row?.data).toEqual({ a: "ADA@example.com", b: "Countess", c: "call her back" });
+  });
+
   async function onlyEntryId(): Promise<string> {
     const found = await connection.sql.unsafe<{ id: string }[]>(
       `SELECT id FROM "${connection.schema}"."${tableNameForType(typeId)}"`,

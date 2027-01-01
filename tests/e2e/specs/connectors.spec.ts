@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { addMember, createField, freshApp } from "./helpers";
+import { addMember, createField, freshApp, openTable } from "./helpers";
 
 /**
  * M39 external data connectors — P1 shipped `http-json` with manual-only
@@ -58,6 +58,12 @@ test("create, list, patch a schedule, and delete a connector", async () => {
     matchFieldId: email.id,
     url: "https://api.example.com/data.json",
   });
+
+  // And it can be turned off again.
+  const unscheduled = await api.patch(`${connectorsPath(workspaceId, appId)}/${connector.id}`, {
+    data: { config: { schedule: null } },
+  });
+  expect(unscheduled.status(), await unscheduled.text()).toBe(200);
 
   const deleted = await api.delete(`${connectorsPath(workspaceId, appId)}/${connector.id}`);
   expect(deleted.status()).toBe(204);
@@ -139,6 +145,7 @@ test("the deployment advertises its connector kinds, each with its own config fi
     "airtable",
     "csv-url",
     "http-json",
+    "hubspot",
     "notion",
   ]);
   const airtable = kinds.find((connector) => connector.kind === "airtable")!;
@@ -228,4 +235,108 @@ test("only an admin may create, patch, sync or delete a connector", async () => 
   expect(
     (await member.api.delete(`${connectorsPath(workspaceId, appId)}/${connectorId}`)).status(),
   ).toBe(403);
+});
+
+test("a connector is set to keep both sides in step (B173)", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const email = await createField(api, workspaceId, appId, tableId, "email", "Email");
+  const phone = await createField(api, workspaceId, appId, tableId, "tel", "Phone");
+  await createField(api, workspaceId, appId, tableId, "objectselect", "Manager");
+  const base = connectorsPath(workspaceId, appId);
+  const add = async (kind: string, config: Record<string, unknown>) => {
+    const made = await api.post(base, { data: { typeId: tableId, kind, config } });
+    expect(made.status(), await made.text()).toBe(201);
+    return ((await made.json()) as { id: string }).id;
+  };
+  const airtable = await add("airtable", { baseId: "appX", table: "People", apiKey: "{secret:X}" });
+  const csv = await add("csv-url", { url: "https://example.com/a.csv" });
+
+  // A source that can only be read has no such setting.
+  const pair = { fieldId: email.id, column: "E-mail", direction: "both" };
+  const twoWay = { prefer: "there", fields: [pair] };
+  const refused = await api.patch(`${base}/${csv}`, {
+    data: { config: { matchFieldId: email.id, twoWay } },
+  });
+  expect(refused.status()).toBe(400);
+  expect(await refused.text()).toContain("only be read");
+  // And nothing is kept in step without something to recognise a record by.
+  const unmatched = await api.patch(`${base}/${airtable}`, { data: { config: { twoWay } } });
+  expect(unmatched.status()).toBe(400);
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await openTable(page, workspaceId, appId);
+  await page
+    .getByRole("button", { name: /schema/i })
+    .first()
+    .click();
+  const setting = page.getByTestId("two-way");
+  await expect(setting).toHaveCount(1);
+  await setting.getByRole("button", { name: "Keep both sides in step" }).click();
+  // A link holds ids of this app; no service would know what to do with one.
+  await expect(setting.getByText("Manager")).toHaveCount(0);
+  await setting.getByLabel("Email: Which way").selectOption("both");
+  await setting.getByLabel("Email: Column in the service").fill("E-mail");
+  await setting.getByLabel("Phone: Which way").selectOption("out");
+  await expect(setting.getByRole("button", { name: "Save" })).toBeDisabled();
+  await setting.getByLabel("Records are the same").selectOption({ label: "Email" });
+  await setting.getByRole("button", { name: "Save" }).click();
+  await expect(setting.getByRole("button", { name: "See what a sync would do" })).toBeVisible();
+  await page.screenshot({ path: "test-results/two-way.png", fullPage: true });
+
+  const saved = (await (await api.get(`${base}?typeId=${tableId}`)).json()) as {
+    id: string;
+    config: Record<string, unknown>;
+  }[];
+  expect(saved.find((row) => row.id === airtable)?.config).toMatchObject({
+    matchFieldId: email.id,
+    twoWay: {
+      prefer: "there",
+      fields: [pair, { fieldId: phone.id, column: "Phone", direction: "out" }],
+    },
+  });
+  await context.close();
+});
+
+test("a service's own columns are offered, by the name people know (B174)", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  await createField(api, workspaceId, appId, tableId, "text", "First name");
+  await createField(api, workspaceId, appId, tableId, "text", "Nickname");
+  const made = await api.post(connectorsPath(workspaceId, appId), {
+    data: {
+      typeId: tableId,
+      kind: "hubspot",
+      config: { objectType: "contacts", apiKey: "{secret:NOT_THERE}" },
+    },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+  const { id } = (await made.json()) as { id: string };
+  // The list needs the key, so a key that is not there is said so.
+  const unread = await api.get(`${connectorsPath(workspaceId, appId)}/${id}/columns`);
+  expect(unread.status()).toBe(502);
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  // No account to ask, so HubSpot's answer is given here.
+  await page.route("**/columns", (route) =>
+    route.fulfill({
+      json: [
+        { name: "firstname", label: "First Name", writable: true },
+        { name: "lastname", label: "Last Name", writable: true },
+      ],
+    }),
+  );
+  await openTable(page, workspaceId, appId);
+  await page
+    .getByRole("button", { name: /schema/i })
+    .first()
+    .click();
+  const setting = page.getByTestId("two-way");
+  await setting.getByRole("button", { name: "Keep both sides in step" }).click();
+  await setting.getByLabel("First name: Which way").selectOption("both");
+  await expect(setting.getByLabel("First name: Column in the service")).toHaveValue("firstname");
+  await setting.getByLabel("Nickname: Which way").selectOption("in");
+  await expect(setting.getByLabel("Nickname: Column in the service")).toHaveValue("Nickname");
+  await expect(setting.locator("datalist option")).toHaveCount(2);
+  await context.close();
 });

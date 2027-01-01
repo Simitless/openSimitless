@@ -381,6 +381,7 @@ Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
 | AI in the builder | NL→formula (dry-evaluated), suggest-fields, CSV mapping proposal, NL→workflow **draft** (returned for review, never auto-created) | Unit `ai.test.ts` |
 | Workflow AI step | an action that calls the model mid-automation | Unit `engine.test.ts` |
 | External connectors (M39) | `ConnectorPlugin` contract + `http-json`/`csv-url` connectors: pull external data into a table, on demand or on a cron schedule (read in the workspace's time zone, B112), append or upsert-by-key | Unit `connector-http/index.test.ts`, `connectors/sync.test.ts`, `connectors/scheduler.test.ts` · e2e `connectors.spec.ts` |
+| Two-way sync (B173) | a connector whose service can be written to keeps a table and the service in step: fields chosen one by one with their column and direction, records recognised by a field, a setting for who wins when both changed, a preview that writes nothing, no deletion ever spread. Airtable and HubSpot (B174), neither yet tried against a real account | Unit `connectors/merge.test.ts`, `connector-airtable/index.test.ts`, `connector-hubspot/index.test.ts`, `connectors/twoWay.db.test.ts` (needs Postgres) · e2e `connectors.spec.ts` (the setting only) |
 | Credential vault | workspace secrets AES-256-GCM at rest, never echoed; multi-key pool with per-key rate limits for enrichment/connectors | Unit `credentials.test.ts`, `credentialPool.test.ts` · e2e `credentials.spec.ts` |
 
 Design and risks: [AI.md](AI.md).
@@ -448,7 +449,7 @@ live-verified):
 | Platform landing page with live template demos | M32 | ✅ public catalogue + per-template demo pages, one-click launch, sitemap/meta |
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
-M37 the learning app-builder; M39's mirror-mode sync (its credentialed
+M37 the learning app-builder; B173's further services and M39's mirror-mode sync (its credentialed
 source kinds — Airtable, Notion — shipped in P3, see DECISIONS.md's M39). M44
 is now fully shipped: workflow actions, triggers, dashboard widgets, the
 document renderer, email transport, and `ImporterPlugin` (CSV and Excel,
