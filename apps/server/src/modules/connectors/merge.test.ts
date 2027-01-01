@@ -4,6 +4,7 @@ import {
   type Agreed,
   agreedAfter,
   agreedOfNew,
+  columnError,
   type FieldPair,
   meet,
   mergeRecord,
@@ -147,6 +148,21 @@ describe("meet", () => {
   it("does not add a second record with a linked one's value", () => {
     const result = meet([{ k: "a" }], [], key, key, { ...free, there: new Set(["a"]) });
     expect(result).toMatchObject({ onlyHere: [], unclear: 1 });
+  });
+});
+
+describe("columnError", () => {
+  it("stops on a column that is gone or cannot be written", () => {
+    const columns = [
+      { name: "Name", writable: true },
+      { name: "Phone", writable: false },
+    ];
+    const one = (direction: "both" | "in" | "out") => [
+      { fieldId: "phone", column: "Phone", direction },
+    ];
+    expect(columnError(both, columns.slice(0, 1))).toMatch(/no column "Phone"/);
+    expect(columnError(one("both"), columns)).toMatch(/only be brought in/);
+    expect(columnError(one("in"), columns)).toBeNull();
   });
 });
 

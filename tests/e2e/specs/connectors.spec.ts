@@ -145,6 +145,7 @@ test("the deployment advertises its connector kinds, each with its own config fi
     "airtable",
     "csv-url",
     "http-json",
+    "hubspot",
     "notion",
   ]);
   const airtable = kinds.find((connector) => connector.kind === "airtable")!;
@@ -294,5 +295,48 @@ test("a connector is set to keep both sides in step (B173)", async ({ browser })
       fields: [pair, { fieldId: phone.id, column: "Phone", direction: "out" }],
     },
   });
+  await context.close();
+});
+
+test("a service's own columns are offered, by the name people know (B174)", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  await createField(api, workspaceId, appId, tableId, "text", "First name");
+  await createField(api, workspaceId, appId, tableId, "text", "Nickname");
+  const made = await api.post(connectorsPath(workspaceId, appId), {
+    data: {
+      typeId: tableId,
+      kind: "hubspot",
+      config: { objectType: "contacts", apiKey: "{secret:NOT_THERE}" },
+    },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+  const { id } = (await made.json()) as { id: string };
+  // The list needs the key, so a key that is not there is said so.
+  const unread = await api.get(`${connectorsPath(workspaceId, appId)}/${id}/columns`);
+  expect(unread.status()).toBe(502);
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  // No account to ask, so HubSpot's answer is given here.
+  await page.route("**/columns", (route) =>
+    route.fulfill({
+      json: [
+        { name: "firstname", label: "First Name", writable: true },
+        { name: "lastname", label: "Last Name", writable: true },
+      ],
+    }),
+  );
+  await openTable(page, workspaceId, appId);
+  await page
+    .getByRole("button", { name: /schema/i })
+    .first()
+    .click();
+  const setting = page.getByTestId("two-way");
+  await setting.getByRole("button", { name: "Keep both sides in step" }).click();
+  await setting.getByLabel("First name: Which way").selectOption("both");
+  await expect(setting.getByLabel("First name: Column in the service")).toHaveValue("firstname");
+  await setting.getByLabel("Nickname: Which way").selectOption("in");
+  await expect(setting.getByLabel("Nickname: Column in the service")).toHaveValue("Nickname");
+  await expect(setting.locator("datalist option")).toHaveCount(2);
   await context.close();
 });

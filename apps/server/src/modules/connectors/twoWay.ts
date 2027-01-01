@@ -19,6 +19,7 @@ import {
   digestOf,
   meet,
   mergeRecord,
+  columnError,
   type TwoWayConfig,
 } from "./merge";
 import { matchValueOf, type SyncableConnector } from "./match";
@@ -115,6 +116,11 @@ export async function syncBothWays(
       return value;
     }
   };
+
+  if (service.columns) {
+    const problem = columnError(pairs, await service.columns(config));
+    if (problem) throw new Error(problem);
+  }
 
   // The service first: it is the slow half, and what is read here should be
   // as fresh as it can be when it is written over.

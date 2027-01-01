@@ -6,6 +6,7 @@
  */
 
 import connectorAirtable from "@simitless/connector-airtable";
+import connectorHubspot from "@simitless/connector-hubspot";
 import connectorHttp from "@simitless/connector-http";
 import connectorNotion from "@simitless/connector-notion";
 import docTemplates from "@simitless/doc-templates";
@@ -54,6 +55,7 @@ registry.register(workflowActions);
 registry.register(workflowTriggers);
 registry.register(connectorHttp);
 registry.register(connectorAirtable);
+registry.register(connectorHubspot);
 registry.register(connectorNotion);
 registry.register(docTemplates);
 registry.register(emailSmtp);

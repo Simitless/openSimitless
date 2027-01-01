@@ -2371,6 +2371,10 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/connectors/${connectorId}`,
       { method: "DELETE" },
     ),
+  connectorColumns: (workspaceId: string, appId: string, connectorId: string) =>
+    request<{ name: string; label?: string; writable: boolean }[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/connectors/${connectorId}/columns`,
+    ),
   syncDirections: () => request<Record<string, SyncDirection[]>>("/api/meta/sync-directions"),
   syncConnector: (workspaceId: string, appId: string, connectorId: string, preview = false) =>
     request<SyncResult>(
