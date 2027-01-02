@@ -24,6 +24,16 @@ const MAX_ROW_PAGES = 21;
 /** The smallest accounts may ask a hundred times in ten seconds. */
 const PAUSE_MS = 110;
 
+/** What a link can be to. A custom object has an id of its account's own, and is not offered. */
+const LINKED = { contacts: "Contacts", companies: "Companies", deals: "Deals", tickets: "Tickets" };
+/** A column of links is called `associations.companies`: a property's name has no dot. */
+const LINK_COLUMN = /^associations\.(contacts|companies|deals|tickets)$/;
+const linkedTypeOf = (column: string) => LINK_COLUMN.exec(column)?.[1];
+/** Records asked about at once; the answer grows with what they are linked to. */
+const LINK_BATCH = 100;
+/** Pages of one record's links. Past this something is wrong, and half a list must not pass for all. */
+const MAX_LINK_PAGES = 50;
+
 interface Property {
   name: string;
   label: string;
@@ -107,7 +117,8 @@ export function hubspotConnector(fetch: Fetch = safeFetch, pauseMs = PAUSE_MS): 
     });
     await new Promise((resolve) => setTimeout(resolve, pauseMs));
     if (!response.ok) throw new Error(hubspotError(response.status, response.text));
-    return JSON.parse(response.text);
+    // Taking a link away is answered with nothing.
+    return response.text.trim() === "" ? {} : JSON.parse(response.text);
   }
 
   const objectType = (config: Config) => {
@@ -131,6 +142,79 @@ export function hubspotConnector(fetch: Fetch = safeFetch, pauseMs = PAUSE_MS): 
       known.set(config, read);
     }
     return read;
+  }
+
+  /**
+   * What each record is linked to, by record id. HubSpot does not document what
+   * it says of a record with no links: left out of the answer, or named among
+   * its errors. So one left out has none, and any other error stops the run.
+   */
+  async function linksOf(
+    config: Config,
+    to: string,
+    ids: string[],
+  ): Promise<Map<string, string[]>> {
+    const links = new Map<string, Set<string>>(ids.map((id) => [id, new Set()]));
+    const path = `/crm/associations/${VERSION}/${objectType(config)}/${to}/batch/read`;
+    for (let start = 0; start < ids.length; start += LINK_BATCH) {
+      let inputs: { id: string; after?: string }[] = ids
+        .slice(start, start + LINK_BATCH)
+        .map((id) => ({ id }));
+      for (let page = 0; inputs.length > 0; page++) {
+        if (page === MAX_LINK_PAGES)
+          throw new Error("HubSpot: a record has too many links to read");
+        const answer = (await call(config, path, { method: "POST", body: { inputs } })) as {
+          results?: {
+            from?: { id?: unknown };
+            to?: { toObjectId?: unknown }[];
+            paging?: { next?: { after?: string } };
+          }[];
+          errors?: { message?: string }[];
+        };
+        if (!Array.isArray(answer.results)) throw new Error("unexpected HubSpot response shape");
+        const problem = (answer.errors ?? []).find(
+          (error) => !JSON.stringify(error).includes("NO_ASSOCIATIONS_FOUND"),
+        );
+        if (problem) throw new Error(`HubSpot: ${problem.message ?? "links could not be read"}`);
+        inputs = [];
+        for (const result of answer.results) {
+          const id = String(result.from?.id);
+          const found = links.get(id);
+          if (!found || !Array.isArray(result.to))
+            throw new Error("unexpected HubSpot response shape");
+          // Documented as text and shown as a number.
+          for (const other of result.to) found.add(String(other.toObjectId));
+          const after = result.paging?.next?.after;
+          if (after) inputs.push({ id, after });
+        }
+      }
+    }
+    return new Map([...links].map(([id, found]) => [id, [...found]]));
+  }
+
+  const split = (columns: string[]) => ({
+    properties: columns.filter((column) => !linkedTypeOf(column)),
+    links: columns.filter((column) => linkedTypeOf(column)),
+  });
+
+  /** Make a record's links these and no others; what stays keeps its label there. */
+  async function writeLinks(config: Config, id: string, values: Record<string, unknown>) {
+    for (const [column, value] of Object.entries(values)) {
+      const to = linkedTypeOf(column);
+      if (!to) continue;
+      const wanted = new Set(Array.isArray(value) ? value.map(String) : []);
+      const has = new Set((await linksOf(config, to, [id])).get(id));
+      const record = `${objects(config)}/${encodeURIComponent(id)}/associations`;
+      // Added first: stopped half way, a record has a link too many and not one too few.
+      for (const other of wanted)
+        if (!has.has(other))
+          await call(config, `${record}/default/${to}/${encodeURIComponent(other)}`, {
+            method: "PUT",
+          });
+      for (const other of has)
+        if (!wanted.has(other))
+          await call(config, `${record}/${to}/${encodeURIComponent(other)}`, { method: "DELETE" });
+    }
   }
 
   const query = (columns: string[], more: Record<string, string> = {}) =>
@@ -178,6 +262,9 @@ export function hubspotConnector(fetch: Fetch = safeFetch, pauseMs = PAUSE_MS): 
     return { records, whole: false };
   }
 
+  const pick = (values: Record<string, unknown>, columns: string[]) =>
+    Object.fromEntries(columns.map((column) => [column, values[column]]));
+
   const written = (values: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(values).map(([key, value]) => [key, writeValue(value)]));
 
@@ -199,32 +286,59 @@ export function hubspotConnector(fetch: Fetch = safeFetch, pauseMs = PAUSE_MS): 
 
   const twoWay: TwoWayConnector = {
     async columns(config): Promise<RemoteColumn[]> {
-      return [...(await propertiesOf(config)).values()].map((property) => ({
-        name: property.name,
-        label: property.label,
-        writable:
-          property.calculated !== true && property.modificationMetadata?.readOnlyValue !== true,
-      }));
+      const own = objectType(config).toLowerCase();
+      return [
+        ...[...(await propertiesOf(config)).values()].map((property) => ({
+          name: property.name,
+          label: property.label,
+          writable:
+            property.calculated !== true && property.modificationMetadata?.readOnlyValue !== true,
+        })),
+        ...Object.entries(LINKED)
+          .filter(([type]) => type !== own)
+          .map(([type, label]) => ({
+            name: `associations.${type}`,
+            label,
+            writable: true,
+            links: { objectType: type },
+          })),
+      ];
     },
     async fetchRecords(config, columns) {
-      const { records, whole } = await readAll(config, columns, MAX_SYNC_PAGES);
+      const asked = split(columns);
+      const { records, whole } = await readAll(config, asked.properties, MAX_SYNC_PAGES);
       if (!whole)
         throw new Error(`more than ${MAX_SYNC_PAGES * PAGE} records: too many to keep in step`);
+      const ids = records.map((record) => record.id);
+      for (const column of asked.links) {
+        const links = await linksOf(config, linkedTypeOf(column) ?? "", ids);
+        for (const record of records) record.values[column] = links.get(record.id) ?? [];
+      }
       return records;
     },
     async createRecord(config, values) {
+      const { properties, links } = split(Object.keys(values));
       const answer = await call(config, objects(config), {
         method: "POST",
-        body: { properties: written(values), associations: [] },
+        body: { properties: written(pick(values, properties)), associations: [] },
       });
-      return stored(config, answer, Object.keys(values));
+      const record = await stored(config, answer, properties);
+      // The host finds the record again by its match value if this is refused.
+      await writeLinks(config, record.id, values);
+      return { id: record.id, values: { ...record.values, ...pick(values, links) } };
     },
     async updateRecord(config, id, values) {
-      const answer = await call(config, `${objects(config)}/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        body: { properties: written(values) },
-      });
-      return stored(config, answer, Object.keys(values));
+      const { properties, links } = split(Object.keys(values));
+      let record: RemoteRecord = { id, values: {} };
+      if (properties.length > 0) {
+        const answer = await call(config, `${objects(config)}/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: { properties: written(pick(values, properties)) },
+        });
+        record = await stored(config, answer, properties);
+      }
+      await writeLinks(config, id, values);
+      return { id: record.id, values: { ...record.values, ...pick(values, links) } };
     },
   };
 
@@ -244,7 +358,7 @@ export function hubspotConnector(fetch: Fetch = safeFetch, pauseMs = PAUSE_MS): 
         label: "Service key",
         kind: "secret",
         required: true,
-        help: "a service key with crm.objects.contacts.read, and .write to write to it (or the same for your object type) — {secret:NAME}",
+        help: "a service key with crm.objects.contacts.read, and .write to write to it (or the same for your object type, and for what its links lead to) — {secret:NAME}",
       },
     ],
     // HubSpot has hundreds of properties to a contact and sends only those it
