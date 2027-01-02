@@ -533,6 +533,12 @@ export interface RemoteColumn {
   label?: string;
   /** False where the service works the value out itself. */
   writable: boolean;
+  /**
+   * The column holds other records: its value is a list of the service's own
+   * ids. What is given here is the setting, and its value, that a connector
+   * for those records has, such as `{ objectType: "companies" }`.
+   */
+  links?: Record<string, string>;
 }
 
 /**

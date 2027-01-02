@@ -2328,6 +2328,38 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B176 — Links between records are kept in step 🚧 not yet tried on a real account (2027-01-02)
+
+"This contact works at that company" stayed behind when contacts and companies were
+both kept in step: a service names records by its own ids, which mean nothing here.
+
+**The other table's own sync is the dictionary.** Each connector already remembers
+which record there is which record here (B173), so a link can travel exactly where the
+table it leads to is kept in step with the same service as well. Without that a run
+refuses to start and says so. Matching the other table by name was rejected: two
+companies called the same would be linked at random.
+
+**A link is compared as the part of it both sides can name**, and what only one side
+knows is put back whenever that side is written. Without that, a contact linked to a
+company not brought in yet would lose it in the service the first time anybody here
+added a second one. When the missing company arrives, its link follows at the next run.
+
+**When both sides changed a list of links, both sets are kept**, whoever is preferred.
+The cost: a link taken off on one side while another was added on the other comes back.
+
+**A field for one record is left alone when the service has several**, and the run says
+so. Choosing one would also have removed the others there.
+
+**HubSpot**: links from contacts, companies, deals and tickets to each other, offered
+as columns. Only the difference is written, so a link that stays keeps its label
+("Primary") there. A new one is unlabelled. Links to custom objects are not offered.
+**Airtable**: a linked-record column works as it is.
+
+Limits: links to people (owners) still do not travel; a link column from a table to
+itself works in Airtable and not in HubSpot. HubSpot does not document what it answers
+for a record with no links: an error that says there are none is taken for that, and
+any other stops the run. Order within a list is not kept.
+
 ## B175 — A template that is an app ✅ shipped (2027-01-02)
 
 The sixty-eight templates are tables and fields: whoever makes an app from one is
@@ -2399,8 +2431,7 @@ told the table's field names, which spared a setting listing them again.
 to be moved on. The older `v3` paths have no end date and are no longer what
 HubSpot documents.
 
-Limits: 20,000 records; owners and associations are ids or links there and do not
-travel; two people HubSpot has merged leave one record here unlinked until its match
+Limits: 20,000 records; owners do not travel, and links do since B176; two people HubSpot has merged leave one record here unlinked until its match
 value is met again. Tested against a stand-in written from HubSpot's documentation,
 which does not say what a duplicate address is answered with, or what an update's
 answer holds (so the plugin reads the record again when a column is missing).

@@ -206,6 +206,127 @@ describe.skipIf(!reachable)("keeping a table and a service in step", { timeout: 
     expect(await run()).toMatchObject(settled);
   });
 
+  describe("a link to a record of another table", () => {
+    let companyTypeId: string;
+    const company = async (remoteId: string | null) => {
+      const entryId = newId("entry");
+      await connection.db.insert(entryTableFor(companyTypeId)).values({
+        id: entryId,
+        workspaceId: connector.workspaceId,
+        appId: connector.appId,
+        data: {} as StoredData,
+      });
+      if (remoteId) await know(entryId, remoteId);
+      return entryId;
+    };
+    let companies: string;
+    const know = (entryId: string, remoteId: string) =>
+      connection.db.insert(connectorLinks).values({ connectorId: companies, remoteId, entryId });
+    const linked = (kind: string): FieldRow[] => [
+      ...fields,
+      {
+        id: "typ_works_at",
+        kind,
+        name: "Works at",
+        config: { targetTypeId: companyTypeId },
+        storageKey: "d",
+      },
+    ];
+    const runLinked = (kind = "multiselect") => {
+      const stand = Object.create(registry) as PluginRegistry;
+      stand.getConnector = () => service.plugin;
+      return syncConnector(connection.db, stand, connector, linked(kind));
+    };
+    const remote = (id: string) => service.records.get(id)?.Companies;
+
+    beforeEach(async () => {
+      companyTypeId = newId("type");
+      companies = newId("connector");
+      const { workspaceId, appId } = connector;
+      await connection.db
+        .insert(types)
+        .values({ id: companyTypeId, workspaceId, appId, kind: "object", name: "Companies" });
+      await createTypeTable(connection.sql, connection.schema, companyTypeId);
+      await connection.db.insert(connectors).values({
+        id: companies,
+        workspaceId,
+        appId,
+        typeId: companyTypeId,
+        kind: "test-service",
+        config: { twoWay: { prefer: "there", fields: [] } },
+      });
+      (connector.config.twoWay as { fields: unknown[] }).fields.push({
+        fieldId: "typ_works_at",
+        column: "Companies",
+        direction: "both",
+      });
+    });
+
+    it("travels both ways, and is then quiet", async () => {
+      const [acme, bolt] = [await company("c1"), await company("c2")];
+      const ada = service.add({ Email: "ada@x.org", Companies: ["c1"] });
+      await addHere({ a: "grace@x.org", d: [bolt] });
+      expect(await runLinked()).toMatchObject({ inserted: 1, sentNew: 1, failed: 0 });
+      expect((await here()).map((row) => row.d)).toEqual([[acme], [bolt]]);
+      expect(remote("r2")).toEqual(["c2"]);
+      expect(await runLinked()).toMatchObject(settled);
+
+      service.records.set(ada, { Email: "ada@x.org", Companies: ["c2", "c1"] });
+      expect(await runLinked()).toMatchObject({ ...settled, updated: 1 });
+      expect((await here())[0]?.d).toEqual([acme, bolt].sort());
+      service.records.set(ada, { Email: "ada@x.org" });
+      expect(await runLinked()).toMatchObject({ ...settled, updated: 1 });
+      expect((await here())[0]?.d).toBeUndefined();
+      expect(await runLinked()).toMatchObject(settled);
+    });
+
+    it("loses nothing that only one side can name, and brings it once both can", async () => {
+      const [acme, local] = [await company("c1"), await company(null)];
+      const grace = await addHere({ a: "ada@x.org" });
+      service.add({ Email: "ada@x.org", Companies: ["c9"] });
+      expect(await runLinked()).toMatchObject(settled);
+
+      // A company the service does not have, and one it does.
+      await setHere(grace, { a: "ada@x.org", d: [local, acme] });
+      expect(await runLinked()).toMatchObject({ ...settled, sentChanged: 1 });
+      expect(remote("r1")).toEqual(["c1", "c9"]);
+      expect(await runLinked()).toMatchObject(settled);
+
+      // Changed there: the local one stays here.
+      service.records.set("r1", { Email: "ada@x.org", Companies: ["c9"] });
+      expect(await runLinked()).toMatchObject({ ...settled, updated: 1 });
+      expect((await here())[0]?.d).toEqual([local]);
+
+      // Both become known.
+      const nine = await company("c9");
+      await know(local, "c5");
+      await runLinked();
+      expect((await here())[0]?.d).toEqual([nine, local].sort());
+      expect(new Set(remote("r1") as string[])).toEqual(new Set(["c5", "c9"]));
+      expect(await runLinked()).toMatchObject(settled);
+    });
+
+    it("leaves alone a field for one record that has several there", async () => {
+      const acme = await company("c1");
+      await company("c2");
+      await addHere({ a: "ada@x.org", d: acme });
+      service.add({ Email: "ada@x.org", Companies: ["c1", "c2"] });
+      const result = await runLinked("objectselect");
+      expect(result).toMatchObject({ failed: 1, sentChanged: 0, updated: 0 });
+      expect(result.errors[0]).toMatch(/Works at.*several/);
+      expect(remote("r1")).toEqual(["c1", "c2"]);
+      service.records.set("r1", { Email: "ada@x.org", Companies: ["c2"] });
+      await runLinked("objectselect");
+      expect((await here())[0]?.d).not.toBe(acme);
+      expect(await runLinked("objectselect")).toMatchObject(settled);
+    });
+
+    it("does not start when the other table is not kept in step", async () => {
+      await connection.db.delete(connectors).where(eq(connectors.id, companies));
+      await expect(runLinked()).rejects.toThrow(/Works at/);
+    });
+  });
+
   it("spreads no deletion, and does not bring the record back", async () => {
     const ada = await addHere({ a: "ada@x.org" });
     await addHere({ a: "grace@x.org" });

@@ -242,6 +242,7 @@ test("a connector is set to keep both sides in step (B173)", async ({ browser })
   const email = await createField(api, workspaceId, appId, tableId, "email", "Email");
   const phone = await createField(api, workspaceId, appId, tableId, "tel", "Phone");
   await createField(api, workspaceId, appId, tableId, "objectselect", "Manager");
+  await createField(api, workspaceId, appId, tableId, "image", "Photo");
   const base = connectorsPath(workspaceId, appId);
   const add = async (kind: string, config: Record<string, unknown>) => {
     const made = await api.post(base, { data: { typeId: tableId, kind, config } });
@@ -273,8 +274,11 @@ test("a connector is set to keep both sides in step (B173)", async ({ browser })
   const setting = page.getByTestId("two-way");
   await expect(setting).toHaveCount(1);
   await setting.getByRole("button", { name: "Keep both sides in step" }).click();
-  // A link holds ids of this app; no service would know what to do with one.
-  await expect(setting.getByText("Manager")).toHaveCount(0);
+  await expect(setting.getByText("Photo")).toHaveCount(0);
+  // A link can travel (B176), but it is not what a record is recognised by.
+  await setting.getByLabel("Manager: Which way").selectOption("both");
+  await expect(setting.getByLabel("Records are the same").locator("option")).toHaveCount(1);
+  await setting.getByLabel("Manager: Which way").selectOption("off");
   await setting.getByLabel("Email: Which way").selectOption("both");
   await setting.getByLabel("Email: Column in the service").fill("E-mail");
   await setting.getByLabel("Phone: Which way").selectOption("out");

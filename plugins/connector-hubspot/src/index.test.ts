@@ -21,8 +21,9 @@ const PROPERTIES = [
  * As HubSpot documents itself: values are text, one that is empty is `null`,
  * and a property it does not know is left out without a word.
  */
-function pretendHubSpot(options: { terse?: boolean; pageSize?: number } = {}) {
+function pretendHubSpot(options: { terse?: boolean; pageSize?: number; linkError?: object } = {}) {
   const contacts = new Map<string, Record<string, string>>();
+  const links = new Map<string, Set<string>>();
   const properties = [...PROPERTIES];
   const calls: { method: string; path: string; body?: unknown; auth?: string }[] = [];
   let next = 1;
@@ -37,7 +38,35 @@ function pretendHubSpot(options: { terse?: boolean; pageSize?: number } = {}) {
   });
   const answer = (path: string, search: URLSearchParams, method: string, body: unknown) => {
     if (path === "/crm/properties/2026-09/contacts") return { results: properties };
+    if (path.endsWith("/batch/read")) {
+      const { inputs } = body as { inputs: { id: string; after?: string }[] };
+      const linked = inputs.map(({ id, after }) => ({
+        id,
+        all: [...(links.get(id) ?? [])],
+        from: Number(after ?? 0),
+      }));
+      return {
+        status: "COMPLETE",
+        // Two to a page.
+        results: linked
+          .filter(({ all }) => all.length > 0)
+          .map(({ id, all, from }) => ({
+            from: { id },
+            to: all.slice(from, from + 2).map((other) => ({ toObjectId: Number(other) })),
+            ...(all.length > from + 2 ? { paging: { next: { after: String(from + 2) } } } : {}),
+          })),
+        ...(options.linkError ? { numErrors: 1, errors: [options.linkError] } : {}),
+      };
+    }
     const id = path.split("/")[5];
+    if (id && path.includes("/associations/")) {
+      const other = path.split("/").at(-1) ?? "";
+      const mine = links.get(id) ?? new Set();
+      if (method === "DELETE") mine.delete(other);
+      else mine.add(other);
+      links.set(id, mine);
+      return undefined;
+    }
     const wanted = (search.get("properties") ?? "").split(",");
     if (method === "GET" && id) return show(id, wanted);
     if (method === "GET") {
@@ -65,10 +94,10 @@ function pretendHubSpot(options: { terse?: boolean; pageSize?: number } = {}) {
       ok: true,
       url: url.toString(),
       headers: new Headers(),
-      text: JSON.stringify(answer(url.pathname, url.searchParams, method, body)),
+      text: JSON.stringify(answer(url.pathname, url.searchParams, method, body)) ?? "",
     };
   }, 0);
-  return { connector, twoWay: connector.twoWay!, contacts, properties, calls };
+  return { connector, twoWay: connector.twoWay!, contacts, links, properties, calls };
 }
 const config = () => ({ objectType: "contacts", apiKey: "key" });
 
@@ -155,6 +184,58 @@ describe("keeping HubSpot in step", () => {
       expect(contacts.get("1")).toEqual({ email: "a@x.org", seats: "", vip: "true", roles: "A;B" });
     },
   );
+});
+
+describe("links to other records", () => {
+  const column = "associations.companies";
+
+  it("offers every standard object but its own", async () => {
+    const columns = await pretendHubSpot().twoWay.columns?.(config());
+    expect(columns?.filter((one) => one.links).map((one) => one.links?.objectType)).toEqual([
+      "companies",
+      "deals",
+      "tickets",
+    ]);
+  });
+
+  it("reads all of them, and none where there are none", async () => {
+    const { twoWay, contacts, links } = pretendHubSpot();
+    contacts.set("1", { email: "a@x.org" });
+    contacts.set("2", { email: "b@x.org" });
+    links.set("1", new Set(["7", "8", "9"]));
+    const records = await twoWay.fetchRecords(config(), ["email", column]);
+    expect(records.map((record) => record.values[column])).toEqual([["7", "8", "9"], []]);
+  });
+
+  it("stops on an error that is not about having none", async () => {
+    const none = { message: "none", subCategory: "crm.associations.NO_ASSOCIATIONS_FOUND" };
+    for (const [linkError, works] of [
+      [none, true],
+      [{ message: "You may not read companies" }, false],
+    ] as const) {
+      const { twoWay, contacts } = pretendHubSpot({ linkError });
+      contacts.set("1", { email: "a@x.org" });
+      const read = twoWay.fetchRecords(config(), ["email", column]);
+      if (works) expect((await read)[0]?.values[column]).toEqual([]);
+      else await expect(read).rejects.toThrow(/may not read companies/);
+    }
+  });
+
+  it("writes only what is different, and leaves the properties alone", async () => {
+    const { twoWay, contacts, links, calls } = pretendHubSpot();
+    const made = await twoWay.createRecord(config(), { email: "a@x.org", [column]: ["7", "8"] });
+    expect(made).toEqual({ id: "1", values: { email: "a@x.org", [column]: ["7", "8"] } });
+    expect(contacts.get("1")).toEqual({ email: "a@x.org" });
+    calls.length = 0;
+    await twoWay.updateRecord(config(), "1", { [column]: ["8", "9"] });
+    expect([...(links.get("1") ?? [])]).toEqual(["8", "9"]);
+    expect(calls.slice(1).map((call) => `${call.method} ${call.path}`)).toEqual([
+      "PUT /crm/objects/2026-09/contacts/1/associations/default/companies/9",
+      "DELETE /crm/objects/2026-09/contacts/1/associations/companies/7",
+    ]);
+    await twoWay.updateRecord(config(), "1", { [column]: null });
+    expect(links.get("1")?.size).toBe(0);
+  });
 });
 
 describe("bringing rows in", () => {

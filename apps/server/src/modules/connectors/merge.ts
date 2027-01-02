@@ -74,13 +74,18 @@ export const SENDABLE = new Set([
   "valuesuggest",
 ]);
 
+/** Links to records of another table, which has to be kept in step too (recordLinks.ts). */
+const LINKS = new Set(["multiselect", "objectselect", "objectsuggest"]);
+
+export const isLinkKind = (kind: string) => LINKS.has(kind);
+
 /** Worked out here, so a service can be told it and never sets it. */
 const WORKED_OUT = new Set(["calculation"]);
 
 /** Which ways a field of this kind can go. Empty: not at all. */
 export function directionsOf(kind: string): Direction[] {
   if (WORKED_OUT.has(kind)) return ["out"];
-  return SENDABLE.has(kind) ? ["both", "in", "out"] : [];
+  return SENDABLE.has(kind) || LINKS.has(kind) ? ["both", "in", "out"] : [];
 }
 
 /**
@@ -88,13 +93,22 @@ export function directionsOf(kind: string): Direction[] {
  * service that drops an unknown column from its answer without a word would
  * otherwise empty the field here on every record.
  */
-export function columnError(pairs: FieldPair[], columns: RemoteColumn[]): string | null {
+export function columnError(
+  pairs: FieldPair[],
+  columns: RemoteColumn[],
+  /** Ids of the fields that hold links. */
+  links: Set<string> = new Set(),
+): string | null {
   const byName = new Map(columns.map((column) => [column.name, column]));
   for (const pair of pairs) {
     const column = byName.get(pair.column);
     if (!column) return `the service has no column "${pair.column}"`;
     if (!column.writable && pair.direction !== "in")
       return `the service does not let "${pair.column}" be written; it can only be brought in`;
+    if (links.has(pair.fieldId) && !column.links)
+      return `"${pair.column}" does not hold links in the service`;
+    if (!links.has(pair.fieldId) && column.links)
+      return `"${pair.column}" holds links in the service, and needs a field that links to records`;
   }
   return null;
 }
@@ -123,6 +137,8 @@ export function twoWayError(
   const match = pairs.find((pair) => pair.fieldId === config.matchFieldId);
   if (match?.direction !== "both")
     return "records need a field to be matched on, kept in step both ways";
+  if (fields.some((field) => field.id === match.fieldId && isLinkKind(field.kind)))
+    return "records cannot be matched on a link";
   return null;
 }
 
