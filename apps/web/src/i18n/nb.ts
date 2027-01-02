@@ -1148,4 +1148,26 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "recordPage.cancel": "Avbryt",
   "recordPage.standard": "Tilbake til standardsiden",
   "data.compact": "Kompakte rader",
+
+  // B179 — issued records
+  "issue.button": "Utstede",
+  "issue.confirm": "Utsted nå",
+  "issue.draft": "Et utkast. Nummeret gis når det utstedes.",
+  "issue.warning":
+    "Det får neste nummer og kan ikke lenger endres eller slettes. En feil rettes deretter med en annen post, for eksempel en kreditnota.",
+  "issue.done": "Utstedt som {number}. Innholdet kan ikke lenger endres.",
+  "issue.rule": "Utstedte poster",
+  "issue.ruleHelp": "Hjelp om utstedte poster",
+  "issue.ruleProse":
+    "For fakturaer, kreditnotaer og annet som nummereres og deretter er låst. En utstedt post får neste nummer uten hull. Deretter kan bare feltene som er krysset av her endres, og den kan ikke slettes. Formlene beholder verdien sin.",
+  "issue.numberIn": "Nummer i",
+  "issue.never": "poster utstedes ikke",
+  "issue.dateIn": "dato i",
+  "issue.prefix": "begynner med",
+  "issue.digits": "sifre",
+  "issue.first": "første nummer",
+  "issue.open": "Kan fortsatt endres etterpå",
+  "recordPage.copies": "Kopieres til en ny",
+
+  "issue.unnumbered": "Utkast",
 };

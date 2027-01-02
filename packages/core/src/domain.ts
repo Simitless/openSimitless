@@ -510,6 +510,36 @@ export function periodLockOf(config: unknown): PeriodLock | null {
 }
 
 /**
+ * B179 — a table whose records are *issued*: given the next number of a series
+ * and, from then on, fixed. An invoice, a credit note, a delivery note, a
+ * signed contract.
+ *
+ * Having a number is what being issued means. There is no second field that
+ * says so, because two could disagree.
+ */
+export const issuingSchema = z.object({
+  /** The text field the number is written in. */
+  numberFieldId: idSchema("type"),
+  /** The date it is issued on; filled in at that moment when it is empty. */
+  dateFieldId: idSchema("type").optional(),
+  /** What comes before the number. `{year}` is the year of that date, and starts a series. */
+  prefix: z.string().max(40).default(""),
+  /** Zero-pad to this many digits. */
+  pad: z.number().int().min(1).max(12).default(4),
+  /** The first number of a series with nothing in it, for one begun elsewhere. */
+  start: z.number().int().min(1).max(1_000_000_000).default(1),
+  /** The fields that may still change afterwards: what is paid, a note to oneself. */
+  open: z.array(idSchema("type")).max(100).default([]),
+});
+export type Issuing = z.infer<typeof issuingSchema>;
+
+/** Read a table's issuing rule out of its free-form config, permissively. */
+export function issuingOf(config: unknown): Issuing | null {
+  const result = issuingSchema.safeParse((config as { issuing?: unknown } | null)?.issuing);
+  return result.success ? result.data : null;
+}
+
+/**
  * Read a sub-table's aggregate rules out of its free-form config — permissive
  * for the same reason as `constraintsOf`: a malformed rule is dropped rather
  * than taking every write to the table down with it.

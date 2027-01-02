@@ -1,4 +1,4 @@
-import { constraintsOf, type DataConstraint } from "@simitless/core";
+import { constraintsOf, type DataConstraint, issuingOf } from "@simitless/core";
 import { describe, expect, it } from "vitest";
 import { registry } from "../../plugins";
 import { constraintErrors, type WriteRules } from "./constraints";
@@ -60,6 +60,19 @@ describe("cross-field constraints on write", () => {
     // And an absent value fails it, because the query written to find those
     // records would not return this one either.
     expect(constraintErrors(FIELDS, {}, rules(always), registry)).toHaveLength(1);
+  });
+
+  it("asks an issued record only about what may still change", () => {
+    const issuing = issuingOf({ issuing: { numberFieldId: STATUS.id, open: [CLOSED_AT.id] } });
+    const about = (id: string): DataConstraint => ({
+      id: "c4",
+      must: { match: "all", conditions: [{ fieldId: id, op: "notEmpty" }] },
+    });
+    const both = { ...rules(about(PRICE.id), about(CLOSED_AT.id)), issuing };
+    const broken = (data: Record<string, unknown>) =>
+      constraintErrors(FIELDS, data, both, registry).map((error) => error.fieldId);
+    expect(broken({})).toEqual([PRICE.id, CLOSED_AT.id]);
+    expect(broken({ [STATUS.id]: "F2027-0001" })).toEqual([CLOSED_AT.id]);
   });
 
   it("prefers the maker's wording when they wrote one", () => {

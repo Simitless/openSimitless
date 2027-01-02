@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type FilterTree, type TypeNode } from "../api";
 import { useT } from "../i18n";
 import {
+  copiesInto,
   BLOCK_KINDS,
   type BlockKind,
   type ColumnWidth,
@@ -251,6 +252,43 @@ export default function RecordLayoutEditor({
               )}
               {block.kind === "related" && (
                 <>
+                  <details>
+                    <summary className="cursor-pointer py-0.5 text-blue-600 dark:text-blue-400">
+                      {t("recordPage.copies")}
+                      {block.copies ? ` (${Object.keys(block.copies).length})` : ""}
+                    </summary>
+                    <div className="grid w-fit grid-cols-[auto_auto] items-center gap-x-2 gap-y-1 py-1">
+                      {fields.flatMap((to) => {
+                        const sources = fieldsOf(table.id).filter((from) => copiesInto(to, from));
+                        if (to.id === block.fieldId || sources.length === 0) return [];
+                        const { [to.id]: chosenSource, ...others } = block.copies ?? {};
+                        return [
+                          <span key={`${to.id}:name`}>{to.name} ←</span>,
+                          <select
+                            key={to.id}
+                            className={control}
+                            aria-label={`${to.name} ←`}
+                            value={chosenSource ?? ""}
+                            onChange={(event) => {
+                              const next = event.target.value
+                                ? { ...others, [to.id]: event.target.value }
+                                : others;
+                              change(index, {
+                                copies: Object.keys(next).length > 0 ? next : undefined,
+                              });
+                            }}
+                          >
+                            <option value="">—</option>
+                            {sources.map((from) => (
+                              <option key={from.id} value={from.id}>
+                                {from.name}
+                              </option>
+                            ))}
+                          </select>,
+                        ];
+                      })}
+                    </div>
+                  </details>
                   <details>
                     <summary className="cursor-pointer py-0.5 text-blue-600 dark:text-blue-400">
                       {t("data.filter")}

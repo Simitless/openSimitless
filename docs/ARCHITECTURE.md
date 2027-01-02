@@ -39,7 +39,7 @@ as core) · ⬜ not ported yet · 🔒 stays closed-source (pro repo) ·
 | `tools/searchsource/` | Search backend | tsvector per row + global ⌘K search ➕ (M42) | ⚙️ |
 | `notifications/`, `invitations/` | In-app notifications, invites | M7 (bell, invitation tokens, accept page) | ⚙️ |
 | `workspace/` (workspacemain, editworkspace, …) | Workspace container & settings | Workspace pages + settings (M18/M30) | ⚙️ (edit-drawer variant = M43 follow-up 4) |
-| `workspace/models/` (template marketplace: publish/search/use app models) | App template catalog | ✅ M21 `@simitless/templates` (69 models, CC-BY) + in-app gallery + public catalogue/demo pages (M32) | ✅ |
+| `workspace/models/` (template marketplace: publish/search/use app models) | App template catalog | ✅ M21 `@simitless/templates` (70 models, CC-BY) + in-app gallery + public catalogue/demo pages (M32) | ✅ |
 | `user/` profile/preferences/security | Account | Account page (M18/M23/M31) | ⚙️ |
 | `user/billing/`, `payments/` (Stripe), `sell/` (landing, marketplace, pricing, product, prospects, stripeOAuth), `invoices` | Monetization | Excluded from this repo by decision | 🔒 |
 | _(platform marketing/landing)_ | The commercial front page | Open repo ships a generic `/welcome` (M32, #50) with a **neutral mark**; the branded Simitless landing (registered logo, pricing, marketing carousel) lives in the 🔒 commercial repo and overrides it via the M47 composition hooks | ✅ open / 🔒 branded |

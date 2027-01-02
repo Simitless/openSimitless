@@ -503,6 +503,7 @@ function EntryEditorRow({
                 holderId={fieldLocks.locks[field.id]}
                 holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
                 myId={fieldLocks.myId}
+                confirmed={fieldLocks.confirmed.has(field.id)}
                 acquire={fieldLocks.acquire}
                 release={fieldLocks.release}
                 holdOpen={touched.has(field.id)}

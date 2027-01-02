@@ -9,6 +9,7 @@ import fieldBoolean from "@simitless/field-boolean/client";
 import fieldFiles from "@simitless/field-files/client";
 import fieldGeo from "@simitless/field-geo/client";
 import fieldPlan from "@simitless/field-plan/client";
+import fieldLines from "@simitless/field-lines/client";
 import fieldIdentifier from "@simitless/field-identifier/client";
 import fieldOrder from "@simitless/field-order/client";
 import fieldPostal from "@simitless/field-postal/client";
@@ -99,6 +100,7 @@ for (const plugin of [
   fieldEnrichment,
   fieldGeo,
   fieldPlan,
+  fieldLines,
   fieldFiles,
   fieldBarcode,
   fieldRelation,

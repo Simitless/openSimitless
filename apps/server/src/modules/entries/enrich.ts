@@ -12,6 +12,7 @@ import { acquireSecrets } from "../credentialPool";
 import { secretRefsIn, substituteSecrets } from "../credentials";
 import { resolveScopeZone } from "../requestZone";
 import { entryTableFor } from "./entryTable";
+import { issuedTouchRefusal } from "./issued";
 import { fromStorage, storageKeyOf } from "./storageEncoding";
 import type { FieldRow } from "./validate";
 
@@ -90,6 +91,9 @@ export async function enrichEntry(
     const config = (field.config ?? {}) as EnrichmentConfig;
     const pending = pendingEnrichment(config, data, zone);
     if (pending === null) continue;
+    // B179 — an issued record keeps what it was issued with.
+    if (await issuedTouchRefusal(db, event.workspaceId, event.typeId, field.id, [event.entryId]))
+      continue;
     const { url, hash, inputs } = pending;
     // Human-readable provenance: the value itself for the single-input form,
     // "lat=48.85, lon=2.35" for named inputs.

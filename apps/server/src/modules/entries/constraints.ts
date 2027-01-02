@@ -1,11 +1,19 @@
 import { and, eq } from "drizzle-orm";
-import { childCountOf, constraintsOf, type DataConstraint, dataSchema } from "@simitless/core";
+import {
+  childCountOf,
+  constraintsOf,
+  type DataConstraint,
+  dataSchema,
+  type Issuing,
+  issuingOf,
+} from "@simitless/core";
 import type { FieldError, PluginRegistry } from "@simitless/plugin-sdk";
 import type { DataDb } from "../../db/routing";
 import { resolveScopeZone } from "../requestZone";
 import { entryTableFor } from "./entryTable";
 import { matchesFilterTree } from "./evaluateFilter";
 import { filterFieldIds } from "./filters";
+import { issuedNumber } from "./issued";
 import type { FieldRow } from "./validate";
 
 /**
@@ -44,6 +52,13 @@ export interface WriteRules {
    * pick which rules apply to it.
    */
   zone: string;
+  /**
+   * The table's rule for issued records (B179). A record that is issued was
+   * checked when it was, and what that rested on no longer changes. Worked out
+   * again today, "no more than is left of the invoice" would be broken by the
+   * very credit note it let through, and a note could not be added to it.
+   */
+  issuing?: Issuing | null;
 }
 
 /** No rules — for a write to something that is not a table (a page body). */
@@ -65,7 +80,11 @@ export async function writeRulesOf(
     .limit(1);
   const constraints = constraintsOf(row?.config);
   if (constraints.length === 0) return NO_RULES;
-  return { constraints, zone: await resolveScopeZone(workspaceId) };
+  return {
+    constraints,
+    zone: await resolveScopeZone(workspaceId),
+    issuing: issuingOf(row?.config),
+  };
 }
 
 /** The wording a refused write carries when the maker wrote none of their own. */
@@ -92,7 +111,13 @@ export function constraintErrors(
   registry: PluginRegistry,
 ): FieldError[] {
   const errors: FieldError[] = [];
+  const { issuing } = rules;
+  const issued = issuing && issuedNumber(issuing, data) !== null;
   for (const constraint of rules.constraints) {
+    const settled =
+      issued &&
+      !filterFieldIds(constraint.must).some((id) => (issuing.open as string[]).includes(id));
+    if (settled) continue;
     const applies =
       !constraint.when ||
       matchesFilterTree(fields, constraint.when, data, registry, rules.zone).matches;

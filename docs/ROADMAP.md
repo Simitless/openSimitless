@@ -30,6 +30,8 @@ Rules of maintenance:
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
+| B179 | **Invoicing: from a quote to a paid invoice** | 🚧 | section below: records that are issued and then fixed, numbers with no gaps, credit notes, and an app built on them. Electronic invoicing through approved platforms follows |
+| B180 | **Themes: ready-made ones, and a builder** | ⬜ | section below: an app has one brand colour and a box for CSS, and nothing between the two |
 | B173 | **Two-way sync, one engine for every service** | 🚧 | [DECISIONS.md](DECISIONS.md) — the engine, Airtable, HubSpot (B174), Notion (B177) and links between records (B176) are in. Open: trying all three against real accounts, and reading only what changed |
 | M21 | Template catalog (68 legacy models) + gallery | ✅ | `@simitless/templates` (open) + workspace gallery |
 | M32 | Platform landing page w/ template demos | ✅ | landing + public `/templates` catalogue and per-template demo pages, one-click launch, sitemap/meta per template |
@@ -159,6 +161,73 @@ Rules of maintenance:
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | [DECISIONS.md](DECISIONS.md) — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
 
 ---
+
+## B179 — Invoicing
+
+A business that sells keeps its customers and quotes here and its invoices
+somewhere else. An invoice asks three things of a record that no record does
+yet: once it is sent it may not change, its number follows the one before it
+with no gap, and a mistake is corrected by a second document rather than by
+editing the first. None of the three is about invoices only: a signed
+contract or a delivery note wants the first two.
+
+In order, each a pull request of its own:
+
+1. ✅ **Issuing**, and an Invoicing app on it: quotes, invoices, credit notes,
+   payments ([DECISIONS.md](DECISIONS.md)).
+2. **Receiving electronic invoices.** In France receiving is compulsory since
+   1 September 2026 and has to go through an approved platform. The first is
+   Super PDP, because its test environment is open to anybody.
+3. **Sending them**, compulsory for small companies there from
+   1 September 2027.
+4. **Other countries**, through Storecove.
+
+The provider is a plugin and each company holds its own account with it, so a
+self-hosted instance depends on nobody here. What needs an account or an
+accountant is in the issues #554 to #557.
+
+## B180 — Themes
+
+Every app looks like the same app. `brandColor` changes the buttons and the
+links, `customCss` changes anything for whoever writes CSS, and there is
+nothing between the two.
+
+**What a maker gets.** A dozen ready-made themes, each shown on a small live
+piece of the app. And a builder that starts from any of them, with the app
+beside it changing as they choose:
+
+| Group | Choices |
+|---|---|
+| Colours | main, accent, page background, panels, text |
+| Borders | none, light or strong; colour; width |
+| Corners | square to round, one setting for the whole app |
+| Depth | flat, or shadows under panels |
+| Spacing | compact, normal, roomy |
+| Letters | a font for text and one for titles, and their size |
+
+**Why it is within reach.** The screens are written with Tailwind utilities,
+and Tailwind 4 reads colours, corners, shadows and fonts from CSS variables. A
+theme is a set of values for those variables on the element that wraps an app,
+so no screen has to be rewritten. What has to be cleaned up first is what does
+not go through a variable: borders with no colour of their own take the colour
+of the text, and some colours are written by hand.
+
+**Decisions to take with it.**
+
+- A theme is stored in the app's settings as values and not as CSS. It can then
+  be checked, it follows the app into an export, a template or a copy, and it
+  cannot carry anything but a theme.
+- It reaches every place the app is seen: its pages, its portal, its public
+  page. `brandColor` becomes the main colour of a theme, so an app that has one
+  keeps it.
+- Text that cannot be read on its background is refused or corrected as it is
+  chosen, with the contrast rule the brand palette already uses.
+- Dark mode is worked out from the theme, and its maker can look at it before
+  keeping it.
+- Fonts are served by the instance. Asking a font service for them tells it
+  who opens the app, which is a privacy problem in Europe.
+- A workspace can set one theme for all its apps, and a maker can share theirs.
+  Both come after the first version.
 
 ## M37 — The learning app-builder (NN / Bayesian)
 

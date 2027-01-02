@@ -39,6 +39,7 @@ import { composeRecordMails, repeats } from "../modules/entries/recordMail";
 import { recordEntryEmails, type SentAboutEntries } from "../modules/entryEmails";
 import { readMailFiles } from "../modules/mailAttachments";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { issuedTouchRefusal } from "../modules/entries/issued";
 import { selectionAccess } from "../modules/entries/read";
 import {
   acquireFieldLock,
@@ -500,6 +501,8 @@ export default async function collabRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: "you don't have access to this record" });
       if (!canReadField(field as FieldRow, role))
         return reply.code(403).send({ error: "you don't have access to this field" });
+      const issued = await issuedTouchRefusal(db, workspaceId, typeId, fieldId, [entryId]);
+      if (issued) return reply.code(422).send({ errors: [{ message: issued }] });
 
       // The vote and the tally change together, under the record's lock
       // (modules/votes.ts). Locking the row first means every voter counts

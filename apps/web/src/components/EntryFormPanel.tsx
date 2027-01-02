@@ -31,6 +31,9 @@ function hash64(input: string): string {
 /** How long typing has to stop before an edit is saved on its own. */
 const AUTOSAVE_PAUSE_MS = 800;
 
+/** How long after a save got no answer it is tried again. */
+const RETRY_MS = 3000;
+
 type AutosaveState = "idle" | "saving" | "saved" | "failed";
 
 /** Standalone (non-table) entry editor used by plugin views. */
@@ -342,11 +345,18 @@ export default function EntryFormPanel({
     return () => void flush(true);
   }, [autosaving, flush]);
 
-  // A write that failed for want of a connection goes again when there is one.
+  // A write that failed for want of a connection, or of a server, goes again
+  // a few seconds later. One that was refused does not: the same values would
+  // be refused again, and were, as fast as the answers came back. The next
+  // change is what tries those.
   const online = useOnlineStatus();
+  const unanswered =
+    autosave.error !== null && !(autosave.error instanceof ApiError && autosave.error.status < 500);
   useEffect(() => {
-    if (autosaving && online && autosave.state === "failed") void flush();
-  }, [autosaving, online, autosave.state, flush]);
+    if (!autosaving || !online || !unanswered) return;
+    const timer = setTimeout(() => void flush(), RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [autosaving, online, unanswered, flush]);
 
   /**
    * B47 — an admin took this session's claim on a field. The draft for that
@@ -547,6 +557,7 @@ export default function EntryFormPanel({
                         holderId={fieldLocks.locks[field.id]}
                         holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
                         myId={fieldLocks.myId}
+                        confirmed={fieldLocks.confirmed.has(field.id)}
                         acquire={fieldLocks.acquire}
                         release={fieldLocks.release}
                         holdOpen={touched.has(field.id)}

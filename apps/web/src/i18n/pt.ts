@@ -1152,4 +1152,26 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "recordPage.cancel": "Cancelar",
   "recordPage.standard": "Voltar à página padrão",
   "data.compact": "Linhas compactas",
+
+  // B179 — issued records
+  "issue.button": "Emitir",
+  "issue.confirm": "Emitir agora",
+  "issue.draft": "Rascunho. Recebe o número ao ser emitido.",
+  "issue.warning":
+    "Recebe o número seguinte e já não pode ser alterado nem eliminado. Um erro corrige-se depois com outro documento, como uma nota de crédito.",
+  "issue.done": "Emitido como {number}. O seu conteúdo já não pode mudar.",
+  "issue.rule": "Documentos emitidos",
+  "issue.ruleHelp": "Ajuda sobre os documentos emitidos",
+  "issue.ruleProse":
+    "Para faturas, notas de crédito e tudo o que é numerado e depois fica fixo. Um documento emitido recebe o número seguinte, sem falhas. Depois só podem mudar os campos assinalados aqui, e não pode ser eliminado. As suas fórmulas mantêm o valor.",
+  "issue.numberIn": "Número em",
+  "issue.never": "os registos não são emitidos",
+  "issue.dateIn": "data em",
+  "issue.prefix": "começa por",
+  "issue.digits": "algarismos",
+  "issue.first": "primeiro número",
+  "issue.open": "Ainda podem mudar depois",
+  "recordPage.copies": "Copiado para um novo",
+
+  "issue.unnumbered": "Rascunho",
 };

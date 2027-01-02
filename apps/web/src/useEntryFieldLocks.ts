@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
 import { api } from "./api";
 import { authClient } from "./auth-client";
 
@@ -40,17 +40,53 @@ export function useEntryFieldLocks(
     enabled: Boolean(workspaceId),
   });
 
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ["locks", workspaceId, appId, entryId] });
+  const queryKey = ["locks", workspaceId, appId, entryId];
+  const invalidate = () => queryClient.invalidateQueries({ queryKey });
+
+  /**
+   * One after the other, in the order they were asked for. Leaving a field
+   * and coming back to it asks for a release and a claim in the same moment;
+   * sent together, the release could be the one to arrive last, and the field
+   * being typed in was then held by nobody.
+   */
+  const last = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = <T>(send: () => Promise<T>): Promise<T> => {
+    const mine = last.current.then(send, send);
+    last.current = mine.catch(() => undefined);
+    return mine;
+  };
+
+  /**
+   * The fields this session has claimed and not let go of itself. It is what
+   * tells "an admin took it" from "I gave it back a moment ago": without it
+   * the second read as the first, and the draft was thrown away (B179).
+   */
+  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
 
   const acquireMut = useMutation({
     mutationFn: (fieldId: string) =>
-      api.acquireFieldLock(workspaceId, appId, typeId, entryId as string, fieldId),
+      inTurn(() => api.acquireFieldLock(workspaceId, appId, typeId, entryId as string, fieldId)),
+    onSuccess: async ({ acquired }, fieldId) => {
+      if (!acquired) return;
+      // A list asked for before this claim does not have it. Its answer would
+      // say the claim was lost.
+      await queryClient.cancelQueries({ queryKey });
+      if (myId)
+        queryClient.setQueryData<{ locks: Record<string, string> }>(queryKey, (held) => ({
+          ...held,
+          locks: { ...held?.locks, [fieldId]: myId },
+        }));
+      setConfirmed((previous) =>
+        previous.has(fieldId) ? previous : new Set(previous).add(fieldId),
+      );
+    },
     onSettled: () => void invalidate(),
   });
   const releaseMut = useMutation({
     mutationFn: (fieldId: string) =>
-      api.releaseFieldLock(workspaceId, appId, typeId, entryId as string, fieldId),
+      inTurn(() => api.releaseFieldLock(workspaceId, appId, typeId, entryId as string, fieldId)),
+    onMutate: (fieldId) =>
+      setConfirmed((previous) => new Set([...previous].filter((id) => id !== fieldId))),
     onSettled: () => void invalidate(),
   });
 
@@ -85,6 +121,7 @@ export function useEntryFieldLocks(
   return {
     locks: locksQuery.data?.locks ?? {},
     myId,
+    confirmed,
     acquire,
     release,
     nameOf,

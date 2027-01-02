@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  copiesInto,
   fieldsOfBlock,
   moveBlock,
   type RecordBlock,
@@ -110,6 +111,28 @@ describe("startingValues", () => {
       { de_co: "e1" },
     );
   });
+  it("takes from the record what the block copies, and only what is there", () => {
+    const copies = { de_name: "co_name", de_stage: "co_city", de_co: "co_name" };
+    expect(startingValues({ ...block, copies }, "e1", nodes, { co_name: "Ada" })).toEqual({
+      de_name: "Ada",
+      de_co: "e1",
+    });
+  });
+});
+
+it("copies between fields of the same sort, and drops the rest", () => {
+  const read = (copies: unknown) =>
+    readLayout(
+      { columns: ["wide"], blocks: [{ kind: "related", typeId: "de", fieldId: "de_co", copies }] },
+      "co",
+      nodes,
+    )?.blocks[0]?.copies;
+  expect(read({ de_name: "co_name", de_stage: "co_name", gone: "co_name" })).toEqual({
+    de_name: "co_name",
+  });
+  expect(read({ de_name: "de_name" })).toBeUndefined();
+  const [toCompany, toPerson] = [nodes[7], nodes[11]] as const;
+  expect(toCompany && toPerson && copiesInto(toPerson, toCompany)).toBe(false);
 });
 
 it("moves a block past the next one in its own column", () => {

@@ -98,6 +98,8 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
    *
    * Perspectives are deliberately NOT restored: they are user-owned saved
    * views, and rolling back the schema should not delete a colleague's view.
+   * Nor are documents, which a definition carries since B179: what is printed
+   * today stays as it was last written.
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/config-history/:versionId/restore",

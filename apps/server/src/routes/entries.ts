@@ -63,6 +63,7 @@ import {
 } from "../modules/entries/display";
 import { scheduleEnrichment } from "../modules/entries/enrich";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { issuedTouchRefusal } from "../modules/entries/issued";
 import { scheduleFieldIndexes } from "../modules/entries/fieldIndexes";
 import { filterFieldIds, translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { contentLangsOf, mergeI18nPatch } from "../modules/entries/i18n";
@@ -1374,6 +1375,8 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
       if ((field.config as { readOnly?: boolean } | null)?.readOnly === true)
         return reply.code(403).send({ error: "this field is read-only" });
+      const issued = await issuedTouchRefusal(db, workspaceId, typeId, field.id, body.orderedIds);
+      if (issued) return reply.code(422).send({ errors: [{ message: issued }] });
 
       const table = entryTableFor(typeId);
       const key = storageKeyOf(field);
@@ -1768,6 +1771,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           parentId: existing.parentId,
           data: merged,
           storedData: fromStorage(fields, existing.data),
+          translates: body.i18n !== undefined,
         });
         if (periodErrors.length > 0) return { uniqueErrors: periodErrors };
         const [row] = await tx

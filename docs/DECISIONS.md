@@ -2328,6 +2328,59 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B179 — Records that are issued, and an invoicing app ✅ shipped (2027-01-02)
+
+The first step of invoicing (ROADMAP B179): numbers with no gaps, records that are
+fixed once they are out, credit notes, payments, a document to print. Nothing is sent
+to an approved platform yet.
+
+**Issuing is a rule of a table and not a feature of invoices.** A table says which field
+holds the number, which the date, how a number starts, and which fields may still change
+afterwards. A delivery note or a contract can use it too. A built-in invoice type was
+rejected: every business has its own fields on one.
+
+**A record is issued when it has a number.** There is no status beside it, because two
+places that say so can disagree.
+
+**The next number is the highest there is, plus one**, read under a lock in the
+transaction that writes it. A counter leaves a gap each time a write is refused; counting
+the records gives a number twice as soon as one is deleted. Dates go up with the numbers:
+not after today, not before the last one issued.
+
+**An issued record is refused everywhere a record can be written**: a form, a cell, a bulk
+edit, a workflow, a sync, a portal, a webhook, a vote. It cannot be deleted, the rows of
+its nested tables are fixed with it, and a field or table that holds issued values cannot
+be removed or converted. An import may bring numbers of its own, since a business that
+moves here has invoices already, and the series goes on from the highest.
+
+**Its formulas keep what they came to**, except those the rule leaves open. The address of
+a customer who moves must not change last year's invoice; what is left to pay must. A rule
+about fields that are fixed is not asked again, or the credit note that used up an invoice
+would from then on break "no more than is left of it".
+
+**Lines are one field, not a sub-table.** A sub-table makes a record per line. A quote
+copied into an invoice would be a dozen writes that can stop half way, and an invoice's
+total a formula over rows saved one at a time. Tax is rounded once for each rate. Formulas
+read `getfield({{lines}}, "total")`, `"net"` or `"tax"`.
+
+**One record is made from another by copying into a form.** A list of related records can
+say what a new one takes from the record it is on. It opens filled in and is saved by
+whoever reads it, which is also how part of a quote is invoiced: remove the other lines.
+
+**A definition now carries the documents its records are printed as**, so that a copied or
+restored app can still print an invoice. Their HTML is sanitised when it comes in.
+
+Two faults of every form were found on the way. Leaving a field and coming straight back
+could be read as an administrator taking it, which threw the draft away. And a save the
+server refused was sent again at once, for as long as the form was open.
+
+Limits. A maker can take the rule off, or restore an earlier configuration; both are in
+the configuration history, and this is not a seal that proves nothing was altered. An
+administrator who erases a portal customer with their records erases issued ones too.
+Reminders are a date somebody fills in, and a PDF is made by printing the document. What
+the app prints has not been checked by an accountant (#556). Invoices imported with their
+numbers keep the formulas that read other records empty.
+
 ## B178 — A record's page, arranged ✅ shipped (2027-01-02)
 
 A record was one column: its fields, then whatever else, one under another. Somebody

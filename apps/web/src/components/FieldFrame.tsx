@@ -3,7 +3,7 @@ import { fieldLayout, SECTION_CLASS, SPAN_CLASS } from "../fieldLayout";
 import { fieldText } from "../fieldText";
 
 /** Kinds whose input is many controls, each with a name of its own. */
-const GROUP_KINDS = new Set(["richtext", "plan"]);
+const GROUP_KINDS = new Set(["richtext", "plan", "lines"]);
 
 /**
  * Everything around a field's input on a form: the section that starts at it,

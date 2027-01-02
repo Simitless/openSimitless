@@ -6,6 +6,7 @@ import { bus } from "../../realtime";
 import { needsComputeContext, resolveComputeContext } from "./computeContext";
 import { RELATION_KINDS, targetTypeIdOf } from "./display";
 import { entryTableFor } from "./entryTable";
+import { issuingOfTable, keepIssued } from "./issued";
 import { prepareEntryData } from "./prepare";
 import { atVersion, CHANGED_MEANWHILE, redoWhileChanged, rowVersion } from "./versionedWrite";
 import { fromStorage, storageKeyOf, toStorage } from "./storageEncoding";
@@ -239,6 +240,7 @@ async function recompute(
 
     const fields = await fieldsOf(candidate.typeId);
     if (!needsComputeContext(fields)) continue;
+    const issuing = await issuingOfTable(db, workspaceId, candidate.typeId);
 
     // The candidate is read again here, when its turn comes, and written
     // only at the version read (versionedWrite.ts). This runs in the
@@ -271,13 +273,14 @@ async function recompute(
         row.parentId,
         { entryId: candidate.id, appId },
       );
-      const recomputed = prepareEntryData(fields, currentData, registry, {
+      const worked = prepareEntryData(fields, currentData, registry, {
         isCreate: false,
         // Stored values, recomputed with nobody watching.
         zone: await resolveScopeZone(workspaceId),
         workspaceZone: await resolveScopeZone(workspaceId),
         computeContext,
       });
+      const recomputed = keepIssued(issuing, currentData, worked);
       if (JSON.stringify(recomputed) === JSON.stringify(currentData)) return "unchanged";
       const landed = await db
         .update(candidateTable)
