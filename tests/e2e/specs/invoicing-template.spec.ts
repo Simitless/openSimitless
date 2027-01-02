@@ -104,7 +104,11 @@ test("a quote becomes an invoice, which is issued, paid and credited", async ({ 
 
   const document = page.getByRole("link", { name: /Invoice$/ }).first();
   const printed = await context.newPage();
-  await printed.goto((await document.getAttribute("href")) ?? "");
+  // Fetched and then shown, not opened: a document is served with no scripts
+  // allowed, and CI's trace puts one in every page it visits.
+  const served = await api.get((await document.getAttribute("href")) ?? "");
+  expect(served.ok(), await served.text()).toBe(true);
+  await printed.setContent(await served.text());
   const body = printed.locator("body");
   await expect(body).toContainText("Invoice INV-0006");
   await expect(body).toContainText("Atelier Exemple");
