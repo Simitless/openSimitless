@@ -187,6 +187,8 @@ export interface FieldInputContext {
   uploadFile?: (file: File) => Promise<UploadedFile>;
   /** Search entries of a target table for relation fields. */
   searchEntries?: (targetTypeId: string, query: string) => Promise<EntryRef[]>;
+  /** The name of a record already linked, which nobody searched for (B178). */
+  resolveRef?: (id: string) => string | undefined;
   /** Workspace members for user fields. */
   listMembers?: () => Promise<EntryRef[]>;
   /** B172 — the app's tables, for a field that reads from another of them. */

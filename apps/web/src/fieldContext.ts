@@ -74,8 +74,10 @@ export function buildInputContext(
   workspaceId: string,
   appId: string,
   typeId?: string,
+  refs?: Record<string, string>,
 ): FieldInputContext {
   return {
+    resolveRef: (id) => refs?.[id],
     workspaceId,
     appId,
     uploadFile: (file) => uploadWithThumbnail(workspaceId, file, { appId, typeId }),

@@ -29,7 +29,9 @@ function relationKind(kind: string, name: string, multiple: boolean) {
   return defineFieldType({
     kind,
     name,
-    operators: ["eq", "empty", "notEmpty"],
+    // "Contains this record" is the only question a list of links can be asked
+    // about one: `eq` compares the whole list.
+    operators: multiple ? ["contains", "eq", "empty", "notEmpty"] : ["eq", "empty", "notEmpty"],
     config,
     value: multiple
       ? z.array(entryId, { error: "expected a list of references" })

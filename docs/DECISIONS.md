@@ -2328,6 +2328,43 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B178 — A record's page, arranged ✅ shipped (2027-01-02)
+
+A record was one column: its fields, then whatever else, one under another. Somebody
+who prepares a call reads a company's deals, invoices, contacts and last exchanges at
+once, and had to scroll or leave. A maker can now place blocks in up to three columns
+and a strip across the top: fields, key figures, the records of another table that
+point at this one, nested tables, timeline, comments, history, references.
+
+**Nothing changes until somebody arranges it.** Without a layout the page is what it
+was, and one click goes back to it.
+
+**The layout is in the table's config**, so it is exported, copied and put back with
+the table. It is read, never trusted: a block whose field or table has since gone is
+dropped and the rest is shown. A nested table the layout does not mention is still
+drawn beneath, and a fields block that names none takes every field no other block
+shows, so what is added later has somewhere to appear.
+
+**The records that point here are not the table screen made small.** That one has a
+search, a selection, saved views and an address; six on a page would be six toolbars.
+A list here shows, adds and leads on. What is added is linked to this record, and
+starts with what the list's filter asks for: something added under "To do" and then
+shown elsewhere looks lost.
+
+**Key figures are fields.** Totals over other records are calculations (`backlinks()`),
+which a list, a filter and a dashboard can use too. A second way of totalling, only
+for this page, was rejected.
+
+**Columns follow the room the page has, not the window**: the same record is read in
+a popup.
+
+With it: a multiple link can be filtered on "contains this record"; compact rows are
+an option of a list, kept by a saved view; and a form names the records already linked
+where it showed the start of their ids.
+
+Limits: no map or chart block, blocks are ordered with arrows and not by dragging, and
+while a record is edited its fields are one form above the blocks.
+
 ## B177 — Notion, the third service kept in step 🚧 not yet tried on a real account (2027-01-02)
 
 `@simitless/connector-notion` could bring a database in. It can now be kept in step

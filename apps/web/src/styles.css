@@ -247,3 +247,15 @@ body {
   outline: 3px solid #93c5fd;
   outline-offset: 2px;
 }
+
+/*
+ * B178 — a list with more on a screen. Unlayered, so that it stands over the
+ * padding each cell has been given by a utility, in the one place this is
+ * decided rather than in the dozen that draw a cell. In `rem`, like all text
+ * here, so a reader who asked for larger text still gets it larger.
+ */
+.compact-rows :is(th, td) {
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}

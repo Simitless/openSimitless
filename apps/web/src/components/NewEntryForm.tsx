@@ -24,12 +24,17 @@ import EntryFormPanel from "./EntryFormPanel";
  */
 export default function NewEntryForm({
   userId = null,
+  given,
   ...form
-}: Omit<ComponentProps<typeof EntryFormPanel>, "initial"> & { userId?: string | null }) {
+}: Omit<ComponentProps<typeof EntryFormPanel>, "initial"> & {
+  userId?: string | null;
+  /** What is already known of it, over the defaults. The same object between renders. */
+  given?: Record<string, unknown>;
+}) {
   const { fields } = form;
   const initial = useMemo(
-    () => defaultsOf(fields, { now: new Date(), zone: localZone(), userId }),
-    [fields, userId],
+    () => ({ ...defaultsOf(fields, { now: new Date(), zone: localZone(), userId }), ...given }),
+    [fields, userId, given],
   );
   return <EntryFormPanel {...form} initial={initial} />;
 }

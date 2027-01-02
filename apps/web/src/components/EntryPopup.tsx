@@ -48,7 +48,9 @@ export default function EntryPopup({
   // at all — EntriesTable routes straight to the full page for it.
   const openScreen = table.config?.openScreen as string | undefined;
   const popupWidth = table.config?.popupWidth as string | undefined;
-  const widthClass = WIDTH_CLASS[popupWidth ?? ""] ?? "max-w-3xl";
+  // A page with columns is given the room to have them (B178).
+  const widthClass =
+    WIDTH_CLASS[popupWidth ?? ""] ?? (table.config?.recordLayout ? "max-w-7xl" : "max-w-3xl");
   const popMode = table.config?.popMode as string | undefined;
 
   useEffect(() => {
