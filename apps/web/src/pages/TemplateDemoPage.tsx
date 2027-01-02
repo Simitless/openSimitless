@@ -55,6 +55,7 @@ const SAMPLE_BY_KIND: Record<string, string> = {
   address: "10 Downing St, London",
   postal: "SW1A 2AA",
   plan: "12,000 → 18,400 a month",
+  lines: "3 lines, 1,440.00 EUR",
   timezone: "Europe/London",
   user: "Ada L.",
   file: "contract.pdf",

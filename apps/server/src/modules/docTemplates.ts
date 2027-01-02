@@ -1,6 +1,11 @@
 import { dataSchema, OBJECT_KIND } from "@simitless/core";
 import { sanitize as sanitizeRichtext } from "@simitless/field-richtext";
-import type { DocumentRenderContext, PluginRegistry } from "@simitless/plugin-sdk";
+import type {
+  DocumentRenderContext,
+  FieldConfig,
+  FieldValue,
+  PluginRegistry,
+} from "@simitless/plugin-sdk";
 import { DOMImplementation, XMLSerializer } from "@xmldom/xmldom";
 import { and, eq, sql } from "drizzle-orm";
 import JsBarcode from "jsbarcode";
@@ -150,6 +155,10 @@ export function valueHtml(
       return value === true ? "☑" : "☐";
     default: {
       const plugin = registry.getFieldType(field.kind);
+      if (plugin?.toHtml)
+        return sanitizeTemplateBody(
+          plugin.toHtml(value as FieldValue, (field.config ?? {}) as FieldConfig, { zone }),
+        );
       const text =
         plugin?.toText?.(value, (field.config ?? {}) as never, { zone }) ?? String(value);
       return escapeHtml(text);

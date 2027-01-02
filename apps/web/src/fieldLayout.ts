@@ -29,11 +29,11 @@ export type FieldWidth = "full" | "half" | "third";
 export const FIELD_WIDTHS: readonly FieldWidth[] = ["half", "full", "third"];
 
 /**
- * Kinds whose value is prose (or a table of months), and which therefore take the whole row unless
+ * Kinds whose value is prose (or a table of its own), and which therefore take the whole row unless
  * the maker says otherwise. A paragraph in half a row is a column of
  * three-word lines.
  */
-const WIDE_BY_DEFAULT = new Set(["textblock", "richtext", "plan"]);
+const WIDE_BY_DEFAULT = new Set(["textblock", "richtext", "plan", "lines"]);
 
 export interface FieldLayout {
   width: FieldWidth;

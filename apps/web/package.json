@@ -24,6 +24,7 @@
     "@simitless/field-files": "workspace:*",
     "@simitless/field-geo": "workspace:*",
     "@simitless/field-identifier": "workspace:*",
+    "@simitless/field-lines": "workspace:*",
     "@simitless/field-money": "workspace:*",
     "@simitless/field-number": "workspace:*",
     "@simitless/field-order": "workspace:*",

@@ -160,6 +160,11 @@ export interface FieldTypePlugin {
    * watching (an export, an email, a document), by B110's first rule.
    */
   toText?(value: FieldValue, config: FieldConfig, context: ZoneContext): string;
+  /**
+   * Markup for a printed document, for a value that is more than a line of
+   * text. The host sanitises it; without it a document writes `toText`.
+   */
+  toHtml?(value: FieldValue, config: FieldConfig, context: ZoneContext): string;
   /** Filter operators this field type supports. */
   operators: readonly FilterOperator[];
 }
