@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api";
+import AppTheme from "../components/AppTheme";
 import NewEntryForm from "../components/NewEntryForm";
 import PublicNotice from "../components/PublicNotice";
 import { useT } from "../i18n";
@@ -44,6 +45,7 @@ export default function CreateLinkPage() {
 
   return (
     <div className={embed ? "px-3 py-3 font-sans" : "mx-auto max-w-2xl px-4 py-10 font-sans"}>
+      <AppTheme look={meta.data.look} />
       <h1 className="mb-1 text-xl font-bold">
         {t("createLink.title", { table: meta.data.tableName })}
       </h1>

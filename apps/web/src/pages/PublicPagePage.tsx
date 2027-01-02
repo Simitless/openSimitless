@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { api } from "../api";
+import AppTheme from "../components/AppTheme";
 import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
 import { useI18n, useT } from "../i18n";
@@ -34,10 +35,11 @@ export default function PublicPagePage() {
     return <p className="p-8 text-gray-500 dark:text-gray-400">{t("share.loading")}</p>;
   if (page.isError || !page.data) return <PublicNotice>{t("share.pageGone")}</PublicNotice>;
 
-  const { title, body, embeds } = page.data;
+  const { title, body, embeds, look } = page.data;
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-10 font-sans" data-testid="public-page">
+      <AppTheme look={look} />
       <h1 className="mb-6 font-bold text-3xl">{title}</h1>
       <PublishedPageBody body={body} embeds={embeds} />
       <p className="mt-10 text-gray-300 text-xs">{t("share.poweredBy")}</p>

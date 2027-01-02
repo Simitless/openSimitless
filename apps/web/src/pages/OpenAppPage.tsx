@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { type AppConfig, api, type CollectField, OBJECT_KIND, type TypeNode } from "../api";
-import { appColorsCss } from "../appColors";
 import { authClient, useSession } from "../auth-client";
+import AppTheme, { brandOf } from "../components/AppTheme";
 import NewEntryForm from "../components/NewEntryForm";
 import PublishedPageBody from "../components/PublishedPageBody";
 import { effectiveContentLang } from "../contentLang";
@@ -150,9 +150,10 @@ export default function OpenAppPage() {
   // The front door, before anything that could turn a visitor away: an app
   // may be private, or passphrase-gated, and still want a public shopfront.
   if (landing.data && !showData) {
-    const { title, body, embeds, appName, appIcon, whiteLabel } = landing.data;
+    const { title, body, embeds, appName, appIcon, whiteLabel, look } = landing.data;
     return (
       <div className="mx-auto max-w-3xl px-6 py-10 font-sans" data-testid="app-landing">
+        <AppTheme look={look} />
         <p className="mb-2 text-gray-500 dark:text-gray-400 text-sm">
           {appIcon && <span className="mr-1">{appIcon}</span>}
           {appName}
@@ -245,6 +246,7 @@ export default function OpenAppPage() {
       ) : null;
     return (
       <div className="mx-auto mt-24 max-w-sm rounded-xl border p-8 font-sans">
+        <AppTheme look={appConfig} />
         <h1 className="mb-1 text-xl font-bold">
           {app.data.icon && <span className="mr-1">{String(app.data.icon)}</span>}
           {app.data.name}
@@ -279,24 +281,17 @@ export default function OpenAppPage() {
     .slice(0, 6);
   const cellContext = buildCellContext(rows.data?.refs, undefined);
 
-  const openBrand =
-    (app.data as { config?: { brandColor?: string | null } }).config?.brandColor ?? null;
+  const brand = brandOf(appConfig);
   return (
-    <div className={`mx-auto max-w-4xl px-4 py-8 font-sans ${openBrand ? "app-brand" : ""}`}>
+    <div className={`mx-auto max-w-4xl px-4 py-8 font-sans ${brand.className}`}>
+      <AppTheme look={appConfig} />
       {(app.data as { customCss?: string | null }).customCss && (
         <style>{(app.data as { customCss?: string }).customCss}</style>
       )}
-      {openBrand && <style>{appColorsCss(openBrand)}</style>}
-      {openBrand && <div className="mb-3 h-1 rounded" style={{ backgroundColor: openBrand }} />}
+      {brand.css && <style>{brand.css}</style>}
+      {brand.color && <div className="mb-3 h-1 rounded" style={{ backgroundColor: brand.color }} />}
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h1
-          className="text-2xl font-bold"
-          style={(() => {
-            const brand = (app.data as { config?: { brandColor?: string | null } }).config
-              ?.brandColor;
-            return brand ? { color: brand } : undefined;
-          })()}
-        >
+        <h1 className="text-2xl font-bold" style={brand.title}>
           {app.data.icon && <span className="mr-1">{String(app.data.icon)}</span>}
           {app.data.name}
         </h1>

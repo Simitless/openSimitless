@@ -27,6 +27,7 @@ import {
 import { api, setReaderZone } from "./api";
 import { signOut, useSession } from "./auth-client";
 import AccountElsewhere from "./components/AccountElsewhere";
+import AppTheme, { useLook } from "./components/AppTheme";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FeedbackWidget from "./components/FeedbackWidget";
 import FilePreviewHost from "./components/FilePreview";
@@ -526,6 +527,7 @@ function Shell({
         </div>
       </header>
       <AddressGate>
+        <OpenAppTheme />
         <Breadcrumbs />
         <main className="px-4 pb-16 sm:px-6">
           {confinement && isAccountPath(pathname) ? (
@@ -537,6 +539,23 @@ function Shell({
       </AddressGate>
     </div>
   );
+}
+
+/**
+ * B180 — the theme of the app the address is in, on every one of its pages:
+ * its tables, a record, a dashboard, a page. Here once and not on each of
+ * them. Read from the list the page asks for anyway.
+ */
+function OpenAppTheme() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const [, workspaceId = "", appId = ""] = /^\/w\/([^/]+)\/a\/([^/]+)/.exec(pathname) ?? [];
+  const applications = useQuery({
+    queryKey: ["applications", workspaceId],
+    queryFn: () => api.applications(workspaceId),
+    enabled: appId !== "",
+  });
+  const config = applications.data?.find((application) => application.id === appId)?.config;
+  return <AppTheme look={useLook(appId, config)} />;
 }
 
 /**

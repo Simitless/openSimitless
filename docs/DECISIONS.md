@@ -2328,6 +2328,61 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B180 — Themes ✅ shipped (2027-01-02)
+
+Every app looked like the same app. `brandColor` changed the buttons and the links,
+`customCss` changed anything for whoever writes CSS, and there was nothing between the
+two. A maker now picks one of twelve ready-made themes, or starts from one and chooses
+its colours, borders, corners, depth, spacing and letters, with the app beside them
+wearing each choice as it is made.
+
+**A theme is choices and not CSS** (`packages/plugin-sdk/src/theme.ts`). Choices can be
+checked; they follow the app into an export, a template or a copy; and they cannot
+carry anything but a theme. What they come to is worked out where it is drawn
+(`apps/web/src/appTheme.ts`), so a better rule for a border reaches every app that
+already has one.
+
+**The main colour is not in the theme.** It is `brandColor`, which was there first. Kept
+twice, the two would one day differ. An app that had one keeps it when a theme is taken
+off.
+
+**No screen was rewritten.** They are written with Tailwind utilities, which read their
+colours, corners, spacing and fonts from CSS variables; a theme is another set of values
+for the same variables. What did not go through one has a rule under `.app-theme` in
+`styles.css`: borders with no colour of their own take the colour of the text, `rounded`
+is written by hand, and the dark mode pass was hex throughout. Each of those now reads
+the theme's variable and falls back on the value it had, so an app with no theme looks
+as it did.
+
+**The whole page wears it**, not the element that holds the app. Dialogs, menus and the
+page's own background are outside that element. So the platform's header is in the app's
+colours while the app is open, and back in its own on the workspace's page.
+
+**Every place an app is seen**: its pages, its public page and landing, its portal and
+the portal's sign-in card, a shared view, a shared page and a form behind a link. The
+last three answered with nothing of the app's settings but one flag; they now also say
+what it looks like, which is the brand colour and the theme and nothing else. The
+passphrase screen of a public app stays plain: nothing about the app is told before it.
+
+**Text that could not be read is corrected, not refused.** A pale brand colour is meant,
+and its links are that colour made darker until they read, 4.5 to 1 on every background
+they are drawn on. A unit test tries a few hundred bad combinations, and an end-to-end
+test measures the twelve themes on a real screen in both modes.
+
+**Backgrounds have to be light**, and that is refused. Dark mode belongs to the reader
+and is worked out from the theme, so a dark background would give them the same answer
+twice. The builder makes the colour lighter and says so; the API says why.
+
+**Fonts come with the build.** Six, all under the SIL Open Font Licence, fetched only
+when an app wears them. A font service would be told who opens the app.
+
+**The reader's own settings win.** Somebody who asks for more contrast gets borders back
+in a theme that has none, so "none" is drawn see-through rather than left out.
+
+Not done: charts and the coloured tags of a record keep their own colours; an app that
+is dark for everybody; one theme for a whole workspace; sharing a theme. White on a
+mid-tone tag is under 4.5 to 1, with or without a theme, and was before this.
+
 ## B179 — Records that are issued, and an invoicing app ✅ shipped (2027-01-02)
 
 The first step of invoicing (ROADMAP B179): numbers with no gaps, records that are

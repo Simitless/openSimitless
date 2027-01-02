@@ -1,4 +1,5 @@
 import { controlSchema, dataSchema, filterSchema, filterTreeSchema } from "@simitless/core";
+import { lookOf } from "@simitless/plugin-sdk/theme";
 import { and, desc, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -217,8 +218,9 @@ export default async function publicRoutes(app: FastifyInstance) {
     }
 
     // B32 (legacy `wl`): the app may ask for its public pages to carry no
-    // platform attribution. Only this one flag crosses to the public bundle —
-    // the rest of an app's config is nobody's business out here.
+    // platform attribution. Only this flag and what the app looks like
+    // (B180) cross to the public bundle — the rest of an app's config is
+    // nobody's business out here.
     const [ownerApp] = await db
       .select({ config: applications.config })
       .from(applications)
@@ -236,6 +238,7 @@ export default async function publicRoutes(app: FastifyInstance) {
       tableName: tableNode?.name ?? "",
       viewKind: perspective.viewKind,
       whiteLabel,
+      look: lookOf(ownerApp?.config),
       config: perspective.config,
       fields: visibleFields,
       // Public viewers have no session, so sign any /files image URLs.
@@ -272,6 +275,12 @@ export default async function publicRoutes(app: FastifyInstance) {
     // The page was deleted after being published. Its token is now inert, and
     // saying "not found" is the honest answer as well as the discreet one.
     if (!page) return reply.code(404).send({ error: "page not found" });
-    return page;
+    const [ownerApp] = await db
+      .select({ config: applications.config })
+      .from(applications)
+      .innerJoin(types, eq(types.appId, applications.id))
+      .where(and(eq(types.workspaceId, share.workspaceId), eq(types.id, share.pageTypeId)))
+      .limit(1);
+    return { ...page, look: lookOf(ownerApp?.config) };
   });
 }

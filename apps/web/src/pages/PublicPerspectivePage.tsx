@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fieldsForView } from "../shownFields";
 import { useParams } from "@tanstack/react-router";
 import { api, type TypeNode } from "../api";
+import AppTheme from "../components/AppTheme";
 import PublicNotice from "../components/PublicNotice";
 import { buildCellContext } from "../fieldContext";
 import { useI18n, useT } from "../i18n";
@@ -39,7 +40,7 @@ export default function PublicPerspectivePage() {
     return <p className="p-8 text-gray-500 dark:text-gray-400">{t("share.loading")}</p>;
   if (bundle.isError || !bundle.data) return <PublicNotice>{t("share.viewGone")}</PublicNotice>;
 
-  const { name, tableName, viewKind, whiteLabel, config, entries, refs, users } = bundle.data;
+  const { name, tableName, viewKind, whiteLabel, look, config, entries, refs, users } = bundle.data;
   // B108 — a published view shows what the view shows inside the app: not
   // the helper fields. Tidying, as everywhere: their values are still in the
   // bundle this page was drawn from, and a field that must not reach the
@@ -57,6 +58,7 @@ export default function PublicPerspectivePage() {
 
   return (
     <div className={embed ? "px-3 py-3 font-sans" : "mx-auto max-w-5xl px-6 py-8 font-sans"}>
+      <AppTheme look={look} />
       <header className="mb-6 flex items-baseline justify-between">
         <div>
           <h1 className="text-xl font-semibold">{name}</h1>

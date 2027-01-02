@@ -4,7 +4,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { lazy, type MouseEvent, Suspense, useEffect, useRef, useState } from "react";
 import { toPublicPath } from "../addresses";
 import { api, OBJECT_KIND, PAGE_KIND } from "../api";
-import { appColorsCss } from "../appColors";
+import { brandOf, useLook } from "../components/AppTheme";
 import AppSettingsPanel from "../components/AppSettingsPanel";
 import AppSmtpPanel from "../components/AppSmtpPanel";
 import BuildToggle from "../components/BuildToggle";
@@ -66,6 +66,8 @@ export default function AppPage() {
     queryFn: () => api.applications(workspaceId),
   });
   const application = applications.data?.find((candidate) => candidate.id === appId);
+  // What it looks like, or what it is about to: a theme being chosen is worn.
+  const look = useLook(appId, application?.config);
 
   const types = useQuery({
     queryKey: ["types", workspaceId, appId],
@@ -511,7 +513,7 @@ export default function AppPage() {
     </nav>
   );
 
-  const brandColor = application?.config?.brandColor ?? null;
+  const brand = brandOf(look);
   // B32 (legacy `greyhead`): the header goes plain while the brand colour
   // still drives the rest of the palette — a header that reads better without
   // the tint is not a request to give up the colour everywhere else.
@@ -524,15 +526,15 @@ export default function AppPage() {
   if (selectedTableId && types.isSuccess && !selectedTable) return <NotFoundPage />;
 
   return (
-    <div className={`mx-auto max-w-6xl ${brandColor ? "app-brand" : ""}`}>
+    <div className={`mx-auto max-w-6xl ${brand.className}`}>
       {/* B16: one brand colour → the full legacy custom-property palette. */}
-      {brandColor && <style>{appColorsCss(brandColor)}</style>}
+      {brand.css && <style>{brand.css}</style>}
       {application?.customCss && <style>{application.customCss}</style>}
       {/* The tour is a builder's: its first line sends the reader to the
           Schema panel, which somebody using the app does not have. */}
       {building && <QuickTour />}
-      {brandColor && !greyHeader && (
-        <div className="mb-3 h-1 rounded" style={{ backgroundColor: brandColor }} />
+      {brand.color && !greyHeader && (
+        <div className="mb-3 h-1 rounded" style={{ backgroundColor: brand.color }} />
       )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-y-1">
         {/* `min-w-0` and a wrapping title: the row already wrapped, but its
@@ -558,7 +560,7 @@ export default function AppPage() {
           <span className="min-w-0">
             <h1
               className="flex flex-wrap items-center gap-x-2 break-words text-lg font-semibold"
-              style={brandColor ? { color: brandColor } : undefined}
+              style={brand.title}
             >
               <EntityIcon
                 icon={application?.icon}

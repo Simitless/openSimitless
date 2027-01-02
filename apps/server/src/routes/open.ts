@@ -7,6 +7,7 @@ import {
   OBJECT_KIND,
   PAGE_KIND,
 } from "@simitless/core";
+import { lookOf } from "@simitless/plugin-sdk/theme";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
@@ -229,6 +230,7 @@ export default async function openRoutes(app: FastifyInstance) {
       appName: application.name,
       appIcon: application.icon,
       whiteLabel: (application.config as { whiteLabel?: boolean } | null)?.whiteLabel === true,
+      look: lookOf(application.config),
     };
   });
 

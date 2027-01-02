@@ -17,6 +17,7 @@ import type {
   MatrixAnswer,
   MatrixParams,
 } from "@simitless/plugin-sdk/client";
+import type { AppLook, AppTheme } from "@simitless/plugin-sdk/theme";
 import type { DisplayPrefs, DisplayPrefsUpdate } from "./displayPrefs";
 import { uploadFile as uploadOne, type UploadOptions } from "./upload";
 
@@ -93,6 +94,8 @@ export type CollectField = "off" | "optional" | "required";
 export interface AppConfig {
   description?: string | null;
   brandColor?: string | null;
+  /** B180: read it with `themeOf`, which also refuses one it cannot draw. */
+  theme?: AppTheme | null;
   /** Uploaded custom app-icon image URL (overrides the emoji/placeholder). */
   iconUrl?: string | null;
   hideBreadcrumbs?: boolean;
@@ -1429,7 +1432,9 @@ export const api = {
       { method: "DELETE" },
     ),
   createLinkMeta: (workspaceId: string, secret: string) =>
-    request<{ tableName: string; fields: TypeNode[] }>(`/api/create-link/${workspaceId}/${secret}`),
+    request<{ tableName: string; fields: TypeNode[]; look: AppLook }>(
+      `/api/create-link/${workspaceId}/${secret}`,
+    ),
   createLinkSubmit: (workspaceId: string, secret: string, data: Record<string, unknown>) =>
     request<{ ok: boolean }>(`/api/create-link/${workspaceId}/${secret}`, json({ data })),
   // M45 n8n bridge: mint/revoke the inverse of a create link — a URL an
@@ -2117,7 +2122,7 @@ export const api = {
    * it draws nothing.
    */
   publicPage: (token: string) =>
-    request<{ title: string; body: string; embeds: Record<string, string> }>(
+    request<{ title: string; body: string; embeds: Record<string, string>; look: AppLook }>(
       `/api/public/page/${token}`,
     ),
   /**
@@ -2132,6 +2137,7 @@ export const api = {
       appName: string;
       appIcon: string | null;
       whiteLabel: boolean;
+      look: AppLook;
     }>(`/api/open/${workspaceId}/${appId}/landing`),
   pageShare: (workspaceId: string, appId: string, pageId: string) =>
     request<{ token: string | null; createdAt: string | null }>(
@@ -2153,6 +2159,8 @@ export const api = {
       viewKind: string;
       /** B32 (legacy `wl`): the owning app asked for no platform attribution. */
       whiteLabel?: boolean;
+      /** B180: what the owning app looks like. */
+      look: AppLook;
       config: Record<string, unknown> & { filters?: EntryFilter[] };
       fields: TypeNode[];
       entries: Entry[];
@@ -2786,7 +2794,7 @@ export const api = {
       /** Whether this app accepts sign-ups — false means log-in only. */
       signup: boolean;
       name?: string;
-      brandColor?: string | null;
+      look?: AppLook;
     }>(`/api/portal/${workspaceId}/${appId}/meta`),
   /** Passwordless sign-in: always a neutral 202 ("check your inbox"). */
   portalMagicLink: (workspaceId: string, appId: string, input: { email: string; name?: string }) =>
