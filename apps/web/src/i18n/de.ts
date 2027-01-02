@@ -1171,4 +1171,24 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "recordPage.cancel": "Abbrechen",
   "recordPage.standard": "Zurück zur Standardseite",
   "data.compact": "Kompakte Zeilen",
+
+  // B179 — issued records
+  "issue.button": "Ausstellen",
+  "issue.confirm": "Jetzt ausstellen",
+  "issue.draft": "Ein Entwurf. Die Nummer wird beim Ausstellen vergeben.",
+  "issue.warning":
+    "Es erhält die nächste Nummer und kann nicht mehr geändert oder gelöscht werden. Ein Fehler wird dann mit einem weiteren Beleg berichtigt, etwa einer Gutschrift.",
+  "issue.done": "Ausgestellt als {number}. Der Inhalt kann nicht mehr geändert werden.",
+  "issue.rule": "Ausgestellte Belege",
+  "issue.ruleHelp": "Hilfe zu ausgestellten Belegen",
+  "issue.ruleProse":
+    "Für Rechnungen, Gutschriften und alles, was nummeriert und danach unveränderlich ist. Ein ausgestellter Beleg erhält lückenlos die nächste Nummer. Danach können sich nur die hier angekreuzten Felder ändern, und er kann nicht gelöscht werden. Seine Formeln behalten ihren Wert.",
+  "issue.numberIn": "Nummer in",
+  "issue.never": "Belege werden nicht ausgestellt",
+  "issue.dateIn": "Datum in",
+  "issue.prefix": "beginnt mit",
+  "issue.digits": "Stellen",
+  "issue.first": "erste Nummer",
+  "issue.open": "Darf sich danach noch ändern",
+  "recordPage.copies": "In einen neuen übernommen",
 };

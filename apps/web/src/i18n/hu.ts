@@ -1157,4 +1157,24 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "recordPage.cancel": "Mégse",
   "recordPage.standard": "Vissza az alapértelmezett oldalhoz",
   "data.compact": "Tömör sorok",
+
+  // B179 — issued records
+  "issue.button": "Kiállítás",
+  "issue.confirm": "Kiállítom",
+  "issue.draft": "Piszkozat. A számot kiállításkor kapja.",
+  "issue.warning":
+    "Megkapja a következő számot, és többé nem módosítható és nem törölhető. A hibát ezután egy másik bizonylat javítja, például egy jóváíró számla.",
+  "issue.done": "Kiállítva, száma: {number}. A tartalma többé nem változhat.",
+  "issue.rule": "Kiállított bizonylatok",
+  "issue.ruleHelp": "Súgó a kiállított bizonylatokhoz",
+  "issue.ruleProse":
+    "Számlákhoz, jóváírásokhoz és mindenhez, ami számot kap, majd rögzül. A kiállított bizonylat hézag nélkül kapja a következő számot. Ezután csak az itt bejelölt mezők változhatnak, és nem törölhető. Képletei megtartják az értéküket.",
+  "issue.numberIn": "Szám mezője",
+  "issue.never": "a rekordokat nem állítjuk ki",
+  "issue.dateIn": "dátum mezője",
+  "issue.prefix": "így kezdődik:",
+  "issue.digits": "számjegy",
+  "issue.first": "első szám",
+  "issue.open": "Utána is változhat",
+  "recordPage.copies": "Átkerül az újba",
 };

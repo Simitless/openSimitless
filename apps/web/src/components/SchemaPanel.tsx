@@ -19,6 +19,8 @@ import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
 import EmbedSnippet from "./EmbedSnippet";
 import GroupRulesEditor from "./GroupRulesEditor";
+import IssuingEditor from "./IssuingEditor";
+import { issuingOf } from "../issuing";
 import RecordRulesEditor from "./RecordRulesEditor";
 import ScheduleZoneNote from "./ScheduleZoneNote";
 import TwoWaySync, { describeSync } from "./TwoWaySync";
@@ -2603,6 +2605,11 @@ export default function SchemaPanel({
             </div>
           </div>
         )}
+        <IssuingEditor
+          fields={fields.filter((field) => field.kind !== "object")}
+          value={issuingOf(table.config)}
+          onChange={(issuing) => patchTypeConfig.mutate({ issuing })}
+        />
         <RecordRulesEditor
           fields={fields.filter((field) => field.kind !== "object")}
           fieldTypes={fieldTypes.data ?? []}

@@ -2058,6 +2058,12 @@ export const api = {
         body: JSON.stringify({ data, ...(i18n ? { i18n } : {}) }),
       },
     ),
+  /** B179 — give a record its number and fix it. */
+  issueEntry: (workspaceId: string, appId: string, typeId: string, entryId: string) =>
+    request<Entry>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/issue?typeId=${typeId}`,
+      { method: "POST" },
+    ),
   /** Omit `typeId` for every perspective in the app (M60 P2's embed picker). */
   perspectives: (workspaceId: string, appId: string, typeId?: string) =>
     request<Perspective[]>(

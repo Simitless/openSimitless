@@ -8,6 +8,7 @@ import { api, OBJECT_KIND } from "../api";
 import { authClient } from "../auth-client";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { useT } from "../i18n";
+import { fillable, issuedAs, issuingOf } from "../issuing";
 import { effectiveLicenceId } from "../licences";
 import {
   fieldsOfBlock,
@@ -35,6 +36,7 @@ import {
 } from "../fieldLayout";
 import { fieldText } from "../fieldText";
 import EntryFormPanel from "./EntryFormPanel";
+import IssuePanel from "./IssuePanel";
 import { LicenceBadge } from "./LicenceControls";
 import LinkedFrom from "./LinkedFrom";
 import RecordLayoutEditor from "./RecordLayoutEditor";
@@ -515,7 +517,16 @@ export default function EntryDetail({
   // runs. Sub-tables are excluded above and should be: their locks belong to
   // their own rows, which are different records in the same sense B50 meant.
   const activity = presenceActivity(fieldLocks.locks, fields);
-  const cellContext = buildCellContext(detail.data?.refs, detail.data?.users);
+  const cellContext = {
+    ...buildCellContext(detail.data?.refs, detail.data?.users),
+    roomy: true,
+  };
+  // B179 — what is no longer possible is not offered. The server refuses it
+  // either way.
+  const issuing = issuingOf(table?.config);
+  const number = issuedAs(issuing, entry?.data);
+  const editable = fillable(issuing, number, fields);
+  const settled = number !== null && editable.length === 0;
 
   /**
    * B106 — the record's own tabs (`formTabs`), read as well as edited, and
@@ -613,7 +624,13 @@ export default function EntryDetail({
     if (!entry) return;
     const copyable = Object.fromEntries(
       fields
-        .filter((field) => field.kind !== "calculation")
+        // Nor the number and the date of an issued one: a copy is a draft.
+        .filter(
+          (field) =>
+            field.kind !== "calculation" &&
+            field.id !== issuing?.numberFieldId &&
+            field.id !== issuing?.dateFieldId,
+        )
         .map((field) => [field.id, entry.data[field.id]])
         .filter(([, value]) => value !== undefined),
     );
@@ -638,7 +655,7 @@ export default function EntryDetail({
   );
 
   const iconBtn = (icon: string, label: string) => (noBtnLabel ? icon : `${icon} ${label}`);
-  const deleteButton = (
+  const deleteButton = number === null && (
     <button
       className={
         mvDelBtn
@@ -833,6 +850,8 @@ export default function EntryDetail({
             appId={appId}
             entryId={entryId}
             title={title}
+            record={entry.data}
+            refs={detail.data?.refs}
             block={block}
             table={other}
             fields={childFields(other.id)}
@@ -928,7 +947,7 @@ export default function EntryDetail({
                 {noBtnLabel ? "📄" : "PDF ↓"}
               </a>
             )}
-            {!noSaveBtn && !forceEdit && (
+            {!noSaveBtn && !forceEdit && !settled && (
               <button
                 className="text-blue-600 hover:underline"
                 type="button"
@@ -981,6 +1000,16 @@ export default function EntryDetail({
         />
       )}
 
+      {issuing && !editing && (
+        <IssuePanel
+          workspaceId={workspaceId}
+          appId={appId}
+          typeId={typeId}
+          entryId={entryId}
+          number={number}
+          canIssue={access.can("data.edit", { appId, typeId })}
+        />
+      )}
       {editing && lock.lockedByOther && (
         <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           {t("entry.lockWarning")}
@@ -989,7 +1018,7 @@ export default function EntryDetail({
       {editing ? (
         <div className={layout && !embedded ? "max-w-4xl" : ""}>
           <EntryFormPanel
-            fields={fields}
+            fields={editable}
             initial={entry.data}
             pending={update.isPending}
             paused={update.isPaused}

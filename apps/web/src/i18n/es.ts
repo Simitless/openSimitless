@@ -1156,4 +1156,24 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "recordPage.cancel": "Cancelar",
   "recordPage.standard": "Volver a la página estándar",
   "data.compact": "Filas compactas",
+
+  // B179 — issued records
+  "issue.button": "Emitir",
+  "issue.confirm": "Emitirlo",
+  "issue.draft": "Borrador. Recibe su número al emitirse.",
+  "issue.warning":
+    "Recibe el número siguiente y ya no se puede modificar ni eliminar. Un error se corrige después con otro documento, como una factura rectificativa.",
+  "issue.done": "Emitido como {number}. Su contenido ya no puede cambiar.",
+  "issue.rule": "Documentos emitidos",
+  "issue.ruleHelp": "Ayuda sobre los documentos emitidos",
+  "issue.ruleProse":
+    "Para facturas, facturas rectificativas y todo lo que se numera y luego queda fijo. Un documento emitido recibe el número siguiente, sin huecos. Después solo pueden cambiar los campos marcados aquí, y no se puede eliminar. Sus fórmulas conservan su valor.",
+  "issue.numberIn": "Número en",
+  "issue.never": "los registros no se emiten",
+  "issue.dateIn": "fecha en",
+  "issue.prefix": "empieza por",
+  "issue.digits": "cifras",
+  "issue.first": "primer número",
+  "issue.open": "Pueden cambiar después",
+  "recordPage.copies": "Se copia en uno nuevo",
 };

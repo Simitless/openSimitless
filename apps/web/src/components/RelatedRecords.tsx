@@ -5,6 +5,7 @@ import { api, type FilterTree, type TypeNode } from "../api";
 import { useSession } from "../auth-client";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { useT } from "../i18n";
+import { fillable, issuingOf } from "../issuing";
 import { clientRegistry } from "../plugins";
 import { type RecordBlock, startingValues } from "../recordLayout";
 import { shownFields } from "../shownFields";
@@ -29,6 +30,8 @@ export default function RelatedRecords({
   appId,
   entryId,
   title,
+  record,
+  refs,
   block,
   table,
   fields,
@@ -39,6 +42,10 @@ export default function RelatedRecords({
   entryId: string;
   /** And its name, for the link a new one starts with. */
   title: string;
+  /** What it says, for the values a new one takes from it. */
+  record: Record<string, unknown>;
+  /** The names of the records it points at. */
+  refs: Record<string, string> | undefined;
   block: RecordBlock;
   table: TypeNode;
   fields: TypeNode[];
@@ -92,7 +99,14 @@ export default function RelatedRecords({
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
     },
   });
-  const given = useMemo(() => startingValues(block, entryId, fields), [block, entryId, fields]);
+  // The form reads a new object as "the record changed", so what is given is
+  // taken when it opens: the record is fetched again behind it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  const given = useMemo(
+    () => startingValues(block, entryId, fields, record),
+    [block, entryId, fields, adding],
+  );
+  const issuing = issuingOf(table.config);
 
   const candidates = shownFields(fields).filter((field) => field.id !== block.fieldId);
   const columns = block.fieldIds
@@ -181,8 +195,11 @@ export default function RelatedRecords({
         <div className="mt-2">
           <NewEntryForm
             userId={session.data?.user?.id ?? null}
-            context={buildInputContext(workspaceId, appId, table.id, { [entryId]: title })}
-            fields={fields}
+            context={buildInputContext(workspaceId, appId, table.id, {
+              ...refs,
+              [entryId]: title,
+            })}
+            fields={fillable(issuing, null, fields)}
             given={given}
             pending={create.isPending}
             paused={create.isPaused}
