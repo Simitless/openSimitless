@@ -99,6 +99,8 @@ const FORMAT_KEYS = new Set([
   "perspectives",
   "dashboards",
   "workflows",
+  "entries",
+  "data",
   "mainView",
   "version",
   "labels",

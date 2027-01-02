@@ -138,7 +138,7 @@ Failing that, in order of warmth:
 1. **People with the problem, approached individually.** Ten conversations, not
    a campaign. Someone running a small operation on spreadsheets who has
    already complained about it.
-2. **The template catalogue as the front door.** 68 models, public, each
+2. **The template catalogue as the front door.** 69 models, public, each
    launching into a working app in one click. It is the only marketing surface
    that already demonstrates the product instead of describing it.
 3. **The self-host audience**, who are the easiest to reach (the

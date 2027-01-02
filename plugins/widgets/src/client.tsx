@@ -291,7 +291,8 @@ function useStats(
 }
 
 function numericFields(fields: FieldLike[]): FieldLike[] {
-  return fields.filter((field) => NUMERIC_KINDS.includes(field.kind));
+  // A formula may give text, and then there is nothing to add up; most give a number.
+  return fields.filter((field) => [...NUMERIC_KINDS, "calculation"].includes(field.kind));
 }
 
 /**
@@ -371,7 +372,9 @@ const DAY_KINDS = ["date", "datetime", "startend"];
 function opsFor(field: FieldLike | undefined): string[] {
   if (!field) return OPS_BY_FAMILY.text!;
   if (DAY_KINDS.includes(field.kind)) return OPS_BY_FAMILY.day!;
-  return NUMERIC_KINDS.includes(field.kind) ? OPS_BY_FAMILY.numeric! : OPS_BY_FAMILY.text!;
+  return [...NUMERIC_KINDS, "calculation"].includes(field.kind)
+    ? OPS_BY_FAMILY.numeric!
+    : OPS_BY_FAMILY.text!;
 }
 
 /**
@@ -531,21 +534,51 @@ function AggFieldEditor({
   );
 }
 
+/**
+ * 246000 is a number to count the digits of. Grouped as the reader writes
+ * numbers, and with the currency of the field it adds up, where it has one.
+ */
+function amountText(value: number, fields: FieldLike[] | undefined, fieldId: string | undefined) {
+  const field = fields?.find((candidate) => candidate.id === fieldId);
+  const named = field?.config.currency;
+  const currency =
+    typeof named === "string" && named ? named : field?.kind === "money" ? "EUR" : undefined;
+  return new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 2,
+    // To the cent below a thousand; above it, nobody reads them.
+    ...(currency && { style: "currency", currency }),
+    ...(currency && Math.abs(value) >= 1000 && { maximumFractionDigits: 0 }),
+  }).format(value);
+}
+
 const stat: WidgetPlugin = {
   kind: "stat",
   name: "Stat",
   icon: "🔢",
   needsType: true,
-  ConfigEditor: AggFieldEditor,
-  Widget({ typeId, config, context }: WidgetProps) {
+  ConfigEditor: (props) => (
+    <>
+      <AggFieldEditor {...props} />
+      <FiltersEditor {...props} />
+    </>
+  ),
+  Widget({ typeId, config, fields, context }: WidgetProps) {
     const agg = (config.agg as WidgetAggregate | undefined) ?? "count";
+    const filters = filtersOf(config);
     const fieldId = typeof config.fieldId === "string" ? config.fieldId : undefined;
-    const { result, failed } = useStats(context, typeId ? { typeId, agg, fieldId } : undefined);
+    const { result, failed } = useStats(
+      context,
+      typeId
+        ? { typeId, agg, fieldId, filters: filters.length > 0 ? filters : undefined }
+        : undefined,
+    );
     const value = result && "value" in result ? result.value : undefined;
     if (failed) return <p className="text-gray-500 dark:text-gray-400">No access to this data.</p>;
     return (
       <p className="text-3xl font-bold tabular-nums">
-        {value === undefined ? "…" : Math.round((value + Number.EPSILON) * 100) / 100}
+        {value === undefined
+          ? "…"
+          : amountText(value, fields, agg === "count" ? undefined : fieldId)}
       </p>
     );
   },

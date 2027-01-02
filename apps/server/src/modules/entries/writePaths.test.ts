@@ -76,6 +76,16 @@ const EXEMPT: Record<string, { missing: Guard[]; because: string }> = {
     because:
       "a v1 import builds the tables and their rules in the same request, so there is no prior rule for the rows to satisfy; the quota still binds",
   },
+  "modules/sampleRecords.ts": {
+    missing: ["constraints", "aggregates", "periodLock", "quota"],
+    because:
+      "a template's example records go into the app made by the same request, where there is no prior rule for them to satisfy; the quota is checked by the import route, before it makes the app",
+  },
+  "modules/entries/recalculate.ts": {
+    missing: ["constraints", "aggregates", "periodLock"],
+    because:
+      "works out a record's computed fields again and stores nothing anybody typed, as recompute.ts does; what people entered has passed every guard already",
+  },
   "routes/types.ts": {
     missing: ["constraints", "aggregates", "periodLock", "quota", "normalize"],
     because:

@@ -16,6 +16,8 @@ export default function TemplateGallery({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // On: an empty app shows nobody what it is for. Off is for the day it is for real.
+  const [examples, setExamples] = useState(true);
 
   const templates = useQuery({
     queryKey: ["templates"],
@@ -26,7 +28,10 @@ export default function TemplateGallery({
   const create = useMutation({
     mutationFn: async (slug: string) => {
       const definition = await api.templateDefinition(slug);
-      return api.importApplication(workspaceId, definition);
+      return api.importApplication(
+        workspaceId,
+        examples ? definition : { ...(definition as object), entries: undefined },
+      );
     },
     onSuccess: (application) => onCreated(application),
   });
@@ -81,6 +86,17 @@ export default function TemplateGallery({
         </button>
       </div>
 
+      {filtered.some((template) => template.records) && (
+        <label className="mb-2 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+          <input
+            type="checkbox"
+            checked={examples}
+            onChange={(event) => setExamples(event.target.checked)}
+          />
+          Include example records, where a template has them
+        </label>
+      )}
+
       {create.isError && <p className="mb-2 text-sm text-red-600">{create.error.message}</p>}
       {templates.isLoading && (
         <p className="text-sm text-gray-500 dark:text-gray-400">Loading templates…</p>
@@ -121,6 +137,7 @@ export default function TemplateGallery({
             </span>
             <span className="mt-1 text-[0.6875rem] text-gray-500 dark:text-gray-400">
               {template.tables} table{template.tables > 1 ? "s" : ""} · {template.fields} fields
+              {template.records ? ` · ${template.records} example records` : ""}
             </span>
           </button>
         ))}

@@ -57,6 +57,7 @@ describe("templatePreview", () => {
       perspectives: 2,
       dashboards: 1,
       workflows: 0,
+      records: 0,
     });
   });
 

@@ -37,6 +37,8 @@ export const calculationConfigSchema = z.looseObject({
   formula: z.string().optional().catch(undefined),
   /** When to compute. Absent — or unrecognised — means "auto". */
   mode: z.enum(CALCULATION_MODES).optional().catch(undefined),
+  /** The result is an amount of money, in this one. How it is shown, and nothing else. */
+  currency: z.string().optional().catch(undefined),
 });
 
 export type CalculationConfig = z.infer<typeof calculationConfigSchema>;

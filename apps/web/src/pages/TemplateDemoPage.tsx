@@ -12,11 +12,11 @@ import { useTemplateLauncher } from "../useTemplateLauncher";
  * its own definition (tables, fields and their kinds, nested tables, the views
  * and dashboards it ships with), plus one-click instantiation.
  *
- * Templates carry schema only, so the record rows below are illustrative
+ * Few templates have records of their own (B175), so the record rows below are illustrative
  * placeholders — labelled as such. Everything else on the page is real.
  */
 
-/** Illustrative cell content per field kind (the template ships no records). */
+/** Illustrative cell content per field kind (a template has few records or none). */
 const SAMPLE_BY_KIND: Record<string, string> = {
   text: "Lorem ipsum",
   textblock: "A longer note…",
@@ -264,8 +264,10 @@ export default function TemplateDemoPage() {
             </table>
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Columns are the template’s real fields; the rows are placeholders — templates ship the
-            structure, you bring the data.
+            Columns are the template’s real fields; the rows are placeholders
+            {template.counts.records > 0
+              ? `: the app itself comes with ${template.counts.records} example records.`
+              : " — templates ship the structure, you bring the data."}
           </p>
 
           {table.subTables.length > 0 && (

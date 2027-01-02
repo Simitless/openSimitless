@@ -40,7 +40,9 @@ import { definitionWithoutSecrets } from "../modules/typeSecrets";
 import { encryptSecret } from "../modules/credentials";
 import { PLAN_FEATURE_REFUSALS, planAllowsFeature } from "../modules/entitlements";
 import { purgeApp } from "../modules/purge";
-import { appQuotaError, appUsage } from "../modules/quota";
+import { appQuotaError, appUsage, entryQuotaError } from "../modules/quota";
+import { resolveRequestZone } from "../modules/requestZone";
+import { insertSampleRecords } from "../modules/sampleRecords";
 import { nextPastSlugs, takenAppSlugs, firstFreeSlug, slugBase } from "../modules/slugs";
 import { SERVER_VERSION } from "../modules/version";
 import { registry } from "../plugins";
@@ -587,6 +589,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
 
       const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
       if (quotaError) return reply.code(403).send({ error: quotaError });
+      const entryQuota = await entryQuotaError(db, workspaceId, definition.entries?.length ?? 0);
+      if (entryQuota) return reply.code(403).send({ error: entryQuota });
 
       const remapped = remapDefinition(definition, collectDefinitionIdMap(definition));
       const application = await insertAppFromDefinition(
@@ -595,12 +599,28 @@ export default async function applicationRoutes(app: FastifyInstance) {
         currentUserId(request),
         remapped,
       );
+      const records = await insertSampleRecords(
+        db,
+        registry,
+        {
+          workspaceId,
+          appId: application.id,
+          userId: currentUserId(request),
+          zone: await resolveRequestZone(request, workspaceId),
+        },
+        remapped.entries ?? [],
+      );
 
       logAction({
         userId: currentUserId(request),
         workspaceId,
         kind: "app.imported",
-        detail: { appId: application.id, name: remapped.name, types: remapped.types.length },
+        detail: {
+          appId: application.id,
+          name: remapped.name,
+          types: remapped.types.length,
+          entries: records,
+        },
       });
       bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
       recordConfigHistory(db, {

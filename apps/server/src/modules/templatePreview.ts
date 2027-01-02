@@ -5,10 +5,10 @@ import { OBJECT_KIND } from "@simitless/core";
  * can render: what tables it holds, which fields are on each, and what the
  * app ships with (views, dashboards, automations).
  *
- * Template definitions carry SCHEMA only (no records), so the demo is a
- * faithful rendering of the structure rather than a data sandbox: real table
- * names, real field names and kinds — what the visitor actually gets when
- * they instantiate it.
+ * The demo is a faithful rendering of the structure rather than a data
+ * sandbox: real table names, real field names and kinds — what the visitor
+ * actually gets when they instantiate it. Example records, which few templates
+ * have (B175), are counted and not shown.
  */
 
 // Bounds: a hand-edited (or future) definition must not turn one public
@@ -42,6 +42,7 @@ export interface TemplatePreview {
     perspectives: number;
     dashboards: number;
     workflows: number;
+    records: number;
   };
 }
 
@@ -71,6 +72,7 @@ export function templatePreview(definition: unknown): TemplatePreview {
     perspectives?: unknown;
     dashboards?: unknown;
     workflows?: unknown;
+    entries?: unknown;
     mainView?: unknown;
     config?: unknown;
   };
@@ -133,6 +135,7 @@ export function templatePreview(definition: unknown): TemplatePreview {
       perspectives: perspectives.length,
       dashboards: dashboards.length,
       workflows: workflows.length,
+      records: Array.isArray(raw.entries) ? raw.entries.length : 0,
     },
   };
 }

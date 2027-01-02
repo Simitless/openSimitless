@@ -28,7 +28,7 @@ const CATEGORIES = [
  * The curated set is shown here too, under the workspaces' listings: the
  * legacy marketplace was where a visitor found ready-made apps, and a
  * marketplace with nothing published yet — simitless.com's, at launch — read
- * as an empty shop while 68 templates sat one page away. Shown from the
+ * as an empty shop while 69 templates sat one page away. Shown from the
  * catalogue itself rather than published as listings from an official
  * workspace, so there is one copy of each template, it updates with the
  * release, and every self-hosted instance has it too. Templates carry no

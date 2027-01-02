@@ -2328,6 +2328,46 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B175 — A template that is an app ✅ shipped (2027-01-02)
+
+The sixty-eight templates are tables and fields: whoever makes an app from one is
+looking at eleven empty lists. `sales-and-tenders` is the first with views, a
+dashboard, formulas and **records**, and it is also the first time the map, the
+matrix, the comparison and the revenue plan (B169 to B172) stood in one app.
+
+**Example records travel in the definition, under `entries`, and nothing writes
+them there.** An export is an app's configuration, and a file that quietly carried
+its records would be a leak with a download button. The key is absent, not empty,
+when there are none, so no existing digest changes. They go through the same
+normalising, defaults and numbering as any record, and their formulas are worked
+out once all of them are in. A thousand at most: this is a demonstration, not a way
+to move an app's data, which is what a backup is for.
+
+**Their dates are distances from today** (`@today-30`, `@today+2T09:30`, `@month-1`),
+because a demonstration of sales dated last spring shows everything late. `@me` is
+whoever makes the app.
+
+**They can be left out**, with a tick in the gallery, for the day it is for real.
+
+**Every template is now checked against the code that installs it**: that it is
+accepted, that no field refuses a value, that each link reaches a record of the
+right table, and that no view or widget has a filter the server would refuse. Such
+a filter shows as a list that never fills and says nothing of why; this template had
+two.
+
+What using it as one app turned up, and is fixed here:
+
+- a **number on a dashboard ignored its filters**, and had no way to set any: "late
+  invoices" counted them all;
+- a number on a dashboard is grouped, and has the currency of what it adds up;
+- a **calculation can be shown as an amount** (`currency` in its settings). Only how
+  it looks: the stored value is the number it was;
+- a **card on a board can say more than its title**, and a board can be made from a
+  button select, which is what a stage usually is.
+
+What it turned up and is not: a record's page shows what points at it as names only,
+and nothing can be put beside it. That is the next record.
+
 ## B174 — HubSpot, the second service kept in step 🚧 not yet tried on a real account (2026-12-31)
 
 `@simitless/connector-hubspot`: contacts, companies, deals, tickets and custom

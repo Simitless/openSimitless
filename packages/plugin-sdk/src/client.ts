@@ -784,6 +784,8 @@ export interface WidgetProps {
   /** The table this widget is scoped to — absent for a kind that `needsType: false`. */
   typeId?: string;
   config: Record<string, unknown>;
+  /** Fields of that table, once the host has them. */
+  fields?: FieldLike[];
   context: WidgetContext;
 }
 

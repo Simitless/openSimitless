@@ -1,6 +1,6 @@
 # @simitless/templates
 
-The open-source **starter-app catalogue** — 68 ready-made application
+The open-source **starter-app catalogue** — 69 ready-made application
 definitions that ship with the AGPL platform, so a fresh install has useful
 apps to start from (CRMs, inventories, trackers, directories, planners…).
 
@@ -13,8 +13,15 @@ apps to start from (CRMs, inventories, trackers, directories, planners…).
 - `src/index.ts` — `listTemplates()` / `getTemplateDefinition(slug)`.
 - `scripts/build-catalog.mjs` — the one-time ETL from the legacy MongoDB dump.
 
-Templates carry **schema only** — no records, no external icons, no
-computed-field formulas. They are instantiated through the normal application
+The 68 migrated templates carry **schema only** — no records, no external icons,
+no computed-field formulas. `sales-and-tenders` was written by hand and shows what
+the format can hold: views, a dashboard, formulas, and **example records** under
+`entries` (`{id, typeId, parentId?, data}`, values keyed by field id). A date there
+is its distance from the day the app is made: `@today`, `@today-30`,
+`@today+2T09:30`, `@month-1`; `@me` is whoever makes it. Everybody in them is made
+up. Keep it that way, with `.example` addresses and numbers reserved for fiction.
+
+They are instantiated through the normal application
 import (`POST /workspaces/:id/applications/import`), which remaps every id, so a
 template never collides with existing apps.
 
@@ -44,6 +51,9 @@ The icons are the original per-app icons from the legacy platform, downscaled to
 # 2. rebuild:
 node scripts/build-catalog.mjs ../../path/to/models-export.json catalog
 ```
+
+That rewrites `index.json` from the dump: put the entries of the templates written
+by hand back afterwards.
 
 The ETL prints a report: templates emitted, apps skipped (no tables/fields),
 dropped formulas, and any unmapped legacy field-codes.

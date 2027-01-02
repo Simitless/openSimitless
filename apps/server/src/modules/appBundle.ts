@@ -1,4 +1,4 @@
-import { dataSchema, isEntryHoldingKind, newId } from "@simitless/core";
+import { dataSchema, isEntryHoldingKind, newId, PAGE_KIND } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -147,6 +147,18 @@ export const appConfigPatchSchema = z
   // config key must import/clone by dropping the unknown key, not failing whole.
   .strip();
 
+/** Enough to fill a demonstration, and too few to move an app's data with. */
+const MAX_SAMPLE_ENTRIES = 1000;
+
+const sampleEntrySchema = z.object({
+  id: z.string().min(1).max(64),
+  typeId: z.string(),
+  /** The record of the enclosing table, for one of a nested table. */
+  parentId: z.string().nullable().default(null),
+  data: z.record(z.string(), z.unknown()),
+});
+export type SampleEntry = z.infer<typeof sampleEntrySchema>;
+
 /** Portable app definition (M24 export/import; the M21 template mechanic). */
 export const definitionSchema = z.object({
   version: z.literal(1),
@@ -176,6 +188,14 @@ export const definitionSchema = z.object({
     .default(null),
   /** M52 app-edition options bag (description, branding, landing). */
   config: appConfigPatchSchema.nullable().default(null),
+  /**
+   * Example records a template comes with (B175), values keyed by field id.
+   * Nothing here ever writes them: an export is an app's configuration and its
+   * records stay where they are. Absent rather than empty, so that a
+   * definition without any is the same bytes it always was, which the
+   * certification digest counts on.
+   */
+  entries: z.array(sampleEntrySchema).max(MAX_SAMPLE_ENTRIES).optional(),
 });
 
 export type AppDefinition = z.infer<typeof definitionSchema>;
@@ -262,6 +282,21 @@ export function definitionGraphError(
       cursor = nodeById.get(cursor)?.parentId ?? null;
     }
   }
+  const entryById = new Map((definition.entries ?? []).map((entry) => [entry.id, entry]));
+  if (entryById.size !== (definition.entries ?? []).length) return "two records have the same id";
+  for (const entry of definition.entries ?? []) {
+    const table = nodeById.get(entry.typeId);
+    if (!table || !isEntryHoldingKind(table.kind))
+      return `record "${entry.id}" belongs to no table of this app`;
+    // A page's parent is another page; any other record's is of the table around its own.
+    const within = table.kind === PAGE_KIND ? table.id : table.parentId;
+    const parent = entry.parentId === null ? null : entryById.get(entry.parentId);
+    const misplaced =
+      entry.parentId === null
+        ? table.kind !== PAGE_KIND && within !== null
+        : !parent || parent.typeId !== within;
+    if (misplaced) return `record "${entry.id}" is not under a record of the right table`;
+  }
   return null;
 }
 
@@ -274,7 +309,10 @@ export function collectDefinitionIdMap(
   definition: AppDefinition,
   idMap: Map<string, string> = new Map(),
 ): Map<string, string> {
-  const remapId = (oldId: string, entity: "type" | "perspective" | "dashboard" | "workflow") => {
+  const remapId = (
+    oldId: string,
+    entity: "type" | "perspective" | "dashboard" | "workflow" | "entry",
+  ) => {
     if (!idMap.has(oldId)) idMap.set(oldId, newId(entity));
   };
   for (const node of definition.types) remapId(node.id, "type");
@@ -284,6 +322,7 @@ export function collectDefinitionIdMap(
     if (typeof row.id === "string") remapId(row.id, "dashboard");
   for (const row of definition.workflows)
     if (typeof row.id === "string") remapId(row.id, "workflow");
+  for (const entry of definition.entries ?? []) remapId(entry.id, "entry");
   return idMap;
 }
 

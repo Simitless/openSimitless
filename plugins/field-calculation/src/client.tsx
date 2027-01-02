@@ -1,6 +1,14 @@
 import { defineClientPlugin } from "@simitless/plugin-sdk/client";
 import { CalculationConfigEditor } from "./builder";
 
+/** A total beside the amounts it adds up should look like one of them. */
+function resultText(value: unknown, currency: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "number" && typeof currency === "string" && currency)
+    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(value);
+  return String(value);
+}
+
 export default defineClientPlugin({
   name: "@simitless/field-calculation",
   fieldTypes: [
@@ -23,7 +31,9 @@ export default defineClientPlugin({
         if (mode === "auto") {
           return (
             <span className="text-gray-500">
-              {value === undefined || value === null ? "(computed on save)" : String(value)}
+              {value === undefined || value === null
+                ? "(computed on save)"
+                : resultText(value, config.currency)}
             </span>
           );
         }
@@ -41,8 +51,8 @@ export default defineClientPlugin({
           />
         );
       },
-      Cell: ({ value }) => {
-        const text = value === undefined || value === null ? "" : String(value);
+      Cell: ({ value, config }) => {
+        const text = resultText(value, config.currency);
         return (
           <span
             className={text.startsWith("#ERR") ? "text-red-600 dark:text-red-400" : "tabular-nums"}
