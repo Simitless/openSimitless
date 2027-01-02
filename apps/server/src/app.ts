@@ -49,6 +49,7 @@ import dashboardRoutes from "./routes/dashboards";
 import docTemplateRoutes from "./routes/docTemplates";
 import domainRoutes from "./routes/domains";
 import entryRoutes from "./routes/entries";
+import issueRoutes from "./routes/issue";
 import feedbackRoutes from "./routes/feedback";
 import handoverRoutes from "./routes/handover";
 import fileAccessRoutes from "./routes/fileAccess";
@@ -666,6 +667,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(backupRoutes, { prefix: "/api" });
   await app.register(typeRoutes, { prefix: "/api" });
   await app.register(entryRoutes, { prefix: "/api" });
+  await app.register(issueRoutes, { prefix: "/api" });
   await app.register(perspectiveRoutes, { prefix: "/api" });
   await app.register(pageShareRoutes, { prefix: "/api" });
   await app.register(dashboardRoutes, { prefix: "/api" });
