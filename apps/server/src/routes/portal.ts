@@ -1,4 +1,5 @@
 import { controlSchema, dataSchema, idSchema } from "@simitless/core";
+import { lookOf } from "@simitless/plugin-sdk/theme";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -607,7 +608,7 @@ export default async function portalRoutes(app: FastifyInstance) {
    *
    * `mode` and `magicLink` and `social` stay deployment-wide facts — the card
    * cannot offer a way in this server has not been configured to answer.
-   * `name`/`brandColor`/`signup` are this app's, and are answered ONLY for an
+   * `name`/`look`/`signup` are this app's, and are answered ONLY for an
    * app that actually has a portal: somebody holding the URL is being invited
    * to sign in to it, so its name is exactly what they need, but an app that
    * publishes no portal tells a stranger nothing at all.
@@ -623,10 +624,7 @@ export default async function portalRoutes(app: FastifyInstance) {
       db: null,
       app: null,
     }));
-    const config = (application?.config ?? {}) as {
-      portalSignup?: boolean;
-      brandColor?: unknown;
-    };
+    const config = (application?.config ?? {}) as { portalSignup?: boolean };
     const signup = config.portalSignup === true;
     // A portal exists if somebody can sign up for it OR there is something to
     // read once inside. Sign-up alone is a portal (the tables may come later);
@@ -639,7 +637,7 @@ export default async function portalRoutes(app: FastifyInstance) {
       portal: true,
       signup,
       name: application?.name ?? "",
-      brandColor: typeof config.brandColor === "string" ? config.brandColor : null,
+      look: lookOf(config),
     };
   });
 

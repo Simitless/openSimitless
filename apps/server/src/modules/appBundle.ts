@@ -1,5 +1,6 @@
 import { dataSchema, isEntryHoldingKind, newId, PAGE_KIND } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
+import { themeSchema } from "@simitless/plugin-sdk/theme";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DataConnection, DataDb } from "../db/routing";
@@ -52,6 +53,8 @@ export const appConfigPatchSchema = z
       .max(32)
       .regex(/^[#a-zA-Z0-9(),.%\s-]*$/, "invalid colour")
       .nullable(),
+    /** B180: how the app looks, as choices; its main colour is `brandColor`. NULL = as the platform does. */
+    theme: themeSchema.nullable(),
     /** Uploaded custom app-icon image URL (overrides the emoji/placeholder). */
     iconUrl: safeUrl(500),
     hideBreadcrumbs: z.boolean(),

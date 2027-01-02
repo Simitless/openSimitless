@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
     "./external": "./src/external.ts",
-    "./commercial": "./src/commercial.ts"
+    "./commercial": "./src/commercial.ts",
+    "./theme": "./src/theme.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -51,6 +52,10 @@
       "./commercial": {
         "types": "./dist/commercial.d.ts",
         "default": "./dist/commercial.js"
+      },
+      "./theme": {
+        "types": "./dist/theme.d.ts",
+        "default": "./dist/theme.js"
       }
     }
   },

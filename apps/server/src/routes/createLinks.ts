@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
+import { lookOf } from "@simitless/plugin-sdk/theme";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -169,8 +170,15 @@ export default async function createLinkRoutes(app: FastifyInstance) {
       })
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)));
+    const { applications } = dataSchema;
+    const [ownerApp] = await db
+      .select({ config: applications.config })
+      .from(applications)
+      .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, table.appId)))
+      .limit(1);
     return {
       tableName: table.name,
+      look: lookOf(ownerApp?.config),
       // Guests only ever WRITE here: strip config to what inputs render with,
       // and never expose computed/file plumbing beyond the field list itself.
       fields: fields.filter((field) => field.kind !== OBJECT_KIND),
