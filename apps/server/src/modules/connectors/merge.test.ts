@@ -163,6 +163,10 @@ describe("columnError", () => {
     expect(columnError(both, columns.slice(0, 1))).toMatch(/no column "Phone"/);
     expect(columnError(one("both"), columns)).toMatch(/only be brought in/);
     expect(columnError(one("in"), columns)).toBeNull();
+    const companies = [{ name: "Phone", writable: true, links: { objectType: "companies" } }];
+    expect(columnError(one("both"), companies)).toMatch(/needs a field that links/);
+    expect(columnError(one("both"), companies, new Set(["phone"]))).toBeNull();
+    expect(columnError(one("in"), columns, new Set(["phone"]))).toMatch(/does not hold links/);
   });
 });
 
@@ -170,6 +174,7 @@ describe("the setting", () => {
   const fields = [
     { id: "email", name: "Email", kind: "email" },
     { id: "boss", name: "Boss", kind: "objectselect" },
+    { id: "photo", name: "Photo", kind: "images" },
     { id: "total", name: "Total", kind: "calculation" },
   ];
   const pair = (fieldId: string, direction = "both", column = fieldId) => ({
@@ -187,7 +192,8 @@ describe("the setting", () => {
   it("takes only what can work", () => {
     expect(check([pair("email"), pair("total", "out")])).toBeNull();
     expect(check([pair("email")], false)).toMatch(/only be read/);
-    expect(check([pair("email"), pair("boss")])).toMatch(/Boss/);
+    expect(check([pair("email"), pair("boss")])).toBeNull();
+    expect(check([pair("email"), pair("photo")])).toMatch(/Photo/);
     expect(check([pair("email"), pair("total", "both")])).toMatch(/Total/);
     expect(check([pair("email"), pair("total", "out", "email")])).toMatch(/column/);
     expect(check([pair("email", "in")])).toMatch(/matched/);

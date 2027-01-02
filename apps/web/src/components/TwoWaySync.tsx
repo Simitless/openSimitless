@@ -23,6 +23,9 @@ export function describeSync(result: SyncResult, t: ReturnType<typeof useT>): st
   return [...(lines.length > 0 ? lines : [t("twoWay.nothing")]), ...result.errors].join(" · ");
 }
 
+/** Kinds that hold links, which say nothing of which record this one is. */
+const LINKS = new Set(["multiselect", "objectselect", "objectsuggest"]);
+
 /**
  * B173 — turn a connector that brings rows in into one that keeps both sides
  * in step: which fields go which way, what two records are recognised by, and
@@ -90,7 +93,9 @@ export default function TwoWaySync({
     return { column: row?.column ?? guess(field.name), direction: row?.direction ?? "off" };
   };
   const chosen = eligible.filter((field) => rowOf(field).direction !== "off");
-  const matchable = chosen.filter((field) => rowOf(field).direction === "both");
+  const matchable = chosen.filter(
+    (field) => rowOf(field).direction === "both" && !LINKS.has(field.kind),
+  );
   const matchId = matchable.some((field) => field.id === match) ? match : "";
 
   const preview = useMutation({

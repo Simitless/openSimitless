@@ -12,17 +12,19 @@ import { entryTableFor } from "../entries/entryTable";
 import type { RecomputeEvent } from "../entries/recompute";
 import { fromStorage } from "../entries/storageEncoding";
 import type { FieldRow } from "../entries/validate";
+import { matchValueOf, type SyncableConnector } from "./match";
 import {
   type Agreed,
   agreedAfter,
   agreedOfNew,
+  columnError,
   digestOf,
+  isLinkKind,
   meet,
   mergeRecord,
-  columnError,
   type TwoWayConfig,
 } from "./merge";
-import { matchValueOf, type SyncableConnector } from "./match";
+import { linkPairsOf } from "./recordLinks";
 import { createRow, type RowScope, updateRow } from "./writeRow";
 
 /**
@@ -53,7 +55,10 @@ const MAX_ERRORS = 20;
 
 interface HereRecord {
   id: string;
+  /** As compared: a link is the part of it both sides can name. */
   values: Record<string, unknown>;
+  /** As stored. */
+  raw: Record<string, unknown>;
 }
 
 export interface TwoWayResult {
@@ -117,17 +122,58 @@ export async function syncBothWays(
     }
   };
 
-  if (service.columns) {
-    const problem = columnError(pairs, await service.columns(config));
+  const columns = service.columns ? await service.columns(config) : null;
+  if (columns) {
+    const linked = pairs.filter((pair) => isLinkKind(fieldById.get(pair.fieldId)?.kind ?? ""));
+    const problem = columnError(pairs, columns, new Set(linked.map((pair) => pair.fieldId)));
     if (problem) throw new Error(problem);
   }
+  const linkPairs = await linkPairsOf(db, connector, pairs, fieldById, columns);
+  const linkByField = new Map(linkPairs.map((one) => [one.pair.fieldId, one]));
+  const comparedHere = (raw: Record<string, unknown>) => ({
+    ...raw,
+    ...Object.fromEntries(
+      linkPairs.map((one) => [one.pair.fieldId, one.splitHere(raw[one.pair.fieldId]).known]),
+    ),
+  });
+  const comparedThere = (raw: Record<string, unknown>) => ({
+    ...raw,
+    ...Object.fromEntries(
+      linkPairs.map((one) => [one.pair.column, one.splitThere(raw[one.pair.column]).known]),
+    ),
+  });
 
   // The service first: it is the slow half, and what is read here should be
   // as fresh as it can be when it is written over.
-  const there = await service.fetchRecords(
-    config,
-    pairs.map((pair) => pair.column),
-  );
+  const rawThere = new Map<string, Record<string, unknown>>();
+  const there = (
+    await service.fetchRecords(
+      config,
+      pairs.map((pair) => pair.column),
+    )
+  ).map((record) => {
+    rawThere.set(record.id, record.values);
+    return { id: record.id, values: comparedThere(record.values) };
+  });
+  const linksThere = (record: RemoteRecord) =>
+    new Map(
+      linkPairs.map((one) => [
+        one.pair.fieldId,
+        one.splitThere(rawThere.get(record.id)?.[one.pair.column]),
+      ]),
+    );
+  /** A field for one record, and several of them in the service: left as they both are. */
+  const tooMany = (record: RemoteRecord) => {
+    const fieldIds = new Set<string>();
+    for (const [fieldId, links] of linksThere(record)) {
+      if (!linkByField.get(fieldId)?.single || links.known.length + links.rest.length < 2) continue;
+      fieldIds.add(fieldId);
+      fail(
+        `"${fieldById.get(fieldId)?.name}" holds one record, and the service has several for it`,
+      );
+    }
+    return fieldIds;
+  };
   const table = entryTableFor(connector.typeId);
   const rows = await db
     .select({ id: table.id, data: table.data })
@@ -136,10 +182,10 @@ export async function syncBothWays(
     .limit(MAX_HERE + 1);
   if (rows.length > MAX_HERE)
     throw new Error(`a table kept in step can hold ${MAX_HERE} records at most`);
-  const here: HereRecord[] = rows.map((row) => ({
-    id: row.id,
-    values: fromStorage(fields, row.data),
-  }));
+  const here: HereRecord[] = rows.map((row) => {
+    const raw = fromStorage(fields, row.data);
+    return { id: row.id, raw, values: comparedHere(raw) };
+  });
   const links = await db
     .select()
     .from(connectorLinks)
@@ -195,14 +241,39 @@ export async function syncBothWays(
     known: { agreed: Agreed; gone: string | null } | null,
   ) => {
     const before = known?.agreed ?? {};
+    const failed = tooMany(theirs);
     const merge = mergeRecord({
-      pairs,
+      pairs: pairs.filter((pair) => !failed.has(pair.fieldId)),
       prefer: settings.prefer,
       agreed: before,
       here: ours.values,
       there: theirs.values,
-      asStored,
+      // A link is in this side's terms already.
+      asStored: (fieldId, value) => (linkByField.has(fieldId) ? value : asStored(fieldId, value)),
     });
+    for (const [fieldId, theirLinks] of linksThere(theirs)) {
+      const one = linkByField.get(fieldId);
+      if (!one) continue;
+      // A list both sides added to holds both additions. Nobody has to win,
+      // and the side that lost would lose a link it was never told about.
+      if (!one.single && merge.conflicts.includes(fieldId)) {
+        const all = [
+          ...new Set([ours.values[fieldId], theirs.values[one.pair.column]].flat() as string[]),
+        ].sort();
+        merge.toHere[fieldId] = all;
+        merge.toThere[one.pair.column] = all;
+      }
+      if (fieldId in merge.toHere)
+        merge.toHere[fieldId] = one.forHere(
+          merge.toHere[fieldId],
+          one.splitHere(ours.raw[fieldId]).rest,
+        );
+      if (one.pair.column in merge.toThere)
+        merge.toThere[one.pair.column] = one.forThere(
+          merge.toThere[one.pair.column],
+          theirLinks.rest,
+        );
+    }
     result.conflicts += merge.conflicts.length;
     const changesHere = Object.keys(merge.toHere).length > 0;
     const changesThere = Object.keys(merge.toThere).length > 0;
@@ -211,16 +282,15 @@ export async function syncBothWays(
       if (changesThere) result.sentChanged++;
       return;
     }
-    const failed = new Set<string>();
     const wrote = { here: {} as Record<string, unknown>, there: {} as Record<string, unknown> };
     if (changesHere) {
       const saved = await updateRow(scope, ours.id, merge.toHere, (stored) =>
         Object.keys(merge.toHere).every(
-          (fieldId) => digestOf(stored[fieldId]) === digestOf(ours.values[fieldId]),
+          (fieldId) => digestOf(stored[fieldId]) === digestOf(ours.raw[fieldId]),
         ),
       );
       if (saved.ok) {
-        const values = fromStorage(fields, saved.data);
+        const values = comparedHere(fromStorage(fields, saved.data));
         for (const fieldId of Object.keys(merge.toHere)) wrote.here[fieldId] = values[fieldId];
         if (saved.changed) {
           result.updated++;
@@ -233,9 +303,10 @@ export async function syncBothWays(
     }
     if (changesThere) {
       const saved = await send(() => service.updateRecord(config, theirs.id, merge.toThere));
+      const values = comparedThere(saved?.values ?? {});
       for (const pair of pairs) {
         if (!(pair.column in merge.toThere)) continue;
-        if (saved) wrote.there[pair.column] = saved.values[pair.column];
+        if (saved) wrote.there[pair.column] = values[pair.column];
         else failed.add(pair.fieldId);
       }
       if (saved) result.sentChanged++;
@@ -315,17 +386,27 @@ export async function syncBothWays(
       result.inserted++;
       continue;
     }
+    const several = tooMany(theirs);
     const values = Object.fromEntries(
       pairs
-        .filter((pair) => pair.direction !== "out" && !isEmpty(theirs.values[pair.column]))
-        .map((pair) => [pair.fieldId, theirs.values[pair.column]]),
+        .filter(
+          (pair) =>
+            pair.direction !== "out" &&
+            !several.has(pair.fieldId) &&
+            !isEmpty(theirs.values[pair.column]),
+        )
+        .map((pair) => {
+          const value = theirs.values[pair.column];
+          const one = linkByField.get(pair.fieldId);
+          return [pair.fieldId, one ? one.forHere(value, []) : value];
+        }),
     );
     const made = await createRow(scope, values, async (tx, entryId, data) => {
       await tx.insert(connectorLinks).values({
         connectorId: connector.id,
         remoteId: theirs.id,
         entryId,
-        agreed: agreedOfNew(pairs, fromStorage(fields, data), theirs.values, "here"),
+        agreed: agreedOfNew(pairs, comparedHere(fromStorage(fields, data)), theirs.values, "here"),
       });
     });
     if (made.ok) {
@@ -342,7 +423,11 @@ export async function syncBothWays(
     const values = Object.fromEntries(
       pairs
         .filter((pair) => pair.direction !== "in" && !isEmpty(ours.values[pair.fieldId]))
-        .map((pair) => [pair.column, ours.values[pair.fieldId]]),
+        .map((pair) => {
+          const value = ours.values[pair.fieldId];
+          const one = linkByField.get(pair.fieldId);
+          return [pair.column, one ? one.forThere(value, []) : value];
+        }),
     );
     const made = await send(() => service.createRecord(config, values));
     if (!made) continue;
@@ -351,13 +436,17 @@ export async function syncBothWays(
       connectorId: connector.id,
       remoteId: made.id,
       entryId: ours.id,
-      agreed: agreedOfNew(pairs, ours.values, made.values, "there"),
+      agreed: agreedOfNew(pairs, ours.values, comparedThere(made.values), "there"),
     });
   }
   return { result, written };
 }
 
-const isEmpty = (value: unknown) => value === undefined || value === null || value === "";
+const isEmpty = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  value === "" ||
+  (Array.isArray(value) && value.length === 0);
 
 /** `agreed` in the order `agreedAfter` writes it: jsonb keeps an order of its own. */
 function ordered(pairs: TwoWayConfig["fields"], agreed: Agreed): Agreed {
