@@ -44,14 +44,18 @@ export default function Timeline({
   appId,
   entryId,
   typeId,
+  placed = false,
 }: {
   workspaceId: string;
   appId: string;
   entryId: string;
   typeId: string;
+  /** In a block of a laid-out page (B178), which has the heading and does the folding. */
+  placed?: boolean;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(wasOpen);
+  const [unfolded, setOpen] = useState(wasOpen);
+  const open = placed || unfolded;
   const [kind, setKind] = useState<(typeof KINDS)[number] | null>(null);
   const timeline = useInfiniteQuery({
     queryKey: ["entries", workspaceId, appId, "timeline", entryId, kind],
@@ -77,15 +81,17 @@ export default function Timeline({
   };
 
   return (
-    <section className="mb-6" data-testid="timeline">
-      <button
-        className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-        type="button"
-        aria-expanded={open}
-        onClick={toggle}
-      >
-        {open ? "▾" : "▸"} {t("timeline.title")}
-      </button>
+    <section className={placed ? "" : "mb-6"} data-testid="timeline">
+      {!placed && (
+        <button
+          className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          type="button"
+          aria-expanded={open}
+          onClick={toggle}
+        >
+          {open ? "▾" : "▸"} {t("timeline.title")}
+        </button>
+      )}
       {open && (
         <>
           <div className="mb-3 flex flex-wrap gap-1.5">
@@ -106,7 +112,9 @@ export default function Timeline({
             ))}
           </div>
           {timeline.error && <p className="text-red-600 text-sm">{timeline.error.message}</p>}
-          <ol className="border-gray-200 border-l-2 text-sm dark:border-gray-700">
+          <ol
+            className={`border-gray-200 border-l-2 dark:border-gray-700 ${placed ? "ml-3" : "text-sm"}`}
+          >
             {items.map((item) => (
               <li
                 key={`${item.kind}:${item.id}`}

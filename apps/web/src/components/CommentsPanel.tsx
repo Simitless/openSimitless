@@ -136,6 +136,7 @@ export default function CommentsPanel({
   typeId,
   currentUserId,
   isAdmin = false,
+  placed = false,
 }: {
   workspaceId: string;
   appId: string;
@@ -143,6 +144,8 @@ export default function CommentsPanel({
   typeId: string;
   currentUserId: string | null;
   isAdmin?: boolean;
+  /** In a block of a laid-out page (B178), which has the heading. */
+  placed?: boolean;
 }) {
   const queryClient = useQueryClient();
   const key = ["comments", workspaceId, appId, entryId];
@@ -234,10 +237,12 @@ export default function CommentsPanel({
   );
 
   return (
-    <section className="mt-6 border-t pt-4" data-testid="comments">
-      <h3 className="mb-2 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
-        Comments{all.length > 0 ? ` (${all.length})` : ""}
-      </h3>
+    <section className={placed ? "" : "mt-6 border-t pt-4"} data-testid="comments">
+      {!placed && (
+        <h3 className="mb-2 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wide">
+          Comments{all.length > 0 ? ` (${all.length})` : ""}
+        </h3>
+      )}
       {thread.isLoading && <p className="text-gray-500 dark:text-gray-400 text-sm">Loading…</p>}
       {!thread.isLoading && roots.length === 0 && (
         <p className="text-gray-500 dark:text-gray-400 text-sm">

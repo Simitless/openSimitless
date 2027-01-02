@@ -35,6 +35,22 @@ test("the sales template is an app with something in it", async ({ browser }) =>
   await expect(client).toContainText("€9,800.40");
   await expect(page.getByRole("row")).toHaveCount(11);
 
+  // B178: a company's page, with its blocks still pointing at the right tables
+  // and fields after every id changed.
+  await client.getByText("Maison Alderney").first().click();
+  const record = page.getByTestId("record-page");
+  const rows = (title: string) =>
+    record
+      .locator("section[data-block]")
+      .filter({ has: page.getByRole("button", { name: title }) })
+      .getByTestId("related-row");
+  await expect(rows("Deals")).toHaveCount(2);
+  await expect(rows("Invoices")).toHaveCount(3);
+  await expect(rows("Sites")).toHaveCount(3);
+  await expect(rows("To do")).toHaveCount(1);
+  await expect(rows("Done")).toHaveCount(5);
+  await page.keyboard.press("Escape");
+
   await table("Deals").click();
   await expect(
     page

@@ -84,6 +84,8 @@ const ENGLISH_ONLY = [
   "components/FloatingMenu.tsx",
   "components/GroupRulesEditor.tsx",
   "components/LicenceControls.tsx",
+  // Wordless too: it places blocks whose titles and contents are the caller's.
+  "components/RecordPage.tsx",
   "components/RecordRulesEditor.tsx",
   "components/RolesPanel.tsx",
   "components/TemplateGallery.tsx",
