@@ -1171,4 +1171,6 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "issue.first": "ensimmäinen numero",
   "issue.open": "Voi muuttua jälkeenpäinkin",
   "recordPage.copies": "Kopioidaan uuteen",
+
+  "issue.unnumbered": "Luonnos",
 };

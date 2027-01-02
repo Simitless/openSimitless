@@ -151,7 +151,11 @@ export default function RelatedRecords({
                             to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
                             params={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
                           >
-                            {isBlank(entry.data[field.id]) ? `#${entry.id.slice(-6)}` : cell}
+                            {!isBlank(entry.data[field.id])
+                              ? cell
+                              : field.id === issuing?.numberFieldId
+                                ? t("issue.unnumbered")
+                                : `#${entry.id.slice(-6)}`}
                           </Link>
                         ) : (
                           cell

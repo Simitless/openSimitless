@@ -1179,4 +1179,6 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "issue.first": "rhif cyntaf",
   "issue.open": "Gallant newid wedyn o hyd",
   "recordPage.copies": "Copïir i un newydd",
+
+  "issue.unnumbered": "Drafft",
 };

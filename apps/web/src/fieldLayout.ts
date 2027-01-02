@@ -35,6 +35,9 @@ export const FIELD_WIDTHS: readonly FieldWidth[] = ["half", "full", "third"];
  */
 const WIDE_BY_DEFAULT = new Set(["textblock", "richtext", "plan", "lines"]);
 
+/** Kinds whose value is a table: on a record's page it goes under its name. */
+export const TABLE_KINDS = new Set(["plan", "lines"]);
+
 export interface FieldLayout {
   width: FieldWidth;
   /** The heading to draw before this field, if it starts a section. */

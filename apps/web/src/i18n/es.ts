@@ -1176,4 +1176,6 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "issue.first": "primer número",
   "issue.open": "Pueden cambiar después",
   "recordPage.copies": "Se copia en uno nuevo",
+
+  "issue.unnumbered": "Borrador",
 };

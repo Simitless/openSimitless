@@ -1201,4 +1201,6 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "issue.first": "a’ chiad àireamh",
   "issue.open": "Faodaidh iad atharrachadh às dèidh làimh",
   "recordPage.copies": "Air a chopaigeadh gu fear ùr",
+
+  "issue.unnumbered": "Dreachd",
 };

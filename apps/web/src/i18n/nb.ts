@@ -1168,4 +1168,6 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "issue.first": "første nummer",
   "issue.open": "Kan fortsatt endres etterpå",
   "recordPage.copies": "Kopieres til en ny",
+
+  "issue.unnumbered": "Utkast",
 };

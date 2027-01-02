@@ -33,6 +33,7 @@ import {
   SPAN_CLASS,
   tabNamed,
   tabSlugs,
+  TABLE_KINDS,
 } from "../fieldLayout";
 import { fieldText } from "../fieldText";
 import EntryFormPanel from "./EntryFormPanel";
@@ -642,7 +643,8 @@ export default function EntryDetail({
   if (!entry || !table)
     return <p className="text-red-600">{detail.error?.message ?? t("entry.notFound")}</p>;
 
-  const titleField = fields.find((field) => field.kind === "text");
+  // The first that says something: an invoice has no number until it is issued.
+  const titleField = fields.find((field) => field.kind === "text" && entry.data[field.id]);
   const title =
     (titleField && typeof entry.data[titleField.id] === "string"
       ? (entry.data[titleField.id] as string)
@@ -815,8 +817,20 @@ export default function EntryDetail({
               return (
                 <Fragment key={field.id}>
                   {section && <h4 className="mt-2 border-b font-semibold">{section}</h4>}
-                  <div className="grid grid-cols-[minmax(5rem,2fr)_3fr] gap-2">
-                    <dt className="text-gray-500 dark:text-gray-400">
+                  <div
+                    className={
+                      TABLE_KINDS.has(field.kind)
+                        ? ""
+                        : "grid grid-cols-[minmax(5rem,2fr)_3fr] gap-2"
+                    }
+                  >
+                    <dt
+                      className={
+                        TABLE_KINDS.has(field.kind) && own.length === 1
+                          ? "sr-only" // alone in its block, whose title says it
+                          : "text-gray-500 dark:text-gray-400"
+                      }
+                    >
                       {field.name}
                       {unit && ` (${unit})`}
                     </dt>

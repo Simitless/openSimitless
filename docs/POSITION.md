@@ -25,7 +25,7 @@ Where a claim is an opinion it says so.
 **The feature risk is largely retired. The usage risk is entirely intact.**
 
 By count: 58 field kinds, 26 view kinds, 61 plugins, 286 formula functions, 28
-capabilities, 12 UI locales, 69 catalogue templates, an OpenAPI document
+capabilities, 12 UI locales, 70 catalogue templates, an OpenAPI document
 covering every route and response shape, and an e2e suite in the five hundreds.
 Against the legacy product the coverage map has no open rows. Against the
 mid-market competitors the table in §5 has very few.

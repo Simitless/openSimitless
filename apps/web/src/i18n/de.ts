@@ -1191,4 +1191,6 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "issue.first": "erste Nummer",
   "issue.open": "Darf sich danach noch ändern",
   "recordPage.copies": "In einen neuen übernommen",
+
+  "issue.unnumbered": "Entwurf",
 };

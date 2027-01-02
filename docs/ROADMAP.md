@@ -173,8 +173,8 @@ contract or a delivery note wants the first two.
 
 In order, each a pull request of its own:
 
-1. **Issuing**, and an Invoicing app on it: quotes, invoices, credit notes,
-   payments.
+1. ✅ **Issuing**, and an Invoicing app on it: quotes, invoices, credit notes,
+   payments ([DECISIONS.md](DECISIONS.md)).
 2. **Receiving electronic invoices.** In France receiving is compulsory since
    1 September 2026 and has to go through an approved platform. The first is
    Super PDP, because its test environment is open to anybody.

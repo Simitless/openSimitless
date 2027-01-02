@@ -1201,4 +1201,6 @@ export const fr: Record<TranslationKey, string> = {
   "issue.first": "premier numéro",
   "issue.open": "Peuvent encore changer ensuite",
   "recordPage.copies": "Repris dans un nouveau",
+
+  "issue.unnumbered": "Brouillon",
 };

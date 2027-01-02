@@ -1171,6 +1171,8 @@ export const en = {
   "issue.first": "first number",
   "issue.open": "May still change afterwards",
   "recordPage.copies": "Copied into a new one",
+
+  "issue.unnumbered": "Draft",
 } as const;
 
 export type TranslationKey = keyof typeof en;

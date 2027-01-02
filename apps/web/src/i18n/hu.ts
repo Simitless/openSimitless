@@ -1177,4 +1177,6 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "issue.first": "első szám",
   "issue.open": "Utána is változhat",
   "recordPage.copies": "Átkerül az újba",
+
+  "issue.unnumbered": "Piszkozat",
 };

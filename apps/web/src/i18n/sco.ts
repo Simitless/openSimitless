@@ -1164,4 +1164,6 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "issue.first": "first nummer",
   "issue.open": "Can aye chynge efterwart",
   "recordPage.copies": "Copied intae a new ane",
+
+  "issue.unnumbered": "Draft",
 };
