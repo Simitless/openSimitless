@@ -2328,6 +2328,35 @@ Unit tests: 2,019 across 25 packages. Baseline before the pass was 545/546 in
 21.3 min, run while six fix branches were being built on the same machine; its
 one failure was the sitemap spec timing out.
 
+## B177 — Notion, the third service kept in step 🚧 not yet tried on a real account (2027-01-02)
+
+`@simitless/connector-notion` could bring a database in. It can now be kept in step
+with one, links between its databases included (B176).
+
+**Nothing is added to Notion's lists of choices.** Written a name it does not know,
+Notion adds it to the select's options; a misspelling here would become a choice for
+everybody there. So a value that is not one of them is refused, by name. A new choice
+is made in Notion.
+
+**An answer cut short is never taken for the whole.** Notion gives twenty-five links of
+a relation, and ends a query at ten thousand pages without an error. The rest of a
+value is asked for, and a longer table is refused.
+
+**A period is one date here, its start.** When that is changed, the end that was there
+stays if it still comes after; otherwise it goes.
+
+**A database can hold several data sources**, each with its own columns. With one,
+the database's ID is enough; with several, the message names them and the maker gives
+the ID of one. A setting for it was rejected, being empty for nearly everybody.
+
+**Two versions of Notion's interface are used.** Bringing rows in stays on the one it
+was written for, which still answers, so nothing changes for whoever uses it.
+
+Limits: text goes as plain text, so a formatted one that is changed here loses its
+formatting there; people, files and what Notion works out are only brought in. An
+emptied status goes back to Notion's default. Tested against a stand-in written from
+Notion's documentation.
+
 ## B176 — Links between records are kept in step 🚧 not yet tried on a real account (2027-01-02)
 
 "This contact works at that company" stayed behind when contacts and companies were
