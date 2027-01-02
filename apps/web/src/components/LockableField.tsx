@@ -27,6 +27,7 @@ export default function LockableField({
   holderId,
   holderName,
   myId,
+  confirmed,
   acquire,
   release,
   holdOpen = false,
@@ -37,6 +38,8 @@ export default function LockableField({
   holderId: string | undefined;
   holderName: string;
   myId: string | null;
+  /** This session claimed it and has not given it back. */
+  confirmed: boolean;
   acquire: (fieldId: string) => void;
   release: (fieldId: string) => void;
   /** Keep the claim while this session holds an uncommitted draft. */
@@ -54,11 +57,16 @@ export default function LockableField({
    * Did this session's claim disappear out from under it?
    *
    * "No holder" alone cannot mean revoked — that is also the state before the
-   * first acquire lands. So the claim has to have been OBSERVED as ours at
-   * least once; only then does it stopping being ours mean somebody took it.
+   * first acquire lands, and after this session's own release. So the claim
+   * has to be one it made and kept (`confirmed`), and to have been OBSERVED as
+   * ours since; only then does it stopping being ours mean somebody took it.
    */
   const observedMine = useRef(false);
   useEffect(() => {
+    if (!confirmed) {
+      observedMine.current = false;
+      return;
+    }
     if (myId && holderId === myId) {
       observedMine.current = true;
       return;
@@ -68,7 +76,7 @@ export default function LockableField({
       setRevoked(true);
       onRevoked?.(fieldId);
     }
-  }, [holderId, myId, holdOpen, fieldId, onRevoked]);
+  }, [confirmed, holderId, myId, holdOpen, fieldId, onRevoked]);
 
   // Renew the lock every 20s while the field is focused OR drafted (TTL is
   // 30s server-side). `acquire` has a stable identity, so this effect runs on
