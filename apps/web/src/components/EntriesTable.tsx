@@ -66,6 +66,8 @@ export interface TableViewState {
   metaCols?: string[];
   groupBy?: string;
   pageSize?: number;
+  /** Smaller text and less room between rows (B178). */
+  compact?: boolean;
 }
 
 function FieldCell({
@@ -982,6 +984,7 @@ export default function EntriesTable({
   );
   const [hidden, setHidden] = useState<string[]>(initialView?.hidden ?? []);
   const [metaCols, setMetaCols] = useState<string[]>(initialView?.metaCols ?? []);
+  const [compact, setCompact] = useState(initialView?.compact === true);
   const [pageSizeOverride, setPageSizeOverride] = useState<number | undefined>(
     fromAddress.size ?? initialView?.pageSize,
   );
@@ -1085,7 +1088,14 @@ export default function EntriesTable({
   // view on every render. Comparing serialised contents fires on real changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: deps compared by value, see above
   useEffect(() => {
-    onViewChange?.({ sort, hidden, metaCols, groupBy, pageSize: pageSizeOverride });
+    onViewChange?.({
+      sort,
+      hidden,
+      metaCols,
+      groupBy,
+      pageSize: pageSizeOverride,
+      ...(compact ? { compact } : {}),
+    });
   }, [
     onViewChange,
     JSON.stringify(sort),
@@ -1093,6 +1103,7 @@ export default function EntriesTable({
     JSON.stringify(metaCols),
     groupBy,
     pageSizeOverride,
+    compact,
   ]);
   const treeKey = JSON.stringify(filterTree ?? null);
   const hasTree = Boolean(filterTree && filterTree.conditions.length > 0);
@@ -1191,7 +1202,12 @@ export default function EntriesTable({
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
 
-  const inputContext: FieldInputContext = buildInputContext(workspaceId, appId, table.id);
+  const inputContext: FieldInputContext = buildInputContext(
+    workspaceId,
+    appId,
+    table.id,
+    resolved.data?.refs,
+  );
 
   /**
    * B77 — with no connection this is a *capture* rather than a save.
@@ -1493,6 +1509,14 @@ export default function EntriesTable({
                       {t("data.perPage")}
                     </label>
                   )}
+                  <label className="flex items-center gap-2 text-gray-500 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={compact}
+                      onChange={(event) => setCompact(event.target.checked)}
+                    />
+                    {t("data.compact")}
+                  </label>
                 </div>
                 {!noColSelect && (
                   <>
@@ -1680,7 +1704,7 @@ export default function EntriesTable({
       )}
       {wide ? (
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
+          <table className={`w-full text-sm ${compact ? "compact-rows" : ""}`}>
             <thead className="bg-gray-50 text-left">
               <tr>
                 {!noBulk && (

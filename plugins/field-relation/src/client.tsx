@@ -168,7 +168,7 @@ function singleKind(kind: string): FieldTypeClientPlugin {
           {id && (
             <RefChip
               id={id}
-              label={picked?.id === id ? picked.label : undefined}
+              label={picked?.id === id ? picked.label : context?.resolveRef?.(id)}
               onRemove={() => onChange(null)}
             />
           )}
@@ -209,7 +209,7 @@ const multiKind: FieldTypeClientPlugin = {
           <RefChip
             key={id}
             id={id}
-            label={labels[id]}
+            label={labels[id] ?? context?.resolveRef?.(id)}
             onRemove={() => {
               const next = ids.filter((candidate) => candidate !== id);
               onChange(next.length > 0 ? next : null);

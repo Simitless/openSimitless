@@ -9,6 +9,14 @@ import { authClient } from "../auth-client";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { useT } from "../i18n";
 import { effectiveLicenceId } from "../licences";
+import {
+  fieldsOfBlock,
+  type RecordBlock,
+  type RecordLayout,
+  readLayout,
+  suggestLayout,
+} from "../recordLayout";
+import { useAppBuilding } from "../appBuilding";
 import { clientRegistry } from "../plugins";
 import { presenceActivity } from "../presenceActivity";
 import { trackingCentrale, useBackgroundTracking } from "../tracking";
@@ -29,6 +37,9 @@ import { fieldText } from "../fieldText";
 import EntryFormPanel from "./EntryFormPanel";
 import { LicenceBadge } from "./LicenceControls";
 import LinkedFrom from "./LinkedFrom";
+import RecordLayoutEditor from "./RecordLayoutEditor";
+import RecordPage from "./RecordPage";
+import RelatedRecords from "./RelatedRecords";
 import { authorOf } from "./authorOf";
 import Timeline from "./Timeline";
 import PresenceStack from "./PresenceStack";
@@ -69,7 +80,7 @@ function BackgroundTrackButton({
       </button>
     );
   return (
-    <span className="ml-2 inline-flex items-center gap-1 text-xs">
+    <span className="ml-2 inline-flex flex-wrap items-center gap-1 text-xs">
       <button
         className="rounded border px-2 py-0.5 text-gray-600 hover:bg-gray-50"
         type="button"
@@ -111,14 +122,18 @@ function HistorySection({
   workspaceId,
   appId,
   entryId,
+  placed = false,
 }: {
   workspaceId: string;
   appId: string;
   entryId: string;
+  /** In a block of a laid-out page (B178), which has the heading and does the folding. */
+  placed?: boolean;
 }) {
   const queryClient = useQueryClient();
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [unfolded, setOpen] = useState(false);
+  const open = placed || unfolded;
   const history = useQuery({
     queryKey: ["entries", workspaceId, appId, "history", entryId],
     queryFn: () => api.entryHistory(workspaceId, appId, entryId),
@@ -131,14 +146,16 @@ function HistorySection({
   });
 
   return (
-    <section className="mb-6">
-      <button
-        className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 hover:text-gray-700"
-        type="button"
-        onClick={() => setOpen((previous) => !previous)}
-      >
-        {open ? "▾" : "▸"} {t("entry.history")}
-      </button>
+    <section className={placed ? "" : "mb-6"}>
+      {!placed && (
+        <button
+          className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 hover:text-gray-700"
+          type="button"
+          onClick={() => setOpen((previous) => !previous)}
+        >
+          {open ? "▾" : "▸"} {t("entry.history")}
+        </button>
+      )}
       {open && (
         <ul className="divide-y rounded-lg border text-sm">
           {(history.data ?? []).map((event) => (
@@ -385,6 +402,9 @@ export default function EntryDetail({
   const t = useT();
   const session = authClient.useSession();
   const [editing, setEditing] = useState(forceEdit || initialEditing);
+  const { access, building } = useAppBuilding(workspaceId, appId);
+  /** The page as it is being arranged, before it is saved. */
+  const [arranging, setArranging] = useState<RecordLayout | null>(null);
 
   const detail = useQuery({
     queryKey: ["entries", workspaceId, appId, "detail", entryId],
@@ -636,9 +656,62 @@ export default function EntryDetail({
   // as on the form (fieldLayout.ts). A function rather than a component so it
   // closes over the record — and is called from both the lead and the open
   // tab, which is why it is not inline in either.
-  const readField = (field: (typeof fields)[number]) => {
+  const readValue = (field: (typeof fields)[number]) => {
     const fieldType = clientRegistry.getFieldType(field.kind);
     const Cell = fieldType?.Cell;
+    return (
+      <>
+        {Cell ? (
+          <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
+        ) : (
+          <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>
+        )}
+        {(field.kind === "latlng" || field.kind === "latlngmap") && (
+          <BackgroundTrackButton
+            workspaceId={workspaceId}
+            appId={appId}
+            typeId={typeId}
+            entryId={entryId}
+            field={field}
+            recordTitle={title}
+          />
+        )}
+        {VOTE_KINDS.has(field.kind) && (
+          // The tally is drawn by the field's own cell, above.
+          // These are this person's vote: pressed when it is
+          // theirs, and pressed again to take it back.
+          <span className="ml-2 inline-flex gap-1">
+            {([1, -1] as const).map((way) => {
+              const mine = myVotes.data?.[field.id] === way;
+              return (
+                <button
+                  key={way}
+                  type="button"
+                  className={`rounded-full border px-2 text-sm ${
+                    mine
+                      ? way === 1
+                        ? "border-green-600 bg-green-50 dark:bg-green-950"
+                        : "border-red-600 bg-red-50 dark:bg-red-950"
+                      : way === 1
+                        ? "hover:bg-green-50 dark:hover:bg-green-950"
+                        : "hover:bg-red-50 dark:hover:bg-red-950"
+                  }`}
+                  aria-label={way === 1 ? "Vote up" : "Vote down"}
+                  title={way === 1 ? "Vote up" : "Vote down"}
+                  aria-pressed={mine}
+                  disabled={vote.isPending}
+                  onClick={() => vote.mutate({ fieldId: field.id, value: mine ? 0 : way })}
+                >
+                  {way === 1 ? "👍" : "👎"}
+                </button>
+              );
+            })}
+          </span>
+        )}
+      </>
+    );
+  };
+  const readField = (field: (typeof fields)[number]) => {
     const layout = fieldLayout(field);
     const unit = fieldText(field.config).unit;
     return (
@@ -649,62 +722,157 @@ export default function EntryDetail({
             {field.name}
             {unit && <span className="ml-1 normal-case">({unit})</span>}
           </dt>
-          <dd className="mt-0.5">
-            {Cell ? (
-              <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
-            ) : (
-              <span className="text-gray-500 dark:text-gray-400">({field.kind})</span>
-            )}
-            {(field.kind === "latlng" || field.kind === "latlngmap") && (
-              <BackgroundTrackButton
-                workspaceId={workspaceId}
-                appId={appId}
-                typeId={typeId}
-                entryId={entryId}
-                field={field}
-                recordTitle={title}
-              />
-            )}
-            {VOTE_KINDS.has(field.kind) && (
-              // The tally is drawn by the field's own cell, above.
-              // These are this person's vote: pressed when it is
-              // theirs, and pressed again to take it back.
-              <span className="ml-2 inline-flex gap-1">
-                {([1, -1] as const).map((way) => {
-                  const mine = myVotes.data?.[field.id] === way;
-                  return (
-                    <button
-                      key={way}
-                      type="button"
-                      className={`rounded-full border px-2 text-sm ${
-                        mine
-                          ? way === 1
-                            ? "border-green-600 bg-green-50 dark:bg-green-950"
-                            : "border-red-600 bg-red-50 dark:bg-red-950"
-                          : way === 1
-                            ? "hover:bg-green-50 dark:hover:bg-green-950"
-                            : "hover:bg-red-50 dark:hover:bg-red-950"
-                      }`}
-                      aria-label={way === 1 ? "Vote up" : "Vote down"}
-                      title={way === 1 ? "Vote up" : "Vote down"}
-                      aria-pressed={mine}
-                      disabled={vote.isPending}
-                      onClick={() => vote.mutate({ fieldId: field.id, value: mine ? 0 : way })}
-                    >
-                      {way === 1 ? "👍" : "👎"}
-                    </button>
-                  );
-                })}
-              </span>
-            )}
-          </dd>
+          <dd className="mt-0.5">{readValue(field)}</dd>
         </div>
       </Fragment>
     );
   };
 
+  // B178 — the page as its maker arranged it, if somebody did.
+  const nodes = types.data ?? [];
+  const layout = arranging ?? readLayout(table.config.recordLayout, typeId, nodes);
+  const mayArrange = !embedded && building && access.can("schema.edit", { appId, typeId });
+  const childFields = (id: string) =>
+    nodes.filter((node) => node.parentId === id && node.kind !== OBJECT_KIND);
+  const nestedTable = (subTable: (typeof nodes)[number]) => (
+    <EntriesTable
+      key={subTable.id}
+      workspaceId={workspaceId}
+      appId={appId}
+      table={subTable}
+      fields={childFields(subTable.id)}
+      parentId={entry.id}
+    />
+  );
+  const comments = (
+    <CommentsPanel
+      workspaceId={workspaceId}
+      appId={appId}
+      entryId={entryId}
+      typeId={typeId}
+      currentUserId={session.data?.user?.id ?? null}
+      placed={layout !== null}
+    />
+  );
+  const linkedFrom = (
+    <LinkedFrom workspaceId={workspaceId} appId={appId} entryId={entryId} typeId={typeId} />
+  );
+  const backlinkGroups = backlinks.data ?? [];
+  const backlinkList = backlinkGroups.map((group) => (
+    <div key={group.fieldId} className="mb-2">
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        {group.tableName} · {group.fieldName}
+      </p>
+      <ul className="flex flex-wrap gap-2">
+        {group.entries.map((reference) => (
+          <li key={reference.id}>
+            <Link
+              className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
+              to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
+              params={{ workspaceId, appId, typeId: group.tableId, entryId: reference.id }}
+            >
+              {reference.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ));
+  const blockTitle = (block: RecordBlock): string => {
+    if (block.title) return block.title;
+    if (block.kind === "related" || block.kind === "nested")
+      return nodes.find((node) => node.id === block.typeId)?.name ?? "";
+    return t(`recordPage.${block.kind}`);
+  };
+  const renderBlock = (block: RecordBlock) => {
+    if (!layout) return null;
+    switch (block.kind) {
+      case "fields": {
+        const own = editing ? [] : fieldsOfBlock(block, layout, shown);
+        if (own.length === 0) return null;
+        return (
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-1">
+            {own.map((field) => {
+              const { section } = fieldLayout(field);
+              const { unit } = fieldText(field.config);
+              return (
+                <Fragment key={field.id}>
+                  {section && <h4 className="mt-2 border-b font-semibold">{section}</h4>}
+                  <div className="grid grid-cols-[minmax(5rem,2fr)_3fr] gap-2">
+                    <dt className="text-gray-500 dark:text-gray-400">
+                      {field.name}
+                      {unit && ` (${unit})`}
+                    </dt>
+                    <dd className="min-w-0 break-words">{readValue(field)}</dd>
+                  </div>
+                </Fragment>
+              );
+            })}
+          </dl>
+        );
+      }
+      case "numbers": {
+        const own = editing ? [] : fieldsOfBlock(block, layout, shown);
+        if (own.length === 0) return null;
+        return (
+          <dl className="grid grid-cols-2 gap-3 @2xl:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+            {own.map((field) => (
+              <div key={field.id} className="rounded-lg border px-3 py-1.5">
+                <dt className="text-gray-500 text-xs dark:text-gray-400">{field.name}</dt>
+                <dd className="font-semibold text-lg">{readValue(field)}</dd>
+              </div>
+            ))}
+          </dl>
+        );
+      }
+      case "related": {
+        const other = nodes.find((node) => node.id === block.typeId);
+        return other ? (
+          <RelatedRecords
+            workspaceId={workspaceId}
+            appId={appId}
+            entryId={entryId}
+            title={title}
+            block={block}
+            table={other}
+            fields={childFields(other.id)}
+          />
+        ) : null;
+      }
+      case "nested": {
+        const subTable = subTables.find((node) => node.id === block.typeId);
+        return subTable ? nestedTable(subTable) : null;
+      }
+      case "timeline":
+        return (
+          <Timeline
+            workspaceId={workspaceId}
+            appId={appId}
+            entryId={entryId}
+            typeId={typeId}
+            placed
+          />
+        );
+      case "history":
+        return <HistorySection workspaceId={workspaceId} appId={appId} entryId={entryId} placed />;
+      case "comments":
+        // As on the page nobody arranged: not from a popup.
+        return embedded ? null : comments;
+      case "links":
+        return backlinkGroups.length > 0 || !embedded ? (
+          <>
+            {backlinkList}
+            {!embedded && linkedFrom}
+          </>
+        ) : null;
+    }
+  };
+  // A table inside this one that the layout does not mention is still shown:
+  // it may have been added since, and rows nobody can find are rows lost.
+  const placedTables = new Set(layout?.blocks.map((block) => block.typeId));
+
   return (
-    <div className={embedded ? "" : "mx-auto max-w-4xl"}>
+    <div className={embedded || layout ? "" : "mx-auto max-w-4xl"}>
       {!noTitleMenu && (
         <div className="mb-4 flex items-baseline justify-between">
           <div>
@@ -775,6 +943,15 @@ export default function EntryDetail({
                     : t("entry.edit")}
               </button>
             )}
+            {mayArrange && !arranging && (
+              <button
+                className="text-blue-600 hover:underline"
+                type="button"
+                onClick={() => setArranging(layout ?? suggestLayout(typeId, nodes))}
+              >
+                {t("recordPage.arrange")}
+              </button>
+            )}
             {!mvDelBtn && deleteButton}
           </div>
         </div>
@@ -791,40 +968,55 @@ export default function EntryDetail({
         </div>
       )}
 
+      {arranging && (
+        <RecordLayoutEditor
+          workspaceId={workspaceId}
+          appId={appId}
+          table={table}
+          nodes={nodes}
+          layout={arranging}
+          titleOf={blockTitle}
+          onChange={setArranging}
+          onClose={() => setArranging(null)}
+        />
+      )}
+
       {editing && lock.lockedByOther && (
         <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           {t("entry.lockWarning")}
         </p>
       )}
       {editing ? (
-        <EntryFormPanel
-          fields={fields}
-          initial={entry.data}
-          pending={update.isPending}
-          paused={update.isPaused}
-          error={update.error}
-          onSave={(data) => update.mutate(data)}
-          // B82 — an existing record saves as it is edited. Not through
-          // `update` above: that mutation closes the form when it succeeds,
-          // which is right for a Save button and wrong for a save the reader
-          // did not ask for. The form stays open until they press Done.
-          onAutosave={async (data) => {
-            await api.updateEntry(workspaceId, appId, typeId, entryId, data);
-            // Gathered with the server's own announcement of this save, which
-            // arrives a few milliseconds later and would otherwise read the
-            // record back a second time (invalidateSoon.ts).
-            invalidateSoon(queryClient, ["entries", workspaceId, appId]);
-          }}
-          // A table set to open its records straight into edit has no view
-          // mode for Done to go back to.
-          alwaysOpen={forceEdit}
-          onCancel={() => (forceEdit ? undefined : setEditing(false))}
-          context={buildInputContext(workspaceId, appId, typeId)}
-          lockScope={{ workspaceId, appId, typeId, entryId }}
-          tab={tabName}
-          onTab={showTab}
-        />
-      ) : (
+        <div className={layout && !embedded ? "max-w-4xl" : ""}>
+          <EntryFormPanel
+            fields={fields}
+            initial={entry.data}
+            pending={update.isPending}
+            paused={update.isPaused}
+            error={update.error}
+            onSave={(data) => update.mutate(data)}
+            // B82 — an existing record saves as it is edited. Not through
+            // `update` above: that mutation closes the form when it succeeds,
+            // which is right for a Save button and wrong for a save the reader
+            // did not ask for. The form stays open until they press Done.
+            onAutosave={async (data) => {
+              await api.updateEntry(workspaceId, appId, typeId, entryId, data);
+              // Gathered with the server's own announcement of this save, which
+              // arrives a few milliseconds later and would otherwise read the
+              // record back a second time (invalidateSoon.ts).
+              invalidateSoon(queryClient, ["entries", workspaceId, appId]);
+            }}
+            // A table set to open its records straight into edit has no view
+            // mode for Done to go back to.
+            alwaysOpen={forceEdit}
+            onCancel={() => (forceEdit ? undefined : setEditing(false))}
+            context={buildInputContext(workspaceId, appId, typeId, detail.data?.refs)}
+            lockScope={{ workspaceId, appId, typeId, entryId }}
+            tab={tabName}
+            onTab={showTab}
+          />
+        </div>
+      ) : layout ? null : (
         // Read in the arrangement it is filled in: the same widths, the same
         // sections and the same tabs as the form (fieldLayout.ts), and the
         // same unit beside the name. A record that changed shape between Edit
@@ -865,31 +1057,24 @@ export default function EntryDetail({
         </div>
       )}
 
+      {layout && <RecordPage layout={layout} titleOf={blockTitle} render={renderBlock} />}
+
       {mvDelBtn && !noTitleMenu && <div className="mb-4 text-right">{deleteButton}</div>}
 
-      {stackedSubTables.map((subTable) => {
-        const subFields = (types.data ?? []).filter(
-          (node) => node.parentId === subTable.id && node.kind !== OBJECT_KIND,
-        );
-        return (
+      {(layout ? subTables.filter((node) => !placedTables.has(node.id)) : stackedSubTables).map(
+        (subTable) => (
           <section key={subTable.id} className="mb-6">
             <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
               {subTable.name}
             </h3>
-            <EntriesTable
-              workspaceId={workspaceId}
-              appId={appId}
-              table={subTable}
-              fields={subFields}
-              parentId={entry.id}
-            />
+            {nestedTable(subTable)}
           </section>
-        );
-      })}
+        ),
+      )}
 
       {/* B15 sub-table-as-tab (legacy `tab`, deep-linked as `?sub=`): sub-tables
           flagged `tab` share one tab bar; only the active one renders. */}
-      {tabbedSubTables.length > 0 && activeSubTab && (
+      {!layout && tabbedSubTables.length > 0 && activeSubTab && (
         <section className="mb-6">
           <div className="mb-2 flex flex-wrap gap-1 border-b" role="tablist">
             {tabbedSubTables.map((subTable) => (
@@ -909,16 +1094,7 @@ export default function EntryDetail({
               </button>
             ))}
           </div>
-          <EntriesTable
-            key={activeSubTab.id}
-            workspaceId={workspaceId}
-            appId={appId}
-            table={activeSubTab}
-            fields={(types.data ?? []).filter(
-              (node) => node.parentId === activeSubTab.id && node.kind !== OBJECT_KIND,
-            )}
-            parentId={entry.id}
-          />
+          {nestedTable(activeSubTab)}
         </section>
       )}
 
@@ -940,35 +1116,19 @@ export default function EntryDetail({
         </p>
       )}
 
-      <Timeline workspaceId={workspaceId} appId={appId} entryId={entryId} typeId={typeId} />
+      {!layout && (
+        <>
+          <Timeline workspaceId={workspaceId} appId={appId} entryId={entryId} typeId={typeId} />
+          <HistorySection workspaceId={workspaceId} appId={appId} entryId={entryId} />
+        </>
+      )}
 
-      <HistorySection workspaceId={workspaceId} appId={appId} entryId={entryId} />
-
-      {!noBacklinkDisplay && (backlinks.data ?? []).length > 0 && (
+      {!layout && !noBacklinkDisplay && backlinkGroups.length > 0 && (
         <section className="mb-6">
           <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
             {t("entry.referencedBy")}
           </h3>
-          {(backlinks.data ?? []).map((group) => (
-            <div key={group.fieldId} className="mb-2">
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {group.tableName} · {group.fieldName}
-              </p>
-              <ul className="flex flex-wrap gap-2">
-                {group.entries.map((reference) => (
-                  <li key={reference.id}>
-                    <Link
-                      className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
-                      to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
-                      params={{ workspaceId, appId, typeId: group.tableId, entryId: reference.id }}
-                    >
-                      {reference.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          {backlinkList}
         </section>
       )}
 
@@ -977,19 +1137,9 @@ export default function EntryDetail({
           opened to change one cell is the wrong place to start one. */}
       {/* M60 P2 — pages and comments that point at this record. Above the
           thread, because it is context for reading it rather than part of it. */}
-      {!embedded && (
-        <LinkedFrom workspaceId={workspaceId} appId={appId} entryId={entryId} typeId={typeId} />
-      )}
+      {!layout && !embedded && linkedFrom}
 
-      {!embedded && (
-        <CommentsPanel
-          workspaceId={workspaceId}
-          appId={appId}
-          entryId={entryId}
-          typeId={typeId}
-          currentUserId={session.data?.user?.id ?? null}
-        />
-      )}
+      {!layout && !embedded && comments}
 
       {/* B15 record footer (legacy data.html footer row): nav back / create /
           duplicate / a copyright line, each independently togglable. The
