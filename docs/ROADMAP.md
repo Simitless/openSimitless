@@ -31,6 +31,7 @@ Rules of maintenance:
 | # | Feature | Status | Notes |
 |---|---|---|---|
 | B173 | **Two-way sync, one engine for every service** | 🚧 | [DECISIONS.md](DECISIONS.md) — the engine, Airtable, HubSpot (B174), Notion (B177) and links between records (B176) are in. Open: trying all three against real accounts, and reading only what changed |
+| B180 | **Themes: ready-made ones, and a builder** | ✅ | [DECISIONS.md](DECISIONS.md) — twelve themes and a builder, worn everywhere the app is seen, in both modes. Later: one theme for a whole workspace, and sharing a theme |
 | M21 | Template catalog (68 legacy models) + gallery | ✅ | `@simitless/templates` (open) + workspace gallery |
 | M32 | Platform landing page w/ template demos | ✅ | landing + public `/templates` catalogue and per-template demo pages, one-click launch, sitemap/meta per template |
 | M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |
