@@ -8,6 +8,7 @@ import { api, OBJECT_KIND } from "../api";
 import { authClient } from "../auth-client";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { useT } from "../i18n";
+import { fillable, issuedAs, issuingOf } from "../issuing";
 import { effectiveLicenceId } from "../licences";
 import {
   fieldsOfBlock,
@@ -32,9 +33,11 @@ import {
   SPAN_CLASS,
   tabNamed,
   tabSlugs,
+  TABLE_KINDS,
 } from "../fieldLayout";
 import { fieldText } from "../fieldText";
 import EntryFormPanel from "./EntryFormPanel";
+import IssuePanel from "./IssuePanel";
 import { LicenceBadge } from "./LicenceControls";
 import LinkedFrom from "./LinkedFrom";
 import RecordLayoutEditor from "./RecordLayoutEditor";
@@ -515,7 +518,16 @@ export default function EntryDetail({
   // runs. Sub-tables are excluded above and should be: their locks belong to
   // their own rows, which are different records in the same sense B50 meant.
   const activity = presenceActivity(fieldLocks.locks, fields);
-  const cellContext = buildCellContext(detail.data?.refs, detail.data?.users);
+  const cellContext = {
+    ...buildCellContext(detail.data?.refs, detail.data?.users),
+    roomy: true,
+  };
+  // B179 — what is no longer possible is not offered. The server refuses it
+  // either way.
+  const issuing = issuingOf(table?.config);
+  const number = issuedAs(issuing, entry?.data);
+  const editable = fillable(issuing, number, fields);
+  const settled = number !== null && editable.length === 0;
 
   /**
    * B106 — the record's own tabs (`formTabs`), read as well as edited, and
@@ -613,7 +625,13 @@ export default function EntryDetail({
     if (!entry) return;
     const copyable = Object.fromEntries(
       fields
-        .filter((field) => field.kind !== "calculation")
+        // Nor the number and the date of an issued one: a copy is a draft.
+        .filter(
+          (field) =>
+            field.kind !== "calculation" &&
+            field.id !== issuing?.numberFieldId &&
+            field.id !== issuing?.dateFieldId,
+        )
         .map((field) => [field.id, entry.data[field.id]])
         .filter(([, value]) => value !== undefined),
     );
@@ -625,7 +643,8 @@ export default function EntryDetail({
   if (!entry || !table)
     return <p className="text-red-600">{detail.error?.message ?? t("entry.notFound")}</p>;
 
-  const titleField = fields.find((field) => field.kind === "text");
+  // The first that says something: an invoice has no number until it is issued.
+  const titleField = fields.find((field) => field.kind === "text" && entry.data[field.id]);
   const title =
     (titleField && typeof entry.data[titleField.id] === "string"
       ? (entry.data[titleField.id] as string)
@@ -638,7 +657,7 @@ export default function EntryDetail({
   );
 
   const iconBtn = (icon: string, label: string) => (noBtnLabel ? icon : `${icon} ${label}`);
-  const deleteButton = (
+  const deleteButton = number === null && (
     <button
       className={
         mvDelBtn
@@ -798,8 +817,20 @@ export default function EntryDetail({
               return (
                 <Fragment key={field.id}>
                   {section && <h4 className="mt-2 border-b font-semibold">{section}</h4>}
-                  <div className="grid grid-cols-[minmax(5rem,2fr)_3fr] gap-2">
-                    <dt className="text-gray-500 dark:text-gray-400">
+                  <div
+                    className={
+                      TABLE_KINDS.has(field.kind)
+                        ? ""
+                        : "grid grid-cols-[minmax(5rem,2fr)_3fr] gap-2"
+                    }
+                  >
+                    <dt
+                      className={
+                        TABLE_KINDS.has(field.kind) && own.length === 1
+                          ? "sr-only" // alone in its block, whose title says it
+                          : "text-gray-500 dark:text-gray-400"
+                      }
+                    >
                       {field.name}
                       {unit && ` (${unit})`}
                     </dt>
@@ -833,6 +864,8 @@ export default function EntryDetail({
             appId={appId}
             entryId={entryId}
             title={title}
+            record={entry.data}
+            refs={detail.data?.refs}
             block={block}
             table={other}
             fields={childFields(other.id)}
@@ -928,7 +961,7 @@ export default function EntryDetail({
                 {noBtnLabel ? "📄" : "PDF ↓"}
               </a>
             )}
-            {!noSaveBtn && !forceEdit && (
+            {!noSaveBtn && !forceEdit && !settled && (
               <button
                 className="text-blue-600 hover:underline"
                 type="button"
@@ -981,6 +1014,16 @@ export default function EntryDetail({
         />
       )}
 
+      {issuing && !editing && (
+        <IssuePanel
+          workspaceId={workspaceId}
+          appId={appId}
+          typeId={typeId}
+          entryId={entryId}
+          number={number}
+          canIssue={access.can("data.edit", { appId, typeId })}
+        />
+      )}
       {editing && lock.lockedByOther && (
         <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           {t("entry.lockWarning")}
@@ -989,7 +1032,7 @@ export default function EntryDetail({
       {editing ? (
         <div className={layout && !embedded ? "max-w-4xl" : ""}>
           <EntryFormPanel
-            fields={fields}
+            fields={editable}
             initial={entry.data}
             pending={update.isPending}
             paused={update.isPaused}

@@ -310,6 +310,17 @@
     "english": true
   },
   {
+    "slug": "invoicing",
+    "name": "Invoicing",
+    "description": "Quotes, invoices, credit notes and payments. An invoice is numbered when it is issued and no longer changes, a quote becomes an invoice in one click, and each has a document to print. Leave the example records out to start at your own number one.",
+    "icon": "🧾",
+    "tables": 6,
+    "fields": 81,
+    "view": "dash",
+    "english": true,
+    "records": 19
+  },
+  {
     "slug": "issue-tracker",
     "name": "Issue Tracker",
     "description": "The issue tracker app lets you and your users input issues. You can then update the progress and communicate the resolution of it in a central place.",

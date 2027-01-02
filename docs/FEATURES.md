@@ -52,7 +52,7 @@ whole suite runs on every push (GitHub Actions).
 | Relations | objectselect/multiselect/objectsuggest + backlinks endpoint | Unit `display.test.ts` · Live #14 |
 | Schema designer UI | field kinds, required, ACL selects, transform selects, sub-tables | Live #22/#25 |
 
-## 4. Field types — 57 kinds, plugin-based (M3/M3b/M14, M11b)
+## 4. Field types — 58 kinds, plugin-based (M3/M3b/M14, M11b)
 
 All kinds ship as `@simitless/field-*` packages against the MIT plugin SDK;
 every legacy field code is covered (verified against source in the 2026-07
@@ -68,8 +68,9 @@ components in the OpenAPI document —
 
 | Family | Kinds | Tests |
 | --- | --- | --- |
-| Text | text, textblock, richtext (sanitized), url, email, postal, tel, parcel, password (masked) | Unit `plugins.test.ts` (registry lock: 57 kinds) |
+| Text | text, textblock, richtext (sanitized), url, email, postal, tel, parcel, password (masked) | Unit `plugins.test.ts` (registry lock: 58 kinds) |
 | Numbers | number, slider, rating, money, order, duration | Unit `plugins.test.ts`, `transforms.test.ts` |
+| Priced lines | lines: description, quantity, unit, price, discount and tax for each, with totals per rate; printed as a table in one of seven languages (B179) | Unit `plugins/field-lines` · e2e `issued-records.spec.ts` |
 | Choice | dropdownselect, valueselect, carouselselect, namedselect, indexselect, buttonselect, multinamedselect, valuesuggest, tags, categoriestags | Unit `plugins.test.ts` |
 | Temporal | date, datetime, time, startend (+ recurrence rules), timezone | Unit `plugins.test.ts`, SDK `client.test.ts` · Live #25 |
 | Boolean | checkbox, toggle, checkicon | Unit `plugins.test.ts` |
@@ -95,6 +96,8 @@ components in the OpenAPI document —
 | Backlinks — "linked from" (M60 P2) | the other end of a reference somebody *wrote*: a page that embeds this record, a comment that `@`-mentioned it. Distinct from the relation sense (`backlinks()` / "Referenced by"), which is a field's value. Indexed in `entry_links` when the reference is written, confirmed against the body on read, and re-checked against the *reader's* access rather than the writer's | Unit `entryLinks.test.ts` · e2e `backlinks.spec.ts` |
 | A record's page, arranged (B178) | blocks in up to three columns and a strip on top: fields, key figures, the records of another table that point at this one (columns, filter, order; a new one starts linked), nested tables, timeline, comments, history. Arranged on the page itself while building; the plain page until then. A list's rows can be made compact | Unit `recordLayout.test.ts` · e2e `record-page.spec.ts`, `sales-template.spec.ts` |
 | Themes (B180) | twelve ready-made ones and a builder: colours, borders, corners, depth, spacing, fonts served by the instance. Tried on the app before it is saved; worn by its pages, portal, public page, shared views and forms, in light and dark; text is made readable whatever is chosen | `themes.spec.ts`, `appTheme.test.ts`, `theme.test.ts` |
+| Issued records (B179) | a table whose records are numbered without gaps and then fixed: number, date, prefix with the year, fields that stay open. Refused on every way of writing a record; formulas keep what they came to | Unit `issued.test.ts`, `constraints.test.ts`, web `issuing.test.ts` · e2e `issued-records.spec.ts` |
+| One record made from another (B179) | a list of related records says what a new one copies from the record it is on: a quote's lines into an invoice | Unit `recordLayout.test.ts` · e2e `invoicing-template.spec.ts` |
 | A revenue plan (B172) | a field holding what somebody expects: who joins each month and how many stay, price, trial, yearly share, monthly loss, what there is already; worked out by month as recurring and as invoiced, drawn, and set against what came in from any table with a date and an amount | Unit `field-plan` `project.test.ts` · e2e `revenue-plan.spec.ts` |
 | The compare view (B171) | the answers to each request side by side: open requests by nearest deadline with a running clock, who should answer and has not, the best of each number and how far off the others are, states and numbers changed in place, the chosen one written on the request | Unit `view-compare` `board.test.ts`, `closing.test.ts` · e2e `compare-view.spec.ts` |
 | The matrix view (B170) | a table as a grid of two of its fields (single links or options), a third in each square and changed there; every row and column that could be, so what is missing shows; an empty square makes its record; rows kept to one parent; one option for a whole row or column; how many squares say what | Unit `view-matrix` `grid.test.ts` · e2e `matrix-view.spec.ts` |
@@ -447,8 +450,9 @@ live-verified):
 | 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
 | Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
 | Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |
-| Legacy app-model catalog + template gallery | M21 | ✅ `@simitless/templates` (69 models, CC-BY; one with views, a dashboard, formulas and example records: B175) + in-app gallery |
+| Legacy app-model catalog + template gallery | M21 | ✅ `@simitless/templates` (70 models, CC-BY; two with views, a dashboard, formulas and example records: B175, B179) + in-app gallery |
 | Example records in a template (B175) | records under `entries` of a definition, dated from the day the app is made, left out with a tick | Unit `sampleRecords.test.ts` (every template against the installing code) · e2e `sales-template.spec.ts` |
+| Invoicing template (B179) | quotes, invoices, credit notes, payments, a dashboard of what is owed and late, three printable documents | e2e `invoicing-template.spec.ts` |
 | Platform landing page with live template demos | M32 | ✅ public catalogue + per-template demo pages, one-click launch, sitemap/meta |
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):

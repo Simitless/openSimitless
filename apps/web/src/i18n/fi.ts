@@ -1152,6 +1152,27 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "recordPage.standard": "Palauta vakiosivu",
   "data.compact": "Tiiviit rivit",
 
+  // B179 — issued records
+  "issue.button": "Anna ulos",
+  "issue.confirm": "Anna ulos nyt",
+  "issue.draft": "Luonnos. Numero annetaan, kun se annetaan ulos.",
+  "issue.warning":
+    "Se saa seuraavan numeron, eikä sitä voi enää muuttaa tai poistaa. Virhe korjataan sen jälkeen toisella tietueella, kuten hyvityslaskulla.",
+  "issue.done": "Annettu ulos numerolla {number}. Sisältöä ei voi enää muuttaa.",
+  "issue.rule": "Ulos annetut tietueet",
+  "issue.ruleHelp": "Ohje ulos annetuista tietueista",
+  "issue.ruleProse":
+    "Laskuille, hyvityslaskuille ja kaikelle, mikä numeroidaan ja sitten lukitaan. Ulos annettu tietue saa seuraavan numeron ilman aukkoja. Sen jälkeen vain tässä valitut kentät voivat muuttua, eikä sitä voi poistaa. Sen kaavat säilyttävät arvonsa.",
+  "issue.numberIn": "Numero kentässä",
+  "issue.never": "tietueita ei anneta ulos",
+  "issue.dateIn": "päivä kentässä",
+  "issue.prefix": "alkaa",
+  "issue.digits": "numeroa",
+  "issue.first": "ensimmäinen numero",
+  "issue.open": "Voi muuttua jälkeenpäinkin",
+  "recordPage.copies": "Kopioidaan uuteen",
+
+  "issue.unnumbered": "Luonnos",
   // B180 — themes
   "theme.title": "Teema",
   "theme.hint": "Miltä sovellus näyttää kaikkialla, missä se näkyy.",

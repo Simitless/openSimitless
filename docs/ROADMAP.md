@@ -30,6 +30,7 @@ Rules of maintenance:
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
+| B179 | **Invoicing: from a quote to a paid invoice** | 🚧 | section below: records that are issued and then fixed, numbers with no gaps, credit notes, and an app built on them. Electronic invoicing through approved platforms follows |
 | B173 | **Two-way sync, one engine for every service** | 🚧 | [DECISIONS.md](DECISIONS.md) — the engine, Airtable, HubSpot (B174), Notion (B177) and links between records (B176) are in. Open: trying all three against real accounts, and reading only what changed |
 | B180 | **Themes: ready-made ones, and a builder** | ✅ | [DECISIONS.md](DECISIONS.md) — twelve themes and a builder, worn everywhere the app is seen, in both modes. Later: one theme for a whole workspace, and sharing a theme |
 | M21 | Template catalog (68 legacy models) + gallery | ✅ | `@simitless/templates` (open) + workspace gallery |
@@ -160,6 +161,30 @@ Rules of maintenance:
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | [DECISIONS.md](DECISIONS.md) — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
 
 ---
+
+## B179 — Invoicing
+
+A business that sells keeps its customers and quotes here and its invoices
+somewhere else. An invoice asks three things of a record that no record does
+yet: once it is sent it may not change, its number follows the one before it
+with no gap, and a mistake is corrected by a second document rather than by
+editing the first. None of the three is about invoices only: a signed
+contract or a delivery note wants the first two.
+
+In order, each a pull request of its own:
+
+1. ✅ **Issuing**, and an Invoicing app on it: quotes, invoices, credit notes,
+   payments ([DECISIONS.md](DECISIONS.md)).
+2. **Receiving electronic invoices.** In France receiving is compulsory since
+   1 September 2026 and has to go through an approved platform. The first is
+   Super PDP, because its test environment is open to anybody.
+3. **Sending them**, compulsory for small companies there from
+   1 September 2027.
+4. **Other countries**, through Storecove.
+
+The provider is a plugin and each company holds its own account with it, so a
+self-hosted instance depends on nobody here. What needs an account or an
+accountant is in the issues #554 to #557.
 
 ## M37 — The learning app-builder (NN / Bayesian)
 

@@ -64,6 +64,7 @@ describe("field-type registry", () => {
         "tel",
         "parcel",
         "plan",
+        "lines",
         "password",
         "text",
         "textblock",

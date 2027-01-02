@@ -234,6 +234,11 @@ export interface FieldCellContext {
   resolveRef?: (id: string) => string | undefined;
   /** Resolve a user id to a display name. */
   resolveUser?: (id: string) => string | undefined;
+  /**
+   * The value is on its record's own page and not in a row of a list: one that
+   * is a table in itself can be drawn whole.
+   */
+  roomy?: boolean;
 }
 
 export interface FieldInputProps {

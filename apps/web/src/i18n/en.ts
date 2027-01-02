@@ -1152,6 +1152,27 @@ export const en = {
   "recordPage.standard": "Back to the standard page",
   "data.compact": "Compact rows",
 
+  // B179 — issued records
+  "issue.button": "Issue",
+  "issue.confirm": "Issue it",
+  "issue.draft": "A draft. It gets its number when it is issued.",
+  "issue.warning":
+    "It gets the next number and can no longer be changed or deleted. A mistake is then corrected with another record, such as a credit note.",
+  "issue.done": "Issued as {number}. What it says can no longer change.",
+  "issue.rule": "Issued records",
+  "issue.ruleHelp": "Help about issued records",
+  "issue.ruleProse":
+    "For invoices, credit notes and anything else that is numbered and then fixed. An issued record gets the next number with no gap. Afterwards only the fields ticked here can change, and it cannot be deleted. Its formulas keep the value they had.",
+  "issue.numberIn": "Number in",
+  "issue.never": "records are not issued",
+  "issue.dateIn": "date in",
+  "issue.prefix": "starts with",
+  "issue.digits": "digits",
+  "issue.first": "first number",
+  "issue.open": "May still change afterwards",
+  "recordPage.copies": "Copied into a new one",
+
+  "issue.unnumbered": "Draft",
   // B180 — themes
   "theme.title": "Theme",
   "theme.hint": "What this app looks like, everywhere it is seen.",

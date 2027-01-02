@@ -1145,6 +1145,27 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "recordPage.standard": "Back tae the staunart page",
   "data.compact": "Compact raws",
 
+  // B179 — issued records
+  "issue.button": "Issue",
+  "issue.confirm": "Issue it",
+  "issue.draft": "A draft. It gets its nummer whan it’s issued.",
+  "issue.warning":
+    "It gets the neist nummer an canna be chynged or deletit ony mair. A mistak is syne pit richt wi anither record, like a credit note.",
+  "issue.done": "Issued as {number}. Whit it says canna chynge ony mair.",
+  "issue.rule": "Issued records",
+  "issue.ruleHelp": "Help aboot issued records",
+  "issue.ruleProse":
+    "For invoices, credit notes an onything else that’s nummered an syne fixed. An issued record gets the neist nummer wi nae gap. Efter that anerly the fields tickit here can chynge, an it canna be deletit. Its formulas keep the value they haed.",
+  "issue.numberIn": "Nummer in",
+  "issue.never": "records arena issued",
+  "issue.dateIn": "date in",
+  "issue.prefix": "stairts wi",
+  "issue.digits": "digits",
+  "issue.first": "first nummer",
+  "issue.open": "Can aye chynge efterwart",
+  "recordPage.copies": "Copied intae a new ane",
+
+  "issue.unnumbered": "Draft",
   // B180 — themes
   "theme.title": "Theme",
   "theme.hint": "Whit this app leuks like, awhaur it's seen.",

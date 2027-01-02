@@ -94,6 +94,7 @@ export interface TypedFieldTypeSpec<K extends string, VS extends z.ZodType, CS e
   ): FieldValue;
   shouldCompute?(config: z.infer<CS>, phase: ComputePhase): boolean;
   toText?(value: z.infer<VS>, config: z.infer<CS>, context: ZoneContext): string;
+  toHtml?(value: z.infer<VS>, config: z.infer<CS>, context: ZoneContext): string;
 }
 
 /**
@@ -254,6 +255,20 @@ export function defineFieldType<K extends string, VS extends z.ZodType, CS exten
       // still builds.
       if (!parsedValue.success) return "";
       return toText(parsedValue.data as Value, parsedConfig.data as Config, context);
+    };
+  }
+
+  if (spec.toHtml) {
+    const toHtml = spec.toHtml;
+    // Nothing for a value that does not parse, unlike `toText`: what is stored
+    // is not markup, and a document that wrote it as some would be.
+    plugin.toHtml = (value: FieldValue, config: FieldConfig, context: ZoneContext): string => {
+      const parsedConfig = parseConfig(config);
+      if (!parsedConfig.success) return "";
+      const parsedValue = valueSchemaFor(parsedConfig.data as Config).safeParse(value);
+      return parsedValue.success
+        ? toHtml(parsedValue.data as Value, parsedConfig.data as Config, context)
+        : "";
     };
   }
 

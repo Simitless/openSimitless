@@ -149,6 +149,9 @@ importers:
       '@simitless/field-identifier':
         specifier: workspace:*
         version: link:../../plugins/field-identifier
+      '@simitless/field-lines':
+        specifier: workspace:*
+        version: link:../../plugins/field-lines
       '@simitless/field-money':
         specifier: workspace:*
         version: link:../../plugins/field-money
@@ -366,6 +369,9 @@ importers:
       '@simitless/field-identifier':
         specifier: workspace:*
         version: link:../../plugins/field-identifier
+      '@simitless/field-lines':
+        specifier: workspace:*
+        version: link:../../plugins/field-lines
       '@simitless/field-money':
         specifier: workspace:*
         version: link:../../plugins/field-money
@@ -983,6 +989,28 @@ importers:
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
+
+  plugins/field-lines:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(happy-dom@21.0.4)(vite@7.3.8(@types/node@26.6.6)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.0)(yaml@2.9.1))
 
   plugins/field-money:
     dependencies:

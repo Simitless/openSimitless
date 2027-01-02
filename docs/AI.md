@@ -51,7 +51,7 @@ plus nobody maintains it afterwards.
 | Security | agent's responsibility | platform's: auth, ACL, quotas, sanitization already audited |
 | Maintenance | rots immediately | platform upgrades carry every generated app forward |
 | Iteration | regenerate/diff code | `export_app_definition` → edit → re-import, or targeted `create_type` calls |
-| Determinism | low | high — small vocabulary (57 field kinds, 23 views) constrains the search space |
+| Determinism | low | high — small vocabulary (58 field kinds, 23 views) constrains the search space |
 
 The last row is the key insight for the learning-system ambition: **a
 Simitless app is a small, discrete, strongly-typed graph**, not free text.

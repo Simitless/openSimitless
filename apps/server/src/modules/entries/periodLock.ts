@@ -6,6 +6,7 @@ import type { DataDb } from "../../db/routing";
 import { resolveScopeZone } from "../requestZone";
 import { entryTableFor } from "./entryTable";
 import { zoneForField } from "./filterOps";
+import { issuedDeleteRefusal, issuedErrors, issuedParentRefusal } from "./issued";
 import { fromStorage } from "./storageEncoding";
 import type { DataTx } from "./unique";
 import type { FieldRow } from "./validate";
@@ -157,7 +158,13 @@ async function frozenParentDay(
   return day && day <= scope.lock.until ? day : null;
 }
 
-/** What the check needs to know about a create/update. */
+/**
+ * What the check needs to know about a create/update.
+ *
+ * The three below also ask whether the record is *issued* (B179, `issued.ts`):
+ * the other way one is settled, and the same paths have to be told. For an
+ * issued record `periodLockErrors` puts its computed fields back in `data`.
+ */
 export interface PeriodWrite {
   typeId: string;
   /** null on create. */
@@ -167,6 +174,10 @@ export interface PeriodWrite {
   data: Record<string, unknown>;
   /** The record as stored, decoded — pass it wherever the site has it. */
   storedData?: Record<string, unknown>;
+  /** B179 — this write issues the record. */
+  issuing?: boolean;
+  /** B179 — this write changes its translations. */
+  translates?: boolean;
 }
 
 /** Every period refusal a create/update earns. Call beside the record rules. */
@@ -175,7 +186,7 @@ export async function periodLockErrors(
   workspaceId: string,
   write: PeriodWrite,
 ): Promise<FieldError[]> {
-  const errors: FieldError[] = [];
+  const errors: FieldError[] = await issuedErrors(db, workspaceId, write);
 
   const own = await lockScopeOf(db, workspaceId, write.typeId);
   if (own) {
@@ -221,6 +232,8 @@ export async function periodDeleteRefusal(
   rows: { data: StoredData; parentId: string | null }[],
 ): Promise<string | null> {
   if (rows.length === 0) return null;
+  const issued = await issuedDeleteRefusal(db, workspaceId, typeId, rows);
+  if (issued) return issued;
 
   const own = await lockScopeOf(db, workspaceId, typeId);
   if (own) {
@@ -262,6 +275,15 @@ export async function periodImportRefusal(
   rows: { data: Record<string, unknown>; parentId: string | null }[],
 ): Promise<string | null> {
   if (rows.length === 0) return null;
+  // Rows that bring a number are let in: a file is how the invoices of the
+  // software before this one arrive, and the series goes on from them.
+  const issued = await issuedParentRefusal(
+    db,
+    workspaceId,
+    typeId,
+    rows.map((row) => row.parentId),
+  );
+  if (issued) return issued;
 
   const own = await lockScopeOf(db, workspaceId, typeId);
   if (own) {

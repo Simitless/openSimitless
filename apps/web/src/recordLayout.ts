@@ -45,6 +45,11 @@ export interface RecordBlock {
   filter?: FilterTree;
   /** `related`: in which order. */
   sort?: { fieldId: string; dir: 1 | -1 };
+  /**
+   * `related`: what a new one takes from this record, by its own field. It is
+   * how a quote becomes an invoice: the lines, the customer, the terms.
+   */
+  copies?: Record<string, string>;
   /** Starts folded, and asks for nothing until it is opened. */
   closed?: boolean;
 }
@@ -119,6 +124,13 @@ export function readLayout(stored: unknown, typeId: string, nodes: Node[]): Reco
       const sort = item.sort as RecordBlock["sort"];
       if (sort && byId.get(sort.fieldId)?.parentId === owner)
         block.sort = { fieldId: sort.fieldId, dir: sort.dir === -1 ? -1 : 1 };
+      const copies = Object.entries((item.copies ?? {}) as Record<string, unknown>).filter(
+        (pair): pair is [string, string] => {
+          const [to, from] = [byId.get(pair[0]), byId.get(textOf(pair[1]) ?? "")];
+          return to?.parentId === owner && from?.parentId === typeId && copiesInto(to, from);
+        },
+      );
+      if (copies.length > 0) block.copies = Object.fromEntries(copies);
     }
     blocks.push(block);
   }
@@ -143,21 +155,31 @@ export function fieldsOfBlock<F extends { id: string }>(
   return fields.filter((field) => !named.has(field.id));
 }
 
+/** Whether a value of one field can be put in another as it is. */
+export const copiesInto = (to: Pick<Node, "kind" | "config">, from: typeof to) =>
+  to.kind === from.kind &&
+  to.kind !== "calculation" &&
+  // A link to a customer is not one to a supplier.
+  to.config?.targetTypeId === from.config?.targetTypeId;
+
 /** Kinds whose stored value is the very thing an "is" filter names. */
 const CHOICES = new Set(["buttonselect", "dropdownselect", "toggle"]);
 
 /**
- * What a record added from a `related` block starts with: the link, and what
- * the block's own filter asks for. Something added under "To do" that then
+ * What a record added from a `related` block starts with: the link, what it
+ * copies, and what the block's own filter asks for. Something added under "To do" that then
  * appears somewhere else looks lost.
  */
 export function startingValues(
   block: RecordBlock,
   entryId: string,
   fields: Pick<Node, "id" | "kind">[],
+  record: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const kindOf = (id: string) => fields.find((field) => field.id === id)?.kind ?? "";
   const values: Record<string, unknown> = {};
+  for (const [to, from] of Object.entries(block.copies ?? {}))
+    if (record[from] !== undefined && record[from] !== null) values[to] = record[from];
   if (block.filter?.match === "all")
     for (const one of block.filter.conditions)
       if (!("conditions" in one) && one.op === "eq" && CHOICES.has(kindOf(one.fieldId)))

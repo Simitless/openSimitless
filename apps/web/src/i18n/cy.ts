@@ -1160,6 +1160,27 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "recordPage.standard": "Yn ôl i’r dudalen safonol",
   "data.compact": "Rhesi cryno",
 
+  // B179 — issued records
+  "issue.button": "Cyhoeddi",
+  "issue.confirm": "Ei gyhoeddi",
+  "issue.draft": "Drafft. Mae’n cael ei rif pan gaiff ei gyhoeddi.",
+  "issue.warning":
+    "Mae’n cael y rhif nesaf ac ni ellir ei newid na’i ddileu wedyn. Caiff camgymeriad ei gywiro â chofnod arall, fel nodyn credyd.",
+  "issue.done": "Cyhoeddwyd fel {number}. Ni all ei gynnwys newid mwyach.",
+  "issue.rule": "Cofnodion a gyhoeddwyd",
+  "issue.ruleHelp": "Cymorth am gofnodion a gyhoeddwyd",
+  "issue.ruleProse":
+    "Ar gyfer anfonebau, nodiadau credyd ac unrhyw beth sy’n cael ei rifo ac yna’n aros fel y mae. Mae cofnod a gyhoeddwyd yn cael y rhif nesaf heb fwlch. Wedyn dim ond y meysydd a diciwyd yma all newid, ac ni ellir ei ddileu. Mae ei fformiwlâu’n cadw eu gwerth.",
+  "issue.numberIn": "Rhif yn",
+  "issue.never": "ni chyhoeddir cofnodion",
+  "issue.dateIn": "dyddiad yn",
+  "issue.prefix": "yn dechrau gyda",
+  "issue.digits": "digid",
+  "issue.first": "rhif cyntaf",
+  "issue.open": "Gallant newid wedyn o hyd",
+  "recordPage.copies": "Copïir i un newydd",
+
+  "issue.unnumbered": "Drafft",
   // B180 — themes
   "theme.title": "Thema",
   "theme.hint": "Sut olwg sydd ar yr ap hwn, ble bynnag y gwelir ef.",

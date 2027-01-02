@@ -1182,6 +1182,27 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "recordPage.standard": "Till dhan duilleag àbhaistich",
   "data.compact": "Sreathan teann",
 
+  // B179 — issued records
+  "issue.button": "Cuir a-mach",
+  "issue.confirm": "Cuir a-mach e",
+  "issue.draft": "Dreachd. Gheibh e àireamh nuair a thèid a chur a-mach.",
+  "issue.warning":
+    "Gheibh e an ath àireamh agus cha ghabh atharrachadh no sguabadh às tuilleadh. Thèid mearachd a cheartachadh le clàr eile, mar nota creideis.",
+  "issue.done": "Chaidh a chur a-mach mar {number}. Chan urrainn dha atharrachadh tuilleadh.",
+  "issue.rule": "Clàran air an cur a-mach",
+  "issue.ruleHelp": "Cuideachadh mu chlàran air an cur a-mach",
+  "issue.ruleProse":
+    "Airson chunntasan-dìolaidh, notaichean creideis agus rud sam bith a gheibh àireamh agus a dh’fhanas mar a tha e. Gheibh clàr a chaidh a chur a-mach an ath àireamh gun bheàrn. An uair sin chan urrainn ach do na raointean le cromag an seo atharrachadh, agus cha ghabh a sguabadh às. Cumaidh na foirmlean an luach.",
+  "issue.numberIn": "Àireamh ann an",
+  "issue.never": "cha tèid clàran a chur a-mach",
+  "issue.dateIn": "ceann-latha ann an",
+  "issue.prefix": "a’ tòiseachadh le",
+  "issue.digits": "figearan",
+  "issue.first": "a’ chiad àireamh",
+  "issue.open": "Faodaidh iad atharrachadh às dèidh làimh",
+  "recordPage.copies": "Air a chopaigeadh gu fear ùr",
+
+  "issue.unnumbered": "Dreachd",
   // B180 — themes
   "theme.title": "Ùrlar",
   "theme.hint": "Coltas na h-aplacaid seo, ge b' e càite am faicear i.",

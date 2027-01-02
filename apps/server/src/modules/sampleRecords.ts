@@ -133,6 +133,7 @@ export async function insertSampleRecords(
         typeId: entry.typeId,
         entryId: entry.id,
         fields: fieldsByType.get(entry.typeId) ?? [],
+        evenIssued: true,
       });
       if (outcome === "written") moved = true;
     }

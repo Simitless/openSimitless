@@ -4,6 +4,7 @@ import { themeSchema } from "@simitless/plugin-sdk/theme";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DataConnection, DataDb } from "../db/routing";
+import { sanitizeTemplateBody } from "./docTemplates";
 import { nextStorageKey } from "./entries/storageKeys";
 import {
   assertRelationBudget,
@@ -14,7 +15,7 @@ import { remapIdsInJson } from "./remapIds";
 import { firstFreeSlug, slugBase, takenAppSlugs } from "./slugs";
 import { withFreshTypeSecrets } from "./typeSecrets";
 
-const { applications, dashboards, perspectives, types, workflows } = dataSchema;
+const { applications, dashboards, docTemplates, perspectives, types, workflows } = dataSchema;
 
 /**
  * The portable app bundle (M24 export/import, the M21 template mechanic, and
@@ -199,6 +200,22 @@ export const definitionSchema = z.object({
    * certification digest counts on.
    */
   entries: z.array(sampleEntrySchema).max(MAX_SAMPLE_ENTRIES).optional(),
+  /**
+   * The documents its records are printed as (B179): an invoicing app whose
+   * copy cannot print an invoice is half of one. Absent when there are none,
+   * for the same reason as above.
+   */
+  documents: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(64),
+        typeId: z.string(),
+        name: z.string().min(1).max(200),
+        body: z.string().max(200_000),
+      }),
+    )
+    .max(200)
+    .optional(),
 });
 
 export type AppDefinition = z.infer<typeof definitionSchema>;
@@ -229,11 +246,22 @@ export async function buildAppDefinition(db: DataDb, workspaceId: string, appId:
   if (!application) return null;
   const where = (table: { workspaceId: unknown; appId: unknown }) =>
     and(eq(table.workspaceId as never, workspaceId), eq(table.appId as never, appId));
-  const [typeRows, perspectiveRows, dashboardRows, workflowRows] = await Promise.all([
+  const [typeRows, perspectiveRows, dashboardRows, workflowRows, documents] = await Promise.all([
     db.select().from(types).where(where(types)),
     db.select().from(perspectives).where(where(perspectives)),
     db.select().from(dashboards).where(where(dashboards)),
     db.select().from(workflows).where(where(workflows)),
+    db
+      .select({
+        id: docTemplates.id,
+        typeId: docTemplates.typeId,
+        name: docTemplates.name,
+        body: docTemplates.body,
+      })
+      .from(docTemplates)
+      .where(where(docTemplates))
+      // The digest of a definition is of its bytes, so they come in one order.
+      .orderBy(docTemplates.id),
   ]);
   const strip = <
     T extends { workspaceId?: unknown; appId?: unknown; createdAt?: unknown; updatedAt?: unknown },
@@ -255,6 +283,7 @@ export async function buildAppDefinition(db: DataDb, workspaceId: string, appId:
     mainView:
       (application.mainView as { kind: string; config: Record<string, unknown> } | null) ?? null,
     config: (application.config as Record<string, unknown> | null) ?? null,
+    ...(documents.length > 0 ? { documents } : {}),
   };
   return { application, definition };
 }
@@ -285,6 +314,9 @@ export function definitionGraphError(
       cursor = nodeById.get(cursor)?.parentId ?? null;
     }
   }
+  for (const document of definition.documents ?? [])
+    if (!isEntryHoldingKind(nodeById.get(document.typeId)?.kind ?? ""))
+      return `document "${document.name}" belongs to no table of this app`;
   const entryById = new Map((definition.entries ?? []).map((entry) => [entry.id, entry]));
   if (entryById.size !== (definition.entries ?? []).length) return "two records have the same id";
   for (const entry of definition.entries ?? []) {
@@ -314,7 +346,7 @@ export function collectDefinitionIdMap(
 ): Map<string, string> {
   const remapId = (
     oldId: string,
-    entity: "type" | "perspective" | "dashboard" | "workflow" | "entry",
+    entity: "type" | "perspective" | "dashboard" | "workflow" | "entry" | "docTemplate",
   ) => {
     if (!idMap.has(oldId)) idMap.set(oldId, newId(entity));
   };
@@ -326,6 +358,7 @@ export function collectDefinitionIdMap(
   for (const row of definition.workflows)
     if (typeof row.id === "string") remapId(row.id, "workflow");
   for (const entry of definition.entries ?? []) remapId(entry.id, "entry");
+  for (const document of definition.documents ?? []) remapId(document.id, "docTemplate");
   return idMap;
 }
 
@@ -441,6 +474,17 @@ export async function insertAppFromDefinition(
     await insertRows(perspectives, remapped.perspectives);
     await insertRows(dashboards, remapped.dashboards);
     await insertRows(workflows, remapped.workflows);
+    if (remapped.documents?.length)
+      await tx.insert(docTemplates).values(
+        remapped.documents.map((document) => ({
+          ...document,
+          // A definition is a file, and a file can have been written by anybody.
+          body: sanitizeTemplateBody(document.body),
+          workspaceId,
+          appId: created.id,
+          createdBy: userId,
+        })) as never,
+      );
     return created;
   });
 }

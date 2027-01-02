@@ -1149,6 +1149,27 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "recordPage.standard": "Tillbaka till standardsidan",
   "data.compact": "Kompakta rader",
 
+  // B179 — issued records
+  "issue.button": "Utfärda",
+  "issue.confirm": "Utfärda nu",
+  "issue.draft": "Ett utkast. Numret ges när det utfärdas.",
+  "issue.warning":
+    "Det får nästa nummer och kan inte längre ändras eller tas bort. Ett fel rättas sedan med en annan post, till exempel en kreditfaktura.",
+  "issue.done": "Utfärdad som {number}. Innehållet kan inte längre ändras.",
+  "issue.rule": "Utfärdade poster",
+  "issue.ruleHelp": "Hjälp om utfärdade poster",
+  "issue.ruleProse":
+    "För fakturor, kreditfakturor och annat som numreras och sedan är låst. En utfärdad post får nästa nummer utan luckor. Därefter kan bara fälten som är ikryssade här ändras, och den kan inte tas bort. Dess formler behåller sitt värde.",
+  "issue.numberIn": "Nummer i",
+  "issue.never": "poster utfärdas inte",
+  "issue.dateIn": "datum i",
+  "issue.prefix": "börjar med",
+  "issue.digits": "siffror",
+  "issue.first": "första nummer",
+  "issue.open": "Får fortfarande ändras efteråt",
+  "recordPage.copies": "Kopieras till en ny",
+
+  "issue.unnumbered": "Utkast",
   // B180 — themes
   "theme.title": "Tema",
   "theme.hint": "Hur appen ser ut, överallt där den visas.",

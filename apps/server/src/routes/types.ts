@@ -55,6 +55,7 @@ import {
   scheduleDropFieldIndexes,
   scheduleFieldIndexes,
 } from "../modules/entries/fieldIndexes";
+import { issuedFieldRefusal } from "../modules/entries/issued";
 import { issueStorageKey } from "../modules/entries/issueStorageKey";
 import { codeFields } from "../modules/entries/lookup";
 import { scanConfigImpact } from "../modules/entries/issues";
@@ -632,6 +633,8 @@ export default async function typeRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: "only fields can be converted, not tables" });
       if (field.kind === body.kind)
         return reply.code(400).send({ error: "the field already has this kind" });
+      const issued = await issuedFieldRefusal(db, workspaceId, field);
+      if (issued) return reply.code(409).send({ error: issued });
       if (!registry.getFieldType(body.kind))
         return reply.code(400).send({ error: `unknown field kind "${body.kind}"` });
       if (UNCONVERTIBLE_KINDS.has(field.kind) || UNCONVERTIBLE_KINDS.has(body.kind))
@@ -827,11 +830,13 @@ export default async function typeRoutes(app: FastifyInstance) {
       // nothing left to look the id up against, so an entry saying only
       // "field.deleted <uuid>" would answer "was that me?" with a shrug.
       const [node] = await db
-        .select({ kind: types.kind, name: types.name })
+        .select({ kind: types.kind, name: types.name, parentId: types.parentId })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
         .limit(1);
       if (!node) return reply.code(404).send({ error: "type not found" });
+      const issued = await issuedFieldRefusal(db, workspaceId, { id: typeId, ...node });
+      if (issued) return reply.code(409).send({ error: issued });
 
       // Deleting a table that still holds records would leave its entries
       // orphaned (kept, but with no field definitions and unreachable). Refuse

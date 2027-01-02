@@ -1182,6 +1182,27 @@ export const fr: Record<TranslationKey, string> = {
   "recordPage.standard": "Revenir à la page standard",
   "data.compact": "Lignes compactes",
 
+  // B179 — issued records
+  "issue.button": "Émettre",
+  "issue.confirm": "L’émettre",
+  "issue.draft": "Brouillon. Il reçoit son numéro à l’émission.",
+  "issue.warning":
+    "Il reçoit le numéro suivant et ne peut plus être modifié ni supprimé. Une erreur se corrige ensuite par un autre document, comme un avoir.",
+  "issue.done": "Émis sous le numéro {number}. Son contenu ne peut plus changer.",
+  "issue.rule": "Documents émis",
+  "issue.ruleHelp": "Aide sur les documents émis",
+  "issue.ruleProse":
+    "Pour les factures, les avoirs et tout ce qui est numéroté puis figé. Un document émis reçoit le numéro suivant, sans trou. Ensuite, seuls les champs cochés ici peuvent changer, et il ne peut pas être supprimé. Ses formules gardent leur valeur.",
+  "issue.numberIn": "Numéro dans",
+  "issue.never": "pas d’émission",
+  "issue.dateIn": "date dans",
+  "issue.prefix": "commence par",
+  "issue.digits": "chiffres",
+  "issue.first": "premier numéro",
+  "issue.open": "Peuvent encore changer ensuite",
+  "recordPage.copies": "Repris dans un nouveau",
+
+  "issue.unnumbered": "Brouillon",
   // B180 — themes
   "theme.title": "Thème",
   "theme.hint": "L'apparence de cette application, partout où on la voit.",

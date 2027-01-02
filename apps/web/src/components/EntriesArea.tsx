@@ -40,6 +40,7 @@ import PresenceStack from "./PresenceStack";
 import FilterGroupBuilder, { countConditions, EMPTY_TREE } from "./FilterBuilder";
 import { clearListAddress } from "../listAddress";
 import EntryFormPanel from "./EntryFormPanel";
+import { fillable, issuingOf } from "../issuing";
 import NewEntryForm from "./NewEntryForm";
 import { useSession } from "../auth-client";
 import ImportPanel from "./ImportPanel";
@@ -1395,7 +1396,7 @@ export default function EntriesArea({
               <NewEntryForm
                 userId={session.data?.user?.id ?? null}
                 context={buildInputContext(workspaceId, appId, table.id)}
-                fields={fields}
+                fields={fillable(issuingOf(table.config), null, fields)}
                 pending={createEntry.isPending}
                 paused={createEntry.isPaused}
                 error={createEntry.error}
