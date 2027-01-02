@@ -6,13 +6,19 @@ import {
 } from "@simitless/plugin-sdk/client";
 import { useState } from "react";
 
+const GROUPABLE = [
+  "dropdownselect",
+  "valueselect",
+  "buttonselect",
+  "checkbox",
+  "toggle",
+  "checkicon",
+  "rating",
+];
+
 /** Fields whose values make natural kanban columns. */
 function groupableFields(fields: FieldLike[]): FieldLike[] {
-  return fields.filter((field) =>
-    ["dropdownselect", "valueselect", "checkbox", "toggle", "checkicon", "rating"].includes(
-      field.kind,
-    ),
-  );
+  return fields.filter((field) => GROUPABLE.includes(field.kind));
 }
 
 function GroupByEditor({ config, onChange, fields }: ViewConfigEditorProps) {
@@ -34,6 +40,63 @@ function GroupByEditor({ config, onChange, fields }: ViewConfigEditorProps) {
         ))}
       </select>
     </label>
+  );
+}
+
+/**
+ * What a card says beneath its title, in the table's order. A title alone
+ * makes a board of names, and every other question costs a click.
+ */
+function onCard(
+  config: Record<string, unknown>,
+  fields: FieldLike[],
+  ...not: (FieldLike | undefined)[]
+): FieldLike[] {
+  const ids = Array.isArray(config.visibleFieldIds) ? config.visibleFieldIds : [];
+  return fields.filter((field) => ids.includes(field.id) && !not.includes(field));
+}
+
+const isBlank = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  value === "" ||
+  (Array.isArray(value) && value.length === 0);
+
+function BoardEditor(props: ViewConfigEditorProps) {
+  const { config, onChange, fields } = props;
+  const group = fields.find((field) => field.id === config.groupByFieldId);
+  const title = fields.find((field) => field !== group);
+  const shown = onCard(config, fields).map((field) => field.id);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <GroupByEditor {...props} />
+      <details className="relative text-sm">
+        <summary className="cursor-pointer text-gray-500 dark:text-gray-400">
+          On the card{shown.length > 0 && ` (${shown.length})`}
+        </summary>
+        <div className="absolute z-20 mt-1 max-h-72 w-56 space-y-1 overflow-y-auto rounded-lg border bg-white p-3 shadow-lg dark:bg-gray-900">
+          {fields
+            .filter((field) => field !== group && field !== title)
+            .map((field) => (
+              <label key={field.id} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={shown.includes(field.id)}
+                  onChange={(event) =>
+                    onChange({
+                      ...config,
+                      visibleFieldIds: event.target.checked
+                        ? [...shown, field.id]
+                        : shown.filter((id) => id !== field.id),
+                    })
+                  }
+                />
+                {field.name}
+              </label>
+            ))}
+        </div>
+      </details>
+    </div>
   );
 }
 
@@ -75,6 +138,7 @@ function KanbanView({ entries, fields, config, renderCell, onEdit, onPatch }: Vi
     { key: "", label: "—" },
   ];
   const titleField = fields.find((field) => field.id !== groupField.id);
+  const extra = onCard(config, fields, groupField, titleField);
   const movable = typeof onPatch === "function";
 
   const moveTo = (entryId: string, key: string) => {
@@ -162,6 +226,17 @@ function KanbanView({ entries, fields, config, renderCell, onEdit, onPatch }: Vi
                   onClick={() => onEdit(entry.id)}
                 >
                   {titleField ? renderCell(titleField, entry.data[titleField.id]) : entry.id}
+                  {extra.some((field) => !isBlank(entry.data[field.id])) && (
+                    <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-600 dark:text-gray-300">
+                      {extra
+                        .filter((field) => !isBlank(entry.data[field.id]))
+                        .map((field) => (
+                          <span key={field.id} title={field.name}>
+                            {renderCell(field, entry.data[field.id])}
+                          </span>
+                        ))}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -234,19 +309,15 @@ export default defineClientPlugin({
       kind: "kanban",
       name: "Kanban",
       View: KanbanView,
-      ConfigEditor: GroupByEditor,
-      requires: [
-        { kinds: ["dropdownselect", "valueselect", "checkbox", "toggle", "checkicon", "rating"] },
-      ],
+      ConfigEditor: BoardEditor,
+      requires: [{ kinds: GROUPABLE }],
     },
     {
       kind: "kanbanlist",
       name: "Grouped list",
       View: KanbanListView,
       ConfigEditor: GroupByEditor,
-      requires: [
-        { kinds: ["dropdownselect", "valueselect", "checkbox", "toggle", "checkicon", "rating"] },
-      ],
+      requires: [{ kinds: GROUPABLE }],
     },
   ],
 });

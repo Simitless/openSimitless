@@ -1,13 +1,15 @@
 /**
  * @simitless/templates — the open-source starter-app catalog (M21).
  *
- * 68 ready-made application definitions migrated from the legacy Simitless
- * model catalogue, in the `.simitless.json` definition format (v1). Ships with
+ * 69 ready-made application definitions, 68 of them migrated from the legacy
+ * Simitless model catalogue, in the `.simitless.json` definition format (v1). Ships with
  * the AGPL platform so a fresh install has useful apps to start from — instantiated
  * through the normal application-import path (ids are remapped on import).
  *
- * The definitions carry SCHEMA only (tables + fields) — no records, no S3
+ * The migrated ones carry SCHEMA only (tables + fields) — no records, no S3
  * icons, no computed-field formulas. See scripts/build-catalog.mjs for the ETL.
+ * `sales-and-tenders` was written by hand (B175) and has views, a dashboard,
+ * formulas and example records.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -28,6 +30,8 @@ export interface TemplateSummary {
   fields: number;
   view: string;
   english: boolean;
+  /** Example records it comes with, where it has any. */
+  records?: number;
 }
 
 let cachedIndex: TemplateSummary[] | null = null;

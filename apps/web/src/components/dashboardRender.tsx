@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, type Dashboard, type DashboardWidget } from "../api";
+import { tablesOf } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import "../widgetsPlugin";
 
@@ -66,6 +67,12 @@ export function Widget({
   widget: DashboardWidget;
 }) {
   const plugin = clientRegistry.getWidget(widget.kind);
+  // The same query the rest of the app keeps, so a page of widgets asks once.
+  const tree = useQuery({
+    queryKey: ["types", workspaceId, appId],
+    queryFn: () => api.types(workspaceId, appId),
+  });
+  const table = tablesOf(tree.data ?? []).find((candidate) => candidate.id === widget.typeId);
   return (
     <div className={`rounded-lg border p-4 ${widgetSpanClass(widget)}`}>
       <h4 className="mb-2 text-sm font-semibold text-gray-600">{widget.title || "Untitled"}</h4>
@@ -74,6 +81,7 @@ export function Widget({
           id={widget.id}
           typeId={widget.typeId}
           config={widget.config}
+          fields={table?.fields}
           context={widgetContext(workspaceId, appId)}
         />
       ) : (

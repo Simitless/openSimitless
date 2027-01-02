@@ -510,6 +510,17 @@
     "english": true
   },
   {
+    "slug": "sales-and-tenders",
+    "name": "Sales and tenders",
+    "description": "Run sales from the first call to the last payment: companies and their sites, contacts, deals on a board, activities, supplier accounts in a grid, tenders with quotes side by side, invoices, and revenue plans. Comes with example records.",
+    "icon": "🧭",
+    "tables": 11,
+    "fields": 107,
+    "view": "dash",
+    "english": true,
+    "records": 130
+  },
+  {
     "slug": "segmented-mailing-list",
     "name": "Segmented Mailing List",
     "description": "Segmenting your customer list lets you reach them more effectively by addressing them tailored content. Group customers by categories, set up a SMTP server and send bulk individual emails directly from your Simitless app.",

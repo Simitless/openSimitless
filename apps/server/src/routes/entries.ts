@@ -78,14 +78,9 @@ import {
 import { prepareEntryData } from "../modules/entries/prepare";
 import { entryReadAccess } from "../modules/entries/read";
 import { readableEntry } from "../modules/entries/recordAccess";
+import { recalculateRecord } from "../modules/entries/recalculate";
 import { type RecomputeEvent, scheduleRecompute } from "../modules/entries/recompute";
-import {
-  atVersion,
-  CHANGED_MEANWHILE,
-  redoWhileChanged,
-  rowVersion,
-  WRITE_ATTEMPTS,
-} from "../modules/entries/versionedWrite";
+import { atVersion, rowVersion, WRITE_ATTEMPTS } from "../modules/entries/versionedWrite";
 import { applySequences } from "../modules/entries/sequence";
 import {
   fromStorage,
@@ -1302,53 +1297,12 @@ export default async function entryRoutes(app: FastifyInstance) {
         .limit(1000);
       let updated = 0;
       for (const { id } of rows) {
-        // Each record is read when its turn comes, not all thousand up
-        // front: recalculating a table takes long enough for people to edit
-        // it meanwhile, and a record rewritten from a read that old takes
-        // their edits back (versionedWrite.ts). Read late, written only at
-        // the version read, and done again if that has moved.
-        const outcome = await redoWhileChanged(async () => {
-          const [row] = await db
-            .select({ parentId: table.parentId, data: table.data, version: rowVersion(table) })
-            .from(table)
-            .where(and(eq(table.workspaceId, workspaceId), eq(table.id, id)))
-            .limit(1);
-          if (!row) return "gone";
-          const currentData = fromStorage(fields, row.data);
-          const computeContext = needsComputeContext(fields)
-            ? await resolveComputeContext(
-                db,
-                workspaceId,
-                typeId,
-                fields,
-                currentData,
-                row.parentId,
-                { entryId: id, appId },
-              )
-            : undefined;
-          const recomputed = prepareEntryData(fields, currentData, registry, {
-            isCreate: false,
-            zone: await resolveScopeZone(workspaceId),
-            workspaceZone: await resolveScopeZone(workspaceId),
-            computeContext,
-            // The one explicit-recalculation path: manual-mode fields compute
-            // here and only here. Init-mode fields still don't — an explicit
-            // recalculation must not destroy their hand corrections.
-            phase: "recalculate",
-          });
-          if (JSON.stringify(recomputed) === JSON.stringify(currentData)) return "unchanged";
-          const written = await db
-            .update(table)
-            .set({ data: toStorage(fields, recomputed), updatedAt: new Date() })
-            .where(
-              and(
-                eq(table.workspaceId, workspaceId),
-                eq(table.id, id),
-                atVersion(table, row.version),
-              ),
-            )
-            .returning({ id: table.id });
-          return written.length > 0 ? "written" : CHANGED_MEANWHILE;
+        const outcome = await recalculateRecord(db, registry, {
+          workspaceId,
+          appId,
+          typeId,
+          entryId: id,
+          fields,
         });
         // A record still changing after every attempt is being written by
         // somebody right now, and each of those writes computed it afresh.

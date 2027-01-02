@@ -445,7 +445,8 @@ live-verified):
 | 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
 | Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
 | Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |
-| Legacy app-model catalog + template gallery | M21 | ✅ `@simitless/templates` (68 models, CC-BY) + in-app gallery |
+| Legacy app-model catalog + template gallery | M21 | ✅ `@simitless/templates` (69 models, CC-BY; one with views, a dashboard, formulas and example records: B175) + in-app gallery |
+| Example records in a template (B175) | records under `entries` of a definition, dated from the day the app is made, left out with a tick | Unit `sampleRecords.test.ts` (every template against the installing code) · e2e `sales-template.spec.ts` |
 | Platform landing page with live template demos | M32 | ✅ public catalogue + per-template demo pages, one-click launch, sitemap/meta |
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):

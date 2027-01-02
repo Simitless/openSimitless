@@ -712,6 +712,21 @@ export function CalculationConfigEditor({
           {traceError !== null && <span className="text-red-600">{traceError}</span>}
         </div>
       )}
+      <label className="mt-1 flex items-center gap-2">
+        <span className="text-gray-500">Shown as</span>
+        <select
+          className="rounded border px-2 py-0.5"
+          value={typeof config.currency === "string" ? config.currency : ""}
+          onChange={(event) => onChange({ ...config, currency: event.target.value || undefined })}
+        >
+          <option value="">what it gives</option>
+          {["EUR", "USD", "GBP", "CHF", "CAD", "JPY"].map((code) => (
+            <option key={code} value={code}>
+              an amount in {code}
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
   );
 }

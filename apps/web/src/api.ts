@@ -699,6 +699,8 @@ export interface TemplateSummary {
   fields: number;
   view: string;
   english: boolean;
+  /** Example records it comes with, where it has any. */
+  records?: number;
 }
 
 /** M32: a template's structure, for the public demo page. */
@@ -719,6 +721,7 @@ export interface TemplatePreview {
     perspectives: number;
     dashboards: number;
     workflows: number;
+    records: number;
   };
 }
 

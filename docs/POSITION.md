@@ -25,7 +25,7 @@ Where a claim is an opinion it says so.
 **The feature risk is largely retired. The usage risk is entirely intact.**
 
 By count: 57 field kinds, 26 view kinds, 60 plugins, 286 formula functions, 28
-capabilities, 12 UI locales, 68 catalogue templates, an OpenAPI document
+capabilities, 12 UI locales, 69 catalogue templates, an OpenAPI document
 covering every route and response shape, and an e2e suite in the five hundreds.
 Against the legacy product the coverage map has no open rows. Against the
 mid-market competitors the table in §5 has very few.
@@ -164,7 +164,7 @@ reader can disagree with the ranking rather than the list.
 **1. Ten real users, before anything else is built.** Not a feature. Every
 pricing question in COMMERCIAL.md, every funnel question in §2.1, and the
 entire "built but unproven" risk in §1 resolve the moment real people use this
-badly in ways nobody predicted. The cheapest version: the 68-template catalogue
+badly in ways nobody predicted. The cheapest version: the 69-template catalogue
 is already public and already launches into a working app — put it in front of
 ten people who have the problem, watch, and write down where they stop.
 
@@ -253,7 +253,7 @@ records what the agent did are exactly the controls a company needs before it
 lets an LLM near its operational data, and they are already built. The gap is
 that this is presented as an integration rather than as the point.
 
-**4.4 Templates that are apps, not tables.** 68 catalogue models already
+**4.4 Templates that are apps, not tables.** 69 catalogue models already
 launch. The step beyond the category is a template that arrives *working* — a
 portal, a workflow, a dashboard and a document template together, so a
 newcomer's first ten minutes end with something they could hand to a colleague.
