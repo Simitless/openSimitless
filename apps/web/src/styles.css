@@ -58,8 +58,8 @@ html.text-larger {
   color-scheme: light;
 }
 body {
-  background-color: #ffffff;
-  color: #111827; /* gray-900 */
+  background-color: var(--theme-page, #ffffff);
+  color: var(--theme-text, #111827); /* gray-900 */
 }
 
 /*
@@ -67,16 +67,19 @@ body {
  * utilities everywhere; rather than touching every component, we remap the
  * handful of light tokens actually in use. New components should prefer
  * explicit `dark:` variants; these overrides keep legacy surfaces readable.
+ *
+ * Each colour here is the theme's where the app wears one (B180), and the one
+ * it always was where it does not.
  */
 .dark {
   color-scheme: dark;
 }
 .dark body {
-  background-color: #0f172a; /* slate-900 */
-  color: #e2e8f0; /* slate-200 */
+  background-color: var(--theme-page, #0f172a); /* slate-900 */
+  color: var(--theme-text, #e2e8f0); /* slate-200 */
 }
 .dark .bg-white {
-  background-color: #1e293b;
+  background-color: var(--theme-panel, #1e293b);
 }
 .dark .bg-gray-50,
 .dark .bg-gray-100,
@@ -86,7 +89,7 @@ body {
 .dark .bg-green-50,
 .dark .bg-red-50,
 .dark .bg-amber-50 {
-  background-color: #1e293b;
+  background-color: var(--theme-panel, #1e293b);
 }
 .dark .hover\:bg-gray-50:hover,
 .dark .hover\:bg-gray-100:hover,
@@ -94,33 +97,33 @@ body {
 .dark .hover\:bg-green-50:hover,
 .dark .hover\:bg-red-50:hover,
 .dark .hover\:bg-indigo-100:hover {
-  background-color: #334155;
+  background-color: var(--theme-hover, #334155);
 }
 .dark .bg-gray-200 {
-  background-color: #334155;
+  background-color: var(--theme-hover, #334155);
 }
 .dark .bg-gray-800 {
-  background-color: #475569;
+  background-color: var(--theme-solid, #475569);
 }
 .dark .text-gray-400 {
-  color: #94a3b8;
+  color: var(--theme-muted, #94a3b8);
 }
 .dark .text-gray-500,
 .dark .text-gray-600,
 .dark .text-gray-700,
 .dark .text-gray-800,
 .dark .text-gray-900 {
-  color: #cbd5e1;
+  color: var(--theme-soft, #cbd5e1);
 }
 .dark .hover\:text-gray-700:hover {
-  color: #e2e8f0;
+  color: var(--theme-text, #e2e8f0);
 }
 .dark .text-blue-600,
 .dark .text-blue-700 {
-  color: #60a5fa;
+  color: var(--theme-link, #60a5fa);
 }
 .dark .text-indigo-800 {
-  color: #a5b4fc;
+  color: var(--theme-accent-link, #a5b4fc);
 }
 .dark .text-green-700 {
   color: #4ade80;
@@ -134,10 +137,15 @@ body {
 .dark .border-b,
 .dark .border-l,
 .dark .border-r {
-  border-color: #334155;
+  border-color: var(--theme-line, #334155);
+}
+/* After the rule above and no stronger than the ones below, which colour a
+   border for a reason. Without a theme it says what that rule said. */
+.dark :where(input, select, textarea, button).border {
+  border-color: var(--theme-edge, #334155);
 }
 .dark .divide-y > * {
-  border-color: #334155;
+  border-color: var(--theme-line, #334155);
 }
 .dark .border-red-200,
 .dark .border-red-300 {
@@ -149,11 +157,11 @@ body {
 .dark input,
 .dark select,
 .dark textarea {
-  background-color: #0f172a;
-  color: #e2e8f0;
+  background-color: var(--theme-page, #0f172a);
+  color: var(--theme-text, #e2e8f0);
 }
 .dark ::placeholder {
-  color: #64748b;
+  color: var(--theme-muted, #64748b);
 }
 
 /*
@@ -258,4 +266,93 @@ body {
   padding: 0.125rem 0.5rem;
   font-size: 0.8125rem;
   line-height: 1.35;
+}
+
+/*
+ * B180 — themes.
+ *
+ * `.app-theme` is on `<html>` while an app that wears a theme is open, with
+ * the theme's variables (`appTheme.ts`). Most of a theme needs nothing here:
+ * the utilities read the variables it sets. These rules are for what a utility
+ * does not take from a variable of its own.
+ *
+ * On `<html>` and not on the element that holds the app: dialogs, menus and
+ * the page's own background are outside that element, and an app that changed
+ * colour around its own dialogs would look broken.
+ *
+ * In the layers the utilities are in, so that what a screen asks for by name,
+ * a red border say, still wins. The reader's own choices, dark mode and more
+ * contrast, are outside the layers above and win over all of it.
+ */
+@layer base {
+  .app-theme,
+  .app-theme ::before,
+  .app-theme ::after,
+  .app-theme * {
+    /* A border with no colour of its own takes the colour of the text. */
+    border-color: var(--theme-line);
+  }
+  .app-theme :is(input, select, textarea, button) {
+    border-color: var(--theme-edge);
+  }
+  .app-theme body {
+    font-family: var(--font-sans);
+    font-size: var(--theme-size);
+  }
+  .app-theme :is(h1, h2, h3, h4) {
+    font-family: var(--theme-title-font);
+  }
+  .app-theme :is(input[type="checkbox"], input[type="radio"], input[type="range"], progress) {
+    accent-color: var(--theme-main);
+  }
+  /* A panel is a box with a border and round corners, and most of them have
+     no background of their own: on a white page they needed none. */
+  .app-theme
+    :is(div, section, article, form, ul, ol, table, details, fieldset).border:is(
+      .rounded-lg,
+      .rounded-xl
+    ) {
+    background-color: var(--theme-panel);
+    box-shadow: var(--theme-shadow);
+  }
+  .app-theme :is(.rounded-lg, .rounded-xl).border .border {
+    box-shadow: none;
+  }
+}
+@layer utilities {
+  :where(.app-theme) .bg-white {
+    background-color: var(--theme-panel);
+  }
+  :where(.app-theme) .border {
+    border-width: var(--theme-line-width);
+  }
+  :where(.app-theme) .rounded {
+    border-radius: var(--theme-corner);
+  }
+  /* A filled button is the colour itself; the same utility for text is the
+     shade of it that can be read. What is written on it follows. */
+  :where(.app-theme) .bg-blue-600 {
+    background-color: var(--theme-main);
+  }
+  :where(.app-theme) .bg-indigo-600 {
+    background-color: var(--theme-accent);
+  }
+  .app-theme .bg-blue-600.text-white {
+    color: var(--theme-on-main);
+  }
+  .app-theme .bg-indigo-600.text-white {
+    color: var(--theme-on-accent);
+  }
+  .app-theme .bg-blue-600.hover\:bg-blue-700:hover {
+    background-color: var(--theme-main-over);
+  }
+  .app-theme .bg-indigo-600.hover\:bg-indigo-700:hover {
+    background-color: var(--theme-accent-over);
+  }
+}
+
+/* While a theme is being chosen the app behind the drawer is what there is to
+   look at, so it is not dimmed. */
+.choosing-theme [data-testid="edit-drawer"] {
+  background-color: transparent;
 }

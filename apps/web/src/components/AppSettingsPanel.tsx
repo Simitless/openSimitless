@@ -13,6 +13,7 @@ import { getLicence } from "../licences";
 import { clientRegistry } from "../plugins";
 import { LicencePicker } from "./LicenceControls";
 import PortalInvitations from "./PortalInvitations";
+import ThemeSection from "./ThemeSection";
 import WhoIsWorkingPanel from "./WhoIsWorkingPanel";
 
 /** M44: choose the app's landing view (a pluggable AppView) + its config. */
@@ -827,7 +828,8 @@ function AppearanceSection({
     <div className="rounded-lg border p-3">
       <p className="mb-2 font-medium text-gray-600">Appearance &amp; landing</p>
       <div className="flex flex-col gap-2">
-        <label className="flex items-center gap-2">
+        {/* A theme has a main colour, and it is this one: chosen there. */}
+        <label className={`items-center gap-2 ${config.theme ? "hidden" : "flex"}`}>
           Brand colour
           <input
             type="color"
@@ -1462,6 +1464,7 @@ export default function AppSettingsPanel({
 
           <WhoIsWorkingPanel workspaceId={workspaceId} appId={application.id} />
           <MainViewSection workspaceId={workspaceId} application={application} />
+          <ThemeSection workspaceId={workspaceId} application={application} />
           <AppearanceSection workspaceId={workspaceId} application={application} />
           <LabelsSection workspaceId={workspaceId} application={application} />
           <DataLicenceSection workspaceId={workspaceId} application={application} />

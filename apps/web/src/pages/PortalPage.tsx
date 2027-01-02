@@ -1,9 +1,9 @@
 import { localZone } from "@simitless/plugin-sdk";
 import { shownFields } from "../shownFields";
 import { defaultsOf } from "../fieldText";
+import AppTheme, { brandOf } from "../components/AppTheme";
 import FieldFrame from "../components/FieldFrame";
 import { FORM_GRID } from "../fieldLayout";
-import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -729,6 +729,7 @@ export default function PortalPage() {
   if (view === "sign-in") {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
+        <AppTheme look={meta.data?.look} />
         <PortalAuth
           workspaceId={workspaceId}
           appId={appId}
@@ -760,6 +761,7 @@ export default function PortalPage() {
         className="mx-auto mt-16 max-w-sm rounded-lg border p-6 font-sans"
         data-testid="portal-no-access"
       >
+        <AppTheme look={meta.data?.look} />
         <h1 className="mb-2 text-xl font-bold">
           {t("portal.noAccessTitle", { app: meta.data?.name ?? "" })}
         </h1>
@@ -797,13 +799,14 @@ export default function PortalPage() {
   if (!me.data)
     return <p className="p-8 text-gray-500 dark:text-gray-400">{t("portal.loading")}</p>;
 
-  const brand = me.data.appConfig?.brandColor ?? null;
+  const brand = brandOf(me.data.appConfig);
   return (
-    <div className={`mx-auto max-w-4xl px-4 py-8 font-sans ${brand ? "app-brand" : ""}`}>
-      {brand && <style>{appColorsCss(brand)}</style>}
-      {brand && <div className="mb-3 h-1 rounded" style={{ backgroundColor: brand }} />}
+    <div className={`mx-auto max-w-4xl px-4 py-8 font-sans ${brand.className}`}>
+      <AppTheme look={me.data.appConfig} />
+      {brand.css && <style>{brand.css}</style>}
+      {brand.color && <div className="mb-3 h-1 rounded" style={{ backgroundColor: brand.color }} />}
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold" style={brand ? { color: brand } : undefined}>
+        <h1 className="text-2xl font-bold" style={brand.title}>
           {me.data.appName}
         </h1>
         <button

@@ -135,17 +135,20 @@ export function appColorVariables(color: string): Record<string, string> {
  * are all there for custom CSS (same names as legacy); the shipped rules
  * are deliberately few — accent overrides for the platform's primary
  * action/link utility classes so the app visibly "wears" its colour without
- * fighting every Tailwind utility.
+ * fighting every Tailwind utility. Without `rules` it is the variables only,
+ * for an app whose theme already colours the page (B180).
  */
-export function appColorsCss(color: string): string {
+export function appColorsCss(color: string, rules = true): string {
   const variables = appColorVariables(color);
   if (Object.keys(variables).length === 0) return "";
   const lines = Object.entries(variables)
     .map(([name, value]) => `${name}: ${value};`)
     .join("\n  ");
-  return `.app-brand {
+  const palette = `.app-brand {
   ${lines}
-}
+}`;
+  if (!rules) return palette;
+  return `${palette}
 .app-brand .bg-blue-600, .app-brand .bg-indigo-600 {
   background-color: var(--app-color) !important;
   color: var(--app-color-contrast) !important;

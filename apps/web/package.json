@@ -12,6 +12,12 @@
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.20",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.1",
+    "@fontsource-variable/inter": "^6.0.3",
+    "@fontsource-variable/lora": "^6.0.3",
+    "@fontsource-variable/nunito": "^6.0.2",
+    "@fontsource-variable/source-serif-4": "^6.0.3",
+    "@fontsource-variable/space-grotesk": "^6.0.2",
     "@simitless/app-views": "workspace:*",
     "@simitless/field-barcode": "workspace:*",
     "@simitless/field-boolean": "workspace:*",
