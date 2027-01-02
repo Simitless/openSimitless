@@ -144,6 +144,25 @@ test("a date goes neither ahead of today nor behind the last one", async () => {
   expect(String((await read(next))[f.number.id])).toMatch(/-0002$/);
 });
 
+test("invoices brought from elsewhere keep their numbers, and the series goes on", async () => {
+  const { api, workspaceId, appId, invoices, add, issue, read, f } = await invoicing();
+  const year = new Date().getUTCFullYear();
+  const imported = await api.post(`/api/workspaces/${workspaceId}/applications/${appId}/import`, {
+    data: {
+      typeId: invoices.id,
+      columns: [f.number.id, f.customer.id],
+      rows: [
+        [`F${year}-0099`, "Before"],
+        [`F${year}-A7`, "Another series"],
+      ],
+    },
+  });
+  expect(imported.ok(), await imported.text()).toBe(true);
+  const next = await add({});
+  expect((await issue(next)).status()).toBe(200);
+  expect((await read(next))[f.number.id]).toBe(`F${year}-0100`);
+});
+
 test("an invoice is written, issued and closed on screen", async ({ browser }) => {
   const { api, workspaceId, appId, invoices, add, f } = await invoicing();
   const id = await add({ [f.customer.id]: "Atelier Nord" });
